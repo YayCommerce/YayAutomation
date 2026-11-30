@@ -3,7 +3,7 @@ namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Workflow\Core\Email\DeliveryStatus;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
-use YayMatik\Workflow\Extension\Fire;
+use YayMatik\Workflow\Extension\Run\Fire;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -2,7 +2,7 @@
 namespace YayMatik\Tests\Unit\Extension;
 
 use PHPUnit\Framework\TestCase;
-use YayMatik\Workflow\Extension\Diagnostics;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
 
 /** The diagnostics option: last 50 entries, one write per module and callback per 10 minutes. */
 final class DiagnosticsTest extends TestCase {

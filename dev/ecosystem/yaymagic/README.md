@@ -28,7 +28,7 @@ The page checks every message as YayMatik does: same origin, from `window.parent
 
 ## Design changes are live
 
-The design lives in YayMagic, not in the workflow version: editing it changes live emails at once. The panel says so under the button. `\YayMatik\Api\Api::references( 'yaymagic_send_email', 'design_id' )` lists the design ids any version still uses, before YayMagic deletes one.
+The design lives in YayMagic, not in the workflow version: editing it changes live emails at once. The panel says so under the button. `\YayMatik\Extension\YayMatik::references( 'yaymagic_send_email', 'design_id' )` lists the design ids any version still uses, before YayMagic deletes one.
 
 ## Check it
 

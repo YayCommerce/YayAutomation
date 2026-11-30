@@ -94,7 +94,7 @@ require "dev/scripts/check-run.php";
 use YayMatik\Workflow\Core\Definition\Catalog;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Storage\RunStore;
-use YayMatik\Workflow\Extension\Diagnostics;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
 $ok( isset( StepRegistry::triggers()["late_ext_done"] ), "a registrar trigger is registered" );
 $ok( "late_ext" === ( Catalog::to_client()["steps"]["late_ext_act"]["plugin"] ?? null ), "its action is in the catalog under its module" );
 $ok( null === StepRegistry::get( "late_ext_bad" ), "a bad declaration is left out" );
@@ -118,7 +118,7 @@ $started = (int) $GLOBALS["wpdb"]->get_var( $GLOBALS["wpdb"]->prepare( "SELECT C
 $ok( 1 === $started, "do_action( yaymatik_fire ) starts one run about user:<id>" );
 $ok( "payload late_ext_done" === ( array_values( array_filter( Diagnostics::recent( 1 ), fn( $entry ) => "late_ext" === $entry["module"] && "payload late_ext_done" === $entry["callback"] ) )[0]["callback"] ?? null ), "an unknown payload key is a diagnostic" );
 
-$ok( "Late extension" === ( \YayMatik\Workflow\Extension\StepIndex::get( "late_ext_act" )["plugin"] ?? null ), "its steps are in the step index" );
+$ok( "Late extension" === ( \YayMatik\Workflow\Extension\Health\StepIndex::get( "late_ext_act" )["plugin"] ?? null ), "its steps are in the step index" );
 
 $left = yaymatik_check_remove_runs( $since, [ $flow ] );
 $ok( [] === yaymatik_check_remove_workflows( "Check late module: fire" ) && 0 === $left["runs"], "cleanup: no workflow or run left" );
@@ -165,10 +165,10 @@ $codes    = array_column( (array) ( $activate->get_data()["data"]["errors"] ?? [
 $ok( 400 === $activate->get_status() && in_array( "missing_plugin", $codes, true ), "activate is refused with missing_plugin" );
 $ok( [] === yaymatik_check_remove_workflows( "Check late module:" ), "cleanup: no workflow left" );
 // The index never forgets a step on its own, and this module was never a real plugin.
-$index = get_option( \YayMatik\Workflow\Extension\StepIndex::OPTION, [] );
+$index = get_option( \YayMatik\Workflow\Extension\Health\StepIndex::OPTION, [] );
 $index["fingerprint"] = "";
 $index["steps"]       = array_filter( (array) ( $index["steps"] ?? [] ), fn( $entry ) => "late_ext" !== ( $entry["module"] ?? "" ) );
-update_option( \YayMatik\Workflow\Extension\StepIndex::OPTION, $index, false );
+update_option( \YayMatik\Workflow\Extension\Health\StepIndex::OPTION, $index, false );
 exit( $fails ? 1 : 0 );
 '
 second=$?

@@ -15,7 +15,7 @@ use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
-use YayMatik\Workflow\Extension\ExtensionAction;
+use YayMatik\Workflow\Extension\Register\ExtensionAction;
 
 defined( 'ABSPATH' ) || exit;
 

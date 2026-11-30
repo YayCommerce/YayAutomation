@@ -4,14 +4,14 @@ namespace YayMatik\Workflow\Core\Definition;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\Operators;
 use YayMatik\Workflow\Core\Data\Type;
-use YayMatik\Workflow\Extension\ExtensionModule;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
 use YayMatik\Workflow\ModuleRegistry;
 use YayMatik\Workflow\Core\Email\EmailStep;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
-use YayMatik\Workflow\Extension\StepIndex;
-use YayMatik\Workflow\Extension\TemplateBuilder;
+use YayMatik\Workflow\Extension\Health\StepIndex;
+use YayMatik\Workflow\Extension\Register\TemplateBuilder;
 
 defined( 'ABSPATH' ) || exit;
 

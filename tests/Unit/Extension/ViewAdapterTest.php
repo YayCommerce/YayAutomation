@@ -5,8 +5,8 @@ use PHPUnit\Framework\TestCase;
 use YayMatik\Workflow\Core\Cart\CartCustomer;
 use YayMatik\Workflow\Core\Cart\SavedCart;
 use YayMatik\Workflow\Core\Data\EmailCustomer;
-use YayMatik\Workflow\Extension\CartViewAdapter;
-use YayMatik\Workflow\Extension\CustomerViewAdapter;
+use YayMatik\Workflow\Extension\Run\CartViewAdapter;
+use YayMatik\Workflow\Extension\Run\CustomerViewAdapter;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 

@@ -1,14 +1,5 @@
 {
-    "YayMatik\\Api\\Api": {
-        "kind": "final class",
-        "constants": {
-            "VERSION": "1.1.0"
-        },
-        "methods": {
-            "references": "static (string $step_id, string $field): array"
-        }
-    },
-    "YayMatik\\Api\\CartView": {
+    "YayMatik\\Extension\\CartView": {
         "kind": "interface",
         "constants": [],
         "methods": {
@@ -20,7 +11,7 @@
             "user_id": "(): int"
         }
     },
-    "YayMatik\\Api\\CustomerView": {
+    "YayMatik\\Extension\\CustomerView": {
         "kind": "interface",
         "constants": [],
         "methods": {
@@ -31,7 +22,7 @@
             "user_id": "(): int"
         }
     },
-    "YayMatik\\Api\\Module": {
+    "YayMatik\\Extension\\Module": {
         "kind": "final class",
         "constants": [],
         "methods": {
@@ -44,15 +35,15 @@
             "trigger": "(string $id, array $args): bool"
         }
     },
-    "YayMatik\\Api\\Registrar": {
+    "YayMatik\\Extension\\Registrar": {
         "kind": "final class",
         "constants": [],
         "methods": {
             "api_version": "(): string",
-            "module": "(array $args): YayMatik\\Api\\Module"
+            "module": "(array $args): YayMatik\\Extension\\Module"
         }
     },
-    "YayMatik\\Api\\Step": {
+    "YayMatik\\Extension\\Step": {
         "kind": "interface",
         "constants": [],
         "methods": {
@@ -70,6 +61,15 @@
             "skip": "(string $reason)",
             "unsubscribe_url": "(): string",
             "user": "()"
+        }
+    },
+    "YayMatik\\Extension\\YayMatik": {
+        "kind": "final class",
+        "constants": {
+            "API_VERSION": "1.1.0"
+        },
+        "methods": {
+            "references": "static (string $step_id, string $field): array"
         }
     },
     "keys": {

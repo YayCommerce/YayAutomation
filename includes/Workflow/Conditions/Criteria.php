@@ -10,7 +10,7 @@ use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Steps\Trigger;
-use YayMatik\Workflow\Extension\StepIndex;
+use YayMatik\Workflow\Extension\Health\StepIndex;
 
 defined( 'ABSPATH' ) || exit;
 

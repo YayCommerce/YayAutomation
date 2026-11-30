@@ -11,7 +11,7 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Utils\Logger;
-use YayMatik\Workflow\Extension\StepIndex;
+use YayMatik\Workflow\Extension\Health\StepIndex;
 
 defined( 'ABSPATH' ) || exit;
 

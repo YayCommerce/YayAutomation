@@ -34,14 +34,14 @@ final class YayLoyalty_YayMatik_Fake_Adapter {
     }
 
     /**
-     * @param \YayMatik\Api\CustomerView $customer
+     * @param \YayMatik\Extension\CustomerView $customer
      */
     public function customer_points( $customer ): int {
         return $customer->user_id() ? (int) get_user_meta( $customer->user_id(), self::POINTS_META, true ) : 0;
     }
 
     /**
-     * @param \YayMatik\Api\CustomerView $customer
+     * @param \YayMatik\Extension\CustomerView $customer
      */
     public function customer_tier( $customer ): string {
         $points = $this->customer_points( $customer );
@@ -54,8 +54,8 @@ final class YayLoyalty_YayMatik_Fake_Adapter {
     }
 
     /**
-     * @param array              $config
-     * @param \YayMatik\Api\Step $step
+     * @param array                    $config
+     * @param \YayMatik\Extension\Step $step
      */
     public function award_points( array $config, $step ) {
         $user = $step->user();

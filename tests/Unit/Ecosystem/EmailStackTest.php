@@ -14,9 +14,9 @@ use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 use YayMatik\Workflow\Core\Runtime\Executor;
 use YayMatik\Workflow\Core\Runtime\StepKey;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
-use YayMatik\Workflow\Extension\Declaration;
-use YayMatik\Workflow\Extension\Extensions;
-use YayMatik\Workflow\Extension\StepIndex;
+use YayMatik\Workflow\Extension\Register\Declaration;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\ModuleRegistry;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';

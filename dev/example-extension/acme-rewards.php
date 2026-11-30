@@ -50,7 +50,7 @@ final class Acme_Rewards {
     // ---------------------------------------------------------------------------------------------
 
     /**
-     * @param \YayMatik\Api\Registrar $registrar
+     * @param \YayMatik\Extension\Registrar $registrar
      */
     public function register( $registrar ) {
         // 1. Module = this plugin. Every id below starts with "acme_rewards_".
@@ -281,8 +281,8 @@ final class Acme_Rewards {
     /**
      * The "Add reward points" action.
      *
-     * @param array              $config
-     * @param \YayMatik\Api\Step $step
+     * @param array                    $config
+     * @param \YayMatik\Extension\Step $step
      */
     public function handle_add_points( array $config, $step ) {
         $user = $step->user();
@@ -298,7 +298,7 @@ final class Acme_Rewards {
     /**
      * "Points balance": the customer is the same object whatever the trigger (order, cart, account, review).
      *
-     * @param \YayMatik\Api\CustomerView $customer
+     * @param \YayMatik\Extension\CustomerView $customer
      */
     public function customer_points( $customer ): int {
         return $customer->user_id() ? (int) get_user_meta( $customer->user_id(), 'acme_points', true ) : 0;
@@ -376,8 +376,8 @@ final class Acme_Rewards {
     /**
      * Subject + HTML; a real run builds it in a background job, so the customer and order come from $step, never globals.
      *
-     * @param array              $config
-     * @param \YayMatik\Api\Step $step
+     * @param array                    $config
+     * @param \YayMatik\Extension\Step $step
      */
     public function build_email( array $config, $step ): array {
         // YayMatik renders its {{ … }} tags in both afterwards. `wrap` false: a whole document of our own.
@@ -490,8 +490,8 @@ final class Acme_Rewards {
     /**
      * Our renderer: a design and the run's customer / order (our own sample in Preview with made-up data).
      *
-     * @param int                $design_id
-     * @param \YayMatik\Api\Step $step
+     * @param int                      $design_id
+     * @param \YayMatik\Extension\Step $step
      */
     private function render_design( int $design_id, $step ): string {
         $user  = $step->user();

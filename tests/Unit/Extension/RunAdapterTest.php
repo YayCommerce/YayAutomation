@@ -2,13 +2,13 @@
 namespace YayMatik\Tests\Unit\Extension;
 
 use PHPUnit\Framework\TestCase;
-use YayMatik\Api\CartView;
+use YayMatik\Extension\CartView;
 use YayMatik\Workflow\Core\Cart\SavedCart;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\DataItems\CartData;
-use YayMatik\Workflow\Extension\RunAdapter;
+use YayMatik\Workflow\Extension\Run\RunAdapter;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 

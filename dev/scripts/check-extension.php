@@ -16,7 +16,7 @@ use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
-use YayMatik\Workflow\Extension\Diagnostics;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\ModuleRegistry;
 
 const CHECK_EXT_STATE  = 'yaymatik_check_extension';

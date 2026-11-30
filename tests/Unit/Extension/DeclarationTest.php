@@ -2,9 +2,9 @@
 namespace YayMatik\Tests\Unit\Extension;
 
 use PHPUnit\Framework\TestCase;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionAction;
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionAction;
+use YayMatik\Workflow\Extension\Register\Extensions;
 
 /** Field arrays and type names become core fields and types; a bad declaration is refused alone. */
 final class DeclarationTest extends TestCase {

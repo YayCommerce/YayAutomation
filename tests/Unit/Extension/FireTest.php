@@ -6,10 +6,10 @@ use YayMatik\Tests\Support\FakeQueue;
 use YayMatik\Tests\Support\FakeRunRepository;
 use YayMatik\Tests\Support\FakeWorkflows;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionTrigger;
-use YayMatik\Workflow\Extension\Extensions;
-use YayMatik\Workflow\Extension\Fire;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Run\Fire;
 
 /** `yaymatik_fire`: payload → refs, subject and run, through the core Dispatcher. */
 final class FireTest extends TestCase {

@@ -23,7 +23,7 @@ final class YayMagic_YayMatik {
     }
 
     /**
-     * @param \YayMatik\Api\Registrar $registrar
+     * @param \YayMatik\Extension\Registrar $registrar
      */
     public function register( $registrar ) {
         $module = $registrar->module(

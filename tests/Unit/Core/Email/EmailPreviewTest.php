@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeMailer;
 use YayMatik\Workflow\Core\Email\EmailPreview;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Register\Extensions;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 3 ) . '/Support/fake-wc.php';

@@ -1,7 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Core\Steps;
 
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Register\Extensions;
 use YayMatik\Workflow\ModuleRegistry;
 
 defined( 'ABSPATH' ) || exit;

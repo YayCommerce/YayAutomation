@@ -12,7 +12,7 @@ use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
-use YayMatik\Workflow\Extension\ExtensionTrigger;
+use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 
 $phase   = $args[0] ?? '';
 $trigger = StepRegistry::get( (string) ( $args[1] ?? '' ) );

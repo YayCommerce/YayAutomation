@@ -51,8 +51,8 @@ final class YayMail_YayMatik_Fake_Adapter {
     /**
      * Subject and HTML; YayMatik fills the merge tags and wraps it.
      *
-     * @param array              $config
-     * @param \YayMatik\Api\Step $step
+     * @param array                    $config
+     * @param \YayMatik\Extension\Step $step
      */
     public function build_email( array $config, $step ): array {
         $design = $this->design_options()[ (string) ( $config['design_id'] ?? '' ) ] ?? 'Thank you';

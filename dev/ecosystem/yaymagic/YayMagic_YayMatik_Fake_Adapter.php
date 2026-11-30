@@ -88,8 +88,8 @@ final class YayMagic_YayMatik_Fake_Adapter {
     /**
      * Subject and HTML for any trigger, with or without an order; YayMatik fills the merge tags and wraps it.
      *
-     * @param array              $config
-     * @param \YayMatik\Api\Step $step
+     * @param array                    $config
+     * @param \YayMatik\Extension\Step $step
      */
     public function build_email( array $config, $step ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the `build` signature.
         $design = $this->designs()[ (int) ( $config['design_id'] ?? 0 ) ] ?? null;

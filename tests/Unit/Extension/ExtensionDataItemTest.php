@@ -2,9 +2,9 @@
 namespace YayMatik\Tests\Unit\Extension;
 
 use PHPUnit\Framework\TestCase;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionDataItem;
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionDataItem;
+use YayMatik\Workflow\Extension\Register\Extensions;
 
 /** A module's own data item: load, fields, sample; a refused one is left out. */
 final class ExtensionDataItemTest extends TestCase {

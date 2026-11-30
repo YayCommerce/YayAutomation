@@ -19,8 +19,8 @@ use YayMatik\Workflow\Core\Email\DeliveryStatus;
 use YayMatik\Workflow\Core\Runtime\Executor;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepResult;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\Extensions;
 
 /** The Executor over fakes: cursor, branches, error policy, waits, slices and safe resume. */
 final class ExecutorTest extends TestCase {
@@ -399,7 +399,7 @@ final class ExecutorTest extends TestCase {
     }
 
     public function test_a_step_of_a_plugin_that_is_off_is_skipped_and_the_run_goes_on(): void {
-        $GLOBALS['yaymatik_test_options'][ \YayMatik\Workflow\Extension\StepIndex::OPTION ] = [
+        $GLOBALS['yaymatik_test_options'][ \YayMatik\Workflow\Extension\Health\StepIndex::OPTION ] = [
             'fingerprint' => 'x',
             'steps'       => [
                 'acme_add_points' => [
@@ -411,7 +411,7 @@ final class ExecutorTest extends TestCase {
                 ],
             ],
         ];
-        $index = new \ReflectionProperty( \YayMatik\Workflow\Extension\StepIndex::class, 'stored' );
+        $index = new \ReflectionProperty( \YayMatik\Workflow\Extension\Health\StepIndex::class, 'stored' );
         $index->setAccessible( true );
         $index->setValue( null, null );
         $this->graph(
@@ -428,7 +428,7 @@ final class ExecutorTest extends TestCase {
             $this->slice( $id );
         } finally {
             $index->setValue( null, null );
-            unset( $GLOBALS['yaymatik_test_options'][ \YayMatik\Workflow\Extension\StepIndex::OPTION ] );
+            unset( $GLOBALS['yaymatik_test_options'][ \YayMatik\Workflow\Extension\Health\StepIndex::OPTION ] );
         }
         $rows = array_column( $this->runs->steps( $id ), null, 'step_id' );
         $this->assertSame( [ 'skipped', 'Acme Rewards isn’t active.' ], [ $rows['a']['status'], $rows['a']['error'] ] );

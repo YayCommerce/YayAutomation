@@ -138,7 +138,7 @@ Plans in `.claude/plans/ecosystem/`: `extension-scaffolds.md` (six scaffolds, te
 
 | # | Decision | Status |
 |---|---|---|
-| D1 | Keep the public names: `YayMatik\Api`, `Registrar`; `Run` became `Step` (D26) | Confirmed 2026-11-25; amended 2026-11-27 |
+| D1 | Keep the public names: `Registrar`; `Run` became `Step` (D26); namespace `YayMatik\Api` became `YayMatik\Extension`, class `Api` became `YayMatik` with `API_VERSION` (D35) | Confirmed 2026-11-25; amended 2026-11-30 (Review) |
 | D8 | New Pro and core steps use the public API where it is enough; a gap becomes a MINOR API addition; existing Pro modules move over gradually. Steps that need core internals (claims, sweeps) stay internal | Confirmed 2026-11-25 |
 | D9 | Each product owns its extension in its own repo, starting from the scaffold YayMatik copies in | Confirmed 2026-11-26; team meeting to agree |
 | D10 | Queryable customer data: a data field may declare the meta key (user, order or term meta) that stores it, so core can filter in SQL; callback-only fields work in runs but not in segments. First consumers are Get data filters (V11.2) and segments (D16); built with V11.2, not in this lane | Confirmed 2026-11-26; amended 2026-11-27 |
@@ -163,6 +163,7 @@ Plans in `.claude/plans/ecosystem/`: `extension-scaffolds.md` (six scaffolds, te
 | D32 | An action's `validate` also gets the step's variable paths, so a design plugin refuses a tag that isn't a variable here and Activate blocks it, as for core Send email. Changes Q4b (a wrong tag renders empty). Row `yaymagic-live-preview` | Confirmed 2026-11-30 (Review) |
 | D33 | A design's coupon comes from a coupon step's outputs (`steps.<id>.code`, `box`, …), not from a block that creates one in `build`. Core adds Find coupon (an existing coupon from the search box) with the same outputs as Generate coupon, and counts it as a coupon source for the coupon-tag check. A coupon as an entity (a data item a step outputs) waits for V11.2 Get data | Confirmed 2026-11-30 (Review) |
 | D34 | An iframe editor fills one field (`editor.field`); the subject stays in the step panel in v1 | Confirmed 2026-11-30 (Review) |
+| D35 | Public namespace `YayMatik\Extension` (`Api` read as the REST API) and class `YayMatik` with `API_VERSION` (`VERSION` read as the plugin's); internal `Workflow\Extension` split into `Register`, `Run` and `Health` (`Declare` is a reserved word in PHP 7.4). Done before copy-scaffolds, while no extension exists | Confirmed 2026-11-30 (Review) |
 | D11 | Search pickers, dependent options and a small repeater; keep the iframe; no React slots. No v1.1 template needs them, so not in this lane | Confirmed 2026-11-26 |
 | D18 | Broadcasts: a saved cursor plus a send-rate setting instead of one run per customer up front; a daily check for customers who joined or left a segment | Recommended, after D16 |
 | D12 | Public but not promoted at 1.0; promoted once the email stack is ready | Recommended |

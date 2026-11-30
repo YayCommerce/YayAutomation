@@ -6,10 +6,10 @@ use YayMatik\Tests\Support\FakeMailer;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Email\EmailDelivery;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
-use YayMatik\Workflow\Extension\Declaration;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionEmailAction;
-use YayMatik\Workflow\Extension\ExtensionModule;
+use YayMatik\Workflow\Extension\Register\Declaration;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionEmailAction;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 2 ) . '/Support/fake-wc.php';

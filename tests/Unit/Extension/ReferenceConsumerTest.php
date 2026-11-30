@@ -11,9 +11,9 @@ use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\DataItems\CustomerData;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\Extensions;
-use YayMatik\Workflow\Extension\Fire;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Run\Fire;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 2 ) . '/Support/yaywholesale-reference.php';

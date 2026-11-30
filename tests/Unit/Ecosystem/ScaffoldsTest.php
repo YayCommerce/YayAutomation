@@ -4,12 +4,12 @@ namespace YayMatik\Tests\Unit\Ecosystem;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
-use YayMatik\Workflow\Extension\Declaration;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionModule;
-use YayMatik\Workflow\Extension\Extensions;
-use YayMatik\Workflow\Extension\StepIndex;
-use YayMatik\Workflow\Extension\TemplateCheck;
+use YayMatik\Workflow\Extension\Register\Declaration;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Health\StepIndex;
+use YayMatik\Workflow\Extension\Register\TemplateCheck;
 use YayMatik\Workflow\ModuleRegistry;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';

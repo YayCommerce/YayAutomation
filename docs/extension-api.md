@@ -20,7 +20,7 @@ Labels: **[Certain]** = read in code / official docs; **[Likely]** = standard pr
 ## 2. Entry point
 
 ```php
-add_action( 'yaymatik_register', function ( \YayMatik\Api\Registrar $r ) {
+add_action( 'yaymatik_register', function ( \YayMatik\Extension\Registrar $r ) {
     $m = $r->module( [
         'id'           => 'yaymail',
         'label'        => 'YayMail',
@@ -49,7 +49,7 @@ do_action( 'yaymatik_fire', 'yaywholesale_approved', [ 'user_id' => $user_id, 'r
 
 | Item | Rule |
 |---|---|
-| API version | `\YayMatik\Api\Api::VERSION` (e.g. `'1.0.0'`), independent of `YAYMATIK_VERSION` |
+| API version | `\YayMatik\Extension\YayMatik::API_VERSION` (e.g. `'1.1.0'`), independent of `YAYMATIK_VERSION` |
 | `requires_api` | Module refused (diagnostic "needs YayMatik with Extension API x.y") when MAJOR differs or the required MINOR is newer |
 | Optional parts | Additions come in MINOR versions: `requires_api` covers the whole module; for an optional part, compare `$r->api_version()` |
 | MINOR may | add optional declaration keys, field types and data type names, `Step` methods, postMessage types core ignores if unknown, core steps |
@@ -60,7 +60,7 @@ do_action( 'yaymatik_fire', 'yaywholesale_approved', [ 'user_id' => $user_id, 'r
 | Next MAJOR | New entry hook `yaymatik_register_v2`; `yaymatik_register` keeps firing for one more MAJOR |
 | Stored ids | Step ids, config keys, data item ids, field keys, output keys and template ids are **never renamed** once released — by core (§12) or by the extension. Renaming a config key makes the next save drop the stored value (core keeps declared keys only). Add a new key and read the old one instead |
 
-## 4. Public surface (namespace `YayMatik\Api`)
+## 4. Public surface (namespace `YayMatik\Extension`)
 
 A plugin touches **arrays, one `do_action` and one `Step` object**. Everything else (`YayMatik\Workflow\*`) is internal: core converts the arrays into its own field, type and ref classes, so those can change.
 
@@ -73,7 +73,7 @@ A plugin touches **arrays, one `do_action` and one `Step` object**. Everything e
 | hook **`yaymatik_email_status`** | `do_action( 'yaymatik_email_status', string $mark, string $status, string $reason = '' )` — `delivered`, `opened`, `clicked`, `bounced`, `sent` or `failed`; run detail shows the furthest stage (sent < delivered < opened < clicked; `failed` and `bounced` are final), so a late report never undoes a later one. Core records `sent` / `failed` itself from `wp_mail` |
 | `Step` (interface) | The one object `handle` and `build` get (§4.3) |
 | `CustomerView`, `CartView` (interfaces) | What data-field callbacks on `customer` / `cart` receive (§6) |
-| `Api` | `Api::VERSION`, `Api::references( step_id, field )` (§5.6) |
+| `YayMatik` | `YayMatik::API_VERSION`, `YayMatik::references( step_id, field )` (§5.6) |
 
 ### 4.1 Settings
 
@@ -305,7 +305,7 @@ Rules:
 
 - Core accepts a message only when `event.origin === location.origin`, `event.source === iframe.contentWindow` and `channel` matches; it posts with `targetOrigin = location.origin`. Unknown `type` → ignored (forward compatible). Values are never HTML (G3).
 - The design behind the reference lives in the plugin, outside YayMatik versions: editing it changes **live** workflows at once, unlike core Send email whose message is part of the versioned config (design C8). Accepted for v1 (Q3): the panel under the button says "Design changes apply to live emails at once."
-- Deleting a workflow or step does not delete the plugin's template (waiting runs and old versions may still point at it). `\YayMatik\Api\Api::references( step_id, field ): array` lists every value still used by any version, so the plugin can clean up its own leftovers. (Q8, agreed)
+- Deleting a workflow or step does not delete the plugin's template (waiting runs and old versions may still point at it). `\YayMatik\Extension\YayMatik::references( step_id, field ): array` lists every value still used by any version, so the plugin can clean up its own leftovers. (Q8, agreed)
 
 ## 6. Data items and data fields (conditions + merge tags)
 
@@ -400,7 +400,7 @@ $m->template( 'yaymail_order_paid_email', [
 ### 9.1 Check your extension
 
 - **`wp yaymatik extension check [<module>]`** on any site with your plugin active: each extension module with its `requires_api`, then every problem its declarations and templates raise (the same checks as registration and Browse templates, run fresh in that request, not read from the 24 h store). Exits 1 when there is one. A template hidden only because it uses a YayMatik Pro step, on a site without Pro, is a note and doesn't fail the check. The problems also go to Health check › Extensions, as on any request, except unknown keys: ignored there, a problem here.
-- **PHPStan stubs:** `stubs/yaymatik-extension-api.php` (`./run.sh extension-stubs` writes it from `includes/Api`; `StubsTest` fails when they differ). Not in the plugin zip: copy it into your repo, and list it under `scanFiles` (not `stubFiles`, which PHPStan checks as strictly as its own stubs):
+- **PHPStan stubs:** `stubs/yaymatik-extension-api.php` (`./run.sh extension-stubs` writes it from `includes/Extension`; `StubsTest` fails when they differ). Not in the plugin zip: copy it into your repo, and list it under `scanFiles` (not `stubFiles`, which PHPStan checks as strictly as its own stubs):
 
 ```neon
 parameters:
@@ -440,7 +440,7 @@ When a plugin is off, its code doesn't run, so core can't ask it for a step's na
 
 ## 12. Core steps usable by extension templates (G4)
 
-Public and semver'd: the **ids, config keys and value shapes** below, the **condition operator ids** (Operators.php:12–17) and the **core data item / field keys** (catalog). The full list is generated from the catalog into [extension-api-core.md](extension-api-core.md) (`./run.sh extension-core`); a PHPUnit snapshot (`tests/Unit/Api/CoreStepsTest.php`) fails when any of them changes, and `SurfaceTest` does the same for the public classes in `includes/Api/`.
+Public and semver'd: the **ids, config keys and value shapes** below, the **condition operator ids** (Operators.php:12–17) and the **core data item / field keys** (catalog). The full list is generated from the catalog into [extension-api-core.md](extension-api-core.md) (`./run.sh extension-core`); a PHPUnit snapshot (`tests/Unit/Extension/CoreStepsTest.php`) fails when any of them changes, and `SurfaceTest` does the same for the public classes in `includes/Extension/`.
 
 | Kind | Id | Config keys |
 |---|---|---|
@@ -517,7 +517,7 @@ Result: every listed need maps to a contract piece; the gaps are on the plugins'
 | Q5 | No core `dedupe` (plugins dedupe before `yaymatik_fire`); `facts` kept, narrow (§5.3) |
 | Q6 | Plugin places `unsubscribe_url()`; core inserts its footer before `</body>` when missing |
 | Q7 | No kses on extension email HTML; kses on values core inserts into other emails |
-| Q8 | No delete hook; `Api::references()` for the plugin's own cleanup |
+| Q8 | No delete hook; `YayMatik::references()` for the plugin's own cleanup |
 | Q9 | Module id + `_` prefix enforced for every id |
 | Q10 | Public facades, no `class_alias` |
 | Q11 | No Abilities bridge; open categories; Health check › Extensions |
@@ -528,7 +528,7 @@ Result: every listed need maps to a contract piece; the gaps are on the plugins'
 ## 16. Changelog
 - 1.0.0 (YayMatik 1.0): first stable version. `yaymatik_register` (`Registrar`, `Module`: triggers, actions, data items, data fields, categories, templates), `yaymatik_fire`, `Step`, `CustomerView`, `CartView`, `Api::VERSION`, `Api::references()`. postMessage schema v1. Example: `dev/example-extension/`. A plugin's templates share the library grid with core's (no group heading), found by the plugin filter. Placeholders in `summary` / `result` / `required` are `{{ config.<field> }}`, `{{ output.<key> }}` and `{{ step }}` (§5.2). Core triggers `user_logged_in`, `customer_logged_in` and data keys `customer.last_added_to_cart`, `customer.cart_item_count` (tier pro).
   Renamed before any extension shipped, so the version stays 1.0.0 (stored ids, config keys and template ids unchanged): interface `Run` → `Step`; action `run` → `handle`, `requires` → `needs`; trigger / action `fields` → `settings`; trigger `sample` → `sample_facts`; template `name` → `label`, `category` → `library_category`; `Registrar::supports()` removed (use `requires_api` or `api_version()`).
-- 1.1.0 (YayMatik 1.1): `Step::key()`; hook `yaymatik_email_status`. Core alone implements `Step`: a plugin's own class implementing it (a test double) must add `key()`.
+- 1.1.0 (YayMatik 1.1): `Step::key()`; hook `yaymatik_email_status`. Renamed before any extension shipped: namespace `YayMatik\Api` → `YayMatik\Extension` (`Api` read as the REST API), class `Api` → `YayMatik`, `Api::VERSION` → `YayMatik::API_VERSION` (`VERSION` read as the plugin's). Core alone implements `Step`: a plugin's own class implementing it (a test double) must add `key()`.
 
 ## 17. Checkpoints and PRs
 

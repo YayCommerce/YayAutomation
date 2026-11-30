@@ -399,7 +399,7 @@ final class CriteriaProTest extends TestCase {
      * @param array      $rule
      */
     private static function against_trigger_time( string $created, $time, array $rule ): bool {
-        $trigger = \YayMatik\Workflow\Extension\Extensions::collect(
+        $trigger = \YayMatik\Workflow\Extension\Register\Extensions::collect(
             [],
             fn( $registrar ) => $registrar->module(
                 [

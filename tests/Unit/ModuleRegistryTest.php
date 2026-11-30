@@ -9,7 +9,7 @@ use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Definition\ProCatalog;
 use YayMatik\Workflow\DataItems\SiteData;
-use YayMatik\Workflow\Extension\Diagnostics;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\ModuleRegistry;
 use YayMatik\Workflow\Modules\Module;
 use YayMatik\Workflow\Modules\WoocommerceModule;

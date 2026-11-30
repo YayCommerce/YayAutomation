@@ -38,36 +38,36 @@ final class YayWholesale_YayMatik_Fake_Adapter {
     }
 
     /**
-     * @param \YayMatik\Api\CustomerView $customer
+     * @param \YayMatik\Extension\CustomerView $customer
      */
     public function customer_role( $customer ): string {
         return $customer->user_id() ? (string) get_user_meta( $customer->user_id(), self::ROLE_META, true ) : '';
     }
 
     /**
-     * @param \YayMatik\Api\CustomerView $customer
+     * @param \YayMatik\Extension\CustomerView $customer
      */
     public function customer_status( $customer ): string {
         return '' !== $this->customer_role( $customer ) ? 'approved' : 'none';
     }
 
     /**
-     * @param \YayMatik\Api\CartView $cart
+     * @param \YayMatik\Extension\CartView $cart
      */
     public function cart_minimum( $cart ): float {
         return self::MINIMUM;
     }
 
     /**
-     * @param \YayMatik\Api\CartView $cart
+     * @param \YayMatik\Extension\CartView $cart
      */
     public function cart_missing_amount( $cart ): float {
         return max( 0.0, self::MINIMUM - $cart->total() );
     }
 
     /**
-     * @param array              $config
-     * @param \YayMatik\Api\Step $step
+     * @param array                    $config
+     * @param \YayMatik\Extension\Step $step
      */
     public function set_role( array $config, $step ) {
         $user = $step->user();

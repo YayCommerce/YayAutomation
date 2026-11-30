@@ -18,8 +18,8 @@ use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\Core\Runtime\Worker;
 use YayMatik\Workflow\Core\Steps\StepResult;
-use YayMatik\Workflow\Extension\Extensions;
-use YayMatik\Workflow\Extension\Fire;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Run\Fire;
 use YayMatik\Workflow\Triggers\OrderStatusChanged;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';

@@ -9,8 +9,8 @@ use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\Extensions;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 
