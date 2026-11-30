@@ -45,8 +45,8 @@ final class EmailPreview {
      * @param mixed      $config
      * @param int|null   $order_id Null = the latest paid order (a cart trigger: the newest cart; a customer-only
      *                             trigger: the newest customer account), 0 = made-up data.
-     * @param array|null $design An iframe editor's unsaved design (`subject`, `html`) in place of the step's `build`.
-     * @return array|\WP_Error [ 'subject', 'heading', 'html' (as sent), 'to', 'sample', 'order' (number or null),
+     * @param array|null $design
+     * @return array|\WP_Error An iframe editor's unsaved design (`subject`, `html`) replaces the step's `build`. [ 'subject', 'heading', 'html' (as sent), 'to', 'sample', 'order' (number or null),
      *                         'customer' (account name or null), 'sampleProducts' (grid kinds filled with newest products),
      *                         'issues' (with a design: what's wrong with its tags) ]
      */
@@ -126,11 +126,10 @@ final class EmailPreview {
             if ( ! $step ) {
                 return new \WP_Error( 'yaymatik_no_editor', __( 'Only a step with its own editor can preview a design.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
             }
-            // Not the step's settings: a new design has no id until it's saved. Its tags are what's checked.
-            $design_issues = Validator::tag_messages( $graph, $node_id, $design['subject'] . "\n" . $design['html'] );
+            $design_issues = array_merge( Validator::tag_messages( $graph, $node_id, $design['subject'] ), Validator::tag_messages( $graph, $node_id, $design['html'] ) );
         }
         // The same checks as Activate, for this step only: settings, then the variables it uses.
-        $issues = null !== $design ? [] : array_values(
+        $issues = array_values(
             array_filter(
                 Validator::errors(
                     [
@@ -138,7 +137,8 @@ final class EmailPreview {
                         'graph' => $graph,
                     ]
                 ),
-                fn( array $issue ) => ( $issue['nodeId'] ?? null ) === $node_id
+                // With a design, not its field's: the unsaved design isn't the saved one, and a new one has no id yet.
+                fn( array $issue ) => ( $issue['nodeId'] ?? null ) === $node_id && ( null === $design || ( $issue['field'] ?? null ) !== $step->editor_field() )
             )
         );
         if ( $issues ) {

@@ -78,11 +78,13 @@ trait ExtensionStep {
         if ( ! isset( $this->args['validate'] ) ) {
             return null;
         }
+        // Core's list, built before the guard: a failure there isn't the plugin's.
+        $paths = $variables();
         return Guard::call(
             $this->module,
             'validate',
-            function () use ( $config, $available, $variables ) {
-                $errors = ( $this->args['validate'] )( $config, $available, $variables() );
+            function () use ( $config, $available, $paths ) {
+                $errors = ( $this->args['validate'] )( $config, $available, $paths );
                 if ( ! is_array( $errors ) || ! $errors ) {
                     return null;
                 }

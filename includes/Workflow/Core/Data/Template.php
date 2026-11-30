@@ -18,7 +18,7 @@ final class Template {
 
     private const FILTER_NAME = '/^[a-z_][a-z0-9_]*$/';
 
-    private const QUOTED_OR_HTML = '/("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')|<[^>]*>/s';
+    private const QUOTED_HTML_OR_SPACE = '/("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')|<[^>]*>|&nbsp;|\x{00a0}/su';
 
     /** @var Filters */
     private $filters;
@@ -211,14 +211,23 @@ final class Template {
     }
 
     /**
-     * A tag's body as a rich-text editor may have stored it: quotes and no-break spaces decoded, HTML tags outside
-     * quoted arguments dropped.
+     * A tag's body as a rich-text editor may have stored it: quotes decoded; outside quoted arguments, HTML tags dropped
+     * and no-break spaces read as spaces.
      *
      * @param string $body
      */
     private static function unmangle( string $body ): string {
-        $body = str_replace( [ '&quot;', '&#34;', '&#39;', '&#039;', '&nbsp;', "\u{00a0}" ], [ '"', '"', "'", "'", ' ', ' ' ], $body );
-        return (string) preg_replace_callback( self::QUOTED_OR_HTML, fn( array $match ) => $match[1] ?? '', $body );
+        $body = str_replace( [ '&quot;', '&#34;', '&#39;', '&#039;' ], [ '"', '"', "'", "'" ], $body );
+        return (string) preg_replace_callback(
+            self::QUOTED_HTML_OR_SPACE,
+            function ( array $found ): string {
+                if ( '' !== ( $found[1] ?? '' ) ) {
+                    return $found[1];
+                }
+                return '<' === $found[0][0] ? '' : ' ';
+            },
+            $body
+        );
     }
 
     /**

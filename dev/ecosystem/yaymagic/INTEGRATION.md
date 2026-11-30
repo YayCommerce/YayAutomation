@@ -26,7 +26,7 @@ YayMatik opens `editor_url()` in a full-screen modal iframe with `yaymatik_embed
 
 Insert `{{ path }}` from `init.variables` as one token your editor can't split, restyle or autocorrect (a non-editable inline node). YayMatik renders the tags when it sends, after your `build`.
 
-YayMatik also reads a tag your editor mangled: `&quot;`, `&#39;`, `&nbsp;` or inline HTML inside `{{ … }}`. Don't rely on it: a tag split across blocks still breaks.
+YayMatik also reads a tag your editor mangled: `&quot;`, `&#39;`, `&nbsp;` or inline HTML inside `{{ … }}`. Don't rely on it: a tag split across blocks still breaks. Read tags the same way in `validate` before comparing with `$variables` (the fake's regex doesn't: its body is a plain textarea), or a mangled unknown tag passes.
 
 ## Live preview
 

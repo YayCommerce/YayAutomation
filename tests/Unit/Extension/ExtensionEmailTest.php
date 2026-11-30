@@ -180,7 +180,11 @@ final class ExtensionEmailTest extends TestCase {
     }
 
     public function test_an_editors_unsaved_design_is_composed_in_place_of_build_and_wrapped(): void {
-        $this->assertNull( $this->action( [ 'html' => 'x' ] )->with_design( [ 'subject' => 'S', 'html' => 'x' ] ), 'no editor: nothing to preview' );
+        $design = [
+            'subject' => 'S',
+            'html'    => 'x',
+        ];
+        $this->assertNull( $this->action( [ 'html' => 'x' ] )->with_design( $design ), 'no editor: nothing to preview' );
         $action = $this->action(
             [ 'html' => 'saved' ],
             [],

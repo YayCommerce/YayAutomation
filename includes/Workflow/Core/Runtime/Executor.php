@@ -166,7 +166,18 @@ final class Executor {
             if ( $node && ! isset( $rows[ $step_id ] ) && ProUsage::node( $node ) ) {
                 return $this->cancel( $id, $queue, $scope, __( 'Needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) );
             }
-            $outcome = $this->outcome( $run, $graph, $step_id, $node, $step, $rows[ $step_id ] ?? null, $scope );
+            $outcome = $this->outcome(
+                $run,
+                [
+                    'nodes' => $graph['nodes'],
+                    'edges' => $edges,
+                ],
+                $step_id,
+                $node,
+                $step,
+                $rows[ $step_id ] ?? null,
+                $scope
+            );
 
             if ( RunStepStore::STATUS_WAITING === $outcome['status'] ) {
                 return $this->wait( $run, $queue, $scope, $outcome );

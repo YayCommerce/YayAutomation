@@ -171,6 +171,13 @@
             "paths": [
                 "order.number"
             ]
+        },
+        {
+            "text": "{{ customer.first_name | default: \"Mr&nbsp;<b>X</b>\" }}",
+            "errors": [],
+            "paths": [
+                "customer.first_name"
+            ]
         }
     ]
 }

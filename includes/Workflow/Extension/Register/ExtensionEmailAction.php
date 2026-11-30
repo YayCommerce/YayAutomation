@@ -54,9 +54,9 @@ final class ExtensionEmailAction extends ExtensionAction implements EmailStep {
     }
 
     /**
-     * This action with an iframe editor's unsaved design in place of its `build`, wrapped; null without an editor.
+     * This action with an iframe editor's unsaved design (`subject`, `html`) in place of its `build`, wrapped; null without an editor.
      *
-     * @param array $design `subject`, `html`.
+     * @param array $design
      */
     public function with_design( array $design ): ?self {
         if ( ! isset( $this->args['editor'] ) ) {
@@ -69,6 +69,11 @@ final class ExtensionEmailAction extends ExtensionAction implements EmailStep {
             'wrap'    => true,
         ];
         return $copy;
+    }
+
+    /** The config key its iframe editor fills; null without one. */
+    public function editor_field(): ?string {
+        return $this->args['editor']['field'] ?? null;
     }
 
     public function email_audience(): string {

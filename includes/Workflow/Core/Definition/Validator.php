@@ -325,7 +325,7 @@ final class Validator {
         // `ancestors()` walks up from the step, so reverse it to list from the trigger down.
         foreach ( array_reverse( array_keys( self::ancestors( $node_id, $parents ) ) ) as $id ) {
             $node = $by_id[ $id ] ?? null;
-            $step = $node && $node['data']['block'] ? StepRegistry::get( $node['data']['block'] ) : null;
+            $step = $node && ! empty( $node['data']['block'] ) ? StepRegistry::get( $node['data']['block'] ) : null;
             foreach ( $step ? $step->outputs() : [] as $key => $output ) {
                 /** @var Type $type */
                 $type   = $output['type'];
@@ -342,7 +342,7 @@ final class Validator {
     /**
      * What's wrong with the merge tags of a text at a step, one message each: malformed tags, then paths it can't read.
      *
-     * @param array  $graph From `GraphSchema::prepare()`.
+     * @param array  $graph
      * @param string $node_id
      * @param string $text
      * @return string[]

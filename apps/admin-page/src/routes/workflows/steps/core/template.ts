@@ -100,15 +100,14 @@ export function templateErrors(text: string): string[] {
   return errors;
 }
 
-const QUOTED_OR_HTML = /("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')|<[^>]*>/g;
+const QUOTED_HTML_OR_SPACE = /("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')|<[^>]*>|&nbsp;|\u00a0/g;
 
-/** A tag's body as a rich-text editor may have stored it: quotes and no-break spaces decoded, HTML tags outside quoted arguments dropped. */
+/** A tag's body as a rich-text editor may have stored it: quotes decoded; outside quoted arguments, HTML tags dropped and no-break spaces read as spaces. */
 const unmangle = (body: string) =>
   body
     .replace(/&quot;|&#34;/g, '"')
     .replace(/&#0?39;/g, "'")
-    .replace(/&nbsp;|\u00a0/g, ' ')
-    .replace(QUOTED_OR_HTML, (_, quoted?: string) => quoted ?? '');
+    .replace(QUOTED_HTML_OR_SPACE, (found: string, quoted?: string) => quoted ?? (found.startsWith('<') ? '' : ' '));
 
 /** `body`: what's between `{{` and `}}`. */
 function parseTag(written: string): TemplateToken {
