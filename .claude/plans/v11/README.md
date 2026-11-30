@@ -4,7 +4,7 @@ Core and product work for v1.1, as `docs/ROADMAP-dev.md` § v1.1 lists it (desig
 
 Extensions are not here: they stay in `../ecosystem/` with lane A (`.claude/lanes/a.md`): activation-missing-plugin, yaymagic-live-preview, copy-scaffolds, then each product's real adapter in its own repo.
 
-- shipped-comments: comments in includes/ stand alone, with no repo-doc paths; public API docblocks rewritten, stubs regenerated (Jack)
+- [shipped-comments](shipped-comments.md): comments in includes/ stand alone, with no repo-doc paths (Jack)
 - V11.1 For each
 - V11.2 Get data
 - V11.3 Interval trigger
