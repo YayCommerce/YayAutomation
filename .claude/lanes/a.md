@@ -11,6 +11,6 @@ Core's side and the proof that products work together safely in a workflow (docs
 - [x] [value-stack](../plans/ecosystem/value-stack.md) #56
 - [x] [extension-check](../plans/ecosystem/extension-check.md) #57
 - [x] Review ecosystem foundation
-- activation-missing-plugin: a workflow whose condition reads an inactive plugin's data is refused at activation with `missing_plugin` ("Activate YayPricing…"), not the rule's "Choose data for each rule"; plan first
-- yaymagic-live-preview: the fake YayMagic editor shows the email as it would send while the design is unsaved, and lists unknown tags (D31); `validate` gets the step's variable paths, so Activate refuses a design with one (D32); the tag engine reads tags a rich-text editor mangled (D36); plan first
-- [copy-scaffolds](../plans/ecosystem/copy-scaffolds.md)
+- [activation-missing-plugin](../plans/ecosystem/activation-missing-plugin.md) (in Review #58)
+- [yaymagic-live-preview](../plans/ecosystem/yaymagic-live-preview.md) (in Review #58)
+- [copy-scaffolds](../plans/ecosystem/copy-scaffolds.md) (in Review #58)
