@@ -11,6 +11,6 @@ Core's side and the proof that products work together safely in a workflow (docs
 - [x] [value-stack](../plans/ecosystem/value-stack.md) #56
 - [x] [extension-check](../plans/ecosystem/extension-check.md) #57
 - [x] Review ecosystem foundation
-- [activation-missing-plugin](../plans/ecosystem/activation-missing-plugin.md) (in Review #58)
-- [yaymagic-live-preview](../plans/ecosystem/yaymagic-live-preview.md) (in Review #58)
-- [copy-scaffolds](../plans/ecosystem/copy-scaffolds.md) (in Review #58)
+- [x] [activation-missing-plugin](../plans/ecosystem/activation-missing-plugin.md) #58
+- [x] [yaymagic-live-preview](../plans/ecosystem/yaymagic-live-preview.md) #58
+- [x] [copy-scaffolds](../plans/ecosystem/copy-scaffolds.md) #58

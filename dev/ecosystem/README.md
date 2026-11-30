@@ -15,8 +15,10 @@ With `define( 'YAYMATIK_IS_DEVELOPMENT', true );` in `wp-config.php`, YayMatik l
 To leave products out, list their folders:
 
 ```php
-define( 'YAYMATIK_DEV_ECOSYSTEM_OFF', 'yaymail,yaysmtp' );
+defined( 'YAYMATIK_DEV_ECOSYSTEM_OFF' ) || define( 'YAYMATIK_DEV_ECOSYSTEM_OFF', 'yaymail,yaysmtp' );
 ```
+
+Guarded: `./run.sh check-ecosystem` sets its own list per cell before `wp-config.php` loads.
 
 A product whose own build carries its extension must be in that list: both declare `<Product>_YayMatik`, and PHP stops at the second.
 
@@ -50,3 +52,35 @@ YayMagic's scaffold also shows how an extension adds its own editor: `yaymagic/R
 ## Rule for adapters
 
 An action with a side effect skips it when `$step->is_test()` is true (`set_role`, `award_points`), and grants once per `$step->key()`. The real adapter keeps both checks, and stores the key with the grant in one atomic write (a ledger row with a unique key); the fakes' read-then-update of an option is not safe under a crash or two requests at once.
+
+## For a product team
+
+The scaffolds stay here as the working example. Your extension lives in your product's repo and starts from them.
+
+1. Check out YayMatik next to your product, both in the same WordPress. In `wp-config.php`:
+
+   ```php
+   define( 'YAYMATIK_IS_DEVELOPMENT', true );
+   defined( 'YAYMATIK_DEV_ECOSYSTEM_OFF' ) || define( 'YAYMATIK_DEV_ECOSYSTEM_OFF', 'yaymagic' ); // your folder
+   ```
+
+   Your scaffold is off; the other five stay on, so your extension meets theirs in workflows.
+2. Copy `<Product>_YayMatik.php` into your repo, under your namespace and text domain. Keep its ids, keys and template ids: workflows and templates store them.
+3. Write the real adapter in place of `<Product>_YayMatik_Fake_Adapter.php`, callback by callback. The fake is the reference: same signatures, the cheapest real thing. Load it the way `load.php` does, from your plugin, on `yaymatik_register`.
+4. Keep the rule for adapters above: `is_test()`, and one grant per `key()`.
+5. Check it:
+   - `wp yaymatik extension check` on your site: every declaration problem (`docs/extension-api.md` §9.1).
+   - PHPStan with `stubs/yaymatik-extension-api.php` in your repo's `scanFiles` (§9.1).
+   - `./run.sh check-ecosystem --wp-env`, your product installed: its cells run on your plugin in place of the scaffold.
+
+What your real adapter adds, per product (`docs/extensions-roadmap.md`, "Extension adds"):
+
+| Product | Adapter |
+|---|---|
+| YayMail | A template kind not bound to a WooCommerce email; embedded editor; render by template id and order; skip wrapping a marked email. Editor: `yaymagic/INTEGRATION.md` applies as is |
+| YayMagic | Embedded editor (`yaymagic/INTEGRATION.md`, `yaymagic/bridge.ts`); render by template id from `$step`; no globals in shortcodes; skip wrapping a marked email |
+| YaySMTP | `do_action( 'yaymatik_email_status', $mark, $status )` when its log changes; report from `wp_mail_succeeded` too |
+| YayPricing | Order and order-item fields read from where it stores applied rules |
+| YayWholesale | `yaymatik_fire` where it decides a request; customer and cart fields; set-role action with a ledger keyed by `key()` |
+| YayLoyalty | Points and tier fields; points earned, tier reached, points expiring triggers; award-points action with a ledger keyed by `key()` |
+
