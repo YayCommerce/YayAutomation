@@ -79,7 +79,7 @@ Present the plan to the user and ask for a single confirmation:
 
 **Wait for approval.** On confirmation:
 
-1. Save the plan to `.claude/plans/dev/<NNN>-<slug>.md` (next free number) and commit it: `plan <NNN>: <slug>`. For a lane row, see Lane plans below. Only when the user asks for a private plan, save it in `.claude/local/plans/` instead:
+1. Save the plan to `.claude/plans/<area>/<slug>.md` (the work's area: `ecosystem`, `v11`; `dev` when none fits) and commit it: `plan <area>/<slug>`. For a lane row, see Lane plans below. Only when the user asks for a private plan, save it in `.claude/local/plans/` instead:
 
 ```markdown
 # Plan: <title>
