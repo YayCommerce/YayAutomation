@@ -11,6 +11,7 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Utils\Logger;
+use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 
 defined( 'ABSPATH' ) || exit;
@@ -170,11 +171,11 @@ final class Validator {
                 'message' => Messages::get( 'nameRequired' ),
             ];
         }
-        // A step of a plugin that's off, or one that needs YayMatik Pro: the workflow keeps it, but can't be turned on.
+        // A step of a plugin that's off, a condition on its data, or a step that needs YayMatik Pro: the workflow keeps it, but can't be turned on.
         $missing = [];
         $pro     = ProUsage::of( $workflow['graph'] );
         foreach ( $nodes as $node ) {
-            $inactive = in_array( $node['id'], $pro, true ) ? null : self::inactive_step( $node );
+            $inactive = in_array( $node['id'], $pro, true ) ? null : self::inactive_plugin( $node );
             if ( in_array( $node['id'], $pro, true ) ) {
                 $missing[ $node['id'] ] = true;
                 $errors[]               = [
@@ -186,7 +187,7 @@ final class Validator {
                 $missing[ $node['id'] ] = true;
                 $errors[]               = [
                     'code'    => 'missing_plugin',
-                    'message' => Messages::get( 'missingPlugin', $inactive['plugin'] ),
+                    'message' => Messages::get( 'missingPlugin', $inactive ),
                     'nodeId'  => $node['id'],
                 ];
             }
@@ -230,8 +231,8 @@ final class Validator {
         $by_id     = GraphSchema::by_id( $nodes );
         $parents   = GraphSchema::parents( $workflow['graph']['edges'] );
         foreach ( $nodes as $node ) {
-            // Its settings are YayMatik Pro's to check.
-            if ( in_array( $node['id'], $pro, true ) ) {
+            // Its settings are YayMatik Pro's to check, or its plugin's.
+            if ( isset( $missing[ $node['id'] ] ) ) {
                 continue;
             }
             $error = self::step_error( $node, $available, $trigger_step instanceof Trigger ? $trigger_step : null, $by_id, self::ancestors( $node['id'], $parents ) );
@@ -403,6 +404,20 @@ final class Validator {
         $pro      = $inactive || ! in_array( $block, ProCatalog::missing()['steps'], true ) ? null : ProCatalog::step( $block );
         // YayMatik Pro's step, kept while Pro isn't here: its outputs read like an inactive plugin's.
         return $pro ? [ 'outputs' => array_column( $pro['outputs'], 'label', 'key' ) ] + $pro : $inactive;
+    }
+
+    /**
+     * The plugin, off now, whose step a node is or whose data its condition reads; null otherwise.
+     *
+     * @param array $node
+     */
+    public static function inactive_plugin( array $node ): ?string {
+        $block = (string) ( $node['data']['block'] ?? '' );
+        $step  = '' === $block ? null : StepRegistry::get( $block );
+        if ( $step ) {
+            return $step instanceof Criteria ? $step->inactive_plugin( $node['data']['config'] ) : null;
+        }
+        return '' === $block ? null : ( StepIndex::inactive( $block )['plugin'] ?? null );
     }
 
     /**

@@ -97,7 +97,12 @@ final class StepIndex {
                 $owner = (string) $module;
             }
         }
-        return '' === $owner || isset( ModuleRegistry::modules()[ $owner ] ) ? null : (string) self::stored()['plugins'][ $owner ];
+        return self::inactive_plugins()[ $owner ] ?? null;
+    }
+
+    /** @return string[] Label by module id, of the modules last seen that aren't registered now. */
+    public static function inactive_plugins(): array {
+        return array_map( 'strval', array_diff_key( self::stored()['plugins'], ModuleRegistry::modules() ) );
     }
 
     /**

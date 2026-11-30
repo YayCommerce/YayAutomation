@@ -1341,6 +1341,7 @@
             "customer": "Customers",
             "review": "Reviews"
         },
+        "inactivePlugins": {},
         "inactiveSteps": [],
         "data": [
             {

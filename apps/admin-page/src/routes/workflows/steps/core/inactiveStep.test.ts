@@ -8,6 +8,7 @@ async function load() {
     ...meta,
     automation: {
       ...meta.automation,
+      inactivePlugins: { acme: 'Acme Rewards' },
       inactiveSteps: {
         acme_add_points: {
           module: 'acme',
@@ -63,5 +64,27 @@ describe('a step of a plugin that is off', () => {
         nodeId: 'a',
       },
     ]);
+  });
+
+  it('blocks Activate on a condition reading its data, as PHP does, not with the rule’s error', async () => {
+    const { validateWorkflow } = await load();
+    const rule = { field: 'order.acme_points', operator: 'greater_than', value: '10', valueType: 'value' };
+    const condition = {
+      nodes: [
+        graph.nodes[0],
+        { ...graph.nodes[1], kind: 'condition', data: { block: 'condition', config: { match: 'all', rules: [rule] } } },
+        graph.nodes[2],
+      ],
+      edges: [graph.edges[0], { ...graph.edges[1], sourceHandle: 'then' }],
+    } as unknown as WorkflowGraph;
+
+    expect(validateWorkflow({ name: 'Points', graph: condition })).toContainEqual({
+      code: 'missing_plugin',
+      message: 'This workflow uses Acme Rewards, which isn’t active. Activate Acme Rewards to turn the workflow on.',
+      nodeId: 'a',
+    });
+    expect(validateWorkflow({ name: 'Points', graph: condition }).filter((issue) => issue.nodeId === 'a')).toHaveLength(
+      1,
+    );
   });
 });

@@ -24,18 +24,19 @@ final class Catalog {
 
     public static function to_client(): array {
         return [
-            'plugins'        => ModuleRegistry::to_client(),
-            'steps'          => self::steps( StepRegistry::all() ),
-            'categories'     => self::categories(),
-            'inactiveSteps'  => self::inactive_steps(),
-            'data'           => DataRegistry::to_client(),
-            'operators'      => Operators::BY_TYPE,
-            'operatorLabels' => Operators::labels(),
-            'always'         => DataRegistry::ALWAYS,
-            'messages'       => Messages::all(),
+            'plugins'         => ModuleRegistry::to_client(),
+            'steps'           => self::steps( StepRegistry::all() ),
+            'categories'      => self::categories(),
+            'inactiveSteps'   => self::inactive_steps(),
+            'inactivePlugins' => (object) StepIndex::inactive_plugins(),
+            'data'            => DataRegistry::to_client(),
+            'operators'       => Operators::BY_TYPE,
+            'operatorLabels'  => Operators::labels(),
+            'always'          => DataRegistry::ALWAYS,
+            'messages'        => Messages::all(),
             // What a workflow may use that isn't here without YayMatik Pro: drawn read-only as "Needs YayMatik Pro".
-            'proMissing'     => ProCatalog::missing(),
-            'templates'      => self::templates(),
+            'proMissing'      => ProCatalog::missing(),
+            'templates'       => self::templates(),
         ];
     }
 

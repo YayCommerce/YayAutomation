@@ -210,4 +210,54 @@ final class MissingPluginTest extends TestCase {
             'the panel names each, "Workflow #6" when it has no name'
         );
     }
+
+    public function test_a_condition_on_its_data_cannot_be_turned_on_and_shows_in_health_check(): void {
+        $graph                     = self::graph();
+        $graph['nodes'][1]['kind'] = 'condition';
+        $graph['nodes'][1]['data'] = [
+            'block'  => 'condition',
+            'config' => [
+                'match' => 'all',
+                'rules' => [
+                    [
+                        'field'     => 'order.acme_points',
+                        'operator'  => 'greater_than',
+                        'value'     => '10',
+                        'valueType' => 'value',
+                    ],
+                ],
+            ],
+        ];
+        $graph['edges'][1]['sourceHandle'] = 'then';
+        $graph                             = GraphSchema::prepare( $graph );
+
+        $this->assertSame(
+            [
+                [
+                    'code'    => 'missing_plugin',
+                    'message' => Messages::get( 'missingPlugin', 'Acme Rewards' ),
+                    'nodeId'  => 'a',
+                ],
+            ],
+            Validator::errors(
+                [
+                    'name'  => 'Points',
+                    'graph' => $graph,
+                ]
+            ),
+            'not the rule\'s "Choose data for each rule."'
+        );
+        $check = HealthCheck::missing_plugin(
+            [
+                [
+                    'id'     => '7',
+                    'name'   => 'Big spenders',
+                    'status' => 'active',
+                    'graph'  => $graph,
+                ],
+            ]
+        );
+        $this->assertSame( [ 1, [ 'Acme Rewards' ] ], [ $check['count'], $check['plugins'] ] );
+        $this->assertSame( [ 'acme' => 'Acme Rewards' ], StepIndex::inactive_plugins() );
+    }
 }

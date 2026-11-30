@@ -9,6 +9,8 @@ mkdir -p "$dir"
 
 # Core only: other active plugins are skipped (an extension such as dev/example-extension would add its steps).
 skip=$("${WP[@]}" plugin list --status=active --field=name | grep -vxF -e woocommerce -e "$PLUGIN_FOLDER" | paste -sd, -)
+# The dev ecosystem scaffolds too (loaded in dev mode).
+scaffolds=$(cd dev/ecosystem && ls -d */ | tr -d / | paste -sd, -)
 
 # Pro with a license whatever the site has stored, the free edition with none (Pro's code is then a no-op).
 for edition in pro lite; do
@@ -17,7 +19,7 @@ out=$dir/meta.json
 key=$([[ $edition == pro ]] && echo "'fixture-key'" || echo "''")
 info=$([[ $edition == pro ]] && echo "[ 'license' => 'valid', 'expires' => 'lifetime' ]" || echo "[]")
 # Late: wp-env's dev license mu-plugin filters the same options.
-license="WP_CLI::add_wp_hook( 'pre_option_yaymatik-pro_license_key', fn() => $key, 99 ); WP_CLI::add_wp_hook( 'pre_option_yaymatik-pro_license_info', fn() => $info, 99 );"
+license="define( 'YAYMATIK_DEV_ECOSYSTEM_OFF', '$scaffolds' ); WP_CLI::add_wp_hook( 'pre_option_yaymatik-pro_license_key', fn() => $key, 99 ); WP_CLI::add_wp_hook( 'pre_option_yaymatik-pro_license_info', fn() => $info, 99 );"
 
 # English labels; site-specific and per-request values replaced. WooCommerce option lists (statuses,
 # payment methods) still come from the site that ran it, so regenerate from a plain WooCommerce install.

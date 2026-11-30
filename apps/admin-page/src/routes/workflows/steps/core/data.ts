@@ -31,6 +31,19 @@ const facts = new Map<string, Map<string, DataField>>([
   ...Object.entries(meta.steps).map(([id, step]) => [id, new Map((step?.facts ?? []).map((f) => [f.key, f]))]),
 ] as [string, Map<string, DataField>][]);
 
+/**
+ * The label of the plugin, off now, that declared a data key's item or field; null when none. Mirrors PHP
+ * `StepIndex::inactive_plugin()`: the longest module id that prefixes the key's item or field wins.
+ */
+export function inactivePlugin(key: string): string | null {
+  if (fields.has(key)) return null;
+  const [item = '', field = ''] = key.split('.');
+  const owner = [...Object.keys(meta.inactivePlugins), ...meta.plugins.map((plugin) => plugin.id)]
+    .filter((module) => item.startsWith(`${module}_`) || field.startsWith(`${module}_`))
+    .reduce((longest, module) => (module.length > longest.length ? module : longest), '');
+  return meta.inactivePlugins[owner] ?? null;
+}
+
 /** A data field, or a fact of the workflow's trigger (its step id). */
 export const fieldByKey = (key: string, trigger?: string | null): DataField | undefined =>
   key.startsWith('trigger.') ? (trigger ? facts.get(trigger)?.get(key) : undefined) : fields.get(key);

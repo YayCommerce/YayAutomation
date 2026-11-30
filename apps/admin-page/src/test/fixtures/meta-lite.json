@@ -834,6 +834,7 @@
             "customer": "Customers",
             "review": "Reviews"
         },
+        "inactivePlugins": {},
         "inactiveSteps": {
             "customer_inactive": {
                 "module": "woocommerce",

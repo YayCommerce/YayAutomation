@@ -4,6 +4,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { messages } from '../../../model/messages';
 import {
   fieldByKey,
+  inactivePlugin,
   isRelative,
   needsValue,
   operatorLabels,
@@ -210,6 +211,19 @@ export function factIssue({ rules }: CriteriaConfig, trigger: string) {
     .find(Boolean);
   return message ? { message } : null;
 }
+
+/** Data keys the rules read: each rule's variable, and the one it compares with. Mirrors PHP `Criteria::reads()`. */
+export const readKeys = (rules: CriteriaItem[]) =>
+  flatRules(rules).flatMap((rule) =>
+    [rule.field, rule.valueType === 'variable' && needsValue(rule.operator) ? String(rule.value) : ''].filter(Boolean),
+  );
+
+/** The plugin, off now, whose data a rule reads. Mirrors PHP `Criteria::inactive_plugin()`. */
+export const inactiveRulePlugin = ({ rules }: CriteriaConfig) =>
+  readKeys(rules)
+    .filter((key) => !key.startsWith('trigger.'))
+    .map(inactivePlugin)
+    .find(Boolean) ?? null;
 
 /** One empty criteria to start, joined by AND once a second one is added. */
 export const defaults = (): CriteriaConfig => ({ match: 'all', rules: [emptyRule()] });
