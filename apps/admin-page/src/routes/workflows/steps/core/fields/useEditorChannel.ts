@@ -13,7 +13,8 @@ export type EditorMessage =
   | { type: 'change'; value: unknown; dirty: boolean }
   | { type: 'save'; value: string | number; label?: string }
   | { type: 'cancel' }
-  | { type: 'error'; message: string };
+  | { type: 'error'; message: string }
+  | { type: 'preview'; subject?: string; html: string };
 
 /** The message from this iframe, origin, channel and version, else null; an unusable `save` value reads as an `error`. */
 export function readEditorMessage(
@@ -54,17 +55,27 @@ export function readEditorMessage(
     }
     case 'error':
       return { type: 'error', message: typeof data.message === 'string' ? data.message : '' };
+    case 'preview':
+      if (typeof data.html !== 'string') return null;
+      return {
+        type: 'preview',
+        html: data.html,
+        ...(typeof data.subject === 'string' ? { subject: data.subject } : {}),
+      };
     default:
       return null;
   }
 }
 
-/** The iframe's messages on `channel`: `ready` is answered with `init` (to this origin only), the rest go to `onMessage`. */
+/** Posts one of core's messages to the iframe, on its channel and to this origin only. */
+export type EditorSend = (type: string, payload: Record<string, unknown>) => void;
+
+/** The iframe's messages on `channel`: `ready` is answered with `init`, the rest go to `onMessage` with a sender for replies. */
 export function useEditorChannel(
   frame: RefObject<HTMLIFrameElement | null>,
   channel: string,
   init: Record<string, unknown>,
-  onMessage: (message: Exclude<EditorMessage, { type: 'ready' }>) => void,
+  onMessage: (message: Exclude<EditorMessage, { type: 'ready' }>, send: EditorSend) => void,
 ) {
   // The latest values, so the listener isn't re-added on every render.
   const latest = useRef({ init, onMessage });
@@ -78,15 +89,21 @@ export function useEditorChannel(
       const message = readEditorMessage(event, target, channel);
       if (!message) return;
       if (message.type !== 'ready') {
-        latest.current.onMessage(message);
+        latest.current.onMessage(message, (type, payload) =>
+          post(frame.current?.contentWindow, channel, type, payload),
+        );
         return;
       }
-      target?.postMessage(
-        { source: EDITOR_SOURCE, version: EDITOR_VERSION, channel, type: 'init', ...latest.current.init },
-        window.location.origin,
-      );
+      post(target, channel, 'init', latest.current.init);
     };
     window.addEventListener('message', listen);
     return () => window.removeEventListener('message', listen);
   }, [frame, channel]);
+}
+
+function post(target: Window | null | undefined, channel: string, type: string, payload: Record<string, unknown>) {
+  target?.postMessage(
+    { source: EDITOR_SOURCE, version: EDITOR_VERSION, channel, type, ...payload },
+    window.location.origin,
+  );
 }

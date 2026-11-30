@@ -208,7 +208,20 @@ class RestAPI {
      */
     public function preview_email( \WP_REST_Request $request ) {
         $input = $this->email_input( $request );
-        return is_wp_error( $input ) ? $input : rest_ensure_response( EmailPreview::render( ...$input ) );
+        if ( is_wp_error( $input ) ) {
+            return $input;
+        }
+        // An iframe editor's unsaved design (postMessage `preview`): rendered, never stored.
+        $design = ( (array) $request->get_json_params() )['design'] ?? null;
+        if ( null !== $design && ( ! is_array( $design ) || ! is_string( $design['html'] ?? null ) || ! is_string( $design['subject'] ?? '' ) ) ) {
+            return new \WP_Error( 'yaymatik_invalid_design', __( 'The editor sent a design that can’t be previewed.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+        }
+        $design                           = null === $design ? null : [
+            'subject' => (string) ( $design['subject'] ?? '' ),
+            'html'    => $design['html'],
+        ];
+        list( $graph, $node_id, $config ) = $input;
+        return rest_ensure_response( EmailPreview::render( $graph, $node_id, $config, null, $design ) );
     }
 
     /**

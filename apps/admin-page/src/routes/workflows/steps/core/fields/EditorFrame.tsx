@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from 'react';
-import type { StepId } from '@yaymatik/types';
+import type { EmailPreview, StepId } from '@yaymatik/types';
 import { Info, Paintbrush, X } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
@@ -17,8 +17,8 @@ import { Button, LoadingButton } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/sonner';
 import type { Config } from '../types';
-import { useEditorTools } from './editorTools';
-import { useEditorChannel } from './useEditorChannel';
+import { useEditorTools, type EditorDesign } from './editorTools';
+import { useEditorChannel, type EditorSend } from './useEditorChannel';
 import { VariableScopeContext } from './variableScope';
 
 /** A per-open channel id. Not `crypto.randomUUID()`: it's undefined on non-HTTPS WP sites. */
@@ -99,6 +99,7 @@ export function editorFooter(stepId: string, editor: { field: string; button: st
               setOpened(null);
               tools.save(editor.field, value);
             }}
+            onPreview={tools.preview}
             onClose={() => setOpened(null)}
           />
         )}
@@ -113,26 +114,45 @@ export function EditorFrame({
   opened,
   init,
   onSave,
+  onPreview,
   onClose,
 }: {
   title: string;
   opened: Opened;
   init: Record<string, unknown>;
   onSave: (value: string | number, label?: string) => void;
+  onPreview: (design: EditorDesign) => Promise<EmailPreview>;
   onClose: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const previews = useRef(0);
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
   const close = () => (dirty ? setConfirming(true) : onClose());
 
-  useEditorChannel(frame, opened.channel, init, (message) => {
+  // Only the latest request's reply is sent: an earlier one may come back after it.
+  const preview = async (design: EditorDesign, send: EditorSend) => {
+    const request = ++previews.current;
+    const reply = await onPreview(design).then(
+      (email) => ({ subject: email.subject, html: email.html, issues: email.issues ?? [], sample: email.sample }),
+      (failure: unknown) => ({
+        subject: '',
+        html: '',
+        issues: [failure instanceof Error ? failure.message : String(failure)],
+        sample: false,
+      }),
+    );
+    if (request === previews.current) send('preview', reply);
+  };
+
+  useEditorChannel(frame, opened.channel, init, (message, send) => {
     if (message.type === 'change') {
       setDirty(message.dirty);
       setError('');
     } else if (message.type === 'save') onSave(message.value, message.label);
     else if (message.type === 'cancel') close();
+    else if (message.type === 'preview') void preview(message, send);
     else setError(message.message);
   });
 

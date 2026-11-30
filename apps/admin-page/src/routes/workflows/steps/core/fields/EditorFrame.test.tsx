@@ -14,6 +14,7 @@ describe('EditorFrame', () => {
   let container: HTMLElement;
   const onSave = vi.fn();
   const onClose = vi.fn();
+  const onPreview = vi.fn();
 
   const show = () => {
     container = document.body.appendChild(document.createElement('div'));
@@ -25,6 +26,7 @@ describe('EditorFrame', () => {
           opened={{ url: 'about:blank', channel: 'abc', sample: { orderId: 12, userId: 5 } }}
           init={{ value: '7', config: { design_id: '7' } }}
           onSave={onSave}
+          onPreview={onPreview}
           onClose={onClose}
         />,
       ),
@@ -104,6 +106,32 @@ describe('EditorFrame', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 
+  it('answers a preview with the email as it would send, only the latest request', async () => {
+    const replies: Record<string, (value: unknown) => void> = {};
+    onPreview.mockImplementation(({ html }: { html: string }) => new Promise((resolve) => (replies[html] = resolve)));
+    const frame = show();
+    const posted = vi.spyOn(frame.contentWindow!, 'postMessage').mockImplementation(() => {});
+    send(frame, { type: 'preview', html: 'first' });
+    send(frame, { type: 'preview', html: 'second', subject: 'Hi' });
+    expect(onPreview).toHaveBeenLastCalledWith({ type: 'preview', html: 'second', subject: 'Hi' });
+
+    const email = (html: string) => ({ subject: 'Hi', html: `<html>${html}</html>`, issues: ['x'], sample: true });
+    await act(async () => replies.second(email('second')));
+    await act(async () => replies.first(email('first')));
+
+    expect(posted).toHaveBeenCalledTimes(1);
+    expect(posted).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'preview',
+        html: '<html>second</html>',
+        issues: ['x'],
+        sample: true,
+        channel: 'abc',
+      }),
+      window.location.origin,
+    );
+  });
+
   it('saves into the step’s field, and a new design joins the select’s options', async () => {
     const steps = window.yayMatikMeta.automation.steps as Record<string, unknown>;
     steps.acme_mail = {
@@ -117,7 +145,11 @@ describe('EditorFrame', () => {
     act(() =>
       root.render(
         <EditorToolsContext.Provider
-          value={{ open: async () => ({ url: 'about:blank', sample: { orderId: null, userId: null } }), save }}
+          value={{
+            open: async () => ({ url: 'about:blank', sample: { orderId: null, userId: null } }),
+            save,
+            preview: vi.fn(),
+          }}
         >
           <Footer config={{ design_id: '7' }} />
         </EditorToolsContext.Provider>,

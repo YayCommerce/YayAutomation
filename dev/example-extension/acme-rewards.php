@@ -361,14 +361,21 @@ final class Acme_Rewards {
     }
 
     /**
-     * A design with order blocks only makes sense when the trigger has an order.
+     * A design with order blocks only makes sense when the trigger has an order; each of its tags must be a variable there.
      *
-     * @param array $config
-     * @param array $available
+     * @param array    $config
+     * @param array    $available
+     * @param string[] $variables
      */
-    public function validate_design( array $config, array $available ): array {
+    public function validate_design( array $config, array $available, array $variables ): array {
         if ( get_post_meta( (int) $config['design_id'], '_acme_uses_order', true ) && ! in_array( 'order', $available, true ) ) {
             return [ 'design_id' => __( 'This design shows order details, but this workflow’s trigger has no order.', 'acme-rewards' ) ];
+        }
+        $content = (string) get_post_field( 'post_content', (int) $config['design_id'] );
+        $unknown = preg_match_all( '/\{\{\s*([a-z_][\w.-]*)/', $content, $tags ) ? array_diff( $tags[1], $variables ) : [];
+        if ( $unknown ) {
+            /* translators: %s: a merge tag's variable, e.g. order.total */
+            return [ 'design_id' => sprintf( __( 'This design uses {{ %s }}, which isn’t a variable at this step.', 'acme-rewards' ), reset( $unknown ) ) ];
         }
         return [];
     }

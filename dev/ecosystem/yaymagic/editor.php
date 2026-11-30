@@ -24,6 +24,8 @@ $yaymagic_saved   = absint( $_GET['saved'] ?? 0 );
     .yaymagic-editor { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; }
     .yaymagic-editor pre { white-space: pre-wrap; background: #f6f7f7; padding: 8px; max-height: 160px; overflow: auto; }
     .yaymagic-variables { display: flex; flex-wrap: wrap; gap: 4px; max-height: 320px; overflow: auto; }
+    .yaymagic-preview { width: 100%; height: 420px; border: 1px solid #dcdcde; background: #fff; }
+    .yaymagic-issues { color: #b32d2e; }
 </style>
 <div class="wrap">
     <h1><?php esc_html_e( 'YayMagic editor (fake)', 'yaymagic' ); ?></h1>
@@ -60,6 +62,10 @@ $yaymagic_saved   = absint( $_GET['saved'] ?? 0 );
             <pre id="yaymagic-config"></pre>
             <p><?php esc_html_e( 'Variables for this step', 'yaymagic' ); ?></p>
             <div class="yaymagic-variables" id="yaymagic-variables"></div>
+            <h2><?php esc_html_e( 'Preview, as YayMatik sends it', 'yaymagic' ); ?></h2>
+            <p id="yaymagic-subject"></p>
+            <ul class="yaymagic-issues" id="yaymagic-issues"></ul>
+            <iframe class="yaymagic-preview" id="yaymagic-preview" sandbox="" title="<?php esc_attr_e( 'Preview', 'yaymagic' ); ?>"></iframe>
         </div>
     </div>
 </div>
@@ -75,8 +81,29 @@ $yaymagic_saved   = absint( $_GET['saved'] ?? 0 );
     };
     var form = document.getElementById( 'yaymagic-form' );
     var body = document.getElementById( 'yaymagic-body' );
+    var subject = '';
+    var timer = 0;
+    // The unsaved body: YayMatik renders it as the email would send. A real editor sends its blocks already rendered.
+    var preview = function () {
+        clearTimeout( timer );
+        timer = setTimeout( function () {
+            send( 'preview', { subject: subject, html: body.value } );
+        }, 400 );
+    };
     var changed = function () {
         send( 'change', { value: form.elements.design.value, dirty: true } );
+        preview();
+    };
+    var showPreview = function ( data ) {
+        document.getElementById( 'yaymagic-subject' ).textContent = data.subject;
+        document.getElementById( 'yaymagic-preview' ).srcdoc = data.html;
+        var issues = document.getElementById( 'yaymagic-issues' );
+        issues.textContent = '';
+        ( data.issues || [] ).forEach( function ( issue ) {
+            var item = document.createElement( 'li' );
+            item.textContent = issue;
+            issues.appendChild( item );
+        } );
     };
     var insert = function ( path ) {
         var tag = '{{ ' + path + ' }}';
@@ -88,9 +115,19 @@ $yaymagic_saved   = absint( $_GET['saved'] ?? 0 );
 
     window.addEventListener( 'message', function ( event ) {
         var data = event.data || {};
-        if ( event.origin !== window.location.origin || event.source !== window.parent || data.source !== 'yaymatik-editor' || data.channel !== channel || data.type !== 'init' ) {
+        if ( event.origin !== window.location.origin || event.source !== window.parent || data.source !== 'yaymatik-editor' || data.channel !== channel ) {
             return;
         }
+        if ( 'preview' === data.type ) {
+            showPreview( data );
+            return;
+        }
+        if ( 'init' !== data.type ) {
+            return;
+        }
+        // The subject stays in YayMatik's step panel (one field per editor).
+        subject = String( ( data.config && data.config.subject ) || '' );
+        preview();
         document.getElementById( 'yaymagic-waiting' ).hidden = true;
         document.getElementById( 'yaymagic-order' ).textContent = String( data.sample && data.sample.orderId );
         document.getElementById( 'yaymagic-user' ).textContent = String( data.sample && data.sample.userId );

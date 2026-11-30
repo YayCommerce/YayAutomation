@@ -179,6 +179,33 @@ final class ExtensionEmailTest extends TestCase {
         $this->assertStringEndsWith( '<a href="' . esc_url( self::url() ) . '">Unsubscribe</a></p></body>', $sent['body'] );
     }
 
+    public function test_an_editors_unsaved_design_is_composed_in_place_of_build_and_wrapped(): void {
+        $this->assertNull( $this->action( [ 'html' => 'x' ] )->with_design( [ 'subject' => 'S', 'html' => 'x' ] ), 'no editor: nothing to preview' );
+        $action = $this->action(
+            [ 'html' => 'saved' ],
+            [],
+            [
+                'editor' => [
+                    'field'  => 'to',
+                    'button' => 'Design',
+                    'url'    => fn() => 'https://shop.test/wp-admin/',
+                ],
+            ]
+        );
+
+        $email = $action->with_design(
+            [
+                'subject' => 'Hi {{ customer.first_name | default: &quot;x&quot; }}',
+                'html'    => '<p>Hi {{ <span>customer.first_name</span> }}</p>',
+            ]
+        )->compose_email( [], self::scope(), null );
+
+        $this->assertSame( [], $this->built, 'the plugin’s build isn’t called' );
+        $this->assertSame( 'Hi Ann <b> & "Co"', $email['subject'], 'a mangled tag still reads' );
+        $this->assertStringStartsWith( '<h1>Hi Ann &lt;b&gt; &amp; &quot;Co&quot;</h1><p>Hi Ann &lt;b&gt; &amp; &quot;Co&quot;</p>', $email['body'] );
+        $this->assertStringStartsWith( 'saved<p', $action->compose_email( [], self::scope(), null )['body'], 'the action itself is unchanged' );
+    }
+
     public function test_a_staff_email_has_no_footer_or_unsubscribe_headers(): void {
         $action = $this->action(
             [

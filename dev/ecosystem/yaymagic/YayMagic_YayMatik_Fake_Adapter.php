@@ -104,15 +104,24 @@ final class YayMagic_YayMatik_Fake_Adapter {
     }
 
     /**
-     * A design with order blocks needs an order: the fake reads any `{{ order.… }}` tag as one.
+     * A design with order blocks needs an order (the fake reads any `{{ order.… }}` tag as one), and each tag must be a variable here.
      *
-     * @param array $config
-     * @param array $available
+     * @param array    $config
+     * @param array    $available
+     * @param string[] $variables
      */
-    public function validate( array $config, array $available ): array {
+    public function validate( array $config, array $available, array $variables ): array {
         $design = $this->designs()[ (int) ( $config['design_id'] ?? 0 ) ] ?? null;
-        if ( $design && preg_match( '/\{\{\s*order\./', $design['body'] ) && ! in_array( 'order', $available, true ) ) {
+        if ( ! $design ) {
+            return [];
+        }
+        if ( preg_match( '/\{\{\s*order\./', $design['body'] ) && ! in_array( 'order', $available, true ) ) {
             return [ 'design_id' => __( 'This design shows order details, but this workflow’s trigger has no order.', 'yaymagic' ) ];
+        }
+        $unknown = preg_match_all( '/\{\{\s*([a-z_][\w.-]*)/', $design['body'], $tags ) ? array_diff( $tags[1], $variables ) : [];
+        if ( $unknown ) {
+            /* translators: %s: a merge tag's variable, e.g. order.total */
+            return [ 'design_id' => sprintf( __( 'This design uses {{ %s }}, which isn’t a variable at this step.', 'yaymagic' ), reset( $unknown ) ) ];
         }
         return [];
     }

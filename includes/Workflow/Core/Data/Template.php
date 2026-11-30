@@ -18,6 +18,8 @@ final class Template {
 
     private const FILTER_NAME = '/^[a-z_][a-z0-9_]*$/';
 
+    private const QUOTED_OR_HTML = '/("(?:[^"\\\\]|\\\\.)*"|\'(?:[^\'\\\\]|\\\\.)*\')|<[^>]*>/s';
+
     /** @var Filters */
     private $filters;
 
@@ -209,16 +211,28 @@ final class Template {
     }
 
     /**
+     * A tag's body as a rich-text editor may have stored it: quotes and no-break spaces decoded, HTML tags outside
+     * quoted arguments dropped.
+     *
+     * @param string $body
+     */
+    private static function unmangle( string $body ): string {
+        $body = str_replace( [ '&quot;', '&#34;', '&#39;', '&#039;', '&nbsp;', "\u{00a0}" ], [ '"', '"', "'", "'", ' ', ' ' ], $body );
+        return (string) preg_replace_callback( self::QUOTED_OR_HTML, fn( array $match ) => $match[1] ?? '', $body );
+    }
+
+    /**
      * @param string $body Between `{{` and `}}`.
      */
     private static function parse_tag( string $body ): array {
-        $tag = [
+        $tag  = [
             'type'    => 'tag',
             'raw'     => '{{' . $body . '}}',
             'path'    => '',
             'filters' => [],
             'error'   => null,
         ];
+        $body = self::unmangle( $body );
 
         $sections = self::split_outside_quotes( $body, '|' );
         if ( null === $sections ) {

@@ -67,21 +67,22 @@ trait ExtensionStep {
     }
 
     /**
-     * The declared `validate( $config, $available )`: its first `[ field => message ]`.
+     * The declared `validate( $config, $available, $variables )`: its first `[ field => message ]`.
      *
      * @param array        $config
      * @param array        $available
      * @param Trigger|null $trigger
+     * @param callable     $variables
      */
-    public function context_error( array $config, array $available, ?Trigger $trigger ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the declared callable gets the public `( $config, $available )`.
+    public function context_error( array $config, array $available, ?Trigger $trigger, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the declared callable gets the public `( $config, $available, $variables )`.
         if ( ! isset( $this->args['validate'] ) ) {
             return null;
         }
         return Guard::call(
             $this->module,
             'validate',
-            function () use ( $config, $available ) {
-                $errors = ( $this->args['validate'] )( $config, $available );
+            function () use ( $config, $available, $variables ) {
+                $errors = ( $this->args['validate'] )( $config, $available, $variables() );
                 if ( ! is_array( $errors ) || ! $errors ) {
                     return null;
                 }

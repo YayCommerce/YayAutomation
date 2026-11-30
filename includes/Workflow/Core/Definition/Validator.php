@@ -235,7 +235,7 @@ final class Validator {
             if ( isset( $missing[ $node['id'] ] ) ) {
                 continue;
             }
-            $error = self::step_error( $node, $available, $trigger_step instanceof Trigger ? $trigger_step : null, $by_id, self::ancestors( $node['id'], $parents ) );
+            $error = self::step_error( $node, $available, $trigger_step instanceof Trigger ? $trigger_step : null, $by_id, self::ancestors( $node['id'], $parents ), self::variable_paths( $workflow['graph'], $node['id'] ) );
             if ( $error ) {
                 $errors[] = $error + [ 'nodeId' => $node['id'] ];
             }
@@ -340,6 +340,41 @@ final class Validator {
     }
 
     /**
+     * What's wrong with the merge tags of a text at a step, one message each: malformed tags, then paths it can't read.
+     *
+     * @param array  $graph From `GraphSchema::prepare()`.
+     * @param string $node_id
+     * @param string $text
+     * @return string[]
+     */
+    public static function tag_messages( array $graph, string $node_id, string $text ): array {
+        $template     = new Template();
+        $trigger_step = self::trigger_step( $graph['nodes'] );
+        $available    = $trigger_step ? array_merge( $trigger_step->resolved_provides(), DataRegistry::ALWAYS ) : null;
+        $by_id        = GraphSchema::by_id( $graph['nodes'] );
+        $above        = self::ancestors( $node_id, GraphSchema::parents( $graph['edges'] ) );
+        $messages     = $template->errors( $text );
+        foreach ( $template->paths( $text ) as $path ) {
+            $problem = self::reach( $path, $available, $by_id, $above );
+            if ( $problem ) {
+                $messages[] = $problem[1];
+            }
+        }
+        return $messages;
+    }
+
+    /**
+     * The paths of `variables()`, read when called.
+     *
+     * @param array  $graph
+     * @param string $node_id
+     * @return callable fn(): string[]
+     */
+    public static function variable_paths( array $graph, string $node_id ): callable {
+        return fn() => array_column( self::variables( $graph, $node_id ), 'key' );
+    }
+
+    /**
      * Fields of an entity under a path prefix: its own first, then each relation's. A relation back to a type
      * already on the path isn't followed.
      *
@@ -415,7 +450,8 @@ final class Validator {
         $block = (string) ( $node['data']['block'] ?? '' );
         $step  = '' === $block ? null : StepRegistry::get( $block );
         if ( $step ) {
-            return $step instanceof Criteria ? $step->inactive_plugin( $node['data']['config'] ) : null;
+            // A stored graph read as is (Health check) may hold a condition without rules.
+            return $step instanceof Criteria && is_array( $node['data']['config']['rules'] ?? null ) ? $step->inactive_plugin( $node['data']['config'] ) : null;
         }
         return '' === $block ? null : ( StepIndex::inactive( $block )['plugin'] ?? null );
     }
@@ -459,8 +495,9 @@ final class Validator {
      * @param Trigger|null $trigger
      * @param array[]      $by_id
      * @param array        $above     Step ids => true.
+     * @param callable     $variables
      */
-    private static function step_error( array $node, ?array $available, ?Trigger $trigger, array $by_id, array $above ): ?array {
+    private static function step_error( array $node, ?array $available, ?Trigger $trigger, array $by_id, array $above, callable $variables ): ?array {
         $step = $node['data']['block'] ? StepRegistry::get( $node['data']['block'] ) : null;
         if ( ! $step && self::inactive_step( $node ) ) {
             return null;
@@ -477,7 +514,7 @@ final class Validator {
         if ( is_wp_error( $valid ) ) {
             return self::config_issue( $valid );
         }
-        $context = null === $available ? null : $step->context_error( $config, $available, $trigger );
+        $context = null === $available ? null : $step->context_error( $config, $available, $trigger, $variables );
         if ( $context ) {
             return self::config_issue( $context );
         }

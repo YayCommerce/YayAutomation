@@ -31,13 +31,11 @@ const facts = new Map<string, Map<string, DataField>>([
   ...Object.entries(meta.steps).map(([id, step]) => [id, new Map((step?.facts ?? []).map((f) => [f.key, f]))]),
 ] as [string, Map<string, DataField>][]);
 
-/**
- * The label of the plugin, off now, that declared a data key's item or field; null when none. Mirrors PHP
- * `StepIndex::inactive_plugin()`: the longest module id that prefixes the key's item or field wins.
- */
+/** The plugin, off now, that declared a data key's item or field. Mirrors PHP `StepIndex::inactive_plugin()`. */
 export function inactivePlugin(key: string): string | null {
   if (fields.has(key)) return null;
   const [item = '', field = ''] = key.split('.');
+  // The longest module id that starts the item or field wins, active modules included.
   const owner = [...Object.keys(meta.inactivePlugins), ...meta.plugins.map((plugin) => plugin.id)]
     .filter((module) => item.startsWith(`${module}_`) || field.startsWith(`${module}_`))
     .reduce((longest, module) => (module.length > longest.length ? module : longest), '');

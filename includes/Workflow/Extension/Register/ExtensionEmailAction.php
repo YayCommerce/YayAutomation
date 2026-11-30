@@ -53,6 +53,24 @@ final class ExtensionEmailAction extends ExtensionAction implements EmailStep {
         return 'customer' === $this->args['email']['recipient'] ? array_values( array_unique( array_merge( $requires, [ 'customer' ] ) ) ) : $requires;
     }
 
+    /**
+     * This action with an iframe editor's unsaved design in place of its `build`, wrapped; null without an editor.
+     *
+     * @param array $design `subject`, `html`.
+     */
+    public function with_design( array $design ): ?self {
+        if ( ! isset( $this->args['editor'] ) ) {
+            return null;
+        }
+        $copy                         = clone $this;
+        $copy->args['email']['build'] = fn() => [
+            'subject' => $design['subject'],
+            'html'    => $design['html'],
+            'wrap'    => true,
+        ];
+        return $copy;
+    }
+
     public function email_audience(): string {
         return $this->args['email']['audience'];
     }

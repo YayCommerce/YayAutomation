@@ -104,7 +104,7 @@
         {
             "text": "{{ order.number | shout }}",
             "errors": [
-                "shout isn’t a filter. Available filters: default, upper, lower, join, date, money."
+                "shout isn\u2019t a filter. Available filters: default, upper, lower, join, date, money."
             ],
             "paths": [
                 "order.number"
@@ -141,8 +141,32 @@
         },
         {
             "text": "{{\u00a0order.total }} {{ order.number }}",
+            "errors": [],
+            "paths": [
+                "order.total",
+                "order.number"
+            ]
+        },
+        {
+            "text": "Hi {{ customer.first_name | default: &quot;there&quot; }} {{ order.total | default: &#39;0&#39; }}",
+            "errors": [],
+            "paths": [
+                "customer.first_name",
+                "order.total"
+            ]
+        },
+        {
+            "text": "{{&nbsp;order.number&nbsp;}} {{ <span>order.</span><strong>total</strong> }}",
+            "errors": [],
+            "paths": [
+                "order.number",
+                "order.total"
+            ]
+        },
+        {
+            "text": "{{ order.<b>number</b> | upper }} {{ <em>order</em> }}",
             "errors": [
-                "{{\u00a0order.total }} is written incorrectly. Use {{ variable }} or {{ variable | filter }}."
+                "{{ <em>order</em> }} is written incorrectly. Use {{ variable }} or {{ variable | filter }}."
             ],
             "paths": [
                 "order.number"

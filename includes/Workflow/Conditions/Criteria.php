@@ -92,8 +92,9 @@ class Criteria extends Condition {
      * @param array        $config
      * @param array        $available
      * @param Trigger|null $trigger
+     * @param callable     $variables
      */
-    public function context_error( array $config, array $available, ?Trigger $trigger ): ?\WP_Error {
+    public function context_error( array $config, array $available, ?Trigger $trigger, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the parent's signature.
         return $this->rules_error( $config, true, $trigger );
     }
 

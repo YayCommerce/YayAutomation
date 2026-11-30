@@ -239,10 +239,28 @@ final class ExtensionActionTest extends TestCase {
             ]
         );
 
-        $this->assertNull( $action->context_error( [], [ 'order', 'customer' ], null ) );
-        $error = $action->context_error( [], [ 'customer' ], null );
+        $this->assertNull( $action->context_error( [], [ 'order', 'customer' ], null, fn() => [] ) );
+        $error = $action->context_error( [], [ 'customer' ], null, fn() => [] );
         $this->assertSame( 'This design needs an order.', $error->get_error_message() );
         $this->assertSame( 'design', $error->get_error_data()['field'] );
+    }
+
+    public function test_validate_gets_the_variable_paths_of_the_step_only_when_it_is_declared(): void {
+        $read   = 0;
+        $paths  = function () use ( &$read ) {
+            ++$read;
+            return [ 'order.number', 'steps.c.code' ];
+        };
+        $action = self::action(
+            [
+                'handle'   => fn( array $config, $step ) => $step->done(),
+                'validate' => fn( array $config, array $available, array $variables ) => in_array( 'order.total', $variables, true ) ? [] : [ 'design' => '{{ order.total }} isn’t a variable here.' ],
+            ]
+        );
+
+        $this->assertSame( '{{ order.total }} isn’t a variable here.', $action->context_error( [], [ 'order' ], null, $paths )->get_error_message() );
+        $this->assertNull( self::action( [ 'handle' => fn( array $config, $step ) => $step->done() ] )->context_error( [], [], null, $paths ) );
+        $this->assertSame( 1, $read, 'read only for a declared validate' );
     }
 
     public function test_a_throwing_validate_is_an_issue_and_a_diagnostic(): void {
@@ -255,7 +273,7 @@ final class ExtensionActionTest extends TestCase {
             ]
         );
 
-        $this->assertSame( 'This step’s settings couldn’t be checked.', $action->context_error( [], [], null )->get_error_message() );
+        $this->assertSame( 'This step’s settings couldn’t be checked.', $action->context_error( [], [], null, fn() => [] )->get_error_message() );
         $this->assertSame( 'Boom.', Diagnostics::recent( 24 )[0]['message'] );
     }
 

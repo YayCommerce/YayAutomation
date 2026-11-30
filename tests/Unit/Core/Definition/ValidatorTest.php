@@ -522,6 +522,24 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( 'enum', $by_key['steps.c.result']['type'] );
     }
 
+    public function test_tag_messages_of_a_text_at_a_step_list_each_problem(): void {
+        $graph = GraphSchema::prepare(
+            [
+                'nodes' => [ self::trigger(), self::node( 'c', 'condition', 'condition' ), self::note( 'n' ) ],
+                'edges' => [ self::edge( 't', 'c' ), self::edge( 'c', 'note', 'then' ) ],
+            ]
+        );
+
+        $this->assertSame(
+            [
+                Messages::get( 'malformedTag', '{{ order. }}' ),
+                Messages::get( 'unknownVariable', '{{ order.nope }}' ),
+            ],
+            Validator::tag_messages( $graph, 'note', '{{ order.total }} {{ order. }} {{ order.nope }} {{ steps.c.result }}' )
+        );
+        $this->assertSame( [], Validator::tag_messages( $graph, 'note', '<p>{{ order.total | money }}</p>' ) );
+    }
+
     public function test_every_listed_variable_passes_the_tag_check(): void {
         $graph  = GraphSchema::prepare(
             [
@@ -816,7 +834,7 @@ final class ValidatorTest extends TestCase {
             fn() => [
                 $criteria->validate( $config ),
                 $criteria->uses( $config ),
-                $criteria->context_error( $config, [], StepRegistry::get( 'acme_points' ) ),
+                $criteria->context_error( $config, [], StepRegistry::get( 'acme_points' ), fn() => [] ),
                 $criteria->evaluate( $scope( 42 ), $config ),
                 $criteria->evaluate( $scope( 5 ), $config ),
             ]

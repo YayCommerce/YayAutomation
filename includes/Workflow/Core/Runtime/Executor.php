@@ -10,6 +10,7 @@ use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
+use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Email\DeliveryStatus;
 use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Step;
@@ -165,7 +166,7 @@ final class Executor {
             if ( $node && ! isset( $rows[ $step_id ] ) && ProUsage::node( $node ) ) {
                 return $this->cancel( $id, $queue, $scope, __( 'Needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) );
             }
-            $outcome = $this->outcome( $run, $step_id, $node, $step, $rows[ $step_id ] ?? null, $scope );
+            $outcome = $this->outcome( $run, $graph, $step_id, $node, $step, $rows[ $step_id ] ?? null, $scope );
 
             if ( RunStepStore::STATUS_WAITING === $outcome['status'] ) {
                 return $this->wait( $run, $queue, $scope, $outcome );
@@ -218,13 +219,14 @@ final class Executor {
      * The step's `status`, `output`, `error`, `until`, from its stored row or by running it.
      *
      * @param array      $run
+     * @param array      $graph
      * @param string     $step_id
      * @param array|null $node
      * @param Step|null  $step    Null when unknown or not runnable.
      * @param array|null $row     From an earlier slice.
      * @param Scope      $scope
      */
-    private function outcome( array $run, string $step_id, ?array $node, ?Step $step, ?array $row, Scope $scope ): array {
+    private function outcome( array $run, array $graph, string $step_id, ?array $node, ?Step $step, ?array $row, Scope $scope ): array {
         $run_id = (int) $run['id'];
         // A step with a row already ran: its stored result applies, so a finished step never runs twice.
         if ( $row ) {
@@ -274,7 +276,7 @@ final class Executor {
         $key = StepKey::of( $row_id, (string) $run['started_at'] );
         $scope->set_current_step( $run_id, $step_id, $key );
         DeliveryStatus::start( $key );
-        $result   = $broken ?? self::run_step( $node, $step, $config, $scope );
+        $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ) );
         $delivery = DeliveryStatus::finish( $key );
         $status   = self::STATUS_OF[ $result->status() ];
         $output   = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs() : [] ) : [];
@@ -292,8 +294,9 @@ final class Executor {
      * @param Step|null  $step
      * @param array      $config
      * @param Scope      $scope
+     * @param callable   $variables
      */
-    private static function run_step( ?array $node, ?Step $step, array $config, Scope $scope ): StepResult {
+    private static function run_step( ?array $node, ?Step $step, array $config, Scope $scope, callable $variables ): StepResult {
         if ( ! $step ) {
             $block    = (string) ( $node['data']['block'] ?? '' );
             $inactive = StepIndex::inactive( $block );
@@ -314,7 +317,7 @@ final class Executor {
             }
             $valid = $step->validate( $config );
             if ( true === $valid ) {
-                $valid = $step->context_error( $config, self::available( $scope ), $scope->trigger() ) ?? true;
+                $valid = $step->context_error( $config, self::available( $scope ), $scope->trigger(), $variables ) ?? true;
             }
             if ( true !== $valid ) {
                 /* translators: %s: what is wrong with the step's settings */

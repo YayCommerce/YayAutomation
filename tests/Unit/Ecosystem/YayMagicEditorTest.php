@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once dirname( __DIR__, 3 ) . '/dev/ecosystem/yaymagic/YayMagic_YayMatik_Fake_Adapter.php';
 
-/** YayMagic's fake adapter: a design saved in its editor is the one the email sends, and order blocks need an order. */
+/** YayMagic's fake adapter: a design saved in its editor is the one the email sends; order blocks need an order, tags a variable. */
 final class YayMagicEditorTest extends TestCase {
 
     /** @var \YayMagic_YayMatik_Fake_Adapter */
@@ -61,9 +61,19 @@ final class YayMagicEditorTest extends TestCase {
         $id     = $this->adapter->save_design( 0, 'Order thanks', '<p>Order {{order.number}}</p>' );
         $config = [ 'design_id' => (string) $id ];
 
-        $this->assertSame( [ 'design_id' ], array_keys( $this->adapter->validate( $config, [ 'customer', 'site' ] ) ) );
-        $this->assertSame( [], $this->adapter->validate( $config, [ 'order', 'customer', 'site' ] ) );
-        $this->assertSame( [], $this->adapter->validate( [ 'design_id' => '1' ], [ 'customer', 'site' ] ) );
+        $this->assertSame( [ 'design_id' ], array_keys( $this->adapter->validate( $config, [ 'customer', 'site' ], [] ) ) );
+        $this->assertSame( [], $this->adapter->validate( $config, [ 'order', 'customer', 'site' ], [ 'order.number' ] ) );
+        $this->assertSame( [], $this->adapter->validate( [ 'design_id' => '1' ], [ 'customer', 'site' ], [ 'customer.first_name', 'site.shop_button' ] ) );
+    }
+
+    public function test_validate_refuses_a_tag_that_is_not_a_variable_at_the_step(): void {
+        $id = $this->adapter->save_design( 0, 'Coupon', '<p>{{ customer.first_name }} {{ steps.c.code | upper }}</p>' );
+
+        $this->assertSame(
+            [ 'design_id' => 'This design uses {{ steps.c.code }}, which isn’t a variable at this step.' ],
+            $this->adapter->validate( [ 'design_id' => (string) $id ], [ 'customer' ], [ 'customer.first_name' ] )
+        );
+        $this->assertSame( [], $this->adapter->validate( [ 'design_id' => (string) $id ], [ 'customer' ], [ 'customer.first_name', 'steps.c.code' ] ) );
     }
 
     public function test_editor_url_opens_the_step_s_design_on_this_site(): void {

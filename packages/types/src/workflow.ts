@@ -209,6 +209,8 @@ export interface EmailPreview {
   customer: string | null;
   /** Product grids the email shows filled with the store's newest products: no recent order has any. */
   sampleProducts: ProductGridKind[];
+  /** With a `design`: what's wrong with its merge tags, one message each. */
+  issues?: string[];
 }
 
 /** `ProductGrid` kinds: what `order.cross_sell_products` and `order.upsell_products` show. */
