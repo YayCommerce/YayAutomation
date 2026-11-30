@@ -49,4 +49,4 @@ YayMagic's scaffold also shows how an extension adds its own editor: `yaymagic/R
 
 ## Rule for adapters
 
-An action with a side effect skips it when `$step->is_test()` is true (`set_role`, `award_points`), and grants once per `$step->key()`. The real adapter keeps both checks.
+An action with a side effect skips it when `$step->is_test()` is true (`set_role`, `award_points`), and grants once per `$step->key()`. The real adapter keeps both checks, and stores the key with the grant in one atomic write (a ledger row with a unique key); the fakes' read-then-update of an option is not safe under a crash or two requests at once.

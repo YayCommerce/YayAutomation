@@ -63,6 +63,10 @@ Within that, core owns the run and the contract; plugins add domain logic, data 
 
 Matrix: each design source (core, YayMail, YayMagic) × YaySMTP on / off × the other design source on / off × the design source's product removed after the workflow was saved. Each cell checks: one email, one wrapper, unsubscribe link present, run detail correct.
 
+Deferred: attachments, a plain-text part, and From / Reply-To per design. `build` returns `subject`, `html` and `wrap` only; each is an optional `build` key (MINOR) once a product needs it.
+
+Deferred: YayMagic branding YayMatik's own Send email. Core wraps its emails in WooCommerce's template, which YayMail already brands; YayMagic designs its own emails only. Revisit if merchants want one brand across core and YayMagic emails.
+
 ## Value stack
 
 | Product | Role in a workflow | Extension adds | Core adds |
@@ -155,6 +159,10 @@ Plans in `.claude/plans/ecosystem/`: `extension-scaffolds.md` (six scaffolds, te
 | D28 | The mark and `Step::key()` are the run-step row's: one per loop item (V11.1), the same across attempts and replays of it (V11.7). The key is the row id plus its run's start (`StepKey`), so it is never reused after the tables start over (reinstall, reset, restored backup); a replay keeps the run's `started_at` | Confirmed 2026-11-27; amended 2026-11-27 (Review) |
 | D29 | Retries (V11.7): `fail( $reason, retry: true )` marks a passing error (timeout) apart from a permanent one; built with V11.7 | Confirmed 2026-11-27 |
 | D30 | Connectors on the Extension API (paper proof below): two MINOR additions, connections and remote options, built in v1.2 | Confirmed 2026-11-27 |
+| D31 | An iframe editor previews its unsaved design through a postMessage pair: the editor sends `preview` (`subject?`, `html` with its own blocks already rendered on `init.sample`), core replies `preview` (`subject`, `html` as the email would send, `issues` for unknown tags, `sample`). Rendered for preview only, never stored. Not: a REST endpoint or a PHP API for plugins. Row `yaymagic-live-preview` | Confirmed 2026-11-30 (Review) |
+| D32 | An action's `validate` also gets the step's variable paths, so a design plugin refuses a tag that isn't a variable here and Activate blocks it, as for core Send email. Changes Q4b (a wrong tag renders empty). Row `yaymagic-live-preview` | Confirmed 2026-11-30 (Review) |
+| D33 | A design's coupon comes from a coupon step's outputs (`steps.<id>.code`, `box`, …), not from a block that creates one in `build`. Core adds Find coupon (an existing coupon from the search box) with the same outputs as Generate coupon, and counts it as a coupon source for the coupon-tag check. A coupon as an entity (a data item a step outputs) waits for V11.2 Get data | Confirmed 2026-11-30 (Review) |
+| D34 | An iframe editor fills one field (`editor.field`); the subject stays in the step panel in v1 | Confirmed 2026-11-30 (Review) |
 | D11 | Search pickers, dependent options and a small repeater; keep the iframe; no React slots. No v1.1 template needs them, so not in this lane | Confirmed 2026-11-26 |
 | D18 | Broadcasts: a saved cursor plus a send-rate setting instead of one run per customer up front; a daily check for customers who joined or left a segment | Recommended, after D16 |
 | D12 | Public but not promoted at 1.0; promoted once the email stack is ready | Recommended |

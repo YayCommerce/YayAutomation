@@ -124,7 +124,7 @@ Facts, outputs and data fields name their type as a string: `string`, `number`, 
 | `fail( string $reason )` | an error; `on_error` decides |
 | `is_test()` | the step must do nothing real. Today only an email's `build` in Send test sees true; test runs and dry runs will set it for `handle` too, so an action with a side effect (award, role, any write) skips when it is true |
 | `unsubscribe_url()` | email actions only (§5.5) |
-| `key()` | the run step's key (API 1.1): an opaque string (the run-step row and its run's start), the same when the run is replayed and never reused, even after YayMatik's tables are recreated or a backup is restored; `''` outside a run. An action that grants something (role, points, coupon) stores it with the grant and, when it already has the key, returns the same `done()` without granting again |
+| `key()` | the run step's key (API 1.1): an opaque string (the run-step row and its run's start), the same when the run is replayed and never reused, even after YayMatik's tables are recreated or a backup is restored; `''` outside a run. An action that grants something (role, points, coupon) stores it with the grant and, when it already has the key, returns the same `done()` without granting again. Store the key with the grant in one atomic write (a ledger row with a unique key, written with the effect), so a crash between them or two requests at once can't grant twice |
 
 `handle` returns what `done()` / `skip()` / `fail()` return. Anything else → Failed "The step returned no result." + diagnostic.
 
