@@ -26,23 +26,27 @@ final class RunAdapter implements Step {
     /** @var Values */
     private $values;
 
-    /** @var array [ 'preview' => bool, 'test' => bool, 'unsubscribe' => string ] */
-    private $email;
+    /** @var array [ 'preview' => bool, 'test' => bool ] */
+    private $mode;
+
+    /** @var string An email's unsubscribe link (`#` when not sending); '' outside an email's `build`. */
+    private $unsubscribe;
 
     /** @var bool */
     private $asked_for_unsubscribe = false;
 
     /**
      * @param Values $values
-     * @param array  $email  For an email's `build`: `preview`, `test`, `unsubscribe` (the link, `#` when not sending).
+     * @param array  $mode        `preview`, `test`.
+     * @param string $unsubscribe
      */
-    public function __construct( Values $values, array $email = [] ) {
-        $this->values = $values;
-        $this->email  = $email + [
-            'preview'     => false,
-            'test'        => false,
-            'unsubscribe' => '',
+    public function __construct( Values $values, array $mode = [], string $unsubscribe = '' ) {
+        $this->values      = $values;
+        $this->mode        = $mode + [
+            'preview' => false,
+            'test'    => false,
         ];
+        $this->unsubscribe = $unsubscribe;
     }
 
     public function order() {
@@ -119,12 +123,12 @@ final class RunAdapter implements Step {
     }
 
     public function is_preview(): bool {
-        return $this->email['preview'];
+        return $this->mode['preview'];
     }
 
     public function unsubscribe_url(): string {
         $this->asked_for_unsubscribe = true;
-        return $this->email['unsubscribe'];
+        return $this->unsubscribe;
     }
 
     /** Whether the email's `build` read `unsubscribe_url()`. */
@@ -133,10 +137,10 @@ final class RunAdapter implements Step {
     }
 
     public function is_test(): bool {
-        return $this->email['test'];
+        return $this->mode['test'];
     }
 
-    /** The step's key, as the email's mark. */
+    /** The step's key: what a grant is stored by, and an email's mark. */
     public function key(): string {
         return $this->values instanceof Scope ? $this->values->step_key() : '';
     }

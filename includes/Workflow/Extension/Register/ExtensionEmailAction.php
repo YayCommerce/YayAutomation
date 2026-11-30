@@ -92,10 +92,10 @@ final class ExtensionEmailAction extends ExtensionAction implements EmailStep {
         $run     = new RunAdapter(
             $values,
             [
-                'preview'     => $preview,
-                'test'        => $test,
-                'unsubscribe' => $url,
-            ]
+                'preview' => $preview,
+                'test'    => $test,
+            ],
+            $url
         );
         $built   = Guard::call( $this->module, 'build', fn() => ( $this->args['email']['build'] )( $config, $run ), fn( \Throwable $e ) => $e );
         if ( ! is_array( $built ) || ! is_string( $built['html'] ?? null ) ) {
