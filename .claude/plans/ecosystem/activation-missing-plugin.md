@@ -18,6 +18,7 @@ A workflow whose condition reads an inactive plugin's data is refused at Activat
 ## Decisions
 - P1.1 Health check `missing_plugin` also counts active workflows whose condition reads an inactive plugin's data — confirmed
 - Amends value-stack V4: activation now refuses such a workflow with `missing_plugin`, not the rule's settings error — confirmed (lane row)
+- P1.2 A merge tag on an inactive plugin's data keeps "unknown variable" (pre-existing); naming the plugin is later work — confirmed
 
 ## Meta
 - Target branch: review/a-1

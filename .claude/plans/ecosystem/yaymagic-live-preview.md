@@ -23,6 +23,9 @@ Confirmed: D31, D32, D36.
 - P2.3 The run-time check gets the variables too: a design edited after Activate with an unknown tag fails the step ("Invalid settings: …") rather than sending a blank — confirmed
 - P2.4 Mangled-tag cleanup in both PHP `Template` and TS `template.ts` — confirmed
 - P2.5 Fake editor preview: iframe `srcdoc`, 400 ms after typing stops, issues as a list — confirmed
+- P2.6 Curly quotes (“ ”) inside a tag aren't cleaned: no tested editor puts them there — confirmed
+- P2.7 The variable list isn't cached per check: it costs only on very large workflows — confirmed
+- P2.8 Push to #58 once the `/wcheck` passes — confirmed
 
 ## Meta
 - Target branch: review/a-1
