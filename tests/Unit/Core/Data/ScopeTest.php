@@ -394,7 +394,7 @@ final class ScopeTest extends TestCase {
 
     /** A trigger with two date facts: `at` stored as a Unix time, `day` as a `Y-m-d`, like an extension's. */
     private static function dated_trigger(): \YayMatik\Workflow\Core\Steps\Trigger {
-        return \YayMatik\Workflow\Extension\Extensions::collect(
+        return \YayMatik\Workflow\Extension\Register\Extensions::collect(
             [],
             fn( $registrar ) => $registrar->module(
                 [

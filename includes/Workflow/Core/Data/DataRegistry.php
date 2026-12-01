@@ -4,7 +4,7 @@ namespace YayMatik\Workflow\Core\Data;
 use YayMatik\Workflow\Core\Definition\Catalog;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\DataItems\SiteData;
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Register\Extensions;
 use YayMatik\Workflow\ModuleRegistry;
 
 defined( 'ABSPATH' ) || exit;

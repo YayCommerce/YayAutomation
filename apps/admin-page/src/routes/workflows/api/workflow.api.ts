@@ -124,6 +124,8 @@ export interface EmailStepInput {
   nodeId: string;
   config: Record<string, unknown>;
   graph: WorkflowGraph;
+  /** Preview only: an iframe editor's unsaved design in place of the step's `build`. */
+  design?: { subject?: string; html: string };
 }
 
 /** Renders only: no coupon, no run. 400 with `issues` when the step's settings have any. */

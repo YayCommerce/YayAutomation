@@ -2,11 +2,11 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Workflow\Core\Definition\ProUsage;
+use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionModule;
-use YayMatik\Workflow\Extension\StepIndex;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
 use YayMatik\Workflow\ModuleRegistry;
 use YayMatik\Workflow\Modules\WoocommerceModule;
 use YayMatik\Workflow\Modules\YayMatikModule;
@@ -64,7 +64,7 @@ final class HealthCheck {
     }
 
     /**
-     * Active workflows with a step of a plugin that isn't active: they keep running and skip it. No fix.
+     * Active workflows with a step of a plugin that isn't active, or a condition on its data: they keep running and skip it. No fix.
      *
      * @param array[] $workflows `WorkflowStore::all()`.
      * @return array The check, with `workflows` (`id`, `name`) and `plugins` (labels).
@@ -78,11 +78,10 @@ final class HealthCheck {
                 continue;
             }
             foreach ( $workflow['graph']['nodes'] ?? [] as $node ) {
-                $block    = (string) ( $node['data']['block'] ?? '' );
-                $inactive = '' === $block ? null : StepIndex::inactive( $block );
-                if ( $inactive ) {
+                $plugin = Validator::inactive_plugin( $node );
+                if ( $plugin ) {
                     $ids[ (string) $workflow['id'] ] = (string) ( $workflow['name'] ?? '' );
-                    $plugins[ $inactive['plugin'] ]  = true;
+                    $plugins[ $plugin ]              = true;
                 }
             }
         }

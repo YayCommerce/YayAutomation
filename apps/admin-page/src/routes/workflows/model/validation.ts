@@ -2,6 +2,7 @@ import type { Workflow, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowWarn
 import { __, sprintf } from '@wordpress/i18n';
 
 import { stepOf } from '../steps';
+import { inactiveRulePlugin, normalize } from '../steps/conditions/criteria/schema';
 import {
   alwaysAvailable,
   fieldByKey,
@@ -27,13 +28,16 @@ export function validateWorkflow({ name, graph }: Pick<Workflow, 'name' | 'graph
   if (!name.replace(/<[^>]*>/g, '').trim()) {
     issues.push({ code: 'name_required', message: messages.nameRequired });
   }
-  // A step of a plugin that's off, or one that needs YayMatik Pro: the workflow keeps it, but can't be turned on.
+  // A step of a plugin that's off, a condition on its data, or a step that needs YayMatik Pro: the workflow keeps it, but can't be turned on.
   const pro = new Set(graph.nodes.filter(needsPro).map((node) => node.id));
+  const missing = new Set(pro);
   for (const node of graph.nodes) {
-    const plugin = stepOf(node.data)?.inactive;
+    const plugin = inactivePluginOf(node);
     if (pro.has(node.id)) issues.push({ code: 'needs_pro', message: messages.needsPro, nodeId: node.id });
-    else if (plugin)
+    else if (plugin) {
+      missing.add(node.id);
       issues.push({ code: 'missing_plugin', message: sprintf(messages.missingPlugin, plugin), nodeId: node.id });
+    }
   }
   const trigger = graph.nodes.find((node) => node.kind === 'trigger');
   const triggerStep = trigger && stepOf(trigger.data);
@@ -60,12 +64,20 @@ export function validateWorkflow({ name, graph }: Pick<Workflow, 'name' | 'graph
   // Data each step can read. Unknown until a trigger is chosen; no_trigger covers that case.
   const availableAt = availableData(graph);
   for (const node of graph.nodes) {
-    // Its settings are YayMatik Pro's to check.
-    if (pro.has(node.id)) continue;
+    // Its settings are YayMatik Pro's to check, or its plugin's.
+    if (missing.has(node.id)) continue;
     const issue = stepIssue(node, availableAt?.(node.id) ?? null, graph, new Set(ancestors(graph, node.id)));
     if (issue) issues.push({ ...issue, nodeId: node.id });
   }
   return issues;
+}
+
+/** The plugin, off now, whose step a node is or whose data its condition reads. Mirrors PHP `Validator::inactive_plugin()`. */
+function inactivePluginOf(node: WorkflowNode): string | null {
+  const step = stepOf(node.data);
+  if (step?.inactive) return step.inactive;
+  // The one condition step (GraphSchema allows no other).
+  return step?.kind === 'condition' ? inactiveRulePlugin(normalize(node.data.config)) : null;
 }
 
 /**

@@ -6,10 +6,10 @@ use YayMatik\Tests\Support\FakeMailer;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Email\EmailDelivery;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
-use YayMatik\Workflow\Extension\Declaration;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionEmailAction;
-use YayMatik\Workflow\Extension\ExtensionModule;
+use YayMatik\Workflow\Extension\Register\Declaration;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionEmailAction;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 2 ) . '/Support/fake-wc.php';
@@ -26,7 +26,7 @@ final class ExtensionEmailTest extends TestCase {
     }
 
     /**
-     * @param callable|array $build fn( $config, $run ): array, or the array it returns.
+     * @param callable|array $build fn( $config, $step ): array, or the array it returns.
      * @param array          $email More `email` keys.
      * @param array          $extra More declaration keys.
      */
@@ -37,7 +37,7 @@ final class ExtensionEmailTest extends TestCase {
             $extra + [
                 'label'       => 'Mail',
                 'description' => 'Sends.',
-                'fields'      => [
+                'settings'    => [
                     'to' => [
                         'type'      => 'text',
                         'label'     => 'To',
@@ -46,9 +46,9 @@ final class ExtensionEmailTest extends TestCase {
                 ],
                 'email'       => $email + [
                     'recipient' => 'customer',
-                    'build'     => function ( array $config, $run ) use ( $build ) {
-                        $this->built = [ $config, $run ];
-                        return is_callable( $build ) ? $build( $config, $run ) : $build;
+                    'build'     => function ( array $config, $step ) use ( $build ) {
+                        $this->built = [ $config, $step ];
+                        return is_callable( $build ) ? $build( $config, $step ) : $build;
                     },
                 ],
             ]
@@ -89,9 +89,9 @@ final class ExtensionEmailTest extends TestCase {
             . '<img alt="{{ customer.first_name }}" src="x.png">'
             . '<!-- {{ customer.first_name }} --><p><a href="UNSUB">Unsubscribe</a></p></body></html>';
         $action   = $this->action(
-            fn( array $config, $run ) => [
+            fn( array $config, $step ) => [
                 'subject' => 'Hi {{ customer.first_name }}',
-                'html'    => str_replace( 'UNSUB', esc_url( $run->unsubscribe_url() ), $document ),
+                'html'    => str_replace( 'UNSUB', esc_url( $step->unsubscribe_url() ), $document ),
             ]
         );
 
@@ -147,20 +147,20 @@ final class ExtensionEmailTest extends TestCase {
 
     public function test_preview_and_send_test_get_an_inert_link(): void {
         $action = $this->action(
-            fn( array $config, $run ) => [
+            fn( array $config, $step ) => [
                 'subject' => 'S',
-                'html'    => '<body><a href="' . esc_url( $run->unsubscribe_url() ) . '">Out</a></body>',
+                'html'    => '<body><a href="' . esc_url( $step->unsubscribe_url() ) . '">Out</a></body>',
             ]
         );
 
         $preview = $action->compose_email( [], self::scope(), null );
-        $run     = $this->built[1];
+        $step    = $this->built[1];
         $action->compose_email( [], self::scope(), null, true );
 
         $this->assertSame( '<body><a href="#">Out</a></body>', $preview['body'], 'it asked for the link: no footer' );
         $this->assertSame( "Content-Type: text/html\r\n", $preview['headers'] );
-        $this->assertTrue( $run->is_preview() );
-        $this->assertFalse( $run->is_test() );
+        $this->assertTrue( $step->is_preview() );
+        $this->assertFalse( $step->is_test() );
         $this->assertTrue( $this->built[1]->is_test() );
     }
 
@@ -179,6 +179,37 @@ final class ExtensionEmailTest extends TestCase {
         $this->assertStringEndsWith( '<a href="' . esc_url( self::url() ) . '">Unsubscribe</a></p></body>', $sent['body'] );
     }
 
+    public function test_an_editors_unsaved_design_is_composed_in_place_of_build_and_wrapped(): void {
+        $design = [
+            'subject' => 'S',
+            'html'    => 'x',
+        ];
+        $this->assertNull( $this->action( [ 'html' => 'x' ] )->with_design( $design ), 'no editor: nothing to preview' );
+        $action = $this->action(
+            [ 'html' => 'saved' ],
+            [],
+            [
+                'editor' => [
+                    'field'  => 'to',
+                    'button' => 'Design',
+                    'url'    => fn() => 'https://shop.test/wp-admin/',
+                ],
+            ]
+        );
+
+        $email = $action->with_design(
+            [
+                'subject' => 'Hi {{ customer.first_name | default: &quot;x&quot; }}',
+                'html'    => '<p>Hi {{ <span>customer.first_name</span> }}</p>',
+            ]
+        )->compose_email( [], self::scope(), null );
+
+        $this->assertSame( [], $this->built, 'the plugin’s build isn’t called' );
+        $this->assertSame( 'Hi Ann <b> & "Co"', $email['subject'], 'a mangled tag still reads' );
+        $this->assertStringStartsWith( '<h1>Hi Ann &lt;b&gt; &amp; &quot;Co&quot;</h1><p>Hi Ann &lt;b&gt; &amp; &quot;Co&quot;</p>', $email['body'] );
+        $this->assertStringStartsWith( 'saved<p', $action->compose_email( [], self::scope(), null )['body'], 'the action itself is unchanged' );
+    }
+
     public function test_a_staff_email_has_no_footer_or_unsubscribe_headers(): void {
         $action = $this->action(
             [
@@ -191,12 +222,14 @@ final class ExtensionEmailTest extends TestCase {
             ]
         );
 
-        $result = $action->run( self::scope(), [ 'to' => 'Team@Example.test' ] );
+        $scope = self::scope();
+        $scope->set_current_step( 5, 'mail', '31.1791799200' );
+        $result = $action->run( $scope, [ 'to' => 'Team@Example.test' ] );
 
         $this->assertTrue( $result->is_ok() );
         $this->assertSame( [ 'to' => 'team@example.test' ], $result->outputs() );
         $this->assertSame( [ 'team@example.test', 'S', '<body>Hi</body>' ], FakeMailer::$current->sent[0] );
-        $this->assertSame( "Content-Type: text/html\r\n", FakeMailer::$current->headers[0] );
+        $this->assertSame( "Content-Type: text/html\r\nX-YayMatik-Mark: 31.1791799200\r\n", FakeMailer::$current->headers[0], 'the mark on a staff email too' );
         $this->assertSame( '', $this->built[1]->unsubscribe_url() );
         $this->assertFalse( $this->built[1]->is_preview(), 'a real send' );
         $this->assertSame( [], $action->requires(), 'a typed recipient needs no customer' );
@@ -251,7 +284,7 @@ final class ExtensionEmailTest extends TestCase {
     }
 
     public function test_the_declaration_rules(): void {
-        $this->assertNull( $this->action( [], [], [ 'run' => fn() => null ] ), 'core runs an email action' );
+        $this->assertNull( $this->action( [], [], [ 'handle' => fn() => null ] ), 'core runs an email action' );
         $this->assertNull( $this->action( [], [ 'recipient' => 'email' ] ), 'recipient: customer or a field' );
         $this->assertNull( $this->action( [], [ 'audience' => 'everyone' ] ) );
         $action = $this->action( [] );

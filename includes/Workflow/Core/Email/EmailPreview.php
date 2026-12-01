@@ -17,7 +17,8 @@ use YayMatik\Workflow\Core\Runtime\Executor;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
-use YayMatik\Workflow\Extension\StepIndex;
+use YayMatik\Workflow\Extension\Health\StepIndex;
+use YayMatik\Workflow\Extension\Register\ExtensionEmailAction;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -39,16 +40,18 @@ final class EmailPreview {
     /**
      * The email as the recipient would see it.
      *
-     * @param mixed    $graph
-     * @param string   $node_id
-     * @param mixed    $config
-     * @param int|null $order_id Null = the latest paid order (a cart trigger: the newest cart; a customer-only
-     *                           trigger: the newest customer account), 0 = made-up data.
-     * @return array|\WP_Error [ 'subject', 'heading', 'html' (as sent), 'to', 'sample', 'order' (number or null),
-     *                         'customer' (account name or null), 'sampleProducts' (grid kinds filled with newest products) ]
+     * @param mixed      $graph
+     * @param string     $node_id
+     * @param mixed      $config
+     * @param int|null   $order_id Null = the latest paid order (a cart trigger: the newest cart; a customer-only
+     *                             trigger: the newest customer account), 0 = made-up data.
+     * @param array|null $design
+     * @return array|\WP_Error An iframe editor's unsaved design (`subject`, `html`) replaces the step's `build`. [ 'subject', 'heading', 'html' (as sent), 'to', 'sample', 'order' (number or null),
+     *                         'customer' (account name or null), 'sampleProducts' (grid kinds filled with newest products),
+     *                         'issues' (with a design: what's wrong with its tags) ]
      */
-    public static function render( $graph, string $node_id, $config, ?int $order_id = null ) {
-        $email = self::compose( $graph, $node_id, $config, $order_id, false );
+    public static function render( $graph, string $node_id, $config, ?int $order_id = null, ?array $design = null ) {
+        $email = self::compose( $graph, $node_id, $config, $order_id, false, $design );
         if ( is_wp_error( $email ) ) {
             return $email;
         }
@@ -61,7 +64,7 @@ final class EmailPreview {
             'order'          => $email['order'],
             'customer'       => $email['customer'],
             'sampleProducts' => $email['sample_products'],
-        ];
+        ] + ( null === $email['issues'] ? [] : [ 'issues' => $email['issues'] ] );
     }
 
     /**
@@ -83,7 +86,7 @@ final class EmailPreview {
             return $email;
         }
         $subject = self::TEST_PREFIX . $email['subject'];
-        if ( ! EmailDelivery::send( $to, [ 'subject' => $subject ] + $email ) ) {
+        if ( ! EmailDelivery::send( $to, [ 'subject' => $subject ] + $email, DeliveryStatus::TEST ) ) {
             return new \WP_Error( 'yaymatik_mail_failed', __( 'Couldn’t send the test email.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 500 ] );
         }
         return [
@@ -95,14 +98,15 @@ final class EmailPreview {
     }
 
     /**
-     * @param mixed    $graph
-     * @param string   $node_id
-     * @param mixed    $config
-     * @param int|null $order_id
-     * @param bool     $test     Send test.
-     * @return array|\WP_Error Compose output + `to`, `sample`, `order`, `customer`, `sample_products`.
+     * @param mixed      $graph
+     * @param string     $node_id
+     * @param mixed      $config
+     * @param int|null   $order_id
+     * @param bool       $test     Send test.
+     * @param array|null $design
+     * @return array|\WP_Error Compose output + `to`, `sample`, `order`, `customer`, `sample_products`, `issues` (null without a design).
      */
-    private static function compose( $graph, string $node_id, $config, ?int $order_id, bool $test ) {
+    private static function compose( $graph, string $node_id, $config, ?int $order_id, bool $test, ?array $design = null ) {
         $graph = is_array( $graph ) ? self::with_config( $graph, $node_id, $config ) : $graph;
         // A step of a plugin that's off stays in the graph, as in the saved workflow.
         $graph = GraphSchema::prepare( $graph, is_array( $graph['nodes'] ?? null ) ? array_filter( $graph['nodes'], fn( $node ) => is_array( $node ) && null !== StepIndex::inactive( (string) ( $node['data']['block'] ?? '' ) ) ) : [] );
@@ -116,6 +120,14 @@ final class EmailPreview {
             return new \WP_Error( 'yaymatik_not_email', __( 'Only email steps can be previewed.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
         }
 
+        $design_issues = null;
+        if ( null !== $design ) {
+            $step = $step instanceof ExtensionEmailAction ? $step->with_design( $design ) : null;
+            if ( ! $step ) {
+                return new \WP_Error( 'yaymatik_no_editor', __( 'Only a step with its own editor can preview a design.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+            }
+            $design_issues = array_merge( Validator::tag_messages( $graph, $node_id, $design['subject'] ), Validator::tag_messages( $graph, $node_id, $design['html'] ) );
+        }
         // The same checks as Activate, for this step only: settings, then the variables it uses.
         $issues = array_values(
             array_filter(
@@ -125,7 +137,8 @@ final class EmailPreview {
                         'graph' => $graph,
                     ]
                 ),
-                fn( array $issue ) => ( $issue['nodeId'] ?? null ) === $node_id
+                // With a design, not its field's: the unsaved design isn't the saved one, and a new one has no id yet.
+                fn( array $issue ) => ( $issue['nodeId'] ?? null ) === $node_id && ( null === $design || ( $issue['field'] ?? null ) !== $step->editor_field() )
             )
         );
         if ( $issues ) {
@@ -158,6 +171,7 @@ final class EmailPreview {
         $email['order']           = $order;
         $email['customer']        = $customer;
         $email['sample_products'] = $missing;
+        $email['issues']          = $design_issues;
         return $email;
     }
 

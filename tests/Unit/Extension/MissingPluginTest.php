@@ -8,8 +8,8 @@ use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Runtime\HealthCheck;
-use YayMatik\Workflow\Extension\Extensions;
-use YayMatik\Workflow\Extension\StepIndex;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Health\StepIndex;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 
@@ -41,7 +41,7 @@ final class MissingPluginTest extends TestCase {
                                     'type'  => 'number',
                                 ],
                             ],
-                            'run'         => fn( array $config, $run ) => $run->done(),
+                            'handle'      => fn( array $config, $step ) => $step->done(),
                         ]
                     );
                 }
@@ -139,6 +139,29 @@ final class MissingPluginTest extends TestCase {
         $this->assertNull( StepIndex::inactive( 'yaymatik_old' ), 'its module is active: a dropped step, not a plugin that is off' );
     }
 
+    public function test_data_of_a_module_that_is_off_names_its_plugin_by_the_longest_module_id(): void {
+        StepIndex::refresh(
+            Extensions::collect(
+                [],
+                fn( $registrar ) => $registrar->module(
+                    [
+                        'id'    => 'acme_pro',
+                        'label' => 'Acme Pro',
+                    ]
+                )
+            )
+        );
+
+        $this->assertSame( 'Acme Rewards', StepIndex::inactive_plugin( 'order.acme_points' ) );
+        $this->assertSame( 'Acme Rewards', StepIndex::inactive_plugin( 'acme_member.level' ) );
+        $this->assertSame( 'Acme Pro', StepIndex::inactive_plugin( 'order.acme_pro_tier' ), 'not shadowed by acme' );
+        $this->assertNull( StepIndex::inactive_plugin( 'order.total' ) );
+
+        $GLOBALS['yaymatik_test_options'][ StepIndex::OPTION ]['plugins']['shipping'] = 'Shipping Plus';
+        self::forget_index();
+        $this->assertNull( StepIndex::inactive_plugin( 'order.shipping_method' ), 'a core field, not the off module whose id is its prefix' );
+    }
+
     public function test_it_saves_but_cannot_be_turned_on_and_its_outputs_stay_readable(): void {
         $graph  = GraphSchema::prepare( self::graph( 'Balance {{ steps.a.balance }}' ), self::graph()['nodes'] );
         $issues = Validator::errors(
@@ -186,5 +209,55 @@ final class MissingPluginTest extends TestCase {
             $check['workflows'],
             'the panel names each, "Workflow #6" when it has no name'
         );
+    }
+
+    public function test_a_condition_on_its_data_cannot_be_turned_on_and_shows_in_health_check(): void {
+        $graph                     = self::graph();
+        $graph['nodes'][1]['kind'] = 'condition';
+        $graph['nodes'][1]['data'] = [
+            'block'  => 'condition',
+            'config' => [
+                'match' => 'all',
+                'rules' => [
+                    [
+                        'field'     => 'order.acme_points',
+                        'operator'  => 'greater_than',
+                        'value'     => '10',
+                        'valueType' => 'value',
+                    ],
+                ],
+            ],
+        ];
+        $graph['edges'][1]['sourceHandle'] = 'then';
+        $graph                             = GraphSchema::prepare( $graph );
+
+        $this->assertSame(
+            [
+                [
+                    'code'    => 'missing_plugin',
+                    'message' => Messages::get( 'missingPlugin', 'Acme Rewards' ),
+                    'nodeId'  => 'a',
+                ],
+            ],
+            Validator::errors(
+                [
+                    'name'  => 'Points',
+                    'graph' => $graph,
+                ]
+            ),
+            'not the rule\'s "Choose data for each rule."'
+        );
+        $check = HealthCheck::missing_plugin(
+            [
+                [
+                    'id'     => '7',
+                    'name'   => 'Big spenders',
+                    'status' => 'active',
+                    'graph'  => $graph,
+                ],
+            ]
+        );
+        $this->assertSame( [ 1, [ 'Acme Rewards' ] ], [ $check['count'], $check['plugins'] ] );
+        $this->assertSame( [ 'acme' => 'Acme Rewards' ], StepIndex::inactive_plugins() );
     }
 }

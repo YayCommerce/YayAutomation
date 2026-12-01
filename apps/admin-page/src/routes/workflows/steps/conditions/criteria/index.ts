@@ -7,10 +7,10 @@ import { CriteriaForm } from './Form';
 import {
   defaults,
   factIssue,
-  flatRules,
   isGroup,
   joinerText,
   normalize,
+  readKeys,
   schema,
   type CriteriaConfig,
   type CriteriaItem,
@@ -98,13 +98,10 @@ export const criteriaStep = defineStep<CriteriaConfig>({
   normalize,
   // The variable on the left, and the one on the right when comparing two.
   uses: ({ rules }) =>
-    flatRules(rules).flatMap((rule) =>
-      [rule.field, rule.valueType === 'variable' && needsValue(rule.operator) ? String(rule.value) : '']
-        .filter(Boolean)
-        // A fact (`trigger.<key>`) is the trigger's, not a data item: `contextIssue` checks it.
-        .filter((key) => !key.startsWith('trigger.'))
-        .map(itemOf),
-    ),
+    readKeys(rules)
+      // A fact (`trigger.<key>`) is the trigger's, not a data item: `contextIssue` checks it.
+      .filter((key) => !key.startsWith('trigger.'))
+      .map(itemOf),
   contextIssue: factIssue,
   // The rules on one line, joined by "and" / "or"; blank until a rule has its variable.
   summaryValues: {

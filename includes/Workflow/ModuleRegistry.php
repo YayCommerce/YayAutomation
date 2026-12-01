@@ -9,10 +9,10 @@ use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\Trigger;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionModule;
-use YayMatik\Workflow\Extension\Extensions;
-use YayMatik\Workflow\Extension\StepIndex;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Health\StepIndex;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -2,11 +2,11 @@
 namespace YayMatik\Tests\Unit\Extension;
 
 use PHPUnit\Framework\TestCase;
-use YayMatik\Api\CustomerView;
+use YayMatik\Extension\CustomerView;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\Ref;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\FieldAdapter;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\FieldAdapter;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 

@@ -16,8 +16,9 @@ out=$dir/meta.json
 [[ $edition == lite ]] && out=$dir/meta-lite.json
 key=$([[ $edition == pro ]] && echo "'fixture-key'" || echo "''")
 info=$([[ $edition == pro ]] && echo "[ 'license' => 'valid', 'expires' => 'lifetime' ]" || echo "[]")
-# Late: wp-env's dev license mu-plugin filters the same options.
-license="WP_CLI::add_wp_hook( 'pre_option_yaymatik-pro_license_key', fn() => $key, 99 ); WP_CLI::add_wp_hook( 'pre_option_yaymatik-pro_license_info', fn() => $info, 99 );"
+# Late: wp-env's dev license mu-plugin filters the same options. The dev ecosystem scaffolds are left out too (not by
+# YAYMATIK_DEV_ECOSYSTEM_OFF: wp-config may define it).
+license="WP_CLI::add_wp_hook( 'plugins_loaded', fn() => remove_action( 'plugins_loaded', [ \\YayMatik\\YayMatik::class, 'load_dev_ecosystem' ], 20 ), 19 ); WP_CLI::add_wp_hook( 'pre_option_yaymatik-pro_license_key', fn() => $key, 99 ); WP_CLI::add_wp_hook( 'pre_option_yaymatik-pro_license_info', fn() => $info, 99 );"
 
 # English labels; site-specific and per-request values replaced. WooCommerce option lists (statuses,
 # payment methods) still come from the site that ran it, so regenerate from a plain WooCommerce install.

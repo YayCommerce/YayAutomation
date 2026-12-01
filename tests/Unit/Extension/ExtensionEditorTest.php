@@ -2,10 +2,10 @@
 namespace YayMatik\Tests\Unit\Extension;
 
 use PHPUnit\Framework\TestCase;
-use YayMatik\Workflow\Extension\Declaration;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionAction;
-use YayMatik\Workflow\Extension\ExtensionModule;
+use YayMatik\Workflow\Extension\Register\Declaration;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionAction;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 
@@ -26,7 +26,7 @@ final class ExtensionEditorTest extends TestCase {
             [
                 'label'       => 'Mail',
                 'description' => 'Sends.',
-                'fields'      => [
+                'settings'    => [
                     'design_id' => [
                         'type'    => 'select',
                         'label'   => 'Design',
@@ -37,7 +37,7 @@ final class ExtensionEditorTest extends TestCase {
                         'label' => 'Note',
                     ],
                 ],
-                'run'         => fn( array $config, $run ) => $run->done(),
+                'handle'      => fn( array $config, $step ) => $step->done(),
                 'editor'      => $editor + [
                     'field'  => 'design_id',
                     'button' => 'Customize design',

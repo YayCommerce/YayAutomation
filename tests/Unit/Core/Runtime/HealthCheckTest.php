@@ -3,7 +3,7 @@ namespace YayMatik\Tests\Unit\Core\Runtime;
 
 use PHPUnit\Framework\TestCase;
 use YayMatik\Workflow\Core\Runtime\HealthCheck;
-use YayMatik\Workflow\Extension\Diagnostics;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
 
 /** Which runs count as stuck: overdue, and no job that would take them. */
 final class HealthCheckTest extends TestCase {

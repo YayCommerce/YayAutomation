@@ -8,7 +8,7 @@ use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Storage\Settings;
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Register\Extensions;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 
@@ -480,7 +480,7 @@ final class ValidatorTest extends TestCase {
 
     /** @return array[] Cases shared with the admin app's `availableVariables()` (tests/fixtures/variables.json). */
     public function variable_cases(): array {
-        $cases = json_decode( (string) file_get_contents( dirname( __DIR__, 3 ) . '/fixtures/variables.json' ), true )['cases'];
+        $cases = json_decode( (string) file_get_contents( dirname( __DIR__, 3 ) . '/fixtures/variables.json' ), true )['cases']; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
         $sets  = [];
         foreach ( $cases as $case ) {
             if ( isset( $sets[ $case['name'] ] ) ) {
@@ -522,6 +522,24 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( 'enum', $by_key['steps.c.result']['type'] );
     }
 
+    public function test_tag_messages_of_a_text_at_a_step_list_each_problem(): void {
+        $graph = GraphSchema::prepare(
+            [
+                'nodes' => [ self::trigger(), self::node( 'c', 'condition', 'condition' ), self::note( 'n' ) ],
+                'edges' => [ self::edge( 't', 'c' ), self::edge( 'c', 'note', 'then' ) ],
+            ]
+        );
+
+        $this->assertSame(
+            [
+                Messages::get( 'malformedTag', '{{ order. }}' ),
+                Messages::get( 'unknownVariable', '{{ order.nope }}' ),
+            ],
+            Validator::tag_messages( $graph, 'note', '{{ order.total }} {{ order. }} {{ order.nope }} {{ steps.c.result }}' )
+        );
+        $this->assertSame( [], Validator::tag_messages( $graph, 'note', '<p>{{ order.total | money }}</p>' ) );
+    }
+
     public function test_every_listed_variable_passes_the_tag_check(): void {
         $graph  = GraphSchema::prepare(
             [
@@ -557,7 +575,7 @@ final class ValidatorTest extends TestCase {
 
     public function test_list_issues_survive_a_workflow_that_cant_be_checked(): void {
         $log      = tempnam( sys_get_temp_dir(), 'yay-log' );
-        $previous = ini_set( 'error_log', $log );
+        $previous = ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky
         try {
             // No `nodes`: errors() throws on it.
             $issues = Validator::list_issues(
@@ -569,7 +587,7 @@ final class ValidatorTest extends TestCase {
                 ]
             );
         } finally {
-            ini_set( 'error_log', (string) $previous );
+            ini_set( 'error_log', (string) $previous ); // phpcs:ignore WordPress.PHP.IniSet.Risky
         }
         $this->assertSame(
             [
@@ -578,8 +596,8 @@ final class ValidatorTest extends TestCase {
             ],
             $issues
         );
-        $this->assertStringContainsString( 'Could not check workflow 42', (string) file_get_contents( $log ) );
-        unlink( $log );
+        $this->assertStringContainsString( 'Could not check workflow 42', (string) file_get_contents( $log ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        unlink( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
     }
 
     public function test_warns_when_an_action_can_set_off_its_own_trigger(): void {
@@ -655,7 +673,7 @@ final class ValidatorTest extends TestCase {
                     $action + [
                         'label'       => 'Act',
                         'description' => 'Does it.',
-                        'run'         => fn( array $config, $run ) => $run->done(),
+                        'handle'      => fn( array $config, $step ) => $step->done(),
                     ]
                 );
             }
@@ -741,7 +759,7 @@ final class ValidatorTest extends TestCase {
 
     public function test_a_fact_is_a_variable_of_its_trigger_only(): void {
         $note    = [
-            'fields' => [
+            'settings' => [
                 'note' => [
                     'type'      => 'text',
                     'label'     => 'Note',
@@ -816,7 +834,7 @@ final class ValidatorTest extends TestCase {
             fn() => [
                 $criteria->validate( $config ),
                 $criteria->uses( $config ),
-                $criteria->context_error( $config, [], StepRegistry::get( 'acme_points' ) ),
+                $criteria->context_error( $config, [], StepRegistry::get( 'acme_points' ), fn() => [] ),
                 $criteria->evaluate( $scope( 42 ), $config ),
                 $criteria->evaluate( $scope( 5 ), $config ),
             ]

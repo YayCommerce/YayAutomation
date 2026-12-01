@@ -9,8 +9,8 @@ use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\Extensions;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 
@@ -108,7 +108,7 @@ final class FactsPerTriggerTest extends TestCase {
         $config = self::config( 'greater_than', '10' );
         $scope  = $this->scope( [ 'amount' => '25' ], null );
 
-        $this->assertNull( ( new Criteria() )->context_error( $config, [ 'customer' ], null ), 'not a settings error' );
+        $this->assertNull( ( new Criteria() )->context_error( $config, [ 'customer' ], null, fn() => [] ), 'not a settings error' );
         $result = ( new Criteria() )->run( $scope, $config );
         $this->assertTrue( $result->is_failed() );
         $this->assertSame( 'This condition reads the trigger’s values, but the trigger’s plugin isn’t active.', $result->message() );

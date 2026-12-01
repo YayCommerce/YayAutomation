@@ -7,7 +7,6 @@
 !.vscode/settings.json
 .claude/settings.local.json
 .claude/local
-.claude/plans/dev
 .claude/worktrees
 
 *.xml

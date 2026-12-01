@@ -173,6 +173,11 @@ export function StepPanel({
         const config = graph.nodes.find((n) => n.id === nodeId)?.data.config ?? {};
         return openStepEditor(workflowId, { nodeId, config, graph });
       },
+      preview: (design) => {
+        const graph = form.state.values.graph;
+        const config = graph.nodes.find((n) => n.id === nodeId)?.data.config ?? {};
+        return previewEmail(workflowId, { nodeId, config, graph, design });
+      },
       save: (field, value) => {
         form.setFieldValue('graph', (graph) => {
           const config = graph.nodes.find((n) => n.id === nodeId)?.data.config ?? {};

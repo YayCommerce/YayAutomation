@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Utils\Logger;
+use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\Ref;
@@ -9,6 +10,8 @@ use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
+use YayMatik\Workflow\Core\Definition\Validator;
+use YayMatik\Workflow\Core\Email\DeliveryStatus;
 use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
@@ -17,7 +20,7 @@ use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\DataItems\CustomerData;
-use YayMatik\Workflow\Extension\StepIndex;
+use YayMatik\Workflow\Extension\Health\StepIndex;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -163,7 +166,18 @@ final class Executor {
             if ( $node && ! isset( $rows[ $step_id ] ) && ProUsage::node( $node ) ) {
                 return $this->cancel( $id, $queue, $scope, __( 'Needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) );
             }
-            $outcome = $this->outcome( $run, $step_id, $node, $step, $rows[ $step_id ] ?? null, $scope );
+            $outcome = $this->outcome(
+                $run,
+                [
+                    'nodes' => $graph['nodes'],
+                    'edges' => $edges,
+                ],
+                $step_id,
+                $node,
+                $step,
+                $rows[ $step_id ] ?? null,
+                $scope
+            );
 
             if ( RunStepStore::STATUS_WAITING === $outcome['status'] ) {
                 return $this->wait( $run, $queue, $scope, $outcome );
@@ -216,16 +230,19 @@ final class Executor {
      * The step's `status`, `output`, `error`, `until`, from its stored row or by running it.
      *
      * @param array      $run
+     * @param array      $graph
      * @param string     $step_id
      * @param array|null $node
      * @param Step|null  $step    Null when unknown or not runnable.
      * @param array|null $row     From an earlier slice.
      * @param Scope      $scope
      */
-    private function outcome( array $run, string $step_id, ?array $node, ?Step $step, ?array $row, Scope $scope ): array {
+    private function outcome( array $run, array $graph, string $step_id, ?array $node, ?Step $step, ?array $row, Scope $scope ): array {
         $run_id = (int) $run['id'];
         // A step with a row already ran: its stored result applies, so a finished step never runs twice.
         if ( $row ) {
+            // An email's delivery status is run detail, not a value for later steps.
+            $output = array_diff_key( (array) $row['output'], [ 'delivery' => true ] );
             switch ( $row['status'] ) {
                 case RunStepStore::STATUS_RUNNING:
                     // Still running from an earlier slice: it was interrupted, and its error policy applies.
@@ -242,15 +259,15 @@ final class Executor {
                     }
                     if ( $until > $this->clock->now() ) {
                         // Woken early: wait again until the same time.
-                        $outcome        = self::result( RunStepStore::STATUS_WAITING, (array) $row['output'], null, $until );
+                        $outcome        = self::result( RunStepStore::STATUS_WAITING, $output, null, $until );
                         $outcome['row'] = (int) $row['id'];
                         return $outcome;
                     }
                     // Woken after its wait: the step is done.
                     $this->runs->finish_step( (int) $row['id'], RunStepStore::STATUS_COMPLETED, (array) $row['output'] );
-                    return self::result( RunStepStore::STATUS_COMPLETED, (array) $row['output'] );
+                    return self::result( RunStepStore::STATUS_COMPLETED, $output );
                 default:
-                    return self::result( (string) $row['status'], (array) $row['output'], $row['error'] );
+                    return self::result( (string) $row['status'], $output, $row['error'] );
             }
         }
 
@@ -267,12 +284,15 @@ final class Executor {
             throw new \RuntimeException( esc_html__( 'Could not save the step result.', 'yaymatik-automation-for-woocommerce' ) );
         }
 
-        $scope->set_current_step( $run_id, $step_id );
-        $result = $broken ?? self::run_step( $node, $step, $config, $scope );
-        $status = self::STATUS_OF[ $result->status() ];
-        $output = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs() : [] ) : [];
-        $error  = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
-        $this->runs->finish_step( $row_id, $status, $output, $error );
+        $key = StepKey::of( $row_id, (string) $run['started_at'] );
+        $scope->set_current_step( $run_id, $step_id, $key );
+        DeliveryStatus::start( $key );
+        $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ) );
+        $delivery = DeliveryStatus::finish( $key );
+        $status   = self::STATUS_OF[ $result->status() ];
+        $output   = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs() : [] ) : [];
+        $error    = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
+        $this->runs->finish_step( $row_id, $status, $delivery ? $output + [ 'delivery' => $delivery ] : $output, $error );
         $outcome        = self::result( $status, $output, $error, $result->until() );
         $outcome['row'] = $row_id;
         return $outcome;
@@ -285,8 +305,9 @@ final class Executor {
      * @param Step|null  $step
      * @param array      $config
      * @param Scope      $scope
+     * @param callable   $variables
      */
-    private static function run_step( ?array $node, ?Step $step, array $config, Scope $scope ): StepResult {
+    private static function run_step( ?array $node, ?Step $step, array $config, Scope $scope, callable $variables ): StepResult {
         if ( ! $step ) {
             $block    = (string) ( $node['data']['block'] ?? '' );
             $inactive = StepIndex::inactive( $block );
@@ -299,9 +320,15 @@ final class Executor {
             return StepResult::failed( sprintf( __( 'Step type "%s" is not available.', 'yaymatik-automation-for-woocommerce' ), $block ) );
         }
         try {
+            $off = $step instanceof Criteria ? $step->inactive_plugin( $config ) : null;
+            if ( $off ) {
+                // Its rule's data is gone with the plugin: the path ends here, as when the step's own plugin is off.
+                /* translators: %s: plugin name, e.g. "YayPricing" */
+                return StepResult::skipped( sprintf( __( '%s isn’t active.', 'yaymatik-automation-for-woocommerce' ), $off ) );
+            }
             $valid = $step->validate( $config );
             if ( true === $valid ) {
-                $valid = $step->context_error( $config, self::available( $scope ), $scope->trigger() ) ?? true;
+                $valid = $step->context_error( $config, self::available( $scope ), $scope->trigger(), $variables ) ?? true;
             }
             if ( true !== $valid ) {
                 /* translators: %s: what is wrong with the step's settings */

@@ -248,7 +248,7 @@ msgstr ""
 #: includes/Engine/Privacy/PersonalData.php:233
 #: includes/Workflow/Actions/SendEmail.php:89
 #: includes/Workflow/Actions/SendInternalEmail.php:72
-#: includes/Workflow/Extension/ExtensionEmailAction.php:41
+#: includes/Workflow/Extension/Register/ExtensionEmailAction.php:41
 msgid "Sent to"
 msgstr ""
 
@@ -2063,24 +2063,24 @@ msgstr ""
 msgid "Go to your account"
 msgstr ""
 
-#: includes/Workflow/Extension/ExtensionAction.php:77
+#: includes/Workflow/Extension/Register/ExtensionAction.php:77
 msgid "The step returned no result."
 msgstr ""
 
-#: includes/Workflow/Extension/ExtensionAction.php:115
+#: includes/Workflow/Extension/Register/ExtensionAction.php:115
 msgid "This step’s editor couldn’t be opened. Details are in Settings › Health check."
 msgstr ""
 
-#: includes/Workflow/Extension/ExtensionEmailAction.php:102
+#: includes/Workflow/Extension/Register/ExtensionEmailAction.php:102
 msgid "Couldn’t build the email."
 msgstr ""
 
 #. translators: {{ output.to }}: email address; keep {{ … }} as it is.
-#: includes/Workflow/Extension/ExtensionEmailAction.php:126
+#: includes/Workflow/Extension/Register/ExtensionEmailAction.php:126
 msgid "Sent to {{ output.to }}"
 msgstr ""
 
-#: includes/Workflow/Extension/ExtensionStep.php:90
+#: includes/Workflow/Extension/Register/ExtensionStep.php:90
 msgid "This step’s settings couldn’t be checked."
 msgstr ""
 

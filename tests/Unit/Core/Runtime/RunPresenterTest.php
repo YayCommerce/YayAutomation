@@ -253,7 +253,7 @@ final class RunPresenterTest extends TestCase {
     }
 
     public function test_detail_shows_the_trigger_facts_with_their_labels(): void {
-        $trigger = \YayMatik\Workflow\Extension\Extensions::collect(
+        $trigger = \YayMatik\Workflow\Extension\Register\Extensions::collect(
             [],
             fn( $registrar ) => $registrar->module(
                 [

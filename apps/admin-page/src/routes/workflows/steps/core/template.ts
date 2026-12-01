@@ -18,7 +18,7 @@ const FILTER_NAME = /^[a-z_][a-z0-9_]*$/;
 
 const NUMBER = /^[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?$/;
 
-/** PHP `trim()`: ASCII whitespace only. `String.trim()` also strips e.g. a no-break space, which PHP keeps (a malformed tag there). */
+/** PHP `trim()`: ASCII whitespace only. `String.trim()` also strips other spaces, which PHP keeps (a malformed tag there). */
 const PHP_SPACE = ' \t\n\r\0\x0B';
 function trim(text: string) {
   let start = 0;
@@ -100,9 +100,19 @@ export function templateErrors(text: string): string[] {
   return errors;
 }
 
+const QUOTED_HTML_OR_SPACE = /("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*')|<[^>]*>|&nbsp;|\u00a0/g;
+
+/** A tag's body as a rich-text editor may have stored it: quotes decoded; outside quoted arguments, HTML tags dropped and no-break spaces read as spaces. */
+const unmangle = (body: string) =>
+  body
+    .replace(/&quot;|&#34;/g, '"')
+    .replace(/&#0?39;/g, "'")
+    .replace(QUOTED_HTML_OR_SPACE, (found: string, quoted?: string) => quoted ?? (found.startsWith('<') ? '' : ' '));
+
 /** `body`: what's between `{{` and `}}`. */
-function parseTag(body: string): TemplateToken {
-  const raw = `{{${body}}}`;
+function parseTag(written: string): TemplateToken {
+  const raw = `{{${written}}}`;
+  const body = unmangle(written);
   const malformed: TemplateToken = {
     type: 'tag',
     raw,

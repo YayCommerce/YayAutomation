@@ -4,14 +4,14 @@ namespace YayMatik\Workflow\Core\Definition;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\Operators;
 use YayMatik\Workflow\Core\Data\Type;
-use YayMatik\Workflow\Extension\ExtensionModule;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
 use YayMatik\Workflow\ModuleRegistry;
 use YayMatik\Workflow\Core\Email\EmailStep;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
-use YayMatik\Workflow\Extension\StepIndex;
-use YayMatik\Workflow\Extension\TemplateBuilder;
+use YayMatik\Workflow\Extension\Health\StepIndex;
+use YayMatik\Workflow\Extension\Register\TemplateBuilder;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -24,18 +24,19 @@ final class Catalog {
 
     public static function to_client(): array {
         return [
-            'plugins'        => ModuleRegistry::to_client(),
-            'steps'          => self::steps( StepRegistry::all() ),
-            'categories'     => self::categories(),
-            'inactiveSteps'  => self::inactive_steps(),
-            'data'           => DataRegistry::to_client(),
-            'operators'      => Operators::BY_TYPE,
-            'operatorLabels' => Operators::labels(),
-            'always'         => DataRegistry::ALWAYS,
-            'messages'       => Messages::all(),
+            'plugins'         => ModuleRegistry::to_client(),
+            'steps'           => self::steps( StepRegistry::all() ),
+            'categories'      => self::categories(),
+            'inactiveSteps'   => self::inactive_steps(),
+            'inactivePlugins' => (object) StepIndex::inactive_plugins(),
+            'data'            => DataRegistry::to_client(),
+            'operators'       => Operators::BY_TYPE,
+            'operatorLabels'  => Operators::labels(),
+            'always'          => DataRegistry::ALWAYS,
+            'messages'        => Messages::all(),
             // What a workflow may use that isn't here without YayMatik Pro: drawn read-only as "Needs YayMatik Pro".
-            'proMissing'     => ProCatalog::missing(),
-            'templates'      => self::templates(),
+            'proMissing'      => ProCatalog::missing(),
+            'templates'       => self::templates(),
         ];
     }
 
@@ -58,9 +59,9 @@ final class Catalog {
                 }
                 $list[] = [
                     'id'          => $id,
-                    'name'        => $args['name'],
+                    'name'        => $args['label'],
                     'description' => $args['description'],
-                    'category'    => $args['category'],
+                    'category'    => $args['library_category'],
                     'workflow'    => $args['workflow'],
                     'createdAt'   => $args['created'],
                     'before'      => $args['before'],

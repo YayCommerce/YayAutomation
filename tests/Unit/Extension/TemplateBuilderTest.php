@@ -2,7 +2,7 @@
 namespace YayMatik\Tests\Unit\Extension;
 
 use PHPUnit\Framework\TestCase;
-use YayMatik\Workflow\Extension\TemplateBuilder;
+use YayMatik\Workflow\Extension\Register\TemplateBuilder;
 
 /** A template's chain of steps becomes a graph laid out like the editor's (docs/extension-api.md §7). */
 final class TemplateBuilderTest extends TestCase {

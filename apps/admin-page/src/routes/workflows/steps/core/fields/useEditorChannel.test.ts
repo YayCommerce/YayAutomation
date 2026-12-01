@@ -40,6 +40,16 @@ describe('readEditorMessage', () => {
     expect(readEditorMessage({ origin: window.location.origin, source: null, data: null }, frame, 'abc')).toBeNull();
   });
 
+  it('reads a design to preview, its subject optional; one without HTML is ignored', () => {
+    expect(message({ type: 'preview', html: '<p>Hi</p>', subject: 'Hello' })).toEqual({
+      type: 'preview',
+      html: '<p>Hi</p>',
+      subject: 'Hello',
+    });
+    expect(message({ type: 'preview', html: '<p>Hi</p>', subject: 3 })).toEqual({ type: 'preview', html: '<p>Hi</p>' });
+    expect(message({ type: 'preview', subject: 'Hello' })).toBeNull();
+  });
+
   it('refuses a saved value longer than 191 characters, or one that is not a string or number', () => {
     expect(message({ type: 'save', value: 'x'.repeat(191) })).toEqual({ type: 'save', value: 'x'.repeat(191) });
     for (const value of ['x'.repeat(192), { id: 1 }, null, Number.NaN]) {

@@ -9,7 +9,7 @@ use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\DataItems\OrderItemData;
 use YayMatik\Workflow\DataItems\RefundData;
 use YayMatik\Workflow\DataItems\ReviewData;
-use YayMatik\Workflow\Extension\ExtensionDataItem;
+use YayMatik\Workflow\Extension\Register\ExtensionDataItem;
 
 defined( 'ABSPATH' ) || exit;
 

@@ -18,8 +18,8 @@ use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\Core\Runtime\Worker;
 use YayMatik\Workflow\Core\Steps\StepResult;
-use YayMatik\Workflow\Extension\Extensions;
-use YayMatik\Workflow\Extension\Fire;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Run\Fire;
 use YayMatik\Workflow\Triggers\OrderStatusChanged;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
@@ -477,9 +477,9 @@ final class DispatcherWorkerTest extends TestCase {
                         'label'       => 'Add points',
                         'description' => 'Adds points, which fires Points earned.',
                         'emits'       => $emits,
-                        'run'         => function ( array $config, $run ) {
+                        'handle'      => function ( array $config, $step ) {
                             do_action( Fire::HOOK, 'acme_points', [ 'order_id' => self::ORDER ] );
-                            return $run->done();
+                            return $step->done();
                         },
                     ]
                 );

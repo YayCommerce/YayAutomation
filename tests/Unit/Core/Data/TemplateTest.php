@@ -45,6 +45,12 @@ final class TemplateTest extends TestCase {
         $this->assertSame( $paths, $this->template->paths( $text ) );
     }
 
+    public function test_a_quoted_argument_keeps_its_no_break_space_and_html(): void {
+        $values = new FakeValues( [], [] );
+
+        $this->assertSame( 'Mr&nbsp;<b>X</b>', $this->template->render( '{{ customer.first_name | default: "Mr&nbsp;<b>X</b>" }}', $values ) );
+    }
+
     public function test_tags_render_their_display_text(): void {
         $values = new FakeValues(
             [ 'order.number' => '12' ],

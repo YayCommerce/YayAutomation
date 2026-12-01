@@ -11,7 +11,8 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Utils\Logger;
-use YayMatik\Workflow\Extension\StepIndex;
+use YayMatik\Workflow\Conditions\Criteria;
+use YayMatik\Workflow\Extension\Health\StepIndex;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -170,11 +171,11 @@ final class Validator {
                 'message' => Messages::get( 'nameRequired' ),
             ];
         }
-        // A step of a plugin that's off, or one that needs YayMatik Pro: the workflow keeps it, but can't be turned on.
+        // A step of a plugin that's off, a condition on its data, or a step that needs YayMatik Pro: the workflow keeps it, but can't be turned on.
         $missing = [];
         $pro     = ProUsage::of( $workflow['graph'] );
         foreach ( $nodes as $node ) {
-            $inactive = in_array( $node['id'], $pro, true ) ? null : self::inactive_step( $node );
+            $inactive = in_array( $node['id'], $pro, true ) ? null : self::inactive_plugin( $node );
             if ( in_array( $node['id'], $pro, true ) ) {
                 $missing[ $node['id'] ] = true;
                 $errors[]               = [
@@ -186,7 +187,7 @@ final class Validator {
                 $missing[ $node['id'] ] = true;
                 $errors[]               = [
                     'code'    => 'missing_plugin',
-                    'message' => Messages::get( 'missingPlugin', $inactive['plugin'] ),
+                    'message' => Messages::get( 'missingPlugin', $inactive ),
                     'nodeId'  => $node['id'],
                 ];
             }
@@ -230,11 +231,11 @@ final class Validator {
         $by_id     = GraphSchema::by_id( $nodes );
         $parents   = GraphSchema::parents( $workflow['graph']['edges'] );
         foreach ( $nodes as $node ) {
-            // Its settings are YayMatik Pro's to check.
-            if ( in_array( $node['id'], $pro, true ) ) {
+            // Its settings are YayMatik Pro's to check, or its plugin's.
+            if ( isset( $missing[ $node['id'] ] ) ) {
                 continue;
             }
-            $error = self::step_error( $node, $available, $trigger_step instanceof Trigger ? $trigger_step : null, $by_id, self::ancestors( $node['id'], $parents ) );
+            $error = self::step_error( $node, $available, $trigger_step instanceof Trigger ? $trigger_step : null, $by_id, self::ancestors( $node['id'], $parents ), self::variable_paths( $workflow['graph'], $node['id'] ) );
             if ( $error ) {
                 $errors[] = $error + [ 'nodeId' => $node['id'] ];
             }
@@ -324,7 +325,7 @@ final class Validator {
         // `ancestors()` walks up from the step, so reverse it to list from the trigger down.
         foreach ( array_reverse( array_keys( self::ancestors( $node_id, $parents ) ) ) as $id ) {
             $node = $by_id[ $id ] ?? null;
-            $step = $node && $node['data']['block'] ? StepRegistry::get( $node['data']['block'] ) : null;
+            $step = $node && ! empty( $node['data']['block'] ) ? StepRegistry::get( $node['data']['block'] ) : null;
             foreach ( $step ? $step->outputs() : [] as $key => $output ) {
                 /** @var Type $type */
                 $type   = $output['type'];
@@ -336,6 +337,41 @@ final class Validator {
             }
         }
         return $list;
+    }
+
+    /**
+     * What's wrong with the merge tags of a text at a step, one message each: malformed tags, then paths it can't read.
+     *
+     * @param array  $graph
+     * @param string $node_id
+     * @param string $text
+     * @return string[]
+     */
+    public static function tag_messages( array $graph, string $node_id, string $text ): array {
+        $template     = new Template();
+        $trigger_step = self::trigger_step( $graph['nodes'] );
+        $available    = $trigger_step ? array_merge( $trigger_step->resolved_provides(), DataRegistry::ALWAYS ) : null;
+        $by_id        = GraphSchema::by_id( $graph['nodes'] );
+        $above        = self::ancestors( $node_id, GraphSchema::parents( $graph['edges'] ) );
+        $messages     = $template->errors( $text );
+        foreach ( $template->paths( $text ) as $path ) {
+            $problem = self::reach( $path, $available, $by_id, $above );
+            if ( $problem ) {
+                $messages[] = $problem[1];
+            }
+        }
+        return $messages;
+    }
+
+    /**
+     * The paths of `variables()`, read when called.
+     *
+     * @param array  $graph
+     * @param string $node_id
+     * @return callable fn(): string[]
+     */
+    public static function variable_paths( array $graph, string $node_id ): callable {
+        return fn() => array_column( self::variables( $graph, $node_id ), 'key' );
     }
 
     /**
@@ -406,6 +442,21 @@ final class Validator {
     }
 
     /**
+     * The plugin, off now, whose step a node is or whose data its condition reads; null otherwise.
+     *
+     * @param array $node
+     */
+    public static function inactive_plugin( array $node ): ?string {
+        $block = (string) ( $node['data']['block'] ?? '' );
+        $step  = '' === $block ? null : StepRegistry::get( $block );
+        if ( $step ) {
+            // A stored graph read as is (Health check) may hold a condition without rules.
+            return $step instanceof Criteria && is_array( $node['data']['config']['rules'] ?? null ) ? $step->inactive_plugin( $node['data']['config'] ) : null;
+        }
+        return '' === $block ? null : ( StepIndex::inactive( $block )['plugin'] ?? null );
+    }
+
+    /**
      * A step's setup issue (`code`, `message`), checked like the trigger's: on turning on, or for a step the draft adds.
      *
      * @param array $node
@@ -444,8 +495,9 @@ final class Validator {
      * @param Trigger|null $trigger
      * @param array[]      $by_id
      * @param array        $above     Step ids => true.
+     * @param callable     $variables
      */
-    private static function step_error( array $node, ?array $available, ?Trigger $trigger, array $by_id, array $above ): ?array {
+    private static function step_error( array $node, ?array $available, ?Trigger $trigger, array $by_id, array $above, callable $variables ): ?array {
         $step = $node['data']['block'] ? StepRegistry::get( $node['data']['block'] ) : null;
         if ( ! $step && self::inactive_step( $node ) ) {
             return null;
@@ -462,7 +514,7 @@ final class Validator {
         if ( is_wp_error( $valid ) ) {
             return self::config_issue( $valid );
         }
-        $context = null === $available ? null : $step->context_error( $config, $available, $trigger );
+        $context = null === $available ? null : $step->context_error( $config, $available, $trigger, $variables );
         if ( $context ) {
             return self::config_issue( $context );
         }

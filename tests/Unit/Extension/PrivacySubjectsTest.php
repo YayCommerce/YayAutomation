@@ -2,9 +2,9 @@
 namespace YayMatik\Tests\Unit\Extension;
 
 use PHPUnit\Framework\TestCase;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\ExtensionModule;
-use YayMatik\Workflow\Extension\Extensions;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
+use YayMatik\Workflow\Extension\Register\Extensions;
 
 /** A module's `privacy_subjects`: its own data items' subjects only; a throw gives none and a diagnostic. */
 final class PrivacySubjectsTest extends TestCase {

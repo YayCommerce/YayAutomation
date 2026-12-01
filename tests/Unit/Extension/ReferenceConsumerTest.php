@@ -11,9 +11,9 @@ use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\DataItems\CustomerData;
-use YayMatik\Workflow\Extension\Diagnostics;
-use YayMatik\Workflow\Extension\Extensions;
-use YayMatik\Workflow\Extension\Fire;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Run\Fire;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 2 ) . '/Support/yaywholesale-reference.php';
@@ -35,7 +35,7 @@ final class ReferenceConsumerTest extends TestCase {
     }
 
     public function test_approved_then_set_wholesale_role(): void {
-        $module = Extensions::collect( [], [ new \YayWholesale_YayMatik(), 'register' ] )[0];
+        $module = Extensions::collect( [], [ new \YayWholesale_Reference_YayMatik(), 'register' ] )[0];
         $steps  = [];
         foreach ( array_merge( $module->triggers(), $module->actions() ) as $step ) {
             $steps[ $step->id() ] = $step;
