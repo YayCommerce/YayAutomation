@@ -219,6 +219,10 @@ export function EmailFrame({ html, width, minWidth }: { html: string; width: num
     const box = iframe.parentElement;
     const top = box?.scrollTop ?? 0;
     iframe.style.height = '0px';
+    // An email wider than the frame (YayMail keeps its 605px table on phones) is shrunk to fit, as
+    // phone mail apps do, instead of being cut off on the right.
+    root.style.zoom = '';
+    if (root.scrollWidth > iframe.clientWidth + 1) root.style.zoom = String(iframe.clientWidth / root.scrollWidth);
     const next = Math.ceil(Math.max(root.scrollHeight, root.getBoundingClientRect().height));
     iframe.style.height = `${next}px`;
     if (box) box.scrollTop = top;
