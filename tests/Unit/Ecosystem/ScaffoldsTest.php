@@ -28,7 +28,7 @@ final class ScaffoldsTest extends TestCase {
     ];
 
     /** Templates that start on a Pro trigger. */
-    private const PRO_TEMPLATES = [ 'yaymagic_win_back', 'yaymagic_milestone', 'yayloyalty_points_waiting' ];
+    private const PRO_TEMPLATES = [ 'yayloyalty_points_waiting' ];
 
     /** @var array Class => property => value, put back after. */
     private $saved = [];
@@ -128,7 +128,7 @@ final class ScaffoldsTest extends TestCase {
         $modules   = self::register();
         $templates = array_merge( ...array_map( fn( ExtensionModule $module ) => array_keys( $module->templates() ), array_values( $modules ) ) );
 
-        $this->assertCount( 17, $templates );
+        $this->assertCount( 15, $templates );
         $this->assertSame( YAYMATIK_TEST_LITE ? self::PRO_TEMPLATES : [], array_keys( TemplateCheck::hidden( $modules ) ) );
     }
 }

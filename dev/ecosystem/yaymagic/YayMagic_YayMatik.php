@@ -30,9 +30,9 @@ final class YayMagic_YayMatik {
             [
                 'id'           => 'yaymagic',
                 'label'        => 'YayMagic',
-                'description'  => __( 'Emails designed in YayMagic, with or without an order.', 'yaymagic' ),
+                'description'  => __( 'Emails designed in YayMagic, on any trigger with a customer.', 'yaymagic' ),
                 'logo'         => plugins_url( 'logo.svg', __FILE__ ),
-                'requires_api' => '1.0',
+                'requires_api' => '1.1',
             ]
         );
         if ( ! $module->ok() ) {
@@ -75,8 +75,6 @@ final class YayMagic_YayMatik {
             ]
         );
 
-        $before = [ __( 'Pick the email’s design in YayMagic after you add the template.', 'yaymagic' ) ];
-
         $module->template(
             'yaymagic_welcome',
             [
@@ -84,7 +82,11 @@ final class YayMagic_YayMatik {
                 'description'      => __( 'Welcome new customers when they create an account, with an email designed in YayMagic.', 'yaymagic' ),
                 'library_category' => 'customer_lifecycle',
                 'created'          => '2026-11-27',
-                'before'           => $before,
+                'before'           => [
+                    __( 'Pick the design after you add the template: “WP - New User” fits a welcome.', 'yaymagic' ),
+                    __( 'A design is one of YayMagic’s WordPress emails: editing it here changes that email too.', 'yaymagic' ),
+                    __( 'Remove the design’s set-password link: a new link voids the one WooCommerce’s New account email already sent.', 'yaymagic' ),
+                ],
                 'steps'            => [
                     [
                         'id'   => 'trigger',
@@ -95,58 +97,6 @@ final class YayMagic_YayMatik {
                         'step'   => 'yaymagic_send_email',
                         'config' => [
                             'subject'   => __( 'Welcome to {{ site.name }}, {{ customer.first_name | default: "friend" }}', 'yaymagic' ),
-                            'design_id' => '',
-                        ],
-                    ],
-                ],
-            ]
-        );
-
-        $module->template(
-            'yaymagic_win_back',
-            [
-                'label'            => __( 'Win-back email designed in YayMagic', 'yaymagic' ),
-                'description'      => __( 'Invite back customers who haven’t ordered in 90 days, with an email designed in YayMagic.', 'yaymagic' ),
-                'library_category' => 'customer_lifecycle',
-                'created'          => '2026-11-27',
-                'before'           => $before,
-                'steps'            => [
-                    [
-                        'id'     => 'trigger',
-                        'step'   => 'customer_inactive',
-                        'config' => [ 'days' => 90 ],
-                    ],
-                    [
-                        'id'     => 'email',
-                        'step'   => 'yaymagic_send_email',
-                        'config' => [
-                            'subject'   => __( 'We miss you, {{ customer.first_name | default: "friend" }}', 'yaymagic' ),
-                            'design_id' => '',
-                        ],
-                    ],
-                ],
-            ]
-        );
-
-        $module->template(
-            'yaymagic_milestone',
-            [
-                'label'            => __( 'Milestone thank-you designed in YayMagic', 'yaymagic' ),
-                'description'      => __( 'Thank customers on their 5th paid order, with an email designed in YayMagic.', 'yaymagic' ),
-                'library_category' => 'customer_lifecycle',
-                'created'          => '2026-11-27',
-                'before'           => $before,
-                'steps'            => [
-                    [
-                        'id'     => 'trigger',
-                        'step'   => 'customer_order_count_reaches',
-                        'config' => [ 'count' => 5 ],
-                    ],
-                    [
-                        'id'     => 'email',
-                        'step'   => 'yaymagic_send_email',
-                        'config' => [
-                            'subject'   => __( 'Five orders, {{ customer.first_name | default: "friend" }}: thank you', 'yaymagic' ),
                             'design_id' => '',
                         ],
                     ],

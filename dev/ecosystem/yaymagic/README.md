@@ -10,7 +10,7 @@ What the YayMagic team keeps and what it replaces:
 ## The flow
 
 1. **Hook.** `load.php` adds `YayMagic_YayMatik::register()` to `yaymatik_register`. It fires only when YayMatik is active.
-2. **Module.** `register()` calls `$registrar->module()` with `requires_api => '1.0'`. When `ok()` is false, YayMatik refused it and Settings › Health check says why.
+2. **Module.** `register()` calls `$registrar->module()` with `requires_api => '1.1'`. When `ok()` is false, YayMatik refused it and Settings › Health check says why.
 3. **Action.** `$module->action( 'yaymagic_send_email', … )` declares:
    - `settings.design_id`: a `select`; its options come from `design_options()`.
    - `email`: YayMatik sends the email. `build_email()` returns the subject and HTML, recipient `customer`, so it works on any trigger with a customer. YayMatik renders its `{{ … }}` tags, wraps the email, adds unsubscribe and the mark.
