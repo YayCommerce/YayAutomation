@@ -58,6 +58,12 @@ final class ExtensionEditorTest extends TestCase {
         );
     }
 
+    public function test_a_delete_note_goes_to_the_catalog_and_must_be_text(): void {
+        $this->assertSame( 'Its designs are deleted too.', self::action( [ 'delete_note' => 'Its designs are deleted too.' ] )->client_meta()['editor']['deleteNote'] );
+        $this->assertNull( self::action( [ 'delete_note' => ' ' ] ) );
+        $this->assertNull( self::action( [ 'delete_note' => true ] ) );
+    }
+
     public function test_the_field_must_be_a_declared_text_or_select_field(): void {
         $this->assertNull( self::action( [ 'field' => 'note' ] ), 'a textarea' );
         $this->assertNull( self::action( [ 'field' => 'nope' ] ) );

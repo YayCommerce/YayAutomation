@@ -10,6 +10,7 @@ import { Separator } from '@/components/ui/separator';
 import { toast } from '@/components/ui/sonner';
 import { ApiError, errorMessage, getWorkflow } from '../../api/workflow.api';
 import { useDeleteWorkflowMutation, useWorkflowActionMutation, workflowKeys } from '../../api/workflow.query';
+import { deleteNotes } from '../../model/deleteNotes';
 import {
   cancelledRunsText,
   ConfirmDialog,
@@ -205,7 +206,10 @@ export function WorkflowBulkActions({
           _n('Delete %d workflow?', 'Delete %d workflows?', targets.length, 'yaymatik-automation-for-woocommerce'),
           targets.length,
         )}
-        description={__('These workflows will be permanently deleted.', 'yaymatik-automation-for-woocommerce')}
+        description={[
+          __('These workflows will be permanently deleted.', 'yaymatik-automation-for-woocommerce'),
+          ...deleteNotes(targets),
+        ].join(' ')}
         confirmLabel={__('Delete', 'yaymatik-automation-for-woocommerce')}
         destructive
       />

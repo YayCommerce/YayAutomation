@@ -111,8 +111,11 @@ export interface CatalogStepMeta extends StepMeta {
   email?: 'customer' | 'staff';
   /** Another plugin's action: its run-detail line with `{{ output.<key> }}` / `{{ config.<field> }}` placeholders; '' = the summary. */
   result?: string;
-  /** Another plugin's iframe editor: the config field its `save` fills, and the button's label. */
-  editor?: { field: string; button: string };
+  /**
+   * Another plugin's iframe editor: the config field its `save` fills, and the button's label. `deleteNote`: what
+   * the plugin deletes with a workflow whose step has that field filled, shown when deleting it.
+   */
+  editor?: { field: string; button: string; deleteNote?: string };
 }
 
 export type DataFieldType = 'number' | 'string' | 'enum' | 'date' | 'boolean' | 'list' | 'meta';

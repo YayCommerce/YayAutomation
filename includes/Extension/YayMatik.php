@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || exit;
 /** The Extension API version, independent of the plugin's (docs/extension-api.md). */
 final class YayMatik {
 
-    public const API_VERSION = '1.1.0';
+    public const API_VERSION = '1.2.0';
 
     private function __construct() {
     }

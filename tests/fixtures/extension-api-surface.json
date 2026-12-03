@@ -66,7 +66,7 @@
     "YayMatik\\Extension\\YayMatik": {
         "kind": "final class",
         "constants": {
-            "API_VERSION": "1.1.0"
+            "API_VERSION": "1.2.0"
         },
         "methods": {
             "references": "static (string $step_id, string $field): array"
@@ -117,7 +117,8 @@
         "editor_keys": [
             "field",
             "button",
-            "url"
+            "url",
+            "delete_note"
         ],
         "template_keys": [
             "label",
