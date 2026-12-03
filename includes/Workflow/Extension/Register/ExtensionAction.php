@@ -83,7 +83,7 @@ class ExtensionAction extends Action {
         );
     }
 
-    /** No category: no picker heading. `result`: the run-detail line, '' = the summary. `editor`: its field and button. */
+    /** No category: no picker heading. `result`: the run-detail line, '' = the summary. `editor`: its field, button and delete note. */
     public function client_meta(): array {
         $meta = array_filter( parent::client_meta(), fn( $value, string $key ) => 'category' !== $key || '' !== $value, ARRAY_FILTER_USE_BOTH )
             + [ 'result' => $this->result() ];
@@ -92,6 +92,9 @@ class ExtensionAction extends Action {
                 'field'  => $this->args['editor']['field'],
                 'button' => $this->args['editor']['button'],
             ];
+            if ( isset( $this->args['editor']['delete_note'] ) ) {
+                $meta['editor']['deleteNote'] = $this->args['editor']['delete_note'];
+            }
         }
         return $meta;
     }

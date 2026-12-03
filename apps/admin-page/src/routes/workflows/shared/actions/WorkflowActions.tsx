@@ -34,6 +34,7 @@ import { toast } from '@/components/ui/sonner';
 import { FieldDialog } from '@/components/widget/FieldDialog';
 import { ApiError } from '../../api/workflow.api';
 import { useDeleteWorkflowMutation, useUpdateWorkflowMutation, workflowKeys } from '../../api/workflow.query';
+import { deleteNotes } from '../../model/deleteNotes';
 import { messages } from '../../model/messages';
 
 /**
@@ -171,7 +172,10 @@ export function DeleteWorkflowDialog({
                 )}
               </AlertDialogTitle>
               <AlertDialogDescription>
-                {__('This can’t be undone.', 'yaymatik-automation-for-woocommerce')}
+                {[
+                  ...(shown ? deleteNotes([shown.workflow]) : []),
+                  __('This can’t be undone.', 'yaymatik-automation-for-woocommerce'),
+                ].join(' ')}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

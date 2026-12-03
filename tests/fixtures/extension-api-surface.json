@@ -118,7 +118,8 @@
         "editor_keys": [
             "field",
             "button",
-            "url"
+            "url",
+            "delete_note"
         ],
         "template_keys": [
             "label",

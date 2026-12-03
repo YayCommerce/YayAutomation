@@ -532,7 +532,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 | Q5 | No core dedupe; plugins throttle in `listen`. Trigger `facts` kept, narrow | Dedupe needed a schema change (`trigger_claims` expiry). Facts carry event-time values without a plugin table, limited so erase still reaches every person |
 | Q6 | The plugin places `unsubscribe_url()`; core inserts its footer before `</body>` when it's missing | A full-document design knows where its footer goes; core still guarantees the link |
 | Q7 | No kses on extension email HTML; kses on values core inserts into other emails | A whole document needs `<head>` / `<style>`, and it comes from the plugin's own PHP. Values shown in someone else's email are not trusted |
-| Q8 | No delete hook; `YayMatik::references()` lists values still in use | Waiting runs and old versions may still point at a design |
+| Q8 | `yaymatik_workflow_deleted` after a workflow's delete; no hook on a step's delete; `YayMatik::references()` lists values still in use | A workflow's delete takes its versions and its waiting runs can't go on, so nothing points at its designs anymore; old versions may still point at a deleted step's design. Was "no delete hook" until designs piled up in YayMail's Email Templates |
 | Q9 | Every id starts with the module id + `_` | A step always names the plugin it needs, and core can never collide with it later |
 | Q10 | Public facades, no `class_alias` | Internal classes can change without breaking anyone |
 | Q11 | No Abilities bridge; open picker categories; Health check › Extensions | Smaller frozen surface; the site owner sees what broke |

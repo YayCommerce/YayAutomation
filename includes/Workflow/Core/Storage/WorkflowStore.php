@@ -361,13 +361,14 @@ final class WorkflowStore {
     }
 
     /**
-     * Permanent delete with its versions; its runs stay.
+     * Permanent delete with its versions; its runs stay. Then fires `yaymatik_workflow_deleted`.
      *
      * @param int $id
      * @return true|\WP_Error
      */
     public static function delete( int $id ) {
-        return self::refreshing_triggers(
+        $graphs = VersionStore::graphs( $id );
+        $result = self::refreshing_triggers(
             self::transaction(
                 function () use ( $id ) {
                     global $wpdb;
@@ -375,6 +376,15 @@ final class WorkflowStore {
                 }
             )
         );
+        if ( true === $result ) {
+            try {
+                do_action( 'yaymatik_workflow_deleted', $id, $graphs );
+            } catch ( \Throwable $e ) {
+                // The workflow is gone either way: a plugin's failed cleanup mustn't report the delete as failed.
+                Logger::error( 'A plugin failed on a deleted workflow: ' . $e->getMessage(), [ 'workflow_id' => $id ] );
+            }
+        }
+        return $result;
     }
 
     /**

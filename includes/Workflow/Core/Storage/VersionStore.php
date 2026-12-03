@@ -123,6 +123,18 @@ final class VersionStore {
     }
 
     /**
+     * Every version's and draft's graph of a workflow, decoded.
+     *
+     * @param int $workflow_id
+     * @return array[]
+     */
+    public static function graphs( int $workflow_id ): array {
+        global $wpdb;
+        $graphs = $wpdb->get_col( $wpdb->prepare( 'SELECT graph FROM %i WHERE workflow_id = %d', self::table(), $workflow_id ) );
+        return array_values( array_filter( array_map( fn( $graph ) => json_decode( (string) $graph, true ), (array) $graphs ), 'is_array' ) );
+    }
+
+    /**
      * Newest change first, up to PER_PAGE + 1 rows so the caller can tell whether a next page exists.
      *
      * @param int $workflow_id
