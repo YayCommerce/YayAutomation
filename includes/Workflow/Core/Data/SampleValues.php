@@ -80,9 +80,11 @@ final class SampleValues implements Values {
                     'html'  => $raw['html'] ?? null,
                 ];
             }
+            $raw  = DataItem::sample_value( $field, $raw );
+            $text = Template::to_text( $raw );
             return [
                 'value' => $raw,
-                'text'  => Template::to_text( $raw ),
+                'text'  => DataItem::TYPE_ENUM === $field['type'] ? (string) ( ( $field['options'] )()[ $text ] ?? $text ) : $text,
                 'html'  => null,
             ];
         }

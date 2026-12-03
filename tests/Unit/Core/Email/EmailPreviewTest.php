@@ -118,6 +118,44 @@ final class EmailPreviewTest extends TestCase {
         $this->assertSame( '[Test] ' . $preview['subject'], FakeMailer::$current->sent[0][1] );
     }
 
+    public function test_an_enum_fact_previews_the_label_of_an_option(): void {
+        $declare = function ( $registrar ) {
+            $registrar->module(
+                [
+                    'id'    => 'acme',
+                    'label' => 'Acme',
+                ]
+            )->trigger(
+                'acme_tier_reached',
+                [
+                    'label'        => 'Tier reached',
+                    'description'  => 'When a tier is reached.',
+                    'provides'     => [ 'customer' ],
+                    'facts'        => [
+                        'tier' => [
+                            'label'   => 'Tier',
+                            'type'    => 'enum',
+                            'options' => fn() => [ 3 => 'Gold' ],
+                        ],
+                    ],
+                    'sample_facts' => [ 'tier' => 'silver' ],
+                ]
+            );
+        };
+        $steps   = new \ReflectionProperty( StepRegistry::class, 'steps' );
+        $steps->setAccessible( true );
+        $before = StepRegistry::all();
+        $steps->setValue( null, $before + [ 'acme_tier_reached' => Extensions::collect( [], $declare )[0]->triggers()[0] ] );
+        try {
+            $preview = EmailPreview::render( $this->graph( 'acme_tier_reached' ), 'm', [ 'subject' => 'Welcome to {{ trigger.tier }}' ] + self::CONFIG, 0 );
+        } finally {
+            $steps->setValue( null, $before );
+        }
+
+        $this->assertIsArray( $preview );
+        $this->assertSame( 'Welcome to Gold', $preview['subject'] );
+    }
+
     public function test_a_customer_only_trigger_previews_the_newest_customer_account(): void {
         $GLOBALS['yaymatik_test_users'] = [
             3 => (object) [

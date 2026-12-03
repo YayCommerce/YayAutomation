@@ -418,6 +418,60 @@ final class FireTest extends TestCase {
         $this->assertSame( [], self::diagnostics() );
     }
 
+    public function test_an_enum_sample_fact_that_is_not_an_option_becomes_the_first(): void {
+        $samples = function ( array $options ): array {
+            return Extensions::collect(
+                [],
+                fn( $registrar ) => $registrar->module(
+                    [
+                        'id'    => 'acme',
+                        'label' => 'Acme',
+                    ]
+                )->trigger(
+                    'acme_tier_reached',
+                    [
+                        'label'        => 'Tier reached',
+                        'description'  => 'When a tier is reached.',
+                        'provides'     => [ 'customer' ],
+                        'facts'        => [
+                            'tier' => [
+                                'label'   => 'Tier',
+                                'type'    => 'enum',
+                                'options' => fn() => $options,
+                            ],
+                            'note' => [
+                                'label' => 'Note',
+                                'type'  => 'string',
+                            ],
+                        ],
+                        'sample_facts' => [
+                            'tier' => 'silver',
+                            'note' => 'Thanks!',
+                        ],
+                    ]
+                )
+            )[0]->triggers()[0]->sample_facts();
+        };
+
+        $this->assertSame(
+            [
+                'tier' => '3',
+                'note' => 'Thanks!',
+            ],
+            $samples( [ 3 => 'Gold' ] )
+        );
+        $this->assertSame(
+            'silver',
+            $samples(
+                [
+                    'gold'   => 'Gold',
+                    'silver' => 'Silver',
+                ]
+            )['tier']
+        );
+        $this->assertSame( 'silver', $samples( [] )['tier'] );
+    }
+
     public function test_a_fact_that_is_not_one_value_is_dropped_and_a_long_one_cut(): void {
         $this->fire(
             'acme_redeemed',

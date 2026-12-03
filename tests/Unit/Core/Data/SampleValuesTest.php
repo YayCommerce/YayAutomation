@@ -2,7 +2,9 @@
 namespace YayMatik\Tests\Unit\Core\Data;
 
 use PHPUnit\Framework\TestCase;
+use YayMatik\Tests\Support\FakeEntity;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\SampleValues;
 use YayMatik\Workflow\Core\Data\Scope;
@@ -54,6 +56,53 @@ final class SampleValuesTest extends TestCase {
         $this->assertSame( 5.0, $values->get( 'review.rating' ) );
         $this->assertSame( 'Yes', $values->text( 'review.is_verified', false ) );
         $this->assertNotSame( '', $values->text( 'review.product_name', false ) );
+    }
+
+    /**
+     * @dataProvider enum_samples
+     * @param array  $options
+     * @param mixed  $value
+     * @param string $text
+     */
+    public function test_an_enum_sample_is_an_option_and_prints_its_label( array $options, $value, string $text ): void {
+        $item   = new FakeEntity(
+            'customer',
+            [
+                'tier' => [
+                    'label'   => 'Tier',
+                    'type'    => DataItem::TYPE_ENUM,
+                    'value'   => fn() => null,
+                    'options' => fn() => $options,
+                    'sample'  => 'silver',
+                ],
+            ]
+        );
+        $values = new SampleValues( new Scope(), [ 'customer' => $item ] );
+
+        $this->assertSame( $value, $values->get( 'customer.tier' ) );
+        $this->assertSame( $text, $values->text( 'customer.tier', false ) );
+    }
+
+    public function enum_samples(): array {
+        return [
+            'an option'     => [
+                [
+                    'gold'   => 'Gold',
+                    'silver' => 'Silver',
+                ],
+                'silver',
+                'Silver',
+            ],
+            'not an option' => [
+                [
+                    3 => 'Gold',
+                    4 => 'Platinum',
+                ],
+                '3',
+                'Gold',
+            ],
+            'no options'    => [ [], 'silver', 'silver' ],
+        ];
     }
 
     public function test_plain_samples_are_escaped_in_html(): void {
