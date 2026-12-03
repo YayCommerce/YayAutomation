@@ -10,7 +10,7 @@ lanes:
   builder: /wdev {area}/{plan}
   sites: .claude/worktrees/{site}
   gate: .claude/hooks/pr-merge-gate.sh
-  chat: bash ./run.sh cw lane {letter}
+  chat: yay advisor yaymatik {LETTER}
 ---
 
 # YayMatik
