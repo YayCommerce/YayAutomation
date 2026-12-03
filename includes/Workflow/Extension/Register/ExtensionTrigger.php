@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Extension\Register;
 
+use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\Extension\Run\Guard;
@@ -106,7 +107,11 @@ final class ExtensionTrigger extends Trigger {
     }
 
     public function sample_facts(): array {
-        return array_intersect_key( (array) ( $this->args['sample_facts'] ?? [] ), $this->facts() );
+        $samples = array_intersect_key( (array) ( $this->args['sample_facts'] ?? [] ), $this->facts() );
+        foreach ( $samples as $key => $value ) {
+            $samples[ $key ] = DataItem::sample_value( $this->facts()[ $key ], $value );
+        }
+        return $samples;
     }
 
     /**

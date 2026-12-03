@@ -27,11 +27,12 @@ interface RunRepository {
     public function save_run( int $id, array $fields ): bool;
 
     /**
-     * @param int $workflow_id
-     * @param int $seconds
-     * @return int[] `all`, `chained`.
+     * @param int    $workflow_id
+     * @param string $subject
+     * @param int    $seconds
+     * @return int[] `all`, `chained` (on the subject; on any when it is '').
      */
-    public function recent_counts( int $workflow_id, int $seconds ): array;
+    public function recent_counts( int $workflow_id, string $subject, int $seconds ): array;
 
     /**
      * @param int    $run_id

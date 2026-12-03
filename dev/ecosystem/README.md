@@ -39,7 +39,7 @@ The fake adapters of YayMail, YayMagic and YaySMTP also act as the products do o
 - YayMail wraps WooCommerce's emails in its design, YayMagic wraps every `wp_mail()`, except an email with the `X-YayMatik-Mark` header.
 - YaySMTP logs every email it sends (option `yaysmtp_fake_sent_log`) and calls `yaymatik_email_status` with the mark and `delivered`.
 
-`tests/Unit/Ecosystem/EmailStackTest.php` runs each cell of the email stack's matrix on them. `./run.sh check-ecosystem [--wp-env|--wp-env-min]` runs the same cells on a real site, an installed `yaymail`, `yaymagic` or `yaysmtp` plugin in place of its scaffold, and prints which ran on a scaffold. It sends no email: a mail log stands in for the mailer and fires `wp_mail_succeeded`, so an installed YaySMTP that logs from its own mailer (`phpmailer_init`) reports nothing there; its cells need it to report from `wp_mail_succeeded`. Installed products are left active or not as they were.
+`tests/Unit/Ecosystem/EmailStackTest.php` runs each cell of the email stack's matrix on them. `./run.sh check-ecosystem [--wp-env|--wp-env-min]` runs the same cells on a real site, an installed `yaymail`, `yaymagic` or `yaysmtp` plugin in place of its scaffold, and prints which ran on a scaffold. It sends no email: a mail log stands in for the mailer and fires `wp_mail_succeeded`, so an installed YaySMTP that logs from its own mailer (`phpmailer_init`) reports nothing there; its cells need it to report from `wp_mail_succeeded`. A product is found in the plugin folder `<product>` or `<product>-pro` (the active one, else Pro), and the last lines name the one that ran. Installed products are left active or not as they were.
 
 ## Value stack
 

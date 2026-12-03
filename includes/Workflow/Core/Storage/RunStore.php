@@ -187,15 +187,16 @@ final class RunStore {
     /**
      * Runs of a workflow started in the last `$seconds`.
      *
-     * @param int $workflow_id
-     * @param int $seconds
-     * @return int[] `all`, `chained` (depth > 0).
+     * @param int    $workflow_id
+     * @param string $subject
+     * @param int    $seconds
+     * @return int[] `all`, `chained` (depth > 0, on the subject; on any when it is '').
      */
-    public static function recent_counts( int $workflow_id, int $seconds ): array {
+    public static function recent_counts( int $workflow_id, string $subject, int $seconds ): array {
         global $wpdb;
         $table  = self::table();
         $cutoff = gmdate( 'Y-m-d H:i:s', time() - $seconds );
-        $row    = $wpdb->get_row( $wpdb->prepare( 'SELECT COUNT(*) AS total, COALESCE(SUM(depth > 0), 0) AS chained FROM %i WHERE workflow_id = %d AND started_at >= %s', $table, $workflow_id, $cutoff ), ARRAY_A );
+        $row    = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(*) AS total, COALESCE(SUM(depth > 0 AND (%s = '' OR subject = %s)), 0) AS chained FROM %i WHERE workflow_id = %d AND started_at >= %s", $subject, $subject, $table, $workflow_id, $cutoff ), ARRAY_A );
         return [
             'all'     => (int) ( $row['total'] ?? 0 ),
             'chained' => (int) ( $row['chained'] ?? 0 ),

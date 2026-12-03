@@ -86,12 +86,12 @@ class FakeRunRepository implements RunRepository {
         return true;
     }
 
-    public function recent_counts( int $workflow_id, int $seconds ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- interface signature.
+    public function recent_counts( int $workflow_id, string $subject, int $seconds ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- interface signature.
         $stored = array_filter( $this->runs, fn( array $run ) => $run['workflow_id'] === $workflow_id );
         $extra  = $this->recent[ $workflow_id ] ?? [];
         return [
             'all'     => count( $stored ) + ( $extra['all'] ?? 0 ),
-            'chained' => count( array_filter( $stored, fn( array $run ) => $run['depth'] > 0 ) ) + ( $extra['chained'] ?? 0 ),
+            'chained' => count( array_filter( $stored, fn( array $run ) => $run['depth'] > 0 && in_array( $subject, [ '', $run['subject'] ], true ) ) ) + ( $extra['chained'] ?? 0 ),
         ];
     }
 

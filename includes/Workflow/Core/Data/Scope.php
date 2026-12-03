@@ -229,7 +229,12 @@ final class Scope implements Values {
         if ( $found['field'] ) {
             return DataItem::display( $found['field'], $found['object'], $html );
         }
-        $text = Template::to_text( self::fact_value( DataRegistry::field( $path, $this->trigger ), $found['value'] ) );
+        $fact  = DataRegistry::field( $path, $this->trigger );
+        $value = self::fact_value( $fact, $found['value'] );
+        if ( DataItem::TYPE_ENUM === ( $fact['type'] ?? null ) ) {
+            return DataItem::display( [ 'value' => fn() => $value ] + $fact, null, $html );
+        }
+        $text = Template::to_text( $value );
         return $html ? esc_html( $text ) : $text;
     }
 

@@ -449,6 +449,46 @@ final class ScopeTest extends TestCase {
         $this->assertNull( $scope->moment( 'trigger.missing' ) );
     }
 
+    public function test_an_enum_fact_prints_its_label_and_reads_as_its_key(): void {
+        $trigger = \YayMatik\Workflow\Extension\Register\Extensions::collect(
+            [],
+            fn( $registrar ) => $registrar->module(
+                [
+                    'id'    => 'acme',
+                    'label' => 'Acme',
+                ]
+            )->trigger(
+                'acme_tier_reached',
+                [
+                    'label'       => 'Tier reached',
+                    'description' => 'When a tier is reached.',
+                    'provides'    => [ 'customer' ],
+                    'facts'       => [
+                        'tier' => [
+                            'label'   => 'Tier',
+                            'type'    => 'enum',
+                            'options' => fn() => [ 3 => 'Gold <b>' ],
+                        ],
+                    ],
+                ]
+            )
+        )[0]->triggers()[0];
+        $scope   = function ( $tier ) use ( $trigger ): Scope {
+            $scope = new Scope( [ 'trigger' => [ 'tier' => $tier ] ], null, [] );
+            $scope->set_trigger( $trigger );
+            return $scope;
+        };
+
+        foreach ( [ '3', 3 ] as $tier ) {
+            $this->assertSame( 'Gold <b>', $scope( $tier )->text( 'trigger.tier', false ) );
+            $this->assertSame( 'Gold &lt;b&gt;', $scope( $tier )->text( 'trigger.tier', true ) );
+            $this->assertSame( $tier, $scope( $tier )->get( 'trigger.tier' ), 'conditions compare the key' );
+        }
+        $this->assertSame( 'Welcome to Gold <b>', ( new Template() )->render( 'Welcome to {{ trigger.tier }}', $scope( '3' ) ) );
+        $this->assertSame( '<i>9', $scope( '<i>9' )->text( 'trigger.tier', false ), 'not an option' );
+        $this->assertSame( '&lt;i&gt;9', $scope( '<i>9' )->text( 'trigger.tier', true ) );
+    }
+
     public function test_without_its_trigger_an_int_fact_stays_a_number(): void {
         $scope = new Scope( [ 'trigger' => [ 'at' => 5 ] ], null, [] );
         $this->assertSame( 5, $scope->get( 'trigger.at' ) );
