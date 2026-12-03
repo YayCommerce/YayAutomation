@@ -33,6 +33,11 @@ final class YayLoyalty_YayMatik_Fake_Adapter {
         ];
     }
 
+    /** Why tiers can't be reached on this site; '' when they can. The real adapter needs YayLoyalty PRO with tiers on. */
+    public function tier_setup_issue(): string {
+        return '';
+    }
+
     /**
      * @param \YayMatik\Extension\CustomerView $customer
      */

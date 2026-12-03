@@ -79,7 +79,7 @@ final class YayLoyalty_YayMatik {
             'yayloyalty_tier_reached',
             [
                 'label'        => __( 'Customer reached a tier', 'yayloyalty' ),
-                'description'  => __( 'Starts when a customer moves up to a loyalty tier.', 'yayloyalty' ),
+                'description'  => __( 'Starts when a customer moves up to a loyalty tier. (YayLoyalty PRO)', 'yayloyalty' ),
                 'category'     => 'customer',
                 'icon'         => 'star',
                 'provides'     => [ 'customer' ],
@@ -91,6 +91,7 @@ final class YayLoyalty_YayMatik {
                     ],
                 ],
                 'sample_facts' => [ 'tier' => 'silver' ],
+                'setup_issue'  => [ $this->adapter, 'tier_setup_issue' ],
             ]
         );
         $module->trigger(
