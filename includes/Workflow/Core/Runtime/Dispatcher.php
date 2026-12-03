@@ -13,8 +13,9 @@ defined( 'ABSPATH' ) || exit;
 /** Collects trigger events during a request and starts their runs at shutdown; never throws into the host request. */
 final class Dispatcher {
 
-    // Within RATE_WINDOW seconds, LOOP_LIMIT counts runs started by other runs: a loop always has a
-    // parent, so a bulk edit of hundreds of orders (plain events) never trips it.
+    // Within RATE_WINDOW seconds, LOOP_LIMIT counts a workflow's runs started by other runs on one subject: a loop
+    // through several workflows comes back to the same subject, even when one of its events lost the parent and each
+    // lap has a new root. One run each for hundreds of customers, or a bulk edit (plain events), never trips it.
     public const MAX_DEPTH   = 5;
     public const RATE_WINDOW = 60;
     public const LOOP_LIMIT  = 100;
@@ -155,10 +156,10 @@ final class Dispatcher {
             // A workflow never restarts itself through the runs it caused.
             return 0;
         }
-        $recent = $this->runs->recent_counts( $workflow_id, self::RATE_WINDOW );
+        $recent = $this->runs->recent_counts( $workflow_id, $context['subject'], self::RATE_WINDOW );
         $reason = '';
         if ( $recent['chained'] >= self::LOOP_LIMIT ) {
-            $reason = self::LOOP_LIMIT . ' runs started by other runs';
+            $reason = self::LOOP_LIMIT . ' runs started by other runs' . ( '' === $context['subject'] ? '' : " on {$context['subject']}" );
         } elseif ( $recent['all'] >= self::CEILING ) {
             $reason = self::CEILING . ' runs';
         }

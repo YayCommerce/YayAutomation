@@ -158,9 +158,11 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 ## C9. Stored causation for loop safety
 
-**Decision.** Each run stores `parent_run_id`, `root_run_id`, `depth`. Max depth, plus a per-workflow rate limit that pauses a runaway workflow.
+**Decision.** Each run stores `parent_run_id`, `root_run_id`, `depth`. Max depth, plus rate limits that pause a runaway workflow: one on its runs started by other runs on the same subject, a higher one on all its runs.
 
 **Why.** Today's guard is an in-memory list passed in job args. It works for one request, but not across Waits, Call workflow or scheduled triggers, which can loop over hours.
+
+**Why per subject, not per chain.** The chain check and max depth already stop a loop inside one chain. A loop through several workflows can lose its parent on the way (an event raised later by another plugin's job): each lap has a new root but the same subject. Counting per workflow paused a normal fan-out, one run each for hundreds of customers; a runaway over many subjects still hits the limit on all runs.
 
 **For devs.** Anything that starts a run from inside a run (Call workflow, an action that fires a trigger) passes the parent run.
 

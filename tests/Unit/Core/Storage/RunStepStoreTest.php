@@ -100,7 +100,7 @@ final class RunStepStoreTest extends TestCase {
         $this->assertSame( [], $rows[0]['output'] );
     }
 
-    public function test_recent_counts_counts_all_and_chained_runs_of_one_workflow_since_the_cutoff(): void {
+    public function test_recent_counts_counts_a_workflows_runs_and_its_chained_ones_on_a_subject_since_the_cutoff(): void {
         $this->db->result = [
             'total'   => '150',
             'chained' => '3',
@@ -111,10 +111,10 @@ final class RunStepStoreTest extends TestCase {
                 'all'     => 150,
                 'chained' => 3,
             ],
-            RunStore::recent_counts( 5, 60 )
+            RunStore::recent_counts( 5, 'user:9', 60 )
         );
         $this->assertMatchesRegularExpression(
-            "/^SELECT COUNT\(\*\) AS total, COALESCE\(SUM\(depth > 0\), 0\) AS chained FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND started_at >= '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'$/",
+            "/^SELECT COUNT\(\*\) AS total, COALESCE\(SUM\(depth > 0 AND \('user:9' = '' OR subject = 'user:9'\)\), 0\) AS chained FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND started_at >= '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'$/",
             $this->db->last_sql()
         );
     }

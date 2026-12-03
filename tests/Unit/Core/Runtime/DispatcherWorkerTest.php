@@ -566,6 +566,63 @@ final class DispatcherWorkerTest extends TestCase {
         $this->assertSame( [ 1 ], $this->workflows->deactivated );
     }
 
+    /**
+     * @dataProvider chained_runs
+     * @param int    $count
+     * @param string $subjects Their subject; `%d` = one each.
+     * @param string $subject  The new run's.
+     * @param bool   $one_root
+     * @param bool   $paused
+     */
+    public function test_the_loop_limit_counts_chained_runs_on_the_same_subject( int $count, string $subjects, string $subject, bool $one_root, bool $paused ): void {
+        for ( $i = 1; $i <= $count; $i++ ) {
+            $this->runs->create_run(
+                [
+                    'workflow_id'   => 1,
+                    'version_id'    => 11,
+                    'subject'       => sprintf( $subjects, 1000 + $i ),
+                    'parent_run_id' => 5000 + $i,
+                    'root_run_id'   => $one_root ? 5000 : 5000 + $i,
+                    'depth'         => 1,
+                ]
+            );
+        }
+        $trigger = new class( $subject ) extends OrderStatusChanged {
+            /** @var string */
+            private $subject;
+
+            public function __construct( string $subject ) {
+                $this->subject = $subject;
+            }
+
+            public function subject( array $args ): string {
+                return $this->subject;
+            }
+        };
+        $parent  = [
+            'id'          => 9000,
+            'workflow_id' => 7,
+            'root_run_id' => $one_root ? 5000 : 9000,
+            'depth'       => 0,
+        ];
+
+        $run_id = $this->dispatcher->start_run( $this->workflows->workflows[1], $trigger, $this->event(), $parent );
+
+        $this->assertSame( $paused, 0 === $run_id );
+        $this->assertSame( $paused ? [ 1 ] : [], $this->workflows->deactivated );
+    }
+
+    public function chained_runs(): array {
+        return [
+            '200 subjects, a root each'        => [ 200, 'user:%d', 'user:1', false, false ],
+            '200 subjects, the last one again' => [ 200, 'user:%d', 'user:1200', false, false ],
+            '100 on one subject, one root'     => [ Dispatcher::LOOP_LIMIT, 'user:1', 'user:1', true, true ],
+            '100 on one subject, a root each'  => [ Dispatcher::LOOP_LIMIT, 'user:1', 'user:1', false, true ],
+            '99 on one subject'                => [ Dispatcher::LOOP_LIMIT - 1, 'user:1', 'user:1', false, false ],
+            'no subject: all chained runs'     => [ Dispatcher::LOOP_LIMIT, 'user:%d', '', false, true ],
+        ];
+    }
+
     public function test_without_a_queue_the_run_goes_inline(): void {
         $this->queue->available = false;
         $this->dispatcher->collect( $this->trigger, $this->event() );
