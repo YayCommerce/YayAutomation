@@ -69,6 +69,7 @@
             "API_VERSION": "1.1.0"
         },
         "methods": {
+            "is_trigger_active": "static (string $trigger_id): bool",
             "references": "static (string $step_id, string $field): array"
         }
     },

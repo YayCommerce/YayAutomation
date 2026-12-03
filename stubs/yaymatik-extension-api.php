@@ -202,4 +202,11 @@ final class YayMatik {
      * @return array
      */
     public static function references( string $step_id, string $field ): array {}
+
+    /**
+     * Whether an active workflow uses the trigger; true when that can't be read (docs/extension-api.md §5.3).
+     *
+     * @param string $trigger_id
+     */
+    public static function is_trigger_active( string $trigger_id ): bool {}
 }

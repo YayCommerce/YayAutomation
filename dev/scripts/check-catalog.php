@@ -12,6 +12,7 @@
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.GlobalVariablesOverride.Prohibited
 
 use Automattic\WooCommerce\Utilities\OrderUtil;
+use YayMatik\Extension\YayMatik;
 use YayMatik\Pro\Workflow\Actions\UpdateOrderMeta;
 use YayMatik\Pro\Workflow\DataItems\CustomerProData;
 use YayMatik\Workflow\Conditions\Criteria;
@@ -194,9 +195,9 @@ if ( ! $posts_store ) {
     );
     $first = $flow( 'order_created' );
     WorkflowStore::activate( $first );
-    $ok( in_array( 'order_created', $stored(), true ), 'activate: the list has the trigger' );
+    $ok( in_array( 'order_created', $stored(), true ) && YayMatik::is_trigger_active( 'order_created' ), 'activate: the list has the trigger, and is_trigger_active() says so' );
     WorkflowStore::deactivate( $first );
-    $ok( ! in_array( 'order_created', $stored(), true ), 'deactivate: the trigger left the list' );
+    $ok( ! in_array( 'order_created', $stored(), true ) && ! YayMatik::is_trigger_active( 'order_created' ), 'deactivate: the trigger left the list, and is_trigger_active() says so' );
     WorkflowStore::activate( $first );
     WorkflowStore::save_draft( $first, $graph( 'order_status_changed' ) );
     WorkflowStore::apply_draft( $first, $graph( 'order_status_changed' ) );
