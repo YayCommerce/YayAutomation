@@ -361,8 +361,7 @@ final class WorkflowStore {
     }
 
     /**
-     * Permanent delete with its versions; its runs stay. Then `yaymatik_workflow_deleted` ( id, every version's graph ):
-     * a plugin deletes what it made for the workflow (docs/extension-api.md §5.6).
+     * Permanent delete with its versions; its runs stay. Then fires `yaymatik_workflow_deleted`.
      *
      * @param int $id
      * @return true|\WP_Error
