@@ -14,12 +14,12 @@ final class YayMatikTest extends TestCase {
 
     protected function setUp(): void {
         $this->wpdb                       = $GLOBALS['wpdb'] ?? null;
-        $GLOBALS['wpdb']                  = new FakeWpdb();
+        $GLOBALS['wpdb']                  = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $GLOBALS['yaymatik_test_options'] = [];
     }
 
     protected function tearDown(): void {
-        $GLOBALS['wpdb']                  = $this->wpdb;
+        $GLOBALS['wpdb']                  = $this->wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $GLOBALS['yaymatik_test_options'] = [];
     }
 
