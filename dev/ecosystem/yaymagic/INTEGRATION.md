@@ -36,7 +36,7 @@ On each edit (debounced, e.g. 400 ms) and once after `init`, render your blocks 
 
 Store the design first, then `save( id, name )`. YayMatik puts the id into the step, shows the name, closes the modal and refreshes its Preview. `change( id, true )` after an edit makes closing ask first; `cancel()` closes.
 
-Designs aren't versioned with the workflow: an edit changes live emails at once. Before deleting a design, check `\YayMatik\Extension\YayMatik::references( '<your step id>', 'design_id' )`. On `yaymatik_workflow_deleted` ( id, graphs ), delete the workflow's designs that it no longer lists, and declare `editor.delete_note` (API 1.2).
+Designs aren't versioned with the workflow: an edit changes live emails at once. Before deleting a design, check `\YayMatik\Extension\YayMatik::references( '<your step id>', 'design_id' )`. On `yaymatik_workflow_deleted` ( id, graphs ), delete the workflow's designs that it no longer lists, and declare `editor.delete_note`.
 
 ## Testing
 

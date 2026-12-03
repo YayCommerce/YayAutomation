@@ -285,7 +285,7 @@ Rules:
     'field'  => 'template_id',                    // the config key the editor fills; a `text` or `select` field the action declares
     'button' => __( 'Customize design', 'yaymail' ),
     'url'    => fn( array $ctx ): string => admin_url( 'admin.php?page=yaymail&embed=yaymatik&template=' . rawurlencode( $ctx['value'] ) ),
-    'delete_note' => __( 'Its email designs in YayMail are deleted too.', 'yaymail' ), // optional, API 1.2
+    'delete_note' => __( 'Its email designs in YayMail are deleted too.', 'yaymail' ), // optional
 ],
 ```
 
@@ -309,8 +309,8 @@ Rules:
 - Core accepts a message only when `event.origin === location.origin`, `event.source === iframe.contentWindow` and `channel` matches; it posts with `targetOrigin = location.origin`. Unknown `type` → ignored (forward compatible). Values are never HTML (G3).
 - The design behind the reference lives in the plugin, outside YayMatik versions: editing it changes **live** workflows at once, unlike core Send email whose message is part of the versioned config (design C8). Accepted for v1 (Q3): the panel under the button says "Design changes apply to live emails at once."
 - Deleting a step does not delete the plugin's template: old versions may still point at it. `\YayMatik\Extension\YayMatik::references( step_id, field ): array` lists every value still used by any version or draft.
-- Deleting a workflow deletes its versions, and its waiting runs can't go on without them. After the delete, core fires `do_action( 'yaymatik_workflow_deleted', int $id, array $graphs )`, `$graphs` being every version's and draft's graph the workflow had. The plugin deletes what it made for the workflow that `references()` no longer lists: a workflow duplicated from it may share a value. A throw is logged; the workflow stays deleted. (Q8, revised in 1.2)
-- `delete_note` (optional, API 1.2): plain text the delete dialog adds, once per plugin, when a step of the workflow has `field` filled. Declare it only if the plugin deletes something on `yaymatik_workflow_deleted`.
+- Deleting a workflow deletes its versions, and its waiting runs can't go on without them. After the delete, core fires `do_action( 'yaymatik_workflow_deleted', int $id, array $graphs )`, `$graphs` being every version's and draft's graph the workflow had. The plugin deletes what it made for the workflow that `references()` no longer lists: a workflow duplicated from it may share a value. A throw is logged; the workflow stays deleted. (Q8, revised)
+- `delete_note` (optional): plain text the delete dialog adds, once per plugin, when a step of the workflow has `field` filled. Declare it only if the plugin deletes something on `yaymatik_workflow_deleted`.
 
 ## 6. Data items and data fields (conditions + merge tags)
 
@@ -437,7 +437,7 @@ When a plugin is off, its code doesn't run, so core can't ask it for a step's na
 |---|---|---|
 | `yaymatik_register` | **public (new)** | The entry point |
 | `yaymatik_fire` | **public (new)** | Starts an extension trigger (§5.3) |
-| `yaymatik_workflow_deleted` | **public (1.2)** | The plugin deletes what it made for the workflow (§5.6) |
+| `yaymatik_workflow_deleted` | **public (new)** | The plugin deletes what it made for the workflow (§5.6) |
 | `yaymatik_resendable_emails` (filter) | public, stable | Tiny, already useful to WooCommerce-email plugins |
 | `yaymatik_change_role_allow_all` (filter) | public, stable | Tiny, site-owner switch |
 | `yaymatik_modules` | internal (Pro uses it) | Class-based; extensions use the registrar |
@@ -523,7 +523,7 @@ Result: every listed need maps to a contract piece; the gaps are on the plugins'
 | Q5 | No core `dedupe` (plugins dedupe before `yaymatik_fire`); `facts` kept, narrow (§5.3) |
 | Q6 | Plugin places `unsubscribe_url()`; core inserts its footer before `</body>` when missing |
 | Q7 | No kses on extension email HTML; kses on values core inserts into other emails |
-| Q8 | `yaymatik_workflow_deleted` after a workflow's delete (1.2); `YayMatik::references()` for what's still in use |
+| Q8 | `yaymatik_workflow_deleted` after a workflow's delete; `YayMatik::references()` for what's still in use |
 | Q9 | Module id + `_` prefix enforced for every id |
 | Q10 | Public facades, no `class_alias` |
 | Q11 | No Abilities bridge; open categories; Health check › Extensions |
@@ -534,8 +534,7 @@ Result: every listed need maps to a contract piece; the gaps are on the plugins'
 ## 16. Changelog
 - 1.0.0 (YayMatik 1.0): first stable version. `yaymatik_register` (`Registrar`, `Module`: triggers, actions, data items, data fields, categories, templates), `yaymatik_fire`, `Step`, `CustomerView`, `CartView`, `Api::VERSION`, `Api::references()`. postMessage schema v1. Example: `dev/example-extension/`. A plugin's templates share the library grid with core's (no group heading), found by the plugin filter. Placeholders in `summary` / `result` / `required` are `{{ config.<field> }}`, `{{ output.<key> }}` and `{{ step }}` (§5.2). Core triggers `user_logged_in`, `customer_logged_in` and data keys `customer.last_added_to_cart`, `customer.cart_item_count` (tier pro).
   Renamed before any extension shipped, so the version stays 1.0.0 (stored ids, config keys and template ids unchanged): interface `Run` → `Step`; action `run` → `handle`, `requires` → `needs`; trigger / action `fields` → `settings`; trigger `sample` → `sample_facts`; template `name` → `label`, `category` → `library_category`; `Registrar::supports()` removed (use `requires_api` or `api_version()`).
-- 1.1.0 (YayMatik 1.1): `Step::key()`; hook `yaymatik_email_status`; `validate` gets `$variables`, the step's variable paths; postMessage `preview` both ways (§5.6); merge tags read as written when a rich-text editor stored them with `&quot;`, `&#39;`, `&nbsp;` or inline HTML inside `{{ … }}`. Renamed before any extension shipped: namespace `YayMatik\Api` → `YayMatik\Extension` (`Api` read as the REST API), class `Api` → `YayMatik`, `Api::VERSION` → `YayMatik::API_VERSION` (`VERSION` read as the plugin's). Core alone implements `Step`: a plugin's own class implementing it (a test double) must add `key()`.
-- 1.2.0: hook `yaymatik_workflow_deleted` and `editor.delete_note` (§5.6). Q8 revised: a workflow's delete takes its versions and stops its waiting runs, so what a plugin made for it can go too.
+- 1.1.0 (YayMatik 1.1): `Step::key()`; hook `yaymatik_email_status`; `validate` gets `$variables`, the step's variable paths; postMessage `preview` both ways (§5.6); merge tags read as written when a rich-text editor stored them with `&quot;`, `&#39;`, `&nbsp;` or inline HTML inside `{{ … }}`. Renamed before any extension shipped: namespace `YayMatik\Api` → `YayMatik\Extension` (`Api` read as the REST API), class `Api` → `YayMatik`, `Api::VERSION` → `YayMatik::API_VERSION` (`VERSION` read as the plugin's). Core alone implements `Step`: a plugin's own class implementing it (a test double) must add `key()`. Added before 1.1 shipped: hook `yaymatik_workflow_deleted` and `editor.delete_note` (§5.6); Q8 revised, a workflow's delete takes its versions and stops its waiting runs, so what a plugin made for it can go too.
 
 ## 17. Checkpoints and PRs
 

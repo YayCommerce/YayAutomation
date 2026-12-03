@@ -128,11 +128,6 @@ final class RegistrarTest extends TestCase {
                     'requires_api' => '1.2',
                 ],
                 [
-                    'id'           => 'one_three',
-                    'label'        => 'G',
-                    'requires_api' => '1.3',
-                ],
-                [
                     'id'           => 'two_zero',
                     'label'        => 'D',
                     'requires_api' => '2.0',
@@ -145,8 +140,8 @@ final class RegistrarTest extends TestCase {
             ]
         );
 
-        $this->assertSame( [ 'one_zero', 'one_zero_zero', 'one_one', 'one_two' ], $ids );
-        $this->assertContains( 'one_three module: Needs YayMatik with Extension API 1.3.', self::diagnostics() );
+        $this->assertSame( [ 'one_zero', 'one_zero_zero', 'one_one' ], $ids );
+        $this->assertContains( 'one_two module: Needs YayMatik with Extension API 1.2.', self::diagnostics() );
     }
 
     public function test_a_refused_module_handle_does_nothing(): void {
