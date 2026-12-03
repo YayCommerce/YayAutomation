@@ -3,11 +3,13 @@ namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Utils\Logger;
 use YayMatik\Workflow\Conditions\Criteria;
+use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
+use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Definition\Validator;
@@ -102,17 +104,33 @@ final class Executor {
     }
 
     /**
-     * Step outputs' own display texts (`outputs()` `display`), for `Scope::set_output_display()`.
+     * Step outputs' display texts (`outputs()` `display`, or an enum's option label), for `Scope::set_output_display()`.
      *
      * @param array[]  $nodes By id.
      * @param callable $steps fn( string $id ): ?Step.
      */
     public static function output_display( array $nodes, callable $steps ): callable {
         return function ( string $step_id, string $key, array $outputs, bool $html ) use ( $nodes, $steps ): ?string {
-            $id      = (string) ( $nodes[ $step_id ]['data']['block'] ?? '' );
-            $step    = '' === $id ? null : $steps( $id );
-            $display = $step instanceof Step ? ( $step->outputs()[ $key ]['display'] ?? null ) : null;
-            return $display ? (string) $display( $outputs, $html ) : null;
+            $id     = (string) ( $nodes[ $step_id ]['data']['block'] ?? '' );
+            $step   = '' === $id ? null : $steps( $id );
+            $output = $step instanceof Step ? ( $step->outputs()[ $key ] ?? null ) : null;
+            if ( isset( $output['display'] ) ) {
+                return (string) ( $output['display'] )( $outputs, $html );
+            }
+            if ( ! isset( $output['options'] ) || ! $output['type']->is( Type::ENUM ) || ! is_scalar( $outputs[ $key ] ?? null ) ) {
+                return null;
+            }
+            $options = $output['options'];
+            return DataItem::display(
+                [
+                    'type'    => DataItem::TYPE_ENUM,
+                    'display' => null,
+                    'value'   => fn() => $outputs[ $key ],
+                    'options' => is_callable( $options ) ? $options : fn() => $options,
+                ],
+                null,
+                $html
+            );
         };
     }
 
