@@ -346,6 +346,7 @@ final class DeclarationTest extends TestCase {
                     );
                     foreach ( [
                         'customer' => 'string',
+                        'event_id' => 'string',
                         'amount'   => 'acme' === $id ? 'money' : 'string',
                     ] as $key => $type ) {
                         $added[] = $module->trigger(
@@ -367,7 +368,9 @@ final class DeclarationTest extends TestCase {
             }
         );
 
-        $this->assertSame( [ false, true, false, true ], $added, 'one plugin\'s fact type never removes another\'s trigger' );
-        $this->assertSame( [], array_filter( array_column( Diagnostics::recent( 24 ), 'message' ), fn( string $message ) => false !== strpos( $message, 'amount' ) ) );
+        $this->assertSame( [ false, false, true, false, false, true ], $added, 'one plugin\'s fact type never removes another\'s trigger' );
+        $messages = implode( "\n", array_column( Diagnostics::recent( 24 ), 'message' ) );
+        $this->assertStringContainsString( 'Fact key "event_id" is a payload id key', $messages );
+        $this->assertStringNotContainsString( 'amount', $messages );
     }
 }

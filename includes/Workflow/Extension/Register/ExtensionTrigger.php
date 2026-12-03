@@ -19,6 +19,11 @@ final class ExtensionTrigger extends Trigger {
 
     use ExtensionStep;
 
+    /** Payload key that tells apart two events with the same data; never a fact. */
+    private const EVENT_ID = 'event_id';
+
+    private const EVENT_ID_LENGTH = 64;
+
     private const FACT_BYTES = 1024;
 
     /**
@@ -41,6 +46,23 @@ final class ExtensionTrigger extends Trigger {
     }
 
     /**
+     * The payload's `event_id`; '' without a usable one.
+     *
+     * @param array $payload
+     */
+    public function event_id( array $payload ): string {
+        if ( ! array_key_exists( self::EVENT_ID, $payload ) ) {
+            return '';
+        }
+        $id = $payload[ self::EVENT_ID ];
+        if ( ( ! is_string( $id ) && ! is_int( $id ) ) || '' === $id || mb_strlen( (string) $id ) > self::EVENT_ID_LENGTH ) {
+            $this->diagnose( 'event_id', sprintf( 'Payload key "%s" is not text of 1 to %d characters or a whole number; it was ignored.', self::EVENT_ID, self::EVENT_ID_LENGTH ) );
+            return '';
+        }
+        return (string) $id;
+    }
+
+    /**
      * The event's args from a payload; null (no run) when it lacks what `provides` needs. Keys it
      * can't use are dropped, and a fact over 1 KB is cut, with a diagnostic.
      *
@@ -49,6 +71,7 @@ final class ExtensionTrigger extends Trigger {
     public function args( array $payload ): ?array {
         $args = [];
         $ids  = RefMap::keys( ( $this->args['items'] )() );
+        unset( $payload[ self::EVENT_ID ] );
         foreach ( $payload as $key => $value ) {
             if ( isset( $this->facts()[ $key ] ) ) {
                 $fact = $this->fact( (string) $key, $value );
@@ -154,7 +177,7 @@ final class ExtensionTrigger extends Trigger {
     }
 
     /**
-     * Dropped keys and refused runs are separate callbacks, so the throttle never hides one behind the other.
+     * Dropped keys, unusable event ids and refused runs are separate callbacks, so the throttle never hides one behind the other.
      *
      * @param string $callback
      * @param string $message

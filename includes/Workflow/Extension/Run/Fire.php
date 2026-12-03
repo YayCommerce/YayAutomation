@@ -68,7 +68,7 @@ final class Fire {
             }
             $args = $trigger->args( $payload );
             if ( null !== $args ) {
-                $this->dispatcher->collect( $trigger, $args );
+                $this->dispatcher->collect( $trigger, $args, $trigger->event_id( $payload ) );
             }
         } catch ( \Throwable $e ) {
             Logger::error( 'Could not handle ' . self::HOOK . ': ' . $e->getMessage(), [ 'trigger' => $trigger_id ] );

@@ -97,10 +97,11 @@ final class Dispatcher {
      *
      * @param Trigger $trigger
      * @param array   $args
+     * @param string  $event_id Tells apart two events with the same args.
      */
-    public function collect( Trigger $trigger, array $args ): void {
+    public function collect( Trigger $trigger, array $args, string $event_id = '' ): void {
         try {
-            $key = $trigger->id() . '|' . wp_json_encode( $args );
+            $key = $trigger->id() . '|' . wp_json_encode( $args ) . '|' . $event_id;
             if ( isset( $this->events[ $key ] ) ) {
                 return;
             }
