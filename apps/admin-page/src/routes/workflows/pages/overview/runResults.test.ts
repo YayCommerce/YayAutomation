@@ -82,6 +82,29 @@ describe('stepResult', () => {
     }
   });
 
+  it('prints an enum output’s option label in the result line', () => {
+    const steps = window.yayMatikMeta.automation.steps;
+    const stepType = 'acme_set_role' as Row['stepType'];
+    const options = [{ value: '3', label: 'Gold' }];
+    steps[stepType!] = {
+      ...steps.add_order_note!,
+      plugin: 'acme',
+      result: 'Role is now {{ output.role }} ({{ output.note }})',
+      outputs: [
+        { key: 'role', label: 'New role', type: 'enum', options },
+        { key: 'note', label: 'Note', type: 'string', options },
+      ],
+    };
+    try {
+      const result = (output: Row['output']) => stepResult(row({ stepType, output }), run);
+      expect(result({ role: '3', note: '3' })).toBe('Role is now Gold (3)');
+      expect(result({ role: 3 })).toBe('Role is now Gold ()');
+      expect(result({ role: 'gone' })).toBe('Role is now gone ()');
+    } finally {
+      delete steps[stepType!];
+    }
+  });
+
   it('says why a step was skipped, failed or cancelled', () => {
     for (const status of ['skipped', 'failed', 'cancelled'] as const) {
       expect(stepResult(row({ stepType: 'send_email', status, error: 'The customer unsubscribed.' }), run)).toBe(

@@ -10,17 +10,23 @@ use YayMatik\Tests\Support\FakeRunRepository;
 use YayMatik\Tests\Support\FakeStep;
 use YayMatik\Tests\Support\FakeTrigger;
 use YayMatik\Tests\Support\FakeWorkflows;
+use YayMatik\Workflow\Actions\AddOrderNote;
+use YayMatik\Workflow\Actions\ChangeOrderStatus;
 use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
+use YayMatik\Workflow\Core\Data\Template;
+use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\Core\Email\DeliveryStatus;
 use YayMatik\Workflow\Core\Runtime\Executor;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\Extension\Register\Extensions;
+
+require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 
 /** The Executor over fakes: cursor, branches, error policy, waits, slices and safe resume. */
 final class ExecutorTest extends TestCase {
@@ -532,6 +538,76 @@ final class ExecutorTest extends TestCase {
         $this->slice( $this->new_run() );
 
         $this->assertSame( 'a@x.com', $seen );
+    }
+
+    /**
+     * A scope after step `a` gave these outputs.
+     *
+     * @param Step  $step
+     * @param array $outputs
+     */
+    private static function scope_after( Step $step, array $outputs ): Scope {
+        $scope = new Scope();
+        $scope->set_output_display( Executor::output_display( [ 'a' => [ 'data' => [ 'block' => 'step' ] ] ], fn() => $step ) );
+        $scope->set_step_outputs( 'a', $outputs );
+        return $scope;
+    }
+
+    public function test_an_enum_output_prints_its_options_label(): void {
+        $options = [
+            'gold' => 'Gold <b> & more',
+            3      => 'Silver',
+        ];
+        $enum    = fn( array $more ) => $more + [
+            'label' => 'Role',
+            'type'  => Type::enum(),
+        ];
+        $step    = $this->createMock( Step::class );
+        $step->method( 'outputs' )->willReturn(
+            [
+                'role'  => $enum( [ 'options' => $options ] ),
+                'late'  => $enum( [ 'options' => fn() => $options ] ),
+                'gone'  => $enum( [ 'options' => $options ] ),
+                'empty' => $enum( [ 'options' => $options ] ),
+                'many'  => $enum( [ 'options' => $options ] ),
+                'plain' => $enum( [] ),
+                'own'   => $enum(
+                    [
+                        'options' => $options,
+                        'display' => fn( array $outputs ) => 'Own ' . $outputs['own'],
+                    ]
+                ),
+            ]
+        );
+        $scope = self::scope_after(
+            $step,
+            [
+                'role'  => 'gold',
+                'late'  => 3,
+                'gone'  => 'a<b',
+                'many'  => [ 'gold', 'x' ],
+                'plain' => 'gold',
+                'own'   => 'gold',
+            ]
+        );
+        $text  = '{{ steps.a.role }}|{{ steps.a.late }}|{{ steps.a.gone }}|{{ steps.a.empty }}|{{ steps.a.many }}|{{ steps.a.plain }}|{{ steps.a.own }}';
+
+        $this->assertSame( 'Gold <b> & more|Silver|a<b||gold, x|gold|Own gold', ( new Template() )->render( $text, $scope ) );
+        $this->assertSame( 'Gold &lt;b&gt; &amp; more|Silver|a&lt;b||gold, x|gold|Own gold', ( new Template() )->render_html( $text, $scope ) );
+        $this->assertSame( 'gold', $scope->get( 'steps.a.role' ), 'the typed value stays the key' );
+    }
+
+    public function test_core_enum_outputs_print_their_label(): void {
+        $this->assertSame( 'Note to customer', self::scope_after( new AddOrderNote(), [ 'type' => 'customer' ] )->text( 'steps.a.type', false ) );
+        $this->assertSame( 'Yes', self::scope_after( new Criteria(), [ 'result' => 'yes' ] )->text( 'steps.a.result', false ) );
+        $scope = self::scope_after(
+            new ChangeOrderStatus(),
+            [
+                'from' => 'processing',
+                'to'   => 'completed',
+            ]
+        );
+        $this->assertSame( 'Processing, Completed', $scope->text( 'steps.a.from', false ) . ', ' . $scope->text( 'steps.a.to', false ) );
     }
 
     public function test_a_step_knows_its_run_and_node(): void {

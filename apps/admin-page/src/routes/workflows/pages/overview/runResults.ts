@@ -3,7 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { shortDayTime } from '@/lib/helpers/date.helper';
 import { plainSummary, steps } from '../../steps';
-import { catalogLabel } from '../../steps/core/summary';
+import { catalogLabel, optionLabel } from '../../steps/core/summary';
 import { fillTemplate } from '../../steps/core/template';
 import type { RunContext, RunStepRow } from '../../steps/core/types';
 
@@ -64,12 +64,18 @@ const placeholderText = (value: unknown) =>
 
 /** Another plugin's `result` line: `{{ output.<key> }}` from the step's output, `{{ config.<field> }}` from its config. */
 const catalogResult = (step: RunStepRow) => {
-  const line = step.stepType ? window.yayMatikMeta.automation.steps[step.stepType]?.result : undefined;
+  const meta = step.stepType ? window.yayMatikMeta.automation.steps[step.stepType] : undefined;
+  const line = meta?.result;
   if (!line) return null;
   // A config value reads as its option's label, as on the card.
   return fillTemplate(line, (name) => {
     const [, root, key] = /^(output|config)\.([a-z_][a-z0-9_]*)$/.exec(name) ?? [];
-    if (root === 'output') return Object.hasOwn(step.output, key) ? placeholderText(step.output[key]) : '';
+    if (root === 'output') {
+      if (!Object.hasOwn(step.output, key)) return '';
+      const output = meta.outputs.find((o) => o.key === key);
+      const raw = placeholderText(step.output[key]);
+      return output?.type === 'enum' ? optionLabel(output, raw) : raw;
+    }
     if (root === 'config') return catalogLabel(step.stepType!, key, placeholderText(step.input[key]));
     return undefined;
   });
