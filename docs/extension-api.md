@@ -68,12 +68,12 @@ A plugin touches **arrays, one `do_action` and one `Step` object**. Everything e
 |---|---|
 | hook `yaymatik_register` → `Registrar` | `module( array ): Module`, `api_version(): string` |
 | `Module` | `ok()`, `trigger( id, array )`, `action( id, array )`, `data_item( id, array )`, `data_fields( item_id, array )`, `template( id, array )`, `category( id, label )`. Each returns `bool` |
-| hook **`yaymatik_fire`** | `do_action( 'yaymatik_fire', string $trigger_id, array $payload )` — starts a trigger (§5.3) |
+| hook **`yaymatik_fire`** | `do_action( 'yaymatik_fire', string $trigger_id, array $payload )` — starts a trigger; the optional payload key `event_id` tells apart two events with the same data (§5.3) |
 | header **`X-YayMatik-Mark`** | On every email YayMatik sends: the step's key (`key()`, e.g. `1234.1795775379`), or `test` for Send test. A design plugin leaves a marked email unwrapped; a mail plugin keys its log by it |
 | hook **`yaymatik_email_status`** | `do_action( 'yaymatik_email_status', string $mark, string $status, string $reason = '' )` — `delivered`, `opened`, `clicked`, `bounced`, `sent` or `failed`; run detail shows the furthest stage (sent < delivered < opened < clicked; `failed` and `bounced` are final), so a late report never undoes a later one. Core records `sent` / `failed` itself from `wp_mail` |
 | `Step` (interface) | The one object `handle` and `build` get (§4.3) |
 | `CustomerView`, `CartView` (interfaces) | What data-field callbacks on `customer` / `cart` receive (§6) |
-| `YayMatik` | `YayMatik::API_VERSION`, `YayMatik::references( step_id, field )` (§5.6) |
+| `YayMatik` | `YayMatik::API_VERSION`, `YayMatik::references( step_id, field )` (§5.6), `YayMatik::is_trigger_active( trigger_id ): bool` (§5.3) |
 
 ### 4.1 Settings
 
@@ -167,15 +167,17 @@ $m->trigger( 'yaywholesale_approved', [
 | Key | Required | Meaning |
 |---|---|---|
 | `provides` | yes | Data item ids every run has, from `customer`, `order`, `cart`, `review` and the module's own data items, e.g. `[ 'customer' ]` |
-| `facts` | no | `[ key => [ 'label', 'type', 'options'? ] ]` — values true only at event time (currency from / to, a form's answers), passed in the payload under the same keys; they read as `trigger.<key>` in conditions, Insert variable and run detail. Limits: scalar types only (string, number, money, boolean, date, enum; for an entity use a payload id); at most 10 keys, each value ≤ 1 KB, JSON-safe (over → cut + diagnostic); **no personal data except emails** (emails are indexed by `run_emails`; names / phones would escape erase — reach a person through `user_id` / `order_id`); keys are stored ids, never renamed; not ending in `_id`, not a data item id; fact keys are per trigger: another trigger may use the same key with another type |
+| `facts` | no | `[ key => [ 'label', 'type', 'options'? ] ]` — values true only at event time (currency from / to, a form's answers), passed in the payload under the same keys; they read as `trigger.<key>` in conditions, Insert variable and run detail; an enum fact prints its option's label in run detail and merge tags without a filter, conditions compare the key. Limits: scalar types only (string, number, money, boolean, date, enum; for an entity use a payload id); at most 10 keys, each value ≤ 1 KB, JSON-safe (over → cut + diagnostic); **no personal data except emails** (emails are indexed by `run_emails`; names / phones would escape erase — reach a person through `user_id` / `order_id`); keys are stored ids, never renamed; not ending in `_id`, not a data item id; fact keys are per trigger: another trigger may use the same key with another type |
 | `matches` | no | `fn( array $payload, array $config ): bool` — this workflow's settings accept the event |
 | `once_per` | no | `'subject'` = once per workflow per subject (core `trigger_claims`), default none |
-| `sample_facts` | no | Preview values for `facts` |
+| `sample_facts` | no | Preview values for `facts`; an enum value that isn't an option becomes the first option |
 
 **Firing:** `do_action( 'yaymatik_fire', $trigger_id, array $payload )`, whenever the event happens.
 
 - YayMatik inactive → nothing happens (a plain `do_action`). No active workflow uses the trigger → returns at once (active-trigger cache): cheap anywhere, checkout included. Firing before `init` is allowed: the event waits for `init`, so plugins that register later in the request are in.
-- **Payload keys:** `order_id`, `user_id`, `cart_id`, `review_id`, and `<data_item>_id` for the module's own data items, become the run's data. `customer` comes from the first of order → cart → review → user, as core order triggers do: a `user_id` beside an `order_id` doesn't change `customer` (`Step::user()` still falls back to it for a guest order). Every other key must be a declared fact. Unknown keys are dropped + diagnostic; a payload missing what `provides` needs → no run + diagnostic.
+- **Payload keys:** `order_id`, `user_id`, `cart_id`, `review_id`, and `<data_item>_id` for the module's own data items, become the run's data. `customer` comes from the first of order → cart → review → user, as core order triggers do: a `user_id` beside an `order_id` doesn't change `customer` (`Step::user()` still falls back to it for a guest order). Every other key but `event_id` must be a declared fact. Unknown keys are dropped + diagnostic; a payload missing what `provides` needs → no run + diagnostic.
+- **`event_id`** (optional payload key, text or a whole number, at most 64 characters): events with the same trigger and payload in one request count once, so two real ones (two 20-point awards to one customer in a bulk action) need different ids, e.g. the plugin's log row id. It isn't a fact: `matches`, conditions, merge tags and the run never see it. It doesn't change the subject or `once_per`, and it doesn't stop a repeat in a later request. Each id is its own run, so the run limits count it: 1000 runs of a workflow in 60 seconds, or 100 started by other runs on one subject, turn the workflow off. An unusable one is ignored + diagnostic.
+- **Before work that can't be undone** (claiming a reminder that is sent once), ask `\YayMatik\Extension\YayMatik::is_trigger_active( $trigger_id )`: false = no active workflow uses the trigger, so the event would reach nobody. It reads the same cached list as `yaymatik_fire`. True doesn't promise a run: `matches`, `once_per` or the run limits can still refuse the event, and a workflow that needs YayMatik Pro counts while Pro is off, though it doesn't start. When the list can't be read it returns true. Outside `yaymatik_register`, guard the call with `is_callable( [ '\YayMatik\Extension\YayMatik', 'is_trigger_active' ] )`: unlike a `do_action`, it is a fatal error while YayMatik is off or older than API 1.1.
 - **Subject** is derived, first found: order → cart → review → user → the module's data item. Core shapes (`order:12`, `cart:9`, `review:3`, `user:5`), so privacy export / erase cover the run with no extra code; a module data item subject needs `privacy_subjects` (§8).
 - Payload values are JSON-safe scalars (they go through Action Scheduler). The event goes through the same path as core triggers: collected during the request, runs started at shutdown (Dispatcher.php:77–90), `once_per`, run ceiling.
 - Fired from inside a run (an action that causes the event): the loop guard applies; a workflow never restarts itself through its own runs.
@@ -206,7 +208,7 @@ $m->action( 'yaywholesale_set_role', [
     'settings'    => [ 'role' => [ 'type' => 'select', 'label' => __( 'Role', 'yaywholesale' ), 'options' => [ $this, 'role_options' ], 'required' => true ] ],
     'summary'     => __( 'Set role to {{ config.role }}', 'yaywholesale' ),
     'result'      => __( 'Role is now {{ output.role }}', 'yaywholesale' ),
-    'outputs'     => [ 'role' => [ 'label' => __( 'New role', 'yaywholesale' ), 'type' => 'enum' ] ],
+    'outputs'     => [ 'role' => [ 'label' => __( 'New role', 'yaywholesale' ), 'type' => 'enum', 'options' => [ $this, 'role_options' ] ] ],
     'handle'      => [ $this, 'handle_set_role' ],
 ] );
 
@@ -227,10 +229,10 @@ public function handle_set_role( array $config, $step ) {
 |---|---|---|
 | `needs` | no | Data item ids the action needs whatever its config (e.g. `[ 'order' ]`); an unknown id refuses the declaration |
 | `handle` | yes unless `email` | `fn( array $config, Step $step )` → `$step->done( outputs )`, `$step->skip( reason )` or `$step->fail( reason )` |
-| `outputs` | no | `[ key => [ 'label', 'type', 'options'? ] ]` — readable by later steps at `steps.<node>.<key>`; only declared keys are stored (Executor.php:263); `delivery` is reserved (an email's delivery status) |
+| `outputs` | no | `[ key => [ 'label', 'type', 'options'? ] ]` — readable by later steps at `steps.<node>.<key>`; an enum output with `options` prints its option's label in `result` and in merge tags without a filter, the stored value stays the key (a value that isn't an option prints as it is); only declared keys are stored; `delivery` is reserved (an email's delivery status) |
 | `sample_outputs` | no | `fn( array $config ): array` for previews of later steps |
 | `on_error` | no | `'stop'` (default) or `'continue'` |
-| `result` | no | Run-detail line; its only placeholders are `{{ output.<key> }}` and `{{ config.<field> }}` (a select reads as its option's label), e.g. `'Sent to {{ output.to }}'`; default the `summary` (runResults.ts:100) |
+| `result` | no | Run-detail line; its only placeholders are `{{ output.<key> }}` and `{{ config.<field> }}` (a select and an enum output read as their option's label), e.g. `'Sent to {{ output.to }}'`; default the `summary` |
 | `emits` | no | Trigger ids this action can set off; the editor warns (`may_refire`) when one is its workflow's own trigger. The runtime loop guard needs none: a run never restarts its own workflow through its own events |
 | `email` | no | Email capability, §5.5 |
 | `editor` | no | Iframe editor, §5.6 |
@@ -309,7 +311,7 @@ Rules:
 - Core accepts a message only when `event.origin === location.origin`, `event.source === iframe.contentWindow` and `channel` matches; it posts with `targetOrigin = location.origin`. Unknown `type` → ignored (forward compatible). Values are never HTML (G3).
 - The design behind the reference lives in the plugin, outside YayMatik versions: editing it changes **live** workflows at once, unlike core Send email whose message is part of the versioned config (design C8). Accepted for v1 (Q3): the panel under the button says "Design changes apply to live emails at once."
 - Deleting a step does not delete the plugin's template: old versions may still point at it. `\YayMatik\Extension\YayMatik::references( step_id, field ): array` lists every value still used by any version or draft.
-- Deleting a workflow deletes its versions, and its waiting runs can't go on without them. After the delete, core fires `do_action( 'yaymatik_workflow_deleted', int $id, array $graphs )`, `$graphs` being every version's and draft's graph the workflow had. The plugin deletes what it made for the workflow that `references()` no longer lists: a workflow duplicated from it may share a value. A throw is logged; the workflow stays deleted. (Q8, revised)
+- Deleting a workflow deletes its versions, and its waiting runs can't go on without them. After the delete, core fires `do_action( 'yaymatik_workflow_deleted', int $id, array $graphs )`, `$graphs` being every version's and draft's graph the workflow had. The plugin deletes what it made for the workflow that `references()` no longer lists: a workflow duplicated from it may share a value. A throw is logged and the workflow stays deleted, but the plugins after it on the hook don't run: catch your own errors. (Q8, revised)
 - `delete_note` (optional): plain text the delete dialog adds, once per plugin, when a step of the workflow has `field` filled. Declare it only if the plugin deletes something on `yaymatik_workflow_deleted`.
 
 ## 6. Data items and data fields (conditions + merge tags)
@@ -326,7 +328,7 @@ $m->data_fields( 'order', [
     ],
 ] );
 ```
-Field keys start with the module id + `_`. Keys: `label`, `type` (§4.2), `value` (required), `display` `fn( $object, bool $html ): string` (HTML is kses'd), `options` `fn(): array` (enum / list), `help`, `timestamp`, `merge_tag` (default true), `conditional` (default true), `block` (email block, HTML, kses'd), `sample` (preview value).
+Field keys start with the module id + `_`. Keys: `label`, `type` (§4.2), `value` (required), `display` `fn( $object, bool $html ): string` (HTML is kses'd), `options` `fn(): array` (enum / list), `help`, `timestamp`, `merge_tag` (default true), `conditional` (default true), `block` (email block, HTML, kses'd), `sample` (preview value; an enum value that isn't an option becomes the first option).
 
 What `value` receives per core item (**public object types**):
 
@@ -534,7 +536,7 @@ Result: every listed need maps to a contract piece; the gaps are on the plugins'
 ## 16. Changelog
 - 1.0.0 (YayMatik 1.0): first stable version. `yaymatik_register` (`Registrar`, `Module`: triggers, actions, data items, data fields, categories, templates), `yaymatik_fire`, `Step`, `CustomerView`, `CartView`, `Api::VERSION`, `Api::references()`. postMessage schema v1. Example: `dev/example-extension/`. A plugin's templates share the library grid with core's (no group heading), found by the plugin filter. Placeholders in `summary` / `result` / `required` are `{{ config.<field> }}`, `{{ output.<key> }}` and `{{ step }}` (§5.2). Core triggers `user_logged_in`, `customer_logged_in` and data keys `customer.last_added_to_cart`, `customer.cart_item_count` (tier pro).
   Renamed before any extension shipped, so the version stays 1.0.0 (stored ids, config keys and template ids unchanged): interface `Run` → `Step`; action `run` → `handle`, `requires` → `needs`; trigger / action `fields` → `settings`; trigger `sample` → `sample_facts`; template `name` → `label`, `category` → `library_category`; `Registrar::supports()` removed (use `requires_api` or `api_version()`).
-- 1.1.0 (YayMatik 1.1): `Step::key()`; hook `yaymatik_email_status`; `validate` gets `$variables`, the step's variable paths; postMessage `preview` both ways (§5.6); merge tags read as written when a rich-text editor stored them with `&quot;`, `&#39;`, `&nbsp;` or inline HTML inside `{{ … }}`. Renamed before any extension shipped: namespace `YayMatik\Api` → `YayMatik\Extension` (`Api` read as the REST API), class `Api` → `YayMatik`, `Api::VERSION` → `YayMatik::API_VERSION` (`VERSION` read as the plugin's). Core alone implements `Step`: a plugin's own class implementing it (a test double) must add `key()`. Added before 1.1 shipped: hook `yaymatik_workflow_deleted` and `editor.delete_note` (§5.6); Q8 revised, a workflow's delete takes its versions and stops its waiting runs, so what a plugin made for it can go too.
+- 1.1.0 (YayMatik 1.1): `Step::key()`; hook `yaymatik_email_status`; `validate` gets `$variables`, the step's variable paths; postMessage `preview` both ways (§5.6); merge tags read as written when a rich-text editor stored them with `&quot;`, `&#39;`, `&nbsp;` or inline HTML inside `{{ … }}`. Renamed before any extension shipped: namespace `YayMatik\Api` → `YayMatik\Extension` (`Api` read as the REST API), class `Api` → `YayMatik`, `Api::VERSION` → `YayMatik::API_VERSION` (`VERSION` read as the plugin's). Core alone implements `Step`: a plugin's own class implementing it (a test double) must add `key()`. Payload key `event_id` on `yaymatik_fire`; `YayMatik::is_trigger_active()` (§5.3). Enum step outputs print their option's label in merge tags and `result`, core steps' too (§5.4). Added before 1.1 shipped: hook `yaymatik_workflow_deleted` and `editor.delete_note` (§5.6); Q8 revised, a workflow's delete takes its versions and stops its waiting runs, so what a plugin made for it can go too.
 
 ## 17. Checkpoints and PRs
 

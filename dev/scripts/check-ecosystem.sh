@@ -10,31 +10,55 @@ cd "$(dirname "$0")/../.." || exit 1
 
 products=(yaymail yaymagic yaysmtp yaypricing yaywholesale yayloyalty)
 value_products=(yaypricing yaywholesale yayloyalty)
+# `wp plugin …` with every scaffold off: loading a product's build beside its scaffold is a fatal error.
+plugin() {
+  "${WP[@]}" --exec="define( 'YAYMATIK_DEV_ECOSYSTEM_OFF', '$(IFS=,; echo "${products[*]}")' );" plugin "$@"
+}
 # A product installed as a plugin replaces its scaffold, whose class names its build declares too.
+# Its folder is <product> or <product>-pro: the active one, else the Pro one. folders[i] is installed[i]'s.
 installed=()
+folders=()
 was_active=()
 for p in "${products[@]}"; do
-  if "${WP[@]}" plugin is-installed "$p" 2>/dev/null; then
-    installed+=("$p")
-    "${WP[@]}" plugin is-active "$p" 2>/dev/null && was_active+=("$p")
-  fi
+  folder=
+  active=
+  for f in "$p-pro" "$p"; do
+    plugin is-installed "$f" 2>/dev/null || continue
+    if plugin is-active "$f" 2>/dev/null; then
+      [[ -n $active ]] && { echo "$p and $p-pro are both active: deactivate one."; exit 1; }
+      active=$f
+    fi
+    folder=${folder:-$f}
+  done
+  [[ -n $folder ]] || continue
+  installed+=("$p")
+  folders+=("${active:-$folder}")
+  [[ -n $active ]] && was_active+=("$p")
 done
+# An installed product's plugin folder; fails for a scaffold.
+folder_of() {
+  local i
+  for i in "${!installed[@]}"; do
+    [[ ${installed[$i]} == "$1" ]] && { echo "${folders[$i]}"; return; }
+  done
+  return 1
+}
 # The installed products as they were, also after a failed cell.
 restore() {
   local p
   for p in "${installed[@]}"; do
-    if [[ " ${was_active[*]} " == *" $p "* ]]; then "${WP[@]}" plugin activate "$p" >/dev/null; else "${WP[@]}" plugin deactivate "$p" >/dev/null; fi
+    if [[ " ${was_active[*]} " == *" $p "* ]]; then plugin activate "$(folder_of "$p")" >/dev/null; else plugin deactivate "$(folder_of "$p")" >/dev/null; fi
   done
 }
 trap restore EXIT
 
 # Puts the site in a cell's state: the listed products on, the others off. Prints the --exec that leaves scaffolds out.
 site() {
-  local on=" $* " off=() p
+  local on=" $* " off=() p folder
   for p in "${products[@]}"; do
-    if [[ " ${installed[*]} " == *" $p "* ]]; then
+    if folder=$(folder_of "$p"); then
       off+=("$p")
-      if [[ $on == *" $p "* ]]; then "${WP[@]}" plugin activate "$p" >/dev/null; else "${WP[@]}" plugin deactivate "$p" >/dev/null; fi
+      if [[ $on == *" $p "* ]]; then plugin activate "$folder" >/dev/null; else plugin deactivate "$folder" >/dev/null; fi
     elif [[ $on != *" $p "* ]]; then
       off+=("$p")
     fi
@@ -95,6 +119,6 @@ step "value cleanup" phase "$(site "${products[@]}")" value-cleanup
 echo
 printf '%s\n' "${results[@]}"
 for p in "${products[@]}"; do
-  [[ " ${installed[*]} " == *" $p "* ]] && echo "$p: installed" || echo "$p: scaffold"
+  folder=$(folder_of "$p") && echo "$p: installed ($folder)" || echo "$p: scaffold"
 done
 [[ " ${results[*]} " != *" FAIL "* ]]

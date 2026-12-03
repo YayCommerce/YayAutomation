@@ -2,6 +2,7 @@
 namespace YayMatik\Extension;
 
 use YayMatik\Workflow\Core\Storage\VersionStore;
+use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -31,5 +32,15 @@ final class YayMatik {
             }
         }
         return array_values( array_unique( $values, SORT_REGULAR ) );
+    }
+
+    /**
+     * Whether an active workflow uses the trigger; true when that can't be read (docs/extension-api.md §5.3).
+     *
+     * @param string $trigger_id
+     */
+    public static function is_trigger_active( string $trigger_id ): bool {
+        $active = WorkflowStore::active_trigger_ids();
+        return null === $active || in_array( $trigger_id, $active, true );
     }
 }

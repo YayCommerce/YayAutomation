@@ -132,4 +132,19 @@ abstract class DataItem {
         }
         return $html ? esc_html( $text ) : $text;
     }
+
+    /**
+     * A field's or fact's preview value: an enum sample that isn't an option becomes the first option.
+     *
+     * @param array $field
+     * @param mixed $value
+     * @return mixed
+     */
+    public static function sample_value( array $field, $value ) {
+        if ( self::TYPE_ENUM !== $field['type'] || ! is_scalar( $value ) ) {
+            return $value;
+        }
+        $options = ( $field['options'] )();
+        return ! $options || isset( $options[ (string) $value ] ) ? $value : (string) array_key_first( $options );
+    }
 }

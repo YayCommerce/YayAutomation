@@ -78,7 +78,7 @@ final class YayWholesale_Reference_YayMatik {
                 'summary'     => __( 'Set role to {{ config.role }}', 'yaywholesale' ),
                 'result'      => __( 'Role is now {{ output.role }}', 'yaywholesale' ),
                 'outputs'     => [
-                    'role' => [ 'label' => __( 'New role', 'yaywholesale' ), 'type' => 'enum' ],
+                    'role' => [ 'label' => __( 'New role', 'yaywholesale' ), 'type' => 'enum', 'options' => [ $this, 'role_options' ] ],
                 ],
                 'handle'         => [ $this, 'handle_set_role' ],
             ]

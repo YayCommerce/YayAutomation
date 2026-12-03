@@ -116,5 +116,8 @@ React, ReactDOM and the JSX runtime come from WordPress (the `react`, `react-dom
 
 == Changelog ==
 
+= 1.1.0 =
+* Changed: merge tags of a step's result that is one of a list, such as Change order status "Previous status" and "New status", Add order note "Note type" and a condition's "Result", now print the label ("Completed") instead of the stored key ("completed"). This includes links and custom field values that use them.
+
 = 1.0.0 =
 * First release.

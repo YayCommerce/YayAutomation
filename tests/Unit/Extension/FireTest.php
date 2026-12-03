@@ -353,6 +353,108 @@ final class FireTest extends TestCase {
         $this->assertSame( [ 'order:12', 'order:13' ], array_values( array_column( $this->runs->runs, 'subject' ) ) );
     }
 
+    /**
+     * Fires `acme_points` for user 5 once per id, in one request; null = no id.
+     *
+     * @param array $event_ids
+     * @return int Runs started.
+     */
+    private function runs_of( array $event_ids ): int {
+        $before = count( $this->runs->runs );
+        foreach ( $event_ids as $id ) {
+            $this->fire->handle( 'acme_points', [ 'user_id' => 5 ] + ( null === $id ? [] : [ 'event_id' => $id ] ) );
+        }
+        $this->dispatcher->flush();
+        return count( $this->runs->runs ) - $before;
+    }
+
+    public function test_event_id_tells_apart_events_with_the_same_payload(): void {
+        $this->assertSame( 2, $this->runs_of( [ 'log-1', 'log-2' ] ) );
+        $this->assertSame( 1, $this->runs_of( [ 'log-1', 'log-1' ] ) );
+        $this->assertSame( 1, $this->runs_of( [ 5, '5' ] ) );
+        $this->assertSame( 2, $this->runs_of( [ null, 0 ] ) );
+        $this->assertSame( 1, $this->runs_of( [ null, null ] ) );
+        $this->assertSame( 2, $this->runs_of( [ str_repeat( 'é', 64 ), 'log-1' ] ) );
+        $this->assertSame( [], self::diagnostics() );
+    }
+
+    public function test_an_unusable_event_id_is_ignored_with_a_diagnostic(): void {
+        $this->assertSame( 1, $this->runs_of( [ [ 1 ], '', 1.5, true, str_repeat( 'a', 65 ) ] ) );
+
+        $entry = Diagnostics::recent( 24 )[0];
+        $this->assertSame(
+            [ 'event_id acme_points', 'Payload key "event_id" is not text of 1 to 64 characters or a whole number; it was ignored.', 5 ],
+            [ $entry['callback'], $entry['message'], $entry['count'] ]
+        );
+
+        $this->fire(
+            'acme_points',
+            [
+                'user_id'  => 5,
+                'event_id' => null,
+            ]
+        );
+        $this->assertSame( 6, Diagnostics::recent( 24 )[0]['count'], 'an id sent as null' );
+    }
+
+    public function test_event_id_stays_out_of_the_run_the_subject_and_matches(): void {
+        $seen                          = null;
+        $this->triggers['acme_points'] = Extensions::collect(
+            [],
+            function ( $registrar ) use ( &$seen ) {
+                $registrar->module(
+                    [
+                        'id'    => 'acme',
+                        'label' => 'Acme',
+                    ]
+                )->trigger(
+                    'acme_points',
+                    [
+                        'label'       => 'Points earned',
+                        'description' => 'When points are earned.',
+                        'provides'    => [ 'customer' ],
+                        'matches'     => function ( array $payload ) use ( &$seen ) {
+                            $seen = $payload;
+                            return true;
+                        },
+                    ]
+                );
+            }
+        )[0]->triggers()[0];
+        $this->assertSame( 1, $this->runs_of( [ 'log-1' ] ) );
+
+        $this->assertSame( [ 'user_id' => 5 ], $seen );
+        $this->assertSame( 'user:5', $this->runs->runs[1]['subject'] );
+        $this->assertStringNotContainsString( 'log-1', (string) wp_json_encode( $this->runs->runs[1] ) );
+    }
+
+    public function test_event_id_does_not_change_once_per_subject(): void {
+        foreach ( [ 'log-1', 'log-2' ] as $id ) {
+            $this->fire->handle(
+                'acme_order',
+                [
+                    'order_id' => 12,
+                    'event_id' => $id,
+                ]
+            );
+        }
+        $this->dispatcher->flush();
+
+        $this->assertCount( 1, $this->runs->runs );
+    }
+
+    public function test_event_id_counts_for_events_fired_before_init(): void {
+        $GLOBALS['yaymatik_test_did_action']['init'] = 0;
+        $this->assertSame( 0, $this->runs_of( [ 'log-1', 'log-2' ] ) );
+
+        $GLOBALS['yaymatik_test_did_action']['init'] = 1;
+        do_action( 'init' );
+        $this->dispatcher->flush();
+        unset( $GLOBALS['yaymatik_test_did_action'], $GLOBALS['yaymatik_test_filters']['init'] );
+
+        $this->assertCount( 2, $this->runs->runs );
+    }
+
     public function test_a_throwing_matches_is_no_match_and_a_diagnostic(): void {
         $this->triggers['acme_points'] = Extensions::collect(
             [],
@@ -416,6 +518,60 @@ final class FireTest extends TestCase {
         );
         $this->assertSame( [ 'points' => 25 ], $this->triggers['acme_redeemed']->sample_facts() );
         $this->assertSame( [], self::diagnostics() );
+    }
+
+    public function test_an_enum_sample_fact_that_is_not_an_option_becomes_the_first(): void {
+        $samples = function ( array $options ): array {
+            return Extensions::collect(
+                [],
+                fn( $registrar ) => $registrar->module(
+                    [
+                        'id'    => 'acme',
+                        'label' => 'Acme',
+                    ]
+                )->trigger(
+                    'acme_tier_reached',
+                    [
+                        'label'        => 'Tier reached',
+                        'description'  => 'When a tier is reached.',
+                        'provides'     => [ 'customer' ],
+                        'facts'        => [
+                            'tier' => [
+                                'label'   => 'Tier',
+                                'type'    => 'enum',
+                                'options' => fn() => $options,
+                            ],
+                            'note' => [
+                                'label' => 'Note',
+                                'type'  => 'string',
+                            ],
+                        ],
+                        'sample_facts' => [
+                            'tier' => 'silver',
+                            'note' => 'Thanks!',
+                        ],
+                    ]
+                )
+            )[0]->triggers()[0]->sample_facts();
+        };
+
+        $this->assertSame(
+            [
+                'tier' => '3',
+                'note' => 'Thanks!',
+            ],
+            $samples( [ 3 => 'Gold' ] )
+        );
+        $this->assertSame(
+            'silver',
+            $samples(
+                [
+                    'gold'   => 'Gold',
+                    'silver' => 'Silver',
+                ]
+            )['tier']
+        );
+        $this->assertSame( 'silver', $samples( [] )['tier'] );
     }
 
     public function test_a_fact_that_is_not_one_value_is_dropped_and_a_long_one_cut(): void {

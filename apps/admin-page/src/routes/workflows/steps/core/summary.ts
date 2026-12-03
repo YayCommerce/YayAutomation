@@ -38,7 +38,7 @@ export const variableNames = (text: string, trigger?: string | null) =>
     .join('');
 
 /** An option's label; a value no longer in the list reads as itself. */
-export const optionLabel = (field: StepFieldMeta, raw: unknown) =>
+export const optionLabel = (field: Pick<StepFieldMeta, 'options'>, raw: unknown) =>
   field.options?.find((option) => option.value === raw)?.label ?? String(raw);
 
 /** A field's value as plain card text: option labels, lists joined, whitespace collapsed, merge tags by name. */

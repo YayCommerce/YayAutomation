@@ -242,6 +242,7 @@ final class EmailPreview {
             ],
             $resolver
         );
+        $scope->set_trigger( $trigger );
         $scope->set_output_display( Executor::output_display( $nodes, [ StepRegistry::class, 'get' ] ) );
         if ( $refs ) {
             $order = $order_id ? wc_get_order( $order_id ) : null;
