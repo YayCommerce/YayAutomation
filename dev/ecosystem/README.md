@@ -39,11 +39,13 @@ The fake adapters of YayMail, YayMagic and YaySMTP also act as the products do o
 - YayMail wraps WooCommerce's emails in its design, YayMagic wraps every `wp_mail()`, except an email with the `X-YayMatik-Mark` header.
 - YaySMTP logs every email it sends (option `yaysmtp_fake_sent_log`) and calls `yaymatik_email_status` with the mark and `delivered`.
 
-`tests/Unit/Ecosystem/EmailStackTest.php` runs each cell of the email stack's matrix on them. `./run.sh check-ecosystem [--wp-env|--wp-env-min]` runs the same cells on a real site, an installed `yaymail`, `yaymagic` or `yaysmtp` plugin in place of its scaffold, and prints which ran on a scaffold. It sends no email: a mail log stands in for the mailer and fires `wp_mail_succeeded`, so an installed YaySMTP that logs from its own mailer (`phpmailer_init`) reports nothing there; its cells need it to report from `wp_mail_succeeded`. A product is found in the plugin folder `<product>` or `<product>-pro` (the active one, else Pro), and the last lines name the one that ran. Installed products are left active or not as they were.
+`tests/Unit/Ecosystem/EmailStackTest.php` runs each cell of the email stack's matrix on them. `./run.sh check-ecosystem [--wp-env|--wp-env-min]` runs the same cells on a real site, an installed `yaymail`, `yaymagic` or `yaysmtp` plugin in place of its scaffold, and prints which ran on a scaffold. It sends no email: a mail log stands in for the mailer and fires `wp_mail_succeeded`, so an installed YaySMTP that logs from its own mailer (`phpmailer_init`) reports nothing there; its cells need it to report from `wp_mail_succeeded`. A product is found in the plugin folder `<product>` or `<product>-pro` (the active one, else Pro), and the last lines name the one that ran. An installed product that registers no YayMatik module yet (a real YayMail before its extension ships) stays off for the whole check and its scaffold runs in its place: the last lines say `kept off`. Installed products are left active or not as they were.
 
 ## Value stack
 
-The fake adapters of YayWholesale and YayLoyalty keep a ledger of their grants by `$step->key()` (options `yaywholesale_fake_grants`, `yayloyalty_fake_grants`): a retried or replayed step returns the first result and grants nothing. `tests/Unit/Ecosystem/ValueStackTest.php` runs each cell of the value stack's matrix on them; `./run.sh check-ecosystem` runs the same cells on a real site, reading the grants through the products' customer fields (`yaywholesale_role`, `yayloyalty_points`), so an installed product's own store counts.
+The fake adapters of YayWholesale and YayLoyalty keep a ledger of their grants by `$step->key()` (options `yaywholesale_fake_grants`, `yayloyalty_fake_grants`): a retried or replayed step returns the first result and grants nothing. `tests/Unit/Ecosystem/ValueStackTest.php` runs each cell of the value stack's matrix on them; `./run.sh check-ecosystem` runs the same cells on a real site, reading the grants through the products' customer fields (`yaywholesale_role`, `yayloyalty_points`), so an installed product's own store counts. Before each cell the check user goes back to a plain customer (the scaffold's role meta deleted, every role Set wholesale role offers removed), and the cell fails if `yaywholesale_role` still reads the role: so each cell proves it set the role itself.
+
+The scaffold's `yaywholesale_missing_amount` is the cart total after discounts in the cart's currency; YayWholesale's own gate uses pre-discount prices without tax in the shop's currency, so the real adapter's amount can differ.
 
 ## Extension UI
 
@@ -71,7 +73,13 @@ The scaffolds stay here as the working example. Your extension lives in your pro
 5. Check it:
    - `wp yaymatik extension check` on your site: every declaration problem (`docs/extension-api.md` §9.1).
    - PHPStan with `stubs/yaymatik-extension-api.php` in your repo's `scanFiles` (§9.1).
-   - `./run.sh check-ecosystem --wp-env`, your product installed: its cells run on your plugin in place of the scaffold.
+   - `./run.sh check-ecosystem --wp-env`, your product installed: its cells run on your plugin in place of the scaffold. wp-env's `.wp-env.json` maps only WooCommerce, YayMatik and `acme-rewards`; map your checkout in a `.wp-env.override.json` at YayMatik's root (git-ignored), then `pnpm wp-env start`:
+
+     ```json
+     { "mappings": { "wp-content/plugins/yaywholesale-pro": "../yay-wholesale-b2b" } }
+     ```
+
+     wp-env merges `mappings` with `.wp-env.json`'s, so `acme-rewards` stays. Or run it on your local site: `./run.sh check-ecosystem`.
 
 What your real adapter adds, per product (`docs/extensions-roadmap.md`, "Extension adds"):
 

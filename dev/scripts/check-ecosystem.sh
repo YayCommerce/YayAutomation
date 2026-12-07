@@ -44,13 +44,36 @@ folder_of() {
   return 1
 }
 # The installed products as they were, also after a failed cell.
+restore_products=("${installed[@]}")
+restore_folders=("${folders[@]}")
 restore() {
-  local p
-  for p in "${installed[@]}"; do
-    if [[ " ${was_active[*]} " == *" $p "* ]]; then plugin activate "$(folder_of "$p")" >/dev/null; else plugin deactivate "$(folder_of "$p")" >/dev/null; fi
+  local i
+  for i in "${!restore_products[@]}"; do
+    if [[ " ${was_active[*]} " == *" ${restore_products[$i]} "* ]]; then plugin activate "${restore_folders[$i]}" >/dev/null; else plugin deactivate "${restore_folders[$i]}" >/dev/null; fi
   done
 }
 trap restore EXIT
+
+# An installed product that registers no YayMatik module yet stays off for the whole check, and its scaffold
+# stands in: on beside the scaffold, a real YayMail or YaySMTP would wrap or log each email a second time.
+kept=()
+kept_folders=()
+with_module=()
+with_folders=()
+for i in "${!installed[@]}"; do
+  p=${installed[$i]}
+  plugin activate "${folders[$i]}" >/dev/null
+  if "${WP[@]}" --exec="define( 'YAYMATIK_DEV_ECOSYSTEM_OFF', '$(IFS=,; echo "${products[*]}")' );" eval "exit( isset( YayMatik\\Workflow\\ModuleRegistry::modules()['$p'] ) ? 0 : 1 );" 2>/dev/null; then
+    with_module+=("$p")
+    with_folders+=("${folders[$i]}")
+  else
+    plugin deactivate "${folders[$i]}" >/dev/null
+    kept+=("$p")
+    kept_folders+=("${folders[$i]}")
+  fi
+done
+installed=("${with_module[@]}")
+folders=("${with_folders[@]}")
 
 # Puts the site in a cell's state: the listed products on, the others off. Prints the --exec that leaves scaffolds out.
 site() {
@@ -119,6 +142,14 @@ step "value cleanup" phase "$(site "${products[@]}")" value-cleanup
 echo
 printf '%s\n' "${results[@]}"
 for p in "${products[@]}"; do
-  folder=$(folder_of "$p") && echo "$p: installed ($folder)" || echo "$p: scaffold"
+  if folder=$(folder_of "$p"); then
+    echo "$p: installed ($folder)"
+    continue
+  fi
+  note=
+  for i in "${!kept[@]}"; do
+    [[ ${kept[$i]} == "$p" ]] && note=" (${kept_folders[$i]} installed, no YayMatik extension; kept off)"
+  done
+  echo "$p: scaffold$note"
 done
 [[ " ${results[*]} " != *" FAIL "* ]]

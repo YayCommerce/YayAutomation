@@ -84,6 +84,21 @@ function yaymatik_check_value_field( int $user_id, string $field ) {
 }
 
 /**
+ * The roles Set wholesale role offers.
+ *
+ * @return string[]
+ */
+function yaymatik_check_value_roles(): array {
+    $step = StepRegistry::get( CHECK_VALUE_GRANTS['role'][1] );
+    foreach ( $step ? $step->fields() : [] as $field ) {
+        if ( 'role' === $field->key() ) {
+            return array_map( 'strval', array_keys( $field->options() ) );
+        }
+    }
+    return [];
+}
+
+/**
  * What the products computed for the order: totals and each line's.
  *
  * @param int $order_id
@@ -421,8 +436,19 @@ switch ( $phase ) {
         $loyalty   = in_array( 'yayloyalty', $active, true );
         $pricing   = in_array( 'yaypricing', $active, true );
         $before    = $loyalty ? (int) yaymatik_check_value_field( $user_id, 'yayloyalty_points' ) : 0;
-        // The scaffold's role from an earlier cell, so this cell's check proves this cell set it.
+        // The role from an earlier cell, so this cell's check proves this cell set it: the scaffold keeps it in its
+        // meta, a real product as a WordPress role, one of the set-role step's options.
         delete_user_meta( $user_id, '_yaywholesale_fake_role' );
+        if ( $wholesale ) {
+            $user = get_userdata( $user_id );
+            foreach ( yaymatik_check_value_roles() as $role ) {
+                $user->remove_role( $role );
+            }
+            if ( ! $user->roles ) {
+                $user->set_role( 'customer' );
+            }
+            $ok( $state['role'] !== yaymatik_check_value_field( $user_id, 'yaywholesale_role' ), "role {$state['role']} reset before the run (else this cell can't prove it set it)" );
+        }
         $ledgers   = [
             'role'   => class_exists( 'YayWholesale_YayMatik_Fake_Adapter' ) ? YayWholesale_YayMatik_Fake_Adapter::GRANTS : '',
             'points' => class_exists( 'YayLoyalty_YayMatik_Fake_Adapter' ) ? YayLoyalty_YayMatik_Fake_Adapter::GRANTS : '',

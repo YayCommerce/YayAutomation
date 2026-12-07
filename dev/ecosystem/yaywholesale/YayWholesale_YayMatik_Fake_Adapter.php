@@ -59,6 +59,8 @@ final class YayWholesale_YayMatik_Fake_Adapter {
     }
 
     /**
+     * The cart total after discounts, in the cart's currency; YayWholesale's gate reads pre-discount prices without tax, in the shop's.
+     *
      * @param \YayMatik\Extension\CartView $cart
      */
     public function cart_missing_amount( $cart ): float {
