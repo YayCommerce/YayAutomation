@@ -447,7 +447,7 @@ switch ( $phase ) {
             if ( ! $user->roles ) {
                 $user->set_role( 'customer' );
             }
-            $ok( $state['role'] !== yaymatik_check_value_field( $user_id, 'yaywholesale_role' ), "role {$state['role']} reset before the run (else this cell can't prove it set it)" );
+            $ok( yaymatik_check_value_field( $user_id, 'yaywholesale_role' ) !== $state['role'], "role {$state['role']} reset before the run (else this cell can't prove it set it)" );
         }
         $ledgers   = [
             'role'   => class_exists( 'YayWholesale_YayMatik_Fake_Adapter' ) ? YayWholesale_YayMatik_Fake_Adapter::GRANTS : '',
