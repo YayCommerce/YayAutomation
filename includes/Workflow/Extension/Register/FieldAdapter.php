@@ -7,6 +7,9 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\DataItems\CartData;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\DataItems\OrderData;
+use YayMatik\Workflow\DataItems\OrderItemData;
+use YayMatik\Workflow\DataItems\RefundData;
 use YayMatik\Workflow\DataItems\SiteData;
 use YayMatik\Workflow\Extension\Run\Guard;
 use YayMatik\Workflow\Extension\Run\CartViewAdapter;
@@ -108,6 +111,9 @@ final class FieldAdapter {
         ];
         if ( array_key_exists( 'sample', $declared ) ) {
             $field['sample'] = $declared['sample'];
+        }
+        if ( $type->is( Type::MONEY ) ) {
+            $field['currency'] = fn( $item_object ) => self::currency( $item, $item_object );
         }
         if ( isset( $declared['display'] ) ) {
             $display          = $declared['display'];
@@ -221,6 +227,23 @@ final class FieldAdapter {
             return new CartViewAdapter( $item_object );
         }
         return $item_object;
+    }
+
+    /**
+     * The currency a money field on this item is in: an order's, refund's or cart's own, an order item's order's; '' (the shop's) for the rest, a customer included.
+     *
+     * @param string $item
+     * @param mixed  $item_object
+     */
+    private static function currency( string $item, $item_object ): string {
+        if ( OrderItemData::ID === $item && $item_object instanceof \WC_Order_Item ) {
+            $item_object = $item_object->get_order();
+            $item        = OrderData::ID;
+        }
+        if ( CartData::ID === $item && $item_object instanceof SavedCart ) {
+            return $item_object->currency();
+        }
+        return in_array( $item, [ OrderData::ID, RefundData::ID ], true ) && is_object( $item_object ) && is_callable( [ $item_object, 'get_currency' ] ) ? (string) $item_object->get_currency() : '';
     }
 
     /**

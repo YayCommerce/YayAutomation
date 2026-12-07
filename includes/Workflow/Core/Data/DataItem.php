@@ -11,7 +11,8 @@ defined( 'ABSPATH' ) || exit;
  * - `type`        TYPE_*: picks the condition operators
  * - `value_type`  Type, default from `type`; `entity` or `list<entity>` holds Refs (a relation)
  * - `value`       fn( $object ): mixed: float, `Y-m-d`, slug, bool, string, string[] (list), or Ref(s)
- * - `display`     fn( $object, bool $html ): string; default the value (an enum's option label)
+ * - `display`     fn( $object, bool $html ): string; default the value (an enum's option label; money a price, `money()`)
+ * - `currency`    fn( $object ): string, a money field's currency code; default the shop's
  * - `options`     fn(): array value => label, enum and list
  * - `timestamp`   fn( $object ): ?int, the moment behind a date, for "in the last N hours"; without it a date counts as 00:00 store time
  * - `help`        string shown under a rule on this field
@@ -124,6 +125,9 @@ abstract class DataItem {
         if ( ! is_scalar( $value ) ) {
             return '';
         }
+        if ( is_numeric( $value ) && ( $field['value_type'] ?? null ) instanceof Type && $field['value_type']->is( Type::MONEY ) ) {
+            return self::money( (float) $value, isset( $field['currency'] ) ? (string) ( $field['currency'] )( $item_object ) : '', $html );
+        }
         $text = (string) $value;
         if ( is_bool( $value ) ) {
             $text = $value ? __( 'Yes', 'yaymatik-automation-for-woocommerce' ) : __( 'No', 'yaymatik-automation-for-woocommerce' );
@@ -131,6 +135,18 @@ abstract class DataItem {
             $text = (string) ( ( $field['options'] )()[ $text ] ?? $text );
         }
         return $html ? esc_html( $text ) : $text;
+    }
+
+    /**
+     * An amount as `wc_price()` prints it; '' = the shop's currency.
+     *
+     * @param float  $amount
+     * @param string $currency
+     * @param bool   $html
+     */
+    public static function money( float $amount, string $currency, bool $html ): string {
+        $price = wc_price( $amount, '' !== $currency ? [ 'currency' => $currency ] : [] );
+        return $html ? $price : html_entity_decode( wp_strip_all_tags( $price ), ENT_QUOTES, 'UTF-8' );
     }
 
     /**

@@ -11,10 +11,7 @@ use YayMatik\Workflow\DataItems\ReviewData;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A `yaymatik_fire` payload's ids as the refs and subject core triggers use: the customer comes
- * from the first of order → cart → review → user → email, as `customer` + `order:12` (or `cart:9`, `review:3`, `user:5`,
- * or the bare email, which the run's email index and erase find as it is). A module's own data item comes under
- * `<item>_id` and is the subject only when nothing else is.
+ * A `yaymatik_fire` payload's ids and email as the refs and subject core triggers use (docs/extension-api.md §5.3).
  *
  * @internal
  */
@@ -69,6 +66,7 @@ final class RefMap {
                 $refs[ $key ] = $args[ $key ];
             }
         }
+        // The bare email, not `email:…`: the run's email index and erase match a whole value.
         if ( ! $customer && isset( $args[ self::EMAIL ] ) ) {
             $customer = new Ref( CustomerData::ID, $args[ self::EMAIL ] );
         }

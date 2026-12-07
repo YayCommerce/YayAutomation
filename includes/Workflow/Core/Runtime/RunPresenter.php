@@ -51,7 +51,7 @@ final class RunPresenter {
     /**
      * What a run is about, for people: "Order #1012" and its admin URL (null once the order is gone), a cart's shopper, an account's email, or a guest's.
      *
-     * @param string $subject E.g. `order:12`, `cart:5`, `user:7`, `email:<sha256>`.
+     * @param string $subject
      * @param array  $scope
      * @return array `subjectLabel`, `subjectUrl`.
      */

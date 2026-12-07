@@ -533,6 +533,26 @@ final class FireTest extends TestCase {
         $this->assertCount( 2, $this->runs->runs );
     }
 
+    public function test_a_failed_dispatch_logs_no_plain_email(): void {
+        $log              = (string) tempnam( sys_get_temp_dir(), 'yaymatik-log' );
+        $old              = ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Logger writes to the PHP error log without WooCommerce.
+        $runs             = new class() extends FakeRunRepository {
+            public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {
+                throw new \RuntimeException( 'Database gone.' );
+            }
+        };
+        $this->dispatcher = new Dispatcher( $runs, new FakeQueue(), $this->workflows, function () {}, fn() => null, fn() => [] );
+        $this->fire       = new Fire( $this->workflows, $this->dispatcher, fn( string $id ) => $this->triggers[ $id ] ?? null );
+        $this->fire( 'acme_request', [ 'email' => 'guest@example.test' ] );
+        $written = (string) file_get_contents( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+        ini_set( 'error_log', (string) $old ); // phpcs:ignore WordPress.PHP.IniSet.Risky
+        unlink( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+
+        $this->assertStringContainsString( 'Could not start workflows for acme_request: Database gone.', $written );
+        $this->assertStringContainsString( '[email]', $written );
+        $this->assertStringNotContainsString( 'guest@example.test', $written );
+    }
+
     public function test_a_throwing_matches_is_no_match_and_a_diagnostic(): void {
         $this->triggers['acme_points'] = Extensions::collect(
             [],
