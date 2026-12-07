@@ -90,7 +90,7 @@ class PersonalData {
             if ( $milestones ) {
                 $data[] = [
                     'group_id'    => 'yaymatik-milestones',
-                    'group_label' => __( 'Customer milestones', 'yaymatik-automation-for-woocommerce' ),
+                    'group_label' => __( 'Workflows started once per customer', 'yaymatik-automation-for-woocommerce' ),
                     'item_id'     => 'yaymatik-milestones',
                     'data'        => [
                         $this->value( __( 'Workflows started for this email', 'yaymatik-automation-for-woocommerce' ), (string) count( $milestones ) ),

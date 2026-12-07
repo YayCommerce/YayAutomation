@@ -32,6 +32,9 @@ final class FireTest extends TestCase {
     /** @var int Calls to the step lookup. */
     private $lookups = 0;
 
+    /** @var array[] Payloads `acme_request`'s `matches` got. */
+    private $requests = [];
+
     protected function setUp(): void {
         $GLOBALS['yaymatik_test_options'] = [];
         $this->runs                       = new FakeRunRepository();
@@ -97,6 +100,19 @@ final class FireTest extends TestCase {
                     ]
                 );
                 $module->trigger(
+                    'acme_request',
+                    [
+                        'label'       => 'Request submitted',
+                        'description' => 'When a guest sends a request.',
+                        'provides'    => [ 'customer' ],
+                        'once_per'    => 'subject',
+                        'matches'     => function ( array $payload ) {
+                            $this->requests[] = $payload;
+                            return true;
+                        },
+                    ]
+                );
+                $module->trigger(
                     'acme_order',
                     [
                         'label'       => 'Order rewarded',
@@ -121,6 +137,7 @@ final class FireTest extends TestCase {
         $this->add_workflow( 1, 'acme_points' );
         $this->add_workflow( 2, 'acme_order' );
         $this->add_workflow( 4, 'acme_redeemed' );
+        $this->add_workflow( 5, 'acme_request' );
     }
 
     /**
@@ -451,6 +468,67 @@ final class FireTest extends TestCase {
         do_action( 'init' );
         $this->dispatcher->flush();
         unset( $GLOBALS['yaymatik_test_did_action'], $GLOBALS['yaymatik_test_filters']['init'] );
+
+        $this->assertCount( 2, $this->runs->runs );
+    }
+
+    public function test_an_email_alone_is_a_guest_customer_with_a_hashed_subject(): void {
+        $this->fire( 'acme_request', [ 'email' => '  Guest@Example.TEST ' ] );
+
+        $this->assertCount( 1, $this->runs->runs );
+        $this->assertSame( 'email:' . hash( 'sha256', 'guest@example.test' ), $this->runs->runs[1]['subject'] );
+        $this->assertSame( [ 'customer' => self::ref( 'customer', 'guest@example.test' ) ], $this->scope( 1 ) );
+        $this->assertSame( [ [ 'email' => 'guest@example.test' ] ], $this->requests );
+        $this->assertSame( [], self::diagnostics() );
+    }
+
+    public function test_any_core_id_beside_an_email_wins_and_the_email_is_dropped_quietly(): void {
+        $this->fire(
+            'acme_request',
+            [
+                'email'   => 'guest@example.test',
+                'user_id' => 5,
+            ]
+        );
+
+        $this->assertSame( 'user:5', $this->runs->runs[1]['subject'] );
+        $this->assertSame( [ 'customer' => self::ref( 'customer', 'user:5' ) ], $this->scope( 1 ) );
+        $this->assertSame( [ [ 'user_id' => 5 ] ], $this->requests );
+
+        $this->fire(
+            'acme_request',
+            [
+                'email'   => 'not an email',
+                'user_id' => 6,
+            ]
+        );
+        $this->assertCount( 2, $this->runs->runs );
+        $this->assertSame( [], self::diagnostics(), 'an email that would be dropped anyway is not checked' );
+    }
+
+    public function test_an_unusable_email_starts_no_run_with_a_diagnostic(): void {
+        foreach ( [ 'not an email', [ 'a@x.test' ], 5 ] as $email ) {
+            $this->fire( 'acme_request', [ 'email' => $email ] );
+        }
+
+        $this->assertSame( [], $this->runs->runs );
+        $entries = array_column( Diagnostics::recent( 24 ), null, 'callback' );
+        $this->assertSame( [ 'Payload key "email" is not an email address; it was ignored.', 3 ], [ $entries['email acme_request']['message'], $entries['email acme_request']['count'] ] );
+        $this->assertSame( 'The payload gives no "customer", which this trigger provides; no run was started.', $entries['fire acme_request']['message'] );
+    }
+
+    public function test_once_per_subject_counts_one_run_per_email(): void {
+        foreach ( [ 'req-1', 'req-2' ] as $id ) {
+            $this->fire->handle(
+                'acme_request',
+                [
+                    'email'    => 'guest@example.test',
+                    'event_id' => $id,
+                ]
+            );
+        }
+        $this->fire->handle( 'acme_request', [ 'email' => 'other@example.test' ] );
+        $this->dispatcher->flush();
 
         $this->assertCount( 2, $this->runs->runs );
     }

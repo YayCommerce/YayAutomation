@@ -2,6 +2,7 @@
 namespace YayMatik\Tests\Unit\Core\Runtime;
 
 use PHPUnit\Framework\TestCase;
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Tests\Support\FakeOrder;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
@@ -79,6 +80,23 @@ final class RunPresenterTest extends TestCase {
         $this->assertStringEndsWith( 'comment.php?action=editcomment&c=8', (string) $found['subjectUrl'] );
         $this->assertSame( 'Review #8', $gone['subjectLabel'] );
         $this->assertNull( $gone['subjectUrl'] );
+    }
+
+    public function test_a_guest_run_by_email_is_labelled_by_the_email_in_its_scope(): void {
+        $subject = 'email:' . hash( 'sha256', 'guest@x.test' );
+        $scope   = fn( string $id ) => [ 'trigger' => [ 'customer' => ( new Ref( 'customer', $id ) )->to_json() ] ];
+        $guest   = [
+            'subject' => $subject,
+            'scope'   => $scope( 'guest@x.test' ),
+        ] + self::run_row();
+
+        foreach ( [ RunPresenter::item( $guest, 0 ), RunPresenter::detail( $guest, [], null ) ] as $shown ) {
+            $this->assertSame( [ 'guest@x.test', null ], [ $shown['subjectLabel'], $shown['subjectUrl'] ] );
+        }
+        $erased = [ 'scope' => $scope( '[deleted]' ) ] + $guest;
+        $no_ref = [ 'scope' => [] ] + $guest;
+        $this->assertSame( 'Guest customer', RunPresenter::item( $erased, 0 )['subjectLabel'] );
+        $this->assertSame( 'Guest customer', RunPresenter::item( $no_ref, 0 )['subjectLabel'] );
     }
 
     public function test_dates_are_iso_utc_and_missing_dates_null(): void {

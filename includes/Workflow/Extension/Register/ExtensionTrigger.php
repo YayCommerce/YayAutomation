@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Extension\Register;
 
 use YayMatik\Workflow\Core\Data\DataItem;
+use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\Extension\Run\Guard;
@@ -69,10 +70,15 @@ final class ExtensionTrigger extends Trigger {
      * @param array $payload
      */
     public function args( array $payload ): ?array {
-        $args = [];
-        $ids  = RefMap::keys( ( $this->args['items'] )() );
+        $args  = [];
+        $ids   = RefMap::keys( ( $this->args['items'] )() );
+        $email = null;
         unset( $payload[ self::EVENT_ID ] );
         foreach ( $payload as $key => $value ) {
+            if ( RefMap::EMAIL === $key ) {
+                $email = $value;
+                continue;
+            }
             if ( isset( $this->facts()[ $key ] ) ) {
                 $fact = $this->fact( (string) $key, $value );
                 if ( null !== $fact ) {
@@ -90,6 +96,14 @@ final class ExtensionTrigger extends Trigger {
                 continue;
             }
             $args[ $key ] = $id;
+        }
+        if ( isset( $email ) && ! array_intersect_key( $args, RefMap::IDS ) ) {
+            $normalized = is_string( $email ) ? UnsubscribeLink::normalize( $email ) : '';
+            if ( '' === $normalized ) {
+                $this->diagnose( 'email', sprintf( 'Payload key "%s" is not an email address; it was ignored.', RefMap::EMAIL ) );
+            } else {
+                $args[ RefMap::EMAIL ] = $normalized;
+            }
         }
         foreach ( $this->provides() as $item ) {
             if ( ! RefMap::gives( $item, $args, ( $this->args['items'] )() ) ) {
@@ -177,7 +191,7 @@ final class ExtensionTrigger extends Trigger {
     }
 
     /**
-     * Dropped keys, unusable event ids and refused runs are separate callbacks, so the throttle never hides one behind the other.
+     * Dropped keys, unusable event ids and emails, and refused runs are separate callbacks, so the throttle never hides one behind the other.
      *
      * @param string $callback
      * @param string $message

@@ -344,7 +344,7 @@ $ok( 1 === count( $off_run ) && 'cancelled' === RunStore::find( $off_run[0] )['s
 $work( array_values( array_filter( array_merge( $runs_of( $count_two ), $runs_of( $also_two ) ), fn( int $run_id ) => 'queued' === RunStore::find( $run_id )['status'] ) ) );
 $privacy  = PersonalData::get_instance();
 $exported = array_column( $privacy->export( strtolower( $guest_email ) )['data'], 'item_id' );
-$ok( TriggerClaimStore::find_keys( $guest_email ) && in_array( 'yaymatik-milestones', $exported, true ), 'milestones: find_keys finds the hashed key; the export lists Customer milestones' );
+$ok( TriggerClaimStore::find_keys( $guest_email ) && in_array( 'yaymatik-milestones', $exported, true ), 'milestones: find_keys finds the hashed key; the export lists the once-per-customer group' );
 $privacy->erase( strtolower( $guest_email ) );
 $ok( ! TriggerClaimStore::find_keys( $guest_email ), 'milestones: erasing the email deletes its claims' );
 $guest_scopes = array_map( fn( int $run_id ) => wp_json_encode( RunStore::find( $run_id )['scope'] ), $runs_of( $count_two ) );

@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Extension\Run;
 
 use YayMatik\Workflow\Core\Data\Ref;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\DataItems\CartData;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\DataItems\OrderData;
@@ -11,8 +12,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * A `yaymatik_fire` payload's ids as the refs and subject core triggers use: the customer comes
- * from the first of order → cart → review → user, as `customer` + `order:12` (or `cart:9`, `review:3`, `user:5`).
- * A module's own data item comes under `<item>_id` and is the subject only when nothing else is.
+ * from the first of order → cart → review → user → email, as `customer` + `order:12` (or `cart:9`, `review:3`, `user:5`,
+ * or the bare email, which the run's email index and erase find as it is). A module's own data item comes under
+ * `<item>_id` and is the subject only when nothing else is.
  *
  * @internal
  */
@@ -25,6 +27,9 @@ final class RefMap {
         'review_id' => ReviewData::ID,
         'user_id'   => 'user',
     ];
+
+    /** Payload key of a guest known only by email: the customer of last resort. */
+    public const EMAIL = 'email';
 
     /**
      * Payload id key => data item: core's, then the module's own.
@@ -64,6 +69,9 @@ final class RefMap {
                 $refs[ $key ] = $args[ $key ];
             }
         }
+        if ( ! $customer && isset( $args[ self::EMAIL ] ) ) {
+            $customer = new Ref( CustomerData::ID, $args[ self::EMAIL ] );
+        }
         if ( $customer ) {
             $refs[ CustomerData::ID ] = $customer;
         }
@@ -71,15 +79,23 @@ final class RefMap {
     }
 
     /**
-     * `order:12`, `cart:9`, `review:3`, `user:5`, or `<item>:<id>`; '' when the payload has no id.
+     * `order:12`, `cart:9`, `review:3`, `user:5`, `email:<sha256>`, or `<item>:<id>`; '' when the payload has no id.
      *
      * @param array    $args
      * @param string[] $items
      */
     public static function subject( array $args, array $items ): string {
-        foreach ( self::keys( $items ) as $key => $source ) {
+        foreach ( self::IDS as $key => $source ) {
             if ( isset( $args[ $key ] ) ) {
                 return $source . ':' . $args[ $key ];
+            }
+        }
+        if ( isset( $args[ self::EMAIL ] ) ) {
+            return TriggerClaimStore::email_key( $args[ self::EMAIL ] );
+        }
+        foreach ( $items as $item ) {
+            if ( isset( $args[ $item . '_id' ] ) ) {
+                return $item . ':' . $args[ $item . '_id' ];
             }
         }
         return '';

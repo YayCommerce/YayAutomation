@@ -8,6 +8,7 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\DataItems\CartData;
+use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\Extension\Run\RunAdapter;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
@@ -44,5 +45,19 @@ final class RunAdapterTest extends TestCase {
         $this->assertSame( 'cart@example.test', $step->cart()->email() );
         $this->assertNull( $step->item( 'cart' ), 'core items have their own getters' );
         $this->assertNull( ( new RunAdapter( new Scope( [], null, [] ) ) )->cart() );
+    }
+
+    public function test_a_guest_by_email_has_an_email_and_no_user(): void {
+        $step = new RunAdapter(
+            new Scope(
+                [ 'trigger' => [ 'customer' => new Ref( 'customer', 'guest@example.test' ) ] ],
+                new RefResolver( RefResolver::default_loaders() ),
+                [ CustomerData::ID => new CustomerData() ]
+            )
+        );
+
+        $this->assertSame( 'guest@example.test', $step->customer_email() );
+        $this->assertNull( $step->user() );
+        $this->assertSame( '', $step->get( 'trigger.customer.first_name' ) );
     }
 }
