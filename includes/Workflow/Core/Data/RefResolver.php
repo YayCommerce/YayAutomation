@@ -68,8 +68,12 @@ final class RefResolver {
                 return $refund instanceof \WC_Order_Refund ? $refund : null;
             },
             ReviewData::ID    => fn( string $id ) => ReviewData::find( (int) $id ),
-            // `order:34` reads the order's billing details (guests too); `cart:5` the cart's shopper; `user:12` an account; `review:8` the reviewer.
+            // `order:34` reads the order's billing details (guests too); `cart:5` the cart's shopper; `user:12` an account; `review:8` the reviewer;
+            // a bare email a guest known only by it (an erased one is `[deleted]`, gone).
             CustomerData::ID  => function ( string $id ) {
+                if ( is_email( $id ) ) {
+                    return new EmailCustomer( $id );
+                }
                 list( $kind, $number ) = array_pad( explode( ':', $id, 2 ), 2, '' );
                 if ( 'order' === $kind ) {
                     return self::order( $number );

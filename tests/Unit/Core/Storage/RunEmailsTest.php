@@ -3,6 +3,9 @@ namespace YayMatik\Tests\Unit\Core\Storage;
 
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeWpdb;
+use YayMatik\Workflow\Core\Data\EmailCustomer;
+use YayMatik\Workflow\Core\Data\Ref;
+use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 
@@ -204,6 +207,7 @@ final class RunEmailsTest extends TestCase {
                 ],
             ],
             [],
+            1,
             [ '5' ],
         ];
         // Run 4 scrubbed, run 5's link left by an overwritten value removed: both count.
@@ -254,13 +258,46 @@ final class RunEmailsTest extends TestCase {
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $GLOBALS['wpdb'] = $db;
         RunStore::anonymize( [ 4, 5 ], 'bob@x.test' );
-        $this->assertSame( [ "DELETE FROM `wp_yaymatik_run_emails` WHERE run_id IN (5) AND email IN ('bob@x.test','{$key}')" ], $db->sql );
+        $this->assertSame(
+            [
+                "UPDATE `wp_yaymatik_runs` SET subject = 'email:[deleted]' WHERE id IN (5) AND subject = '{$key}'",
+                "DELETE FROM `wp_yaymatik_run_emails` WHERE run_id IN (5) AND email IN ('bob@x.test','{$key}')",
+            ],
+            $db->sql
+        );
 
         // A read that fails leaves every link.
         $db->sql        = [];
         $db->last_error = 'Lock wait timeout';
         RunStore::anonymize( [ 4, 5 ], 'bob@x.test' );
         $this->assertSame( [], $db->sql );
+    }
+
+    public function test_a_guest_customer_ref_by_email_is_indexed_and_erased(): void {
+        $scope = wp_json_encode( [ 'trigger' => [ 'customer' => ( new Ref( 'customer', 'bob@x.test' ) )->to_json() ] ] );
+        $this->assertSame( [ 'bob@x.test' ], $this->indexed( [ $scope ] ) );
+
+        $this->db->calls   = [];
+        $this->db->results = [
+            [ '4' ],
+            [
+                [
+                    'id'    => '4',
+                    'scope' => $scope,
+                    'error' => null,
+                ],
+            ],
+            [],
+            [],
+        ];
+        $this->assertSame( 1, RunStore::anonymize( [ 4 ], 'bob@x.test' ) );
+        $update = array_values( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ) )[0];
+        $ref    = Ref::from_json( json_decode( $update[2]['scope'], true )['trigger']['customer'] );
+        $this->assertSame( '[deleted]', $ref->id() );
+        $key = 'email:' . hash( 'sha256', 'bob@x.test' );
+        $this->assertContains( "UPDATE `wp_yaymatik_runs` SET subject = 'email:[deleted]' WHERE id IN (4) AND subject = '{$key}'", array_column( $this->db->calls, 1 ), 'the subject is the hash the email recomputes' );
+        $this->assertNull( ( RefResolver::default_loaders()['customer'] )( $ref->id() ), 'an erased guest is gone' );
+        $this->assertInstanceOf( EmailCustomer::class, ( RefResolver::default_loaders()['customer'] )( 'bob@x.test' ) );
     }
 
     public function test_deleting_runs_removes_their_index_rows_last(): void {

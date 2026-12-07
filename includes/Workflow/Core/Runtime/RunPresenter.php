@@ -2,12 +2,14 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Workflow\Core\Data\DataItem;
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\DataItems\CustomerData;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -43,17 +45,27 @@ final class RunPresenter {
      * @param int   $steps_run
      */
     public static function item( array $run, int $steps_run ): array {
-        return self::run( $run ) + self::subject( (string) $run['subject'] ) + [ 'stepsRun' => $steps_run ];
+        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ) ) + [ 'stepsRun' => $steps_run ];
     }
 
     /**
-     * What a run is about, for people: "Order #1012" and its admin URL (null once the order is gone), a cart's shopper, or an account's email.
+     * What a run is about, for people: "Order #1012" and its admin URL (null once the order is gone), a cart's shopper, an account's email, or a guest's.
      *
-     * @param string $subject E.g. `order:12`, `cart:5`, `user:7`.
+     * @param string $subject
+     * @param array  $scope
      * @return array `subjectLabel`, `subjectUrl`.
      */
-    private static function subject( string $subject ): array {
+    private static function subject( string $subject, array $scope ): array {
         list( $type, $id ) = array_pad( explode( ':', $subject, 2 ), 2, '' );
+        if ( 'email' === $type ) {
+            $customer = Ref::from_json( $scope['trigger'][ CustomerData::ID ] ?? null );
+            $email    = $customer ? $customer->id() : '';
+            return [
+                // An erased guest's ref holds `[deleted]`, and its subject `email:[deleted]`.
+                'subjectLabel' => is_email( $email ) ? $email : __( 'Guest customer', 'yaymatik-automation-for-woocommerce' ),
+                'subjectUrl'   => null,
+            ];
+        }
         if ( 'cart' === $type && (int) $id > 0 ) {
             $cart = CartStore::find( (int) $id );
             return [
@@ -110,7 +122,7 @@ final class RunPresenter {
                 $types[ (string) ( $node['id'] ?? '' ) ] = $block;
             }
         }
-        return self::run( $run ) + self::subject( (string) $run['subject'] ) + [
+        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ) ) + [
             'facts'             => self::facts( $run ),
             'stoppedByOrderUrl' => self::stopped_by_order_url( $run ),
             'steps'             => array_map(

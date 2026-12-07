@@ -15,6 +15,8 @@ use YayMatik\Workflow\Core\Runtime\HealthCheck;
 use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\Schema;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\ModuleRegistry;
@@ -22,6 +24,7 @@ use YayMatik\Workflow\ModuleRegistry;
 const CHECK_EXT_STATE  = 'yaymatik_check_extension';
 const CHECK_EXT_PREFIX = 'Check extension:';
 const CHECK_EXT_EMAIL  = 'acme.check@example.test';
+const CHECK_EXT_GUEST  = 'acme.guest@example.test';
 
 $phase = $args[0] ?? '';
 $state = (array) get_option( CHECK_EXT_STATE, [] );
@@ -295,6 +298,61 @@ switch ( $phase ) {
         $items = array_column( PersonalData::get_instance()->export( CHECK_EXT_EMAIL, 1 )['data'], 'item_id' );
         $ok( $about && in_array( 'yaymatik-run-' . $about['id'], $items, true ), 'privacy: export for the customer lists that run (privacy_subjects)' );
         $state['rewards'][] = $reward;
+
+        // A guest known only by email: export and erase by that email find the run. The other workflows on
+        // the trigger are off, so no run of theirs is queued for the guest.
+        foreach ( [ 'points', 'parked' ] as $other ) {
+            $rest( 'POST', "workflows/{$state[ $other ]}/deactivate" );
+        }
+        $guest               = $rest(
+            'POST',
+            'workflows',
+            [
+                'name'  => CHECK_EXT_PREFIX . ' guest (temporary)',
+                'graph' => $line(
+                    $node( 't', 'trigger', 0, 'acme_rewards_points_earned' ),
+                    $node(
+                        'wait',
+                        'action',
+                        170,
+                        'wait',
+                        [
+                            'delay' => [
+                                'value' => 1,
+                                'unit'  => 'days',
+                            ],
+                        ]
+                    )
+                ),
+            ]
+        );
+        $state['guest_flow'] = (int) ( $guest->get_data()['id'] ?? 0 );
+        $rest( 'POST', "workflows/{$state['guest_flow']}/activate" );
+        do_action(
+            'yaymatik_fire',
+            'acme_rewards_points_earned',
+            [
+                'email'  => strtoupper( CHECK_EXT_GUEST ),
+                'points' => 5,
+            ]
+        );
+        Runtime::dispatcher()->flush();
+        $runs  = $runs_of( $state['guest_flow'], $since );
+        $guest = $runs ? RunStore::find( $runs[0] ) : null;
+        $ok( 1 === count( $runs ) && TriggerClaimStore::email_key( CHECK_EXT_GUEST ) === ( $guest['subject'] ?? null ) && ! $runs_of( (int) $state['points'], $since ), 'privacy: an email-only payload starts one run about email:<sha256>' );
+        if ( $guest ) {
+            Runtime::worker()->run( (int) $guest['id'] );
+        }
+        $label = $rest( 'GET', "workflows/{$state['guest_flow']}/runs" )->get_data()['items'][0]['subjectLabel'] ?? null;
+        $ok( CHECK_EXT_GUEST === $label, 'privacy: Workflow runs labels it with the guest\'s email (' . wp_json_encode( $label ) . ')' );
+        $items = array_column( PersonalData::get_instance()->export( CHECK_EXT_GUEST, 1 )['data'], 'item_id' );
+        $ok( $guest && in_array( 'yaymatik-run-' . $guest['id'], $items, true ), 'privacy: export for the guest\'s email lists that run' );
+        PersonalData::get_instance()->erase( CHECK_EXT_GUEST, 1 );
+        $erased  = $guest ? RunStore::find( (int) $guest['id'] ) : null;
+        $indexed = (int) $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( 'SELECT COUNT(*) FROM %i WHERE run_id = %d', Schema::table( Schema::RUN_EMAILS ), (int) ( $guest['id'] ?? 0 ) ) );
+        $ok( $erased && false === strpos( (string) wp_json_encode( $erased['scope'] ), CHECK_EXT_GUEST ) && 'email:[deleted]' === $erased['subject'] && 0 === $indexed, 'privacy: erase by that email removes it and its hash from the run, and from the index' );
+        $label = $rest( 'GET', "workflows/{$state['guest_flow']}/runs" )->get_data()['items'][0]['subjectLabel'] ?? null;
+        $ok( 'Guest customer' === $label, 'privacy: after the erase Workflow runs reads "Guest customer"' );
         break;
 
     case 'measures':
@@ -318,7 +376,7 @@ switch ( $phase ) {
 
     case 'cleanup':
         // Only this check's runs: its workflows' and its orders', after the setup.
-        $mine = array_values( array_filter( array_map( 'intval', [ $state['points'] ?? 0, $state['parked'] ?? 0, $state['paid'] ?? 0, $state['flow'] ?? 0 ] ) ) );
+        $mine = array_values( array_filter( array_map( 'intval', [ $state['points'] ?? 0, $state['parked'] ?? 0, $state['paid'] ?? 0, $state['flow'] ?? 0, $state['guest_flow'] ?? 0 ] ) ) );
         $runs = isset( $state['since'] ) && $mine ? yaymatik_check_remove_runs( (int) $state['since'], $mine, $state['orders'] ?? [] ) : [
             'runs' => 0,
             'jobs' => 0,

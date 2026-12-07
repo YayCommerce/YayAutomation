@@ -117,6 +117,9 @@ final class Executor {
             if ( isset( $output['display'] ) ) {
                 return (string) ( $output['display'] )( $outputs, $html );
             }
+            if ( isset( $output['type'] ) && $output['type']->is( Type::MONEY ) && is_numeric( $outputs[ $key ] ?? null ) ) {
+                return DataItem::money( (float) $outputs[ $key ], '', $html );
+            }
             if ( ! isset( $output['options'] ) || ! $output['type']->is( Type::ENUM ) || ! is_scalar( $outputs[ $key ] ?? null ) ) {
                 return null;
             }

@@ -112,7 +112,7 @@ final class Dispatcher {
                 'parent'  => ( $this->current )(),
             ];
         } catch ( \Throwable $e ) {
-            Logger::error( "Could not record an event for {$trigger->id()}: " . $e->getMessage(), [ 'args' => $args ] );
+            Logger::error( "Could not record an event for {$trigger->id()}: " . $e->getMessage(), [ 'args' => self::loggable( $args ) ] );
         }
     }
 
@@ -241,7 +241,7 @@ final class Dispatcher {
                 }
             }
         } catch ( \Throwable $e ) {
-            Logger::error( "Could not start workflows for {$trigger->id()}: " . $e->getMessage(), [ 'args' => $args ] );
+            Logger::error( "Could not start workflows for {$trigger->id()}: " . $e->getMessage(), [ 'args' => self::loggable( $args ) ] );
         }
     }
 
@@ -333,5 +333,14 @@ final class Dispatcher {
             $run_id = (int) $run['parent_run_id'];
         }
         return false;
+    }
+
+    /**
+     * Event args for a log line, emails left out: a log isn't erased with the person.
+     *
+     * @param array $args
+     */
+    private static function loggable( array $args ): array {
+        return array_map( fn( $value ) => is_string( $value ) && false !== strpos( $value, '@' ) ? '[email]' : $value, $args );
     }
 }

@@ -489,6 +489,38 @@ final class ScopeTest extends TestCase {
         $this->assertSame( '&lt;i&gt;9', $scope( '<i>9' )->text( 'trigger.tier', true ) );
     }
 
+    public function test_a_money_fact_prints_as_a_price_in_the_shops_currency_and_reads_as_its_number(): void {
+        require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
+        $trigger = \YayMatik\Workflow\Extension\Register\Extensions::collect(
+            [],
+            fn( $registrar ) => $registrar->module(
+                [
+                    'id'    => 'acme',
+                    'label' => 'Acme',
+                ]
+            )->trigger(
+                'acme_saved',
+                [
+                    'label'       => 'Saved',
+                    'description' => 'When a customer saves.',
+                    'provides'    => [ 'customer' ],
+                    'facts'       => [
+                        'saved' => [
+                            'label' => 'Saved',
+                            'type'  => 'money',
+                        ],
+                    ],
+                ]
+            )
+        )[0]->triggers()[0];
+        $scope   = new Scope( [ 'trigger' => [ 'saved' => 120 ] ], null, [] );
+        $scope->set_trigger( $trigger );
+
+        $this->assertSame( '$120.00', $scope->text( 'trigger.saved', false ) );
+        $this->assertSame( '<span class="amount">&#36;120.00</span>', $scope->text( 'trigger.saved', true ) );
+        $this->assertSame( 120, $scope->get( 'trigger.saved' ), 'conditions compare the number' );
+    }
+
     public function test_without_its_trigger_an_int_fact_stays_a_number(): void {
         $scope = new Scope( [ 'trigger' => [ 'at' => 5 ] ], null, [] );
         $this->assertSame( 5, $scope->get( 'trigger.at' ) );

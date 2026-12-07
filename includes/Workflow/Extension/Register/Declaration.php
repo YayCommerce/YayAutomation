@@ -653,8 +653,8 @@ final class Declaration {
         $defs = [];
         foreach ( $facts as $key => $fact ) {
             $key = (string) $key;
-            if ( '_id' === substr( $key, -3 ) || in_array( $key, array_merge( self::FIRED_ITEMS, array_keys( $module->data_items() ) ), true ) ) {
-                return "Fact key \"{$key}\" is a payload id key or a data item id.";
+            if ( '_id' === substr( $key, -3 ) || RefMap::EMAIL === $key || in_array( $key, array_merge( self::FIRED_ITEMS, array_keys( $module->data_items() ) ), true ) ) {
+                return "Fact key \"{$key}\" is a payload id key, \"email\" or a data item id.";
             }
             $def = FieldAdapter::fact( $module->id(), $key, $fact );
             if ( is_string( $def ) ) {

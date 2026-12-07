@@ -95,7 +95,7 @@ final class RunStore {
     }
 
     /**
-     * One page, newest first, without `scope` (it can be large).
+     * One page, newest first. `scope` (it can be large) only for `email:` runs, whose list label is the guest's email in it; [] for the rest.
      *
      * @param array $args Optional `workflow_id`, `status` (string or list), `page` (1-based).
      * @return array[]
@@ -109,7 +109,7 @@ final class RunStore {
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $filter has placeholders for $params.
         $rows = $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $filter has placeholders for $params.
-            $wpdb->prepare( "SELECT id, workflow_id, version_id, trigger_id, subject, status, position, wait_until, error, parent_run_id, root_run_id, depth, started_at, finished_at FROM %i {$filter} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge( [ self::table() ], $params ) ),
+            $wpdb->prepare( "SELECT id, workflow_id, version_id, trigger_id, subject, status, position, wait_until, error, parent_run_id, root_run_id, depth, started_at, finished_at, IF(LEFT(subject, 6) = 'email:', scope, NULL) AS scope FROM %i {$filter} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge( [ self::table() ], $params ) ),
             ARRAY_A
         );
         return array_map( [ self::class, 'decode' ], (array) $rows );
@@ -488,8 +488,8 @@ final class RunStore {
      * @return array [ string $sql, array $params ]
      */
     private static function about( string $email, array $subjects, bool $waiting_subjects ): array {
-        // A guest's milestone run holds only the claim key made from the email; a run a trigger started holds
-        // refs, not the email, so it is found by its subject.
+        // A guest's milestone run holds only the claim key made from the email; a run a core trigger started
+        // holds refs, not the email, so it is found by its subject. A guest's run by email holds the email itself.
         $sql    = 'SELECT run_id AS id FROM %i WHERE email IN (%s, %s)';
         $params = [ Schema::table( Schema::RUN_EMAILS ), self::index_key( $email ), self::index_key( TriggerClaimStore::email_key( $email ) ) ];
         if ( $subjects ) {
@@ -578,9 +578,15 @@ final class RunStore {
         if ( ! $ids ) {
             return count( $changed );
         }
+        // A guest's run by email has the email's hash as its subject, which anyone with the email can recompute.
+        $in = Schema::in( count( $ids ) );
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives the list placeholders.
+        if ( false === $wpdb->query( $wpdb->prepare( "UPDATE %i SET subject = %s WHERE id IN ({$in}) AND subject = %s", array_merge( [ self::table(), 'email:[deleted]' ], $ids, [ TriggerClaimStore::email_key( $email ) ] ) ) ) ) {
+            Logger::error( 'Could not erase an email from a run\'s subject: ' . $wpdb->last_error, [ 'run_ids' => $ids ] );
+            return count( $changed );
+        }
         // A cut address may be another's too, so its link stays: a later erase only visits the run again.
         $keys = array_values( array_filter( [ strlen( $email ) <= 190 ? $email : '', TriggerClaimStore::email_key( $email ) ] ) );
-        $in   = Schema::in( count( $ids ) );
         $of   = Schema::in( count( $keys ), '%s' );
         // A link left by an overwritten value counts as erased, so a page of only those isn't reported as failed.
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives the list placeholders.

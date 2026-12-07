@@ -597,6 +597,33 @@ final class ExecutorTest extends TestCase {
         $this->assertSame( 'gold', $scope->get( 'steps.a.role' ), 'the typed value stays the key' );
     }
 
+    public function test_a_money_output_prints_as_a_price_unless_it_has_its_own_display(): void {
+        require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
+        $money = fn( array $more ) => $more + [
+            'label' => 'Discount',
+            'type'  => Type::money(),
+        ];
+        $step  = $this->createMock( Step::class );
+        $step->method( 'outputs' )->willReturn(
+            [
+                'off'  => $money( [] ),
+                'own'  => $money( [ 'display' => fn( array $outputs ) => 'about ' . $outputs['own'] ] ),
+                'text' => $money( [] ),
+            ]
+        );
+        $scope = self::scope_after(
+            $step,
+            [
+                'off'  => 5,
+                'own'  => 5,
+                'text' => 'n/a',
+            ]
+        );
+
+        $this->assertSame( '$5.00|about 5|n/a', ( new Template() )->render( '{{ steps.a.off }}|{{ steps.a.own }}|{{ steps.a.text }}', $scope ) );
+        $this->assertSame( 5, $scope->get( 'steps.a.off' ) );
+    }
+
     public function test_core_enum_outputs_print_their_label(): void {
         $this->assertSame( 'Note to customer', self::scope_after( new AddOrderNote(), [ 'type' => 'customer' ] )->text( 'steps.a.type', false ) );
         $this->assertSame( 'Yes', self::scope_after( new Criteria(), [ 'result' => 'yes' ] )->text( 'steps.a.result', false ) );

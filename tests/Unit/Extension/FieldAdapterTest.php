@@ -3,6 +3,7 @@ namespace YayMatik\Tests\Unit\Extension;
 
 use PHPUnit\Framework\TestCase;
 use YayMatik\Extension\CustomerView;
+use YayMatik\Workflow\Core\Data\EmailCustomer;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
@@ -51,7 +52,9 @@ final class FieldAdapterTest extends TestCase {
             )
         );
 
-        $this->assertSame( [ [ 'ann@example.test', 7, 12 ], [ 'bo@example.test', 5, 0 ] ], $seen );
+        ( $field['value'] )( new EmailCustomer( 'guest@example.test' ) );
+
+        $this->assertSame( [ [ 'ann@example.test', 7, 12 ], [ 'bo@example.test', 5, 0 ], [ 'guest@example.test', 0, 0 ] ], $seen );
         $this->assertSame( [ DataItem::TYPE_NUMBER, 'number', true, true ], [ $field['type'], $field['value_type']->to_string(), $field['conditional'], $field['merge_tag'] ] );
     }
 
