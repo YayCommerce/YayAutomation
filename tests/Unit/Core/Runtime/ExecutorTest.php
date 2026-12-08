@@ -157,6 +157,19 @@ final class ExecutorTest extends TestCase {
         return array_column( $this->runs->steps( $id ), 'status', 'step_id' );
     }
 
+    /**
+     * A saved position outside any loop.
+     *
+     * @param string[] $queue
+     */
+    private static function position_at( array $queue ): array {
+        return [
+            'queue'      => $queue,
+            'frames'     => [],
+            'iterations' => 0,
+        ];
+    }
+
     private function run_of( int $id ): array {
         return $this->runs->find_run( $id );
     }
@@ -180,7 +193,7 @@ final class ExecutorTest extends TestCase {
             $this->statuses( $id )
         );
         $run = $this->run_of( $id );
-        $this->assertSame( [ 'queue' => [] ], $run['position'] );
+        $this->assertSame( self::position_at( [] ), $run['position'] );
         $this->assertSame( [ 'to' => 'a@x.com' ], $run['scope']['steps']['b'] );
         $this->assertNotNull( $run['finished_at'] );
         // One save per step, then the final one.
@@ -233,7 +246,7 @@ final class ExecutorTest extends TestCase {
     public function test_a_finished_rows_delivery_stays_out_of_the_scope_on_resume(): void {
         $this->graph( [ 'a' => [ 'act', [] ] ], [ [ 't', 'a' ] ] );
         $id  = $this->new_run();
-        $row = $this->runs->start_step( $id, 'a', [] );
+        $row = $this->runs->start_step( $id, 'a', 0, [] );
         $this->runs->finish_step(
             $row,
             'completed',
@@ -555,6 +568,346 @@ final class ExecutorTest extends TestCase {
         }
     }
 
+    /**
+     * `<step id>@<iteration>` => status of the run's rows, in the order they were written.
+     *
+     * @param int $id
+     */
+    private function rows( int $id ): array {
+        $rows = [];
+        foreach ( $this->runs->steps( $id ) as $row ) {
+            $rows[ $row['step_id'] . '@' . $row['iteration'] ] = $row['status'];
+        }
+        return $rows;
+    }
+
+    /** Trigger → loop (fake container, 2 items); its body a → w → b; after it, c. `w` is a 1-hour wait. */
+    private function looped_with_a_wait(): void {
+        $this->steps['loop'] = new FakeContainer();
+        $this->steps['wait'] = new FakeStep( 'wait', fn() => StepResult::wait( $this->clock->now + 3600 ) );
+        $this->graph(
+            [
+                'loop' => [ 'loop', [ 'items' => 2 ] ],
+                'a'    => [ 'act', [] ],
+                'w'    => [ 'wait', [] ],
+                'b'    => [ 'act', [] ],
+                'c'    => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'a', 'body' ], [ 'a', 'w' ], [ 'w', 'b' ], [ 'loop', 'c', 'done' ] ]
+        );
+    }
+
+    /**
+     * The wait's time is up.
+     *
+     * @param int $id
+     */
+    private function wake( int $id ): void {
+        $this->clock->now = strtotime( $this->run_of( $id )['wait_until'] . ' UTC' );
+        $this->runs->now  = $this->run_of( $id )['wait_until'];
+    }
+
+    public function test_a_container_runs_its_body_once_per_item_with_a_row_each_then_goes_on(): void {
+        $this->steps['loop'] = new FakeContainer();
+        $this->graph(
+            [
+                'loop' => [ 'loop', [ 'items' => 3 ] ],
+                'a'    => [ 'act', [] ],
+                'b'    => [ 'act', [] ],
+                'c'    => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'a', 'body' ], [ 'a', 'b' ], [ 'loop', 'c', 'done' ] ]
+        );
+        $id = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'loop@0' => 'completed',
+                'a@1'    => 'completed',
+                'b@1'    => 'completed',
+                'a@2'    => 'completed',
+                'b@2'    => 'completed',
+                'a@3'    => 'completed',
+                'b@3'    => 'completed',
+                'c@0'    => 'completed',
+            ],
+            $this->rows( $id )
+        );
+        $this->assertSame( [ null, [ 'index' => 0 ], [ 'index' => 1 ], [ 'index' => 2 ] ], $this->steps['loop']->calls );
+        $this->assertSame(
+            [
+                'queue'      => [],
+                'frames'     => [],
+                'iterations' => 3,
+            ],
+            $this->run_of( $id )['position']
+        );
+        $keys = array_map( fn( $row ) => $row['id'] . '.' . strtotime( '2026-10-12 10:00:00 UTC' ), $this->runs->steps( $id ) );
+        $this->assertSame( $keys, array_unique( $keys ), 'one step key per row' );
+    }
+
+    public function test_a_container_without_items_goes_straight_on(): void {
+        $this->steps['loop'] = new FakeContainer();
+        $this->graph(
+            [
+                'loop' => [ 'loop', [ 'items' => 0 ] ],
+                'a'    => [ 'act', [] ],
+                'c'    => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'a', 'body' ], [ 'loop', 'c', 'done' ] ]
+        );
+        $id = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'loop@0' => 'completed',
+                'c@0'    => 'completed',
+            ],
+            $this->rows( $id )
+        );
+    }
+
+    public function test_a_wait_in_a_body_saves_the_frame_and_resumes_in_the_same_item(): void {
+        $this->looped_with_a_wait();
+        $id = $this->new_run();
+
+        $this->assertSame( 'waiting', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'queue'      => [ 'w' ],
+                'frames'     => [
+                    [
+                        'step'      => 'loop',
+                        'iteration' => 1,
+                        'state'     => [ 'index' => 0 ],
+                        'after'     => [],
+                    ],
+                ],
+                'iterations' => 1,
+            ],
+            $this->run_of( $id )['position']
+        );
+        $this->assertSame(
+            [
+                'loop@0' => 'running',
+                'a@1'    => 'completed',
+                'w@1'    => 'waiting',
+            ],
+            $this->rows( $id )
+        );
+
+        $this->wake( $id );
+        $this->assertSame( 'waiting', $this->slice( $id ), 'item 2 waits too' );
+        $this->assertSame( [ 'index' => 1 ], $this->run_of( $id )['position']['frames'][0]['state'] );
+
+        $this->wake( $id );
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'loop@0' => 'completed',
+                'a@1'    => 'completed',
+                'w@1'    => 'completed',
+                'b@1'    => 'completed',
+                'a@2'    => 'completed',
+                'w@2'    => 'completed',
+                'b@2'    => 'completed',
+                'c@0'    => 'completed',
+            ],
+            $this->rows( $id )
+        );
+        $this->assertSame( 2, $this->steps['wait']->runs, 'each item waited once' );
+    }
+
+    public function test_a_slice_that_ends_inside_a_body_resumes_at_the_same_item(): void {
+        $this->steps['loop'] = new FakeContainer();
+        $this->graph(
+            [
+                'loop' => [ 'loop', [ 'items' => 2 ] ],
+                'a'    => [ 'act', [] ],
+                'b'    => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'a', 'body' ], [ 'a', 'b' ] ]
+        );
+        $id                   = $this->new_run();
+        $this->clock->elapsed = Executor::SLICE_SECONDS;
+
+        // Entering the loop takes the first slice's budget; `a` of item 1 is next.
+        $this->assertSame( 'queued', $this->slice( $id ) );
+        $this->assertSame( [ 'a' ], $this->run_of( $id )['position']['queue'] );
+        $this->assertSame( 1, $this->run_of( $id )['position']['frames'][0]['iteration'] );
+
+        $this->clock->elapsed = 0;
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( [ 'loop@0', 'a@1', 'b@1', 'a@2', 'b@2' ], array_keys( $this->rows( $id ) ) );
+    }
+
+    public function test_cancelling_a_run_that_waits_in_a_body_closes_its_rows(): void {
+        $this->looped_with_a_wait();
+        $id = $this->new_run();
+        $this->assertSame( 'waiting', $this->slice( $id ) );
+
+        $this->workflows->workflows[9]['status'] = 'inactive';
+        $this->wake( $id );
+        $this->assertSame( 'cancelled', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'loop@0' => 'cancelled',
+                'a@1'    => 'completed',
+                'w@1'    => 'cancelled',
+            ],
+            $this->rows( $id )
+        );
+    }
+
+    public function test_a_container_that_fails_between_items_ends_its_loop_by_its_error_policy(): void {
+        $this->steps['loop'] = new FakeContainer();
+        $this->graph(
+            [
+                'loop' => [
+                    'loop',
+                    [
+                        'items' => 3,
+                        'fail'  => true,
+                    ],
+                ],
+                'a'    => [ 'act', [] ],
+                'c'    => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'a', 'body' ], [ 'loop', 'c', 'done' ] ]
+        );
+        $id = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'loop@0' => 'failed',
+                'a@1'    => 'completed',
+                'c@0'    => 'completed',
+            ],
+            $this->rows( $id )
+        );
+        $this->assertSame( 'Page 2 failed.', $this->runs->steps( $id )[0]['error'] );
+    }
+
+    public function test_a_run_that_fails_in_a_body_closes_its_container_row(): void {
+        $this->steps['loop'] = new FakeContainer();
+        $this->steps['boom'] = new FakeStep( 'boom', fn() => StepResult::failed( 'Mail server down.' ) );
+        $this->graph(
+            [
+                'loop' => [ 'loop', [ 'items' => 2 ] ],
+                'a'    => [ 'boom', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'a', 'body' ] ]
+        );
+        $id = $this->new_run();
+
+        $this->assertSame( 'failed', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'loop@0' => 'failed',
+                'a@1'    => 'failed',
+            ],
+            $this->rows( $id )
+        );
+        $this->assertSame( 'Mail server down.', $this->runs->steps( $id )[0]['error'] );
+    }
+
+    public function test_a_container_whose_plugin_turns_off_mid_loop_is_skipped_and_its_saved_exits_go_on(): void {
+        $this->looped_with_a_wait();
+        $id = $this->new_run();
+        $this->assertSame( 'waiting', $this->slice( $id ) );
+
+        $GLOBALS['yaymatik_test_options'][ \YayMatik\Workflow\Extension\Health\StepIndex::OPTION ] = [
+            'fingerprint' => 'x',
+            'steps'       => [
+                'loop' => [
+                    'module'  => 'acme',
+                    'plugin'  => 'Acme Loops',
+                    'kind'    => 'action',
+                    'label'   => 'Loop',
+                    'outputs' => [],
+                ],
+            ],
+        ];
+        $index = new \ReflectionProperty( \YayMatik\Workflow\Extension\Health\StepIndex::class, 'stored' );
+        $index->setAccessible( true );
+        $index->setValue( null, null );
+        unset( $this->steps['loop'] );
+        $this->wake( $id );
+        try {
+            $this->assertSame( 'completed', $this->slice( $id ) );
+        } finally {
+            $index->setValue( null, null );
+            unset( $GLOBALS['yaymatik_test_options'][ \YayMatik\Workflow\Extension\Health\StepIndex::OPTION ] );
+        }
+        $this->assertSame(
+            [
+                'loop@0' => 'skipped',
+                'a@1'    => 'completed',
+                'w@1'    => 'completed',
+                'b@1'    => 'completed',
+                'c@0'    => 'completed',
+            ],
+            $this->rows( $id )
+        );
+        $this->assertSame( 'Acme Loops isn’t active.', $this->runs->steps( $id )[0]['error'] );
+    }
+
+    public function test_the_latest_row_of_a_step_decides_when_rows_repeat(): void {
+        $this->graph(
+            [
+                'a' => [ 'act', [] ],
+                'b' => [ 'act', [] ],
+            ],
+            [ [ 't', 'a' ], [ 'a', 'b' ] ]
+        );
+        $id = $this->new_run();
+        foreach ( [ 'old@x.com', 'new@x.com' ] as $to ) {
+            $this->runs->finish_step( $this->runs->start_step( $id, 'a', 0, [] ), 'completed', [ 'to' => $to ] );
+        }
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( [ 'to' => 'new@x.com' ], $this->run_of( $id )['scope']['steps']['a'] );
+        $this->assertSame( 1, $this->steps['act']->runs, 'only b ran' );
+    }
+
+    public function test_a_run_waiting_since_1_0_resumes_and_crosses_a_condition(): void {
+        $this->steps['wait'] = new FakeStep( 'wait', fn() => StepResult::wait( $this->clock->now + 3600 ) );
+        $this->graph(
+            [
+                'w'   => [ 'wait', [] ],
+                'c'   => [ 'condition', [ 'yes' => true ] ],
+                'yes' => [ 'act', [] ],
+                'no'  => [ 'act', [] ],
+            ],
+            [ [ 't', 'w' ], [ 'w', 'c' ], [ 'c', 'yes', 'then' ], [ 'c', 'no', 'otherwise' ] ]
+        );
+        $id = $this->new_run();
+        // As 1.0 left it: the run waiting, its position only a queue, the Wait's row at iteration 0 with no handle.
+        $row                                   = $this->runs->start_step( $id, 'w', 0, [] );
+        $this->runs->steps[ $row ]['status']   = 'waiting';
+        $this->runs->runs[ $id ]['status']     = 'waiting';
+        $this->runs->runs[ $id ]['position']   = [ 'queue' => [ 'w' ] ];
+        $this->runs->runs[ $id ]['wait_until'] = '2026-10-12 11:00:00';
+        $this->runs->now                       = '2026-10-12 11:00:00';
+        $this->clock->now                      = strtotime( '2026-10-12 11:00:00 UTC' );
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'w@0'   => 'completed',
+                'c@0'   => 'completed',
+                'yes@0' => 'completed',
+            ],
+            $this->rows( $id )
+        );
+        $this->assertSame( 0, $this->steps['wait']->runs, 'the wait is not run again' );
+        $this->assertSame( 'then', $this->runs->steps[2]['handle'], 'the condition\'s row keeps its path' );
+        $this->assertSame( self::position_at( [] ), $this->run_of( $id )['position'] );
+    }
+
     public function test_invalid_or_unknown_step_fails(): void {
         $this->graph( [ 'a' => [ 'act', [ 'invalid' => true ] ] ], [ [ 't', 'a' ] ] );
         $id = $this->new_run();
@@ -747,7 +1100,7 @@ final class ExecutorTest extends TestCase {
         $this->assertSame( 'waiting', $this->slice( $id ) );
         $run = $this->run_of( $id );
         $this->assertSame( '2026-10-12 11:00:00', $run['wait_until'] );
-        $this->assertSame( [ 'queue' => [ 'w' ] ], $run['position'] );
+        $this->assertSame( self::position_at( [ 'w' ] ), $run['position'] );
         $this->assertSame( [ [ $id, $until ] ], $this->queue->jobs );
         $this->assertSame( [ 'w' => 'waiting' ], $this->statuses( $id ) );
 
@@ -788,7 +1141,7 @@ final class ExecutorTest extends TestCase {
         $this->assertSame( 'cancelled', $this->slice( $id ) );
         $run = $this->run_of( $id );
         $this->assertSame( 'The workflow was deactivated.', $run['error'] );
-        $this->assertSame( [ 'queue' => [ 'b' ] ], $run['position'] );
+        $this->assertSame( self::position_at( [ 'b' ] ), $run['position'] );
         $this->assertNotNull( $run['finished_at'] );
         $this->assertSame( [ 'a' => 'completed' ], $this->statuses( $id ) );
         $this->assertSame( 0, $this->steps['act']->runs );
@@ -971,7 +1324,7 @@ final class ExecutorTest extends TestCase {
 
         // First check reads 0 s, so `a` and `b` run; the next check is over budget.
         $this->assertSame( 'queued', $this->slice( $id ) );
-        $this->assertSame( [ 'queue' => [ 'c' ] ], $this->run_of( $id )['position'] );
+        $this->assertSame( self::position_at( [ 'c' ] ), $this->run_of( $id )['position'] );
         $this->assertSame( [ [ $id, null ] ], $this->queue->jobs );
 
         $this->clock->elapsed = 0.0;
@@ -1038,7 +1391,7 @@ final class ExecutorTest extends TestCase {
         );
         $id = $this->new_run();
         // Crash after the condition's row was finished (with "no"), before the cursor was saved.
-        $row = $this->runs->start_step( $id, 'c', [ 'yes' => true ] );
+        $row = $this->runs->start_step( $id, 'c', 0, [ 'yes' => true ] );
         $this->runs->finish_step( $row, 'completed', [ 'result' => 'no' ] );
 
         $this->assertSame( 'completed', $this->slice( $id ) );
@@ -1058,7 +1411,7 @@ final class ExecutorTest extends TestCase {
             [ [ 't', 'm' ], [ 'm', 'b' ] ]
         );
         $id = $this->new_run();
-        $this->runs->start_step( $id, 'm', [] );
+        $this->runs->start_step( $id, 'm', 0, [] );
 
         $this->assertSame( 'failed', $this->slice( $id ) );
         $this->assertSame( 0, $this->steps['mail']->runs );
@@ -1075,7 +1428,7 @@ final class ExecutorTest extends TestCase {
             [ [ 't', 'm' ], [ 'm', 'b' ] ]
         );
         $id = $this->new_run();
-        $this->runs->start_step( $id, 'm', [] );
+        $this->runs->start_step( $id, 'm', 0, [] );
 
         $this->assertSame( 'completed', $this->slice( $id ) );
         $this->assertSame( 0, $this->steps['mail']->runs );
@@ -1109,7 +1462,7 @@ final class ExecutorTest extends TestCase {
         $this->setUp();
         $this->graph( [ 'a' => [ 'act', [] ] ], [ [ 't', 'a' ] ] );
         $this->runs = new class() extends \YayMatik\Tests\Support\FakeRunRepository {
-            public function start_step( int $run_id, string $step_id, array $input ): int {
+            public function start_step( int $run_id, string $step_id, int $iteration, array $input ): int {
                 return 0;
             }
         };
@@ -1167,7 +1520,7 @@ final class ExecutorTest extends TestCase {
         );
         $id = $this->new_run();
         // Crash after the step's row was written `waiting`, before the run was saved as waiting.
-        $row = $this->runs->start_step( $id, 'w', [] );
+        $row = $this->runs->start_step( $id, 'w', 0, [] );
         $this->runs->finish_step( $row, 'waiting' );
 
         $this->assertSame( 'failed', $this->slice( $id ) );

@@ -159,7 +159,7 @@ $write = function ( string $to ) {
         ]
     );
     for ( $k = 0; $k < 5; $k++ ) {
-        RunStepStore::finish( RunStepStore::start( $id, "n{$k}", [ 'to' => $to ] ), RunStepStore::STATUS_COMPLETED, [ 'to' => $to ] );
+        RunStepStore::finish( RunStepStore::start( $id, "n{$k}", 0, [ 'to' => $to ] ), RunStepStore::STATUS_COMPLETED, [ 'to' => $to ] );
     }
     RunStore::save(
         $id,

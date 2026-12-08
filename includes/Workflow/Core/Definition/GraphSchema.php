@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class GraphSchema {
 
-    // 2 adds a step's own handles and `parentId` (the container a step sits in); a version 1 graph reads as it is.
+    // A version 1 graph has no `parentId` and only condition handles, so it reads as version 2 unchanged.
     public const VERSION = 2;
 
     private const KINDS = [ Step::KIND_TRIGGER, Step::KIND_CONDITION, Step::KIND_ACTION ];
@@ -179,12 +179,16 @@ final class GraphSchema {
     }
 
     /**
-     * A container, or a kept step this site can't read, which keeps the shape it was saved with.
+     * A container, or a kept action this site can't read, which keeps the shape it was saved with.
      *
      * @param array|null $node
      */
     private static function is_container( ?array $node ): bool {
-        return $node && ( self::step( $node ) instanceof Container || ( null !== $node['data']['block'] && ! self::step( $node ) ) );
+        if ( ! $node ) {
+            return false;
+        }
+        $step = self::step( $node );
+        return $step ? $step instanceof Container : null !== $node['data']['block'] && Step::KIND_ACTION === $node['kind'];
     }
 
     /**

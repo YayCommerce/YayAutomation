@@ -75,13 +75,13 @@ $seeded = [
 RunStore::save( $seeded['error, sentence end'], [ 'error' => "Bounce from {$bob}." ] );
 RunStore::save( $seeded['error, .au'], [ 'error' => "Bounce from {$bob}.au" ] );
 RunStore::save( $seeded['error, apostrophe'], [ 'error' => "Mail for {$oneil} failed." ] );
-RunStepStore::start( $seeded['step input'], 'n1', [ 'to' => $ann ] );
-$step = RunStepStore::start( $seeded['step output and error'], 'n1', [] );
+RunStepStore::start( $seeded['step input'], 'n1', 0, [ 'to' => $ann ] );
+$step = RunStepStore::start( $seeded['step output and error'], 'n1', 0, [] );
 RunStepStore::finish( $step, RunStepStore::STATUS_FAILED, [ 'to' => $ann ], "Could not send to <{$bob}>" );
-RunStepStore::start( $seeded['step closed with reason'], 'n1', [] );
+RunStepStore::start( $seeded['step closed with reason'], 'n1', 0, [] );
 RunStepStore::close_open( $seeded['step closed with reason'], RunStepStore::STATUS_CANCELLED, "Unsubscribed: {$ann}" );
 RunStore::save( $seeded['cancelled while waiting'], [ 'status' => RunStore::STATUS_WAITING ] );
-RunStepStore::finish( RunStepStore::start( $seeded['cancelled while waiting'], 'wait', [] ), RunStepStore::STATUS_WAITING );
+RunStepStore::finish( RunStepStore::start( $seeded['cancelled while waiting'], 'wait', 0, [] ), RunStepStore::STATUS_WAITING );
 RunStore::cancel_waiting( [ $seeded['cancelled while waiting'] ], "Stopped for {$ann}." );
 RunStepStore::cancel_waiting( [ $seeded['cancelled while waiting'] ], "Stopped for {$ann}." );
 RunStore::save( $seeded['about a cart, waiting'], [ 'status' => RunStore::STATUS_WAITING ] );

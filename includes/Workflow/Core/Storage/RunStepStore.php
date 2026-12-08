@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
-/** Rows of the `run_steps` table, one per step a run ran; dates in GMT, `input` and `output` as JSON. */
+/** Rows of the `run_steps` table, one per step and loop iteration a run ran; dates in GMT, `input` and `output` as JSON. */
 final class RunStepStore {
 
     public const STATUS_RUNNING   = 'running';
@@ -35,11 +35,12 @@ final class RunStepStore {
      * A `running` row, written before the step runs, so one still `running` after a crash shows it was interrupted.
      *
      * @param int    $run_id
-     * @param string $step_id Node id in the pinned graph.
-     * @param array  $input   Config, merge tags unrendered.
+     * @param string $step_id   Node id in the pinned graph.
+     * @param int    $iteration
+     * @param array  $input     Config, merge tags unrendered.
      * @return int Row id; 0 when the insert failed (logged).
      */
-    public static function start( int $run_id, string $step_id, array $input ): int {
+    public static function start( int $run_id, string $step_id, int $iteration, array $input ): int {
         global $wpdb;
         $json = (string) wp_json_encode( $input );
         $ok   = $wpdb->insert(
@@ -47,11 +48,12 @@ final class RunStepStore {
             [
                 'run_id'     => $run_id,
                 'step_id'    => $step_id,
+                'iteration'  => $iteration,
                 'status'     => self::STATUS_RUNNING,
                 'input'      => $json,
                 'started_at' => current_time( 'mysql', true ),
             ],
-            [ '%d', '%s', '%s', '%s', '%s' ]
+            [ '%d', '%s', '%d', '%s', '%s', '%s' ]
         );
         if ( ! $ok ) {
             Logger::error( 'Could not save a step: ' . $wpdb->last_error, [ 'run_id' => $run_id ] );
@@ -69,14 +71,16 @@ final class RunStepStore {
      * @param string      $status One of `STATUSES`.
      * @param array       $output
      * @param string|null $error
+     * @param string|null $handle
      */
-    public static function finish( int $id, string $status, array $output = [], ?string $error = null ): bool {
+    public static function finish( int $id, string $status, array $output = [], ?string $error = null, ?string $handle = null ): bool {
         global $wpdb;
         if ( ! in_array( $status, self::STATUSES, true ) ) {
             return false;
         }
         $row = [
             'status' => $status,
+            'handle' => $handle,
             'output' => wp_json_encode( $output ),
             'error'  => $error,
         ];
@@ -150,7 +154,7 @@ final class RunStepStore {
     }
 
     /**
-     * The waiting rows of these runs → cancelled, for those `RunStore::cancel_waiting()` cancelled.
+     * The open rows (the waiting step, and the containers it waits in) of these runs → cancelled, for those `RunStore::cancel_waiting()` cancelled.
      *
      * @param int[]  $run_ids
      * @param string $reason
@@ -163,8 +167,8 @@ final class RunStepStore {
             // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
             $wpdb->prepare(
                 // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives one %d per run.
-                'UPDATE %i s INNER JOIN %i r ON r.id = s.run_id SET s.status = %s, s.error = %s, s.finished_at = %s WHERE s.run_id IN (' . Schema::in( count( $ids ) ) . ') AND r.status = %s AND s.status = %s',
-                array_merge( [ self::table(), RunStore::table(), self::STATUS_CANCELLED, $reason, current_time( 'mysql', true ) ], $ids, [ RunStore::STATUS_CANCELLED, self::STATUS_WAITING ] )
+                'UPDATE %i s INNER JOIN %i r ON r.id = s.run_id SET s.status = %s, s.error = %s, s.finished_at = %s WHERE s.run_id IN (' . Schema::in( count( $ids ) ) . ') AND r.status = %s AND s.status IN (' . Schema::in( count( self::OPEN ), '%s' ) . ')',
+                array_merge( [ self::table(), RunStore::table(), self::STATUS_CANCELLED, $reason, current_time( 'mysql', true ) ], $ids, [ RunStore::STATUS_CANCELLED ], self::OPEN )
             )
         );
         if ( false === $done ) {
@@ -184,6 +188,19 @@ final class RunStepStore {
         global $wpdb;
         $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE run_id = %d ORDER BY id ASC', self::table(), $run_id ), ARRAY_A );
         return array_map( [ self::class, 'decode' ], (array) $rows );
+    }
+
+    /**
+     * A step's row in one loop iteration, `input` and `output` decoded; the latest when there are more.
+     *
+     * @param int    $run_id
+     * @param string $step_id
+     * @param int    $iteration
+     */
+    public static function find( int $run_id, string $step_id, int $iteration ): ?array {
+        global $wpdb;
+        $row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE run_id = %d AND step_id = %s AND iteration = %d ORDER BY id DESC LIMIT 1', self::table(), $run_id, $step_id, $iteration ), ARRAY_A );
+        return is_array( $row ) ? self::decode( $row ) : null;
     }
 
     /**

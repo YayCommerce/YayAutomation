@@ -95,14 +95,15 @@ class FakeRunRepository implements RunRepository {
         ];
     }
 
-    public function start_step( int $run_id, string $step_id, array $input ): int {
+    public function start_step( int $run_id, string $step_id, int $iteration, array $input ): int {
         $id                 = count( $this->steps ) + 1;
         $this->steps[ $id ] = [
             'id'          => $id,
             'run_id'      => $run_id,
             'step_id'     => $step_id,
-            'iteration'   => 0,
+            'iteration'   => $iteration,
             'status'      => RunStepStore::STATUS_RUNNING,
+            'handle'      => null,
             'input'       => json_decode( (string) wp_json_encode( $input ), true ),
             'output'      => [],
             'error'       => null,
@@ -113,11 +114,12 @@ class FakeRunRepository implements RunRepository {
         return $id;
     }
 
-    public function finish_step( int $id, string $status, array $output = [], ?string $error = null ): bool {
+    public function finish_step( int $id, string $status, array $output = [], ?string $error = null, ?string $handle = null ): bool {
         if ( ! isset( $this->steps[ $id ] ) ) {
             return false;
         }
         $this->steps[ $id ]['status'] = $status;
+        $this->steps[ $id ]['handle'] = $handle;
         $this->steps[ $id ]['output'] = json_decode( (string) wp_json_encode( $output ), true );
         $this->steps[ $id ]['error']  = $error;
         if ( ! in_array( $status, [ RunStepStore::STATUS_RUNNING, RunStepStore::STATUS_WAITING ], true ) ) {
@@ -137,6 +139,11 @@ class FakeRunRepository implements RunRepository {
 
     public function steps( int $run_id ): array {
         return array_values( array_filter( $this->steps, fn( array $row ) => $row['run_id'] === $run_id ) );
+    }
+
+    public function step( int $run_id, string $step_id, int $iteration ): ?array {
+        $rows = array_filter( $this->steps, fn( array $row ) => $row['run_id'] === $run_id && $row['step_id'] === $step_id && $row['iteration'] === $iteration );
+        return $rows ? $rows[ max( array_keys( $rows ) ) ] : null;
     }
 
     public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {

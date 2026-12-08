@@ -37,12 +37,22 @@ interface RunRepository {
     /**
      * @param int    $run_id
      * @param string $step_id
+     * @param int    $iteration
      * @param array  $input
      * @return int Row id; 0 when it couldn't be saved.
      */
-    public function start_step( int $run_id, string $step_id, array $input ): int;
+    public function start_step( int $run_id, string $step_id, int $iteration, array $input ): int;
 
-    public function finish_step( int $id, string $status, array $output = [], ?string $error = null ): bool;
+    public function finish_step( int $id, string $status, array $output = [], ?string $error = null, ?string $handle = null ): bool;
+
+    /**
+     * The latest row of a step in one iteration, or null.
+     *
+     * @param int    $run_id
+     * @param string $step_id
+     * @param int    $iteration
+     */
+    public function step( int $run_id, string $step_id, int $iteration ): ?array;
 
     /**
      * @param int    $run_id

@@ -6,7 +6,7 @@ use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\StepResult;
 
-/** A container with `items` items (config) and handles `body` and `done`; config `invalid` fails it, and the run goes on. */
+/** A container with `items` items (config) and handles `body` and `done`; `invalid` fails it, `fail` fails it after its first item; the run goes on. */
 final class FakeContainer extends Action implements Container {
 
     /** @var array[]|null[] The state each next() call got. */
@@ -66,7 +66,10 @@ final class FakeContainer extends Action implements Container {
 
     public function next( Scope $scope, array $config, ?array $state ): ?array {
         $this->calls[] = $state;
-        $index         = null === $state ? 0 : $state['index'] + 1;
+        if ( null !== $state && ! empty( $config['fail'] ) ) {
+            throw new \RuntimeException( 'Page 2 failed.' );
+        }
+        $index = null === $state ? 0 : $state['index'] + 1;
         return $index < (int) ( $config['items'] ?? 0 ) ? [ 'index' => $index ] : null;
     }
 

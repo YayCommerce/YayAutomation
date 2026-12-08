@@ -106,7 +106,7 @@ final class RunEmailsTest extends TestCase {
             ],
             'save'           => [ fn() => RunStore::save( 5, [ 'error' => 'Bounced: a@x.test' ] ), 'SELECT id AS run_id FROM `wp_yaymatik_runs` WHERE id = 5' ],
             'cancel_waiting' => [ fn() => RunStore::cancel_waiting( [ 4, 5 ], 'Erased a@x.test' ), "SELECT id AS run_id FROM `wp_yaymatik_runs` WHERE id IN (4,5) AND status = 'cancelled' AND error = 'Erased a@x.test'" ],
-            'start'          => [ fn() => RunStepStore::start( 7, 'n1', [ 'to' => 'a@x.test' ] ), 'SELECT id AS run_id FROM `wp_yaymatik_runs` WHERE id = 7' ],
+            'start'          => [ fn() => RunStepStore::start( 7, 'n1', 0, [ 'to' => 'a@x.test' ] ), 'SELECT id AS run_id FROM `wp_yaymatik_runs` WHERE id = 7' ],
             'finish'         => [ fn() => RunStepStore::finish( 3, RunStepStore::STATUS_FAILED, [], 'Bounced: a@x.test' ), 'SELECT run_id FROM `wp_yaymatik_run_steps` WHERE id = 3' ],
             'close_open'     => [ fn() => RunStepStore::close_open( 7, RunStepStore::STATUS_CANCELLED, 'Erased a@x.test' ), 'SELECT id AS run_id FROM `wp_yaymatik_runs` WHERE id = 7' ],
             'steps cancel'   => [ fn() => RunStepStore::cancel_waiting( [ 4 ], 'Erased a@x.test' ), "SELECT DISTINCT run_id FROM `wp_yaymatik_run_steps` WHERE run_id IN (4) AND status = 'cancelled' AND error = 'Erased a@x.test'" ],
@@ -128,7 +128,7 @@ final class RunEmailsTest extends TestCase {
             ]
         );
         RunStore::save( 5, [ 'status' => RunStore::STATUS_COMPLETED ] );
-        RunStepStore::start( 7, 'n1', [ 'note' => 'Hi' ] );
+        RunStepStore::start( 7, 'n1', 0, [ 'note' => 'Hi' ] );
         RunStepStore::finish( 3, RunStepStore::STATUS_COMPLETED );
         RunStepStore::close_open( 7, RunStepStore::STATUS_CANCELLED, 'Off.' );
         $this->assertSame( '', $this->index_sql() );
@@ -175,7 +175,7 @@ final class RunEmailsTest extends TestCase {
                 throw new \RuntimeException( 'Gone away' );
             }
         };
-        $this->assertSame( 9, RunStepStore::start( 7, 'n1', [ 'to' => 'a@x.test' ] ) );
+        $this->assertSame( 9, RunStepStore::start( 7, 'n1', 0, [ 'to' => 'a@x.test' ] ) );
         $this->assertStringContainsString( "Could not index a run's emails: Gone away", (string) file_get_contents( $this->log ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
     }
 

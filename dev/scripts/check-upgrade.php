@@ -6,7 +6,7 @@
  *                          adds a tracked cart and an unsubscribe
  *   snapshot <file>        every `yaymatik%` option, row count + checksum of each YayMatik table, YayMatik user meta
  *   verify <file> <edition> compares with the snapshot (`lite` or `pro`); the review again is refused by its claim
- *   finish                 the waiting run's time is up: it must complete
+ *   finish                 the waiting run's time is up: it must complete, through its second condition
  *   starts / started <n>   a new paid order; the active workflow must have started one more run
  *   pro <template.json>    resume time set, the login template validates and activates
  * Prints PASS / FAIL lines. Run through check-upgrade.sh.
@@ -37,6 +37,9 @@ $expected = [
     'yaymatik_cart_tracking_resumed_at',
     'yaymatik_cart_tracking_licensed',
     'yaymatik_cart_tracking_paused',
+    // dbDelta adds `run_steps.handle` and an index; the rows are checked below.
+    'yaymatik_db_version',
+    $wpdb->prefix . 'yaymatik_run_steps',
 ];
 
 $fails = 0;
@@ -46,13 +49,13 @@ $ok    = function ( bool $pass, string $what ) use ( &$fails ) {
 };
 
 /**
- * A two-step graph: the trigger, then a Wait of `$days` days, then an email to the customer.
+ * The trigger, a condition (total ≥ 10), a Wait of `$days` days on its Yes path, the same condition again, then an email to the customer.
  *
  * @param string $trigger
  * @param int    $days
  */
 $graph = function ( string $trigger, int $days ): array {
-    $node = fn( string $id, string $kind, int $y, string $block, array $config ) => [
+    $node  = fn( string $id, string $kind, int $y, string $block, array $config ) => [
         'id'       => $id,
         'kind'     => $kind,
         'type'     => $kind,
@@ -65,9 +68,20 @@ $graph = function ( string $trigger, int $days ): array {
             'config' => $config,
         ],
     ];
+    $total = [
+        'match' => 'all',
+        'rules' => [
+            [
+                'field'    => 'order.total',
+                'operator' => 'greater_or_equal',
+                'value'    => '10',
+            ],
+        ],
+    ];
     return [
         'nodes' => [
             $node( 'trigger', 'trigger', 0, $trigger, [] ),
+            $node( 'before', 'condition', 50, 'condition', $total ),
             $node(
                 'wait',
                 'action',
@@ -80,6 +94,7 @@ $graph = function ( string $trigger, int $days ): array {
                     ],
                 ]
             ),
+            $node( 'after', 'condition', 150, 'condition', $total ),
             $node(
                 'email',
                 'action',
@@ -97,12 +112,24 @@ $graph = function ( string $trigger, int $days ): array {
             [
                 'id'     => 'e1',
                 'source' => 'trigger',
-                'target' => 'wait',
+                'target' => 'before',
             ],
             [
-                'id'     => 'e2',
+                'id'           => 'e2',
+                'source'       => 'before',
+                'target'       => 'wait',
+                'sourceHandle' => 'then',
+            ],
+            [
+                'id'     => 'e3',
                 'source' => 'wait',
-                'target' => 'email',
+                'target' => 'after',
+            ],
+            [
+                'id'           => 'e4',
+                'source'       => 'after',
+                'target'       => 'email',
+                'sourceHandle' => 'then',
             ],
         ],
     ];
@@ -241,7 +268,13 @@ switch ( $phase ) {
         $unexpected = array_values( array_filter( $changed, fn( string $key ) => ! in_array( substr( $key, strpos( $key, ':' ) + 1 ), $expected, true ) ) );
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
-        $ok( '8' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is still 8 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $ok( '9' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 9 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $steps = Schema::table( Schema::RUN_STEPS );
+        $ok( $before['tables'][ $steps ]['count'] === $after['tables'][ $steps ]['count'], 'run_steps: no row added or lost' );
+        $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$steps} WHERE handle IS NOT NULL OR iteration <> 0" ), 'run_steps: 1.0 rows have no handle and iteration 0' );
+        $ok( 3 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$steps} WHERE Key_name = 'step'" ) ), 'run_steps: index on run, step and iteration' );
+        $waiting = RunStore::find( $runs_of( (int) get_option( 'yaymatik_upgrade_check' )['paid'] )[0] );
+        $ok( [ 'queue' => [ 'wait' ] ] === $waiting['position'], 'The waiting run keeps its 1.0 position (' . wp_json_encode( $waiting['position'] ) . ')' );
 
         $flows = get_option( 'yaymatik_upgrade_check' );
         // The review again: unapproved, then approved, is a new event for the held claim.
@@ -275,6 +308,9 @@ switch ( $phase ) {
         $run_queue();
         $first = RunStore::find( $runs_of( (int) $flows['paid'] )[0] );
         $ok( RunStore::STATUS_COMPLETED === $first['status'], "The waiting run finishes after its due action runs ({$first['status']})" );
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT step_id, iteration, status, handle FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d ORDER BY id', $first['id'] ), ARRAY_A );
+        $seen = implode( ' ', array_map( fn( $row ) => "{$row['step_id']}@{$row['iteration']}:{$row['status']}:" . ( $row['handle'] ?? '-' ), $rows ) );
+        $ok( 'before@0:completed:- wait@0:completed:- after@0:completed:then email@0:completed:-' === $seen, "… one row per step, its condition after the wait on Yes ({$seen})" );
         break;
 
     case 'starts':

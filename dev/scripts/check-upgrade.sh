@@ -1,8 +1,9 @@
 #!/bin/bash
 # Data continuity on a throwaway wp-env site: install the first zip, seed it, replace the plugin with the second zip, check nothing was lost.
 #   ./run.sh check-upgrade --wp-env <from.zip> <to.zip>
-# A free `to` zip replaces the plugin in place (wp plugin install --force). A Pro zip (folder yaymatik-pro) is installed and activated
-# with wp-env's dev license, then the free plugin is deactivated and deleted, as the Pro handoff says. Not part of check-all.
+# A `to` zip of the same edition as `from` replaces the plugin in place (wp plugin install --force). A Pro zip (folder yaymatik-pro)
+# over a free one is installed and activated with wp-env's dev license, then the free plugin is deactivated and deleted, as the Pro
+# handoff says. Not part of check-all.
 cd "$(dirname "$0")/../.." || exit 1
 [[ -f yaymatik.php ]] || { echo "Not the plugin root: $(pwd)"; exit 1; }
 [[ $1 == --wp-env && -f $2 && -f $3 ]] || { echo "Usage: ./run.sh check-upgrade --wp-env <from.zip> <to.zip>"; exit 1; }
@@ -11,6 +12,12 @@ from=$2
 to=$3
 edition=lite
 unzip -l "$to" | grep -q ' yaymatik-pro/yaymatik-pro.php$' && edition=pro
+from_edition=lite
+unzip -l "$from" | grep -q ' yaymatik-pro/yaymatik-pro.php$' && from_edition=pro
+# Plugin folders as the zips name them (the free one is the WordPress.org slug).
+folder() { unzip -Z1 "$1" | head -1 | cut -d/ -f1; }
+from_folder=$(folder "$from")
+to_folder=$(folder "$to")
 port=8930
 
 # The site's own folder: its .wp-env.json, and what the container reads and writes (zips, this script, snapshots).
@@ -69,15 +76,15 @@ requests >/dev/null
 baseline=$(logged)
 phase snapshot wp-content/yaymatik-upgrade/before.json >/dev/null
 
-if [[ $edition == lite ]]; then
+if [[ $edition == "$from_edition" ]]; then
   step wpenv run cli wp plugin install wp-content/yaymatik-upgrade/to.zip --force
 else
   step wpenv run cli wp plugin install wp-content/yaymatik-upgrade/to.zip --activate
-  step wpenv run cli wp plugin deactivate yaymatik
-  step wpenv run cli wp plugin delete yaymatik
+  step wpenv run cli wp plugin deactivate "$from_folder"
+  step wpenv run cli wp plugin delete "$from_folder"
 fi
-active=$(wp plugin list --status=active --field=name | grep -E '^yaymatik(-pro)?$' | tr -d '\r' | paste -sd, -)
-[[ $active == "$([[ $edition == pro ]] && echo yaymatik-pro || echo yaymatik)" ]] && echo "PASS Active after the replace: $active" || { echo "FAIL Active after the replace: '$active'"; fails=$((fails + 1)); }
+active=$(wp plugin list --status=active --field=name | grep -xE "$from_folder|$to_folder" | tr -d '\r' | paste -sd, -)
+[[ $active == "$to_folder" ]] && echo "PASS Active after the replace: $active" || { echo "FAIL Active after the replace: '$active'"; fails=$((fails + 1)); }
 
 # One admin and one storefront request on the new build.
 code=$(requests)
