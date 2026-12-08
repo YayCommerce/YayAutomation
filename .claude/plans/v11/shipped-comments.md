@@ -13,12 +13,15 @@ Every comment in `includes/` reads as a finished sentence to someone who has onl
 - `./run.sh extension-stubs` regenerates the stubs from the new docblocks; `StubsTest` fails until it does.
 
 ## Checkpoints
-1. Comments and rule — Risk: 1 — the grep above finds nothing in `includes/`; every docblock in `includes/Extension/` is a complete sentence with no repo path; stubs regenerated; `pnpm test:php` and `pnpm test:php:lite` pass; `pnpm lint:php` clean on the changed files.
+1. ✅ **Comments and rule** (4aa0caf) — Risk: 1 — the grep above finds nothing in `includes/`; every docblock in `includes/Extension/` is a complete sentence with no repo path; stubs regenerated; `pnpm test:php` and `pnpm test:php:lite` pass; `pnpm lint:php` clean on the changed files.
 
 ## Out of Scope
 - Behaviour, names and signatures: the public API was just renamed (D35 in `docs/extensions-roadmap.md`); `SurfaceTest` must not change.
 - Comments in `dev/`, `tests/` and `docs/`: not shipped.
 - The admin app (`apps/`): only if the grep finds a repo-doc path there.
+
+## Deviations
+- The grep found 20 comments in `includes/` (`Run/RefMap.php` and `YayMatik.php:38` were not listed) and 2 in `apps/` (`types/localize.d.ts`, `useEditorChannel.ts`); all fixed.
 
 ## Decisions
 - Shipped comments carry no repo-doc paths; public API docblocks stand alone (decided in Review ecosystem foundation, PR #58) — confirmed

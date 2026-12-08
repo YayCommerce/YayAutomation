@@ -15,8 +15,8 @@ use YayMatik\Workflow\Extension\Run\RefMap;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Checks what an extension declares (docs/extension-api.md §2, §5). A bad declaration is refused
- * with a diagnostic; unknown keys are ignored.
+ * Checks what an extension declares: its module and steps. A bad declaration is refused with a
+ * diagnostic; unknown keys are ignored.
  *
  * @internal
  */
@@ -190,7 +190,7 @@ final class Declaration {
     }
 
     /**
-     * An email action: core runs it, so it has no `handle` or `outputs` of its own (docs/extension-api.md §5.5).
+     * An email action: core runs it, so it has no `handle` or `outputs` of its own.
      *
      * @param array $args
      */
@@ -214,7 +214,7 @@ final class Declaration {
     }
 
     /**
-     * The iframe editor (docs/extension-api.md §5.6): its URL is checked each time it's built, not here.
+     * A step's iframe editor: its URL is checked each time it's built, not here.
      *
      * @param mixed   $editor
      * @param Field[] $fields

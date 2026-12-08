@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Other plugins' steps and modules as last seen, so a workflow keeps working while a plugin is off: entries are
- * added and updated when the registry is built, never removed (docs/extension-api.md §10).
+ * added and updated when the registry is built, never removed.
  *
  * @internal
  */

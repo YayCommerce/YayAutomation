@@ -7,7 +7,7 @@ use YayMatik\Workflow\Extension\Run\Guard;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Another plugin's data item, from its declaration (docs/extension-api.md §6.2).
+ * Another plugin's data item, from its declaration.
  *
  * @internal
  */

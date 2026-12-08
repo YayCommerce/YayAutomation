@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
  */
 final class TemplateCheck {
 
-    /** Plugin ids of core's public steps (docs/extension-api.md §12). */
+    /** Plugin ids of core's steps that extension templates may use. */
     private const CORE_PLUGINS = [ 'yaymatik', 'woocommerce' ];
 
     /** Issues that leave a template shown: Use template makes the draft, Activate waits for the setup. */

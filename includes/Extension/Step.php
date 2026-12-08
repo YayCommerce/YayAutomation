@@ -3,27 +3,35 @@ namespace YayMatik\Extension;
 
 defined( 'ABSPATH' ) || exit;
 
-/** The step an action's `handle` gets: its data, and how it ends (docs/extension-api.md §4.3). */
+/** The step an action's `handle` receives. It reads the run's data and returns how the step ends. */
 interface Step {
 
-    /** @return \WC_Order|null */
+    /**
+     * The run's order, or null when it has none.
+     *
+     * @return \WC_Order|null
+     */
     public function order();
 
     /**
-     * The order's account when there is one, else the payload's `user_id`; null for a guest.
+     * The order's account if it has one, else the account of the payload's `user_id`. It is null for a guest.
      *
      * @return \WP_User|null
      */
     public function user();
 
-    /** '' when there is none. */
+    /** The customer's email, or '' when there is none. */
     public function customer_email(): string;
 
-    /** @return object|null */
+    /**
+     * The run's saved cart, or null when it has none.
+     *
+     * @return object|null
+     */
     public function cart();
 
     /**
-     * The loaded object of a data item, or null.
+     * The loaded object of a data item, or null when the run has none.
      *
      * @param string $id
      * @return object|null
@@ -31,7 +39,7 @@ interface Step {
     public function item( string $id );
 
     /**
-     * A value by merge-tag path, e.g. `customer.first_name`, `steps.coupon.code`; null when missing.
+     * A value by its merge-tag path, such as `customer.first_name` or `steps.coupon.code`. It is null when the value is missing.
      *
      * @param string $path
      * @return mixed
@@ -39,27 +47,27 @@ interface Step {
     public function get( string $path );
 
     /**
-     * `$text` with its merge tags filled.
+     * Returns `$text` with its merge tags filled in.
      *
      * @param string $text
      * @param bool   $html Escape the values for HTML.
      */
     public function render( string $text, bool $html = false ): string;
 
-    /** Sample or made-up data: Preview and Send test. */
+    /** Whether the step runs on sample or made-up data, as in Preview and Send test. */
     public function is_preview(): bool;
 
-    /** An email action's unsubscribe link for its footer: `#` in Preview and Send test, '' outside an email's `build`. */
+    /** The unsubscribe link for an email action's footer. It is `#` in Preview and Send test, and '' outside an email's `build`. */
     public function unsubscribe_url(): string;
 
-    /** The step must do nothing real (today: an email's `build` in Send test); an action with a side effect skips it. */
+    /** Whether the step must do nothing real, as in an email's `build` during Send test. An action with a side effect then skips it. */
     public function is_test(): bool;
 
-    /** The run step's key, the same when the run is replayed; '' outside a run. A grant keeps it to run once. */
+    /** The run step's key, which stays the same when the run is replayed, or '' outside a run. Store it with a grant so the grant happens once. */
     public function key(): string;
 
     /**
-     * Return it from `handle`: the step is done.
+     * Return this from `handle` when the step is done.
      *
      * @param array $outputs
      * @return mixed
@@ -67,7 +75,7 @@ interface Step {
     public function done( array $outputs = [] );
 
     /**
-     * Return it from `handle`: nothing to do; the run goes on.
+     * Return this from `handle` when there is nothing to do. The run goes on.
      *
      * @param string $reason
      * @return mixed
@@ -75,7 +83,7 @@ interface Step {
     public function skip( string $reason );
 
     /**
-     * Return it from `handle`: an error; `on_error` decides.
+     * Return this from `handle` on an error. The step's `on_error` setting decides what happens next.
      *
      * @param string $reason
      * @return mixed

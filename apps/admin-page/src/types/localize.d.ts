@@ -67,7 +67,7 @@ export interface StepOutputMeta {
   block?: boolean;
 }
 
-/** A step whose plugin is off: enough to draw it and keep the workflow (docs/extension-api.md §10). */
+/** A step whose plugin is off: enough to draw it and keep the workflow. */
 export interface InactiveStepMeta {
   module: string;
   /** The plugin's name, e.g. "YayMail". */

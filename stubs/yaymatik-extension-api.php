@@ -6,61 +6,66 @@
 
 namespace YayMatik\Extension;
 
-/** The saved cart a data field on `cart` reads. */
+/** The saved cart that a data field on `cart` reads. */
 interface CartView {
 
     public function id(): int;
 
     public function email(): string;
 
-    /** 0 for a guest. */
+    /** The cart owner's account id, or 0 for a guest. */
     public function user_id(): int;
 
     public function currency(): string;
 
     public function total(): float;
 
-    /** @return array[] Lines: `product_id`, `variation_id`, `quantity`, `line_total`. */
+    /** @return array[] One array per cart line, with `product_id`, `variation_id`, `quantity` and `line_total`. */
     public function items(): array;
 }
 
-/** The customer a data field on `customer` reads, the same whatever the trigger (order, cart, account, review). */
+/** The customer that a data field on `customer` reads. It is the same whatever the trigger: order, cart, account or review. */
 interface CustomerView {
 
     public function email(): string;
 
-    /** 0 for a guest. */
+    /** The customer's account id, or 0 for a guest. */
     public function user_id(): int;
 
     public function first_name(): string;
 
     public function last_name(): string;
 
-    /** 0 unless the customer comes from an order. */
+    /** The order id, or 0 unless the customer comes from an order. */
     public function order_id(): int;
 }
 
-/** A plugin's module; a refused one accepts every call and does nothing. */
+/** A plugin's module, which adds its steps, data and templates. A refused module accepts every call and does nothing. */
 final class Module {
 
     private function __construct() {}
 
+    /** Whether core accepted the module. */
     public function ok(): bool {}
 
     /**
+     * Adds a trigger. It returns false when the trigger is refused.
+     *
      * @param string $id
      * @param array  $args
      */
     public function trigger( string $id, array $args ): bool {}
 
     /**
+     * Adds an action. It returns false when the action is refused.
+     *
      * @param string $id
      * @param array  $args
      */
     public function action( string $id, array $args ): bool {}
 
     /**
-     * A new data item (docs/extension-api.md §6.2).
+     * Adds a new data item: an object that triggers provide and fields read.
      *
      * @param string $id
      * @param array  $args
@@ -68,7 +73,7 @@ final class Module {
     public function data_item( string $id, array $args ): bool {}
 
     /**
-     * Fields on a data item: conditions and merge tags (docs/extension-api.md §6.1).
+     * Adds fields to a data item, for use in conditions and merge tags.
      *
      * @param string $item_id
      * @param array  $fields
@@ -76,7 +81,7 @@ final class Module {
     public function data_fields( string $item_id, array $fields ): bool {}
 
     /**
-     * A ready-made workflow in Browse templates (docs/extension-api.md §7).
+     * Adds a ready-made workflow to Browse templates.
      *
      * @param string $id
      * @param array  $args
@@ -84,7 +89,7 @@ final class Module {
     public function template( string $id, array $args ): bool {}
 
     /**
-     * A picker section for this module's steps.
+     * Adds a section to the step picker for this module's steps.
      *
      * @param string $id
      * @param string $label
@@ -92,42 +97,51 @@ final class Module {
     public function category( string $id, string $label ): bool {}
 }
 
-/** What `yaymatik_register` passes: the way a plugin adds a module. */
+/** What `yaymatik_register` passes to a plugin, so it can add its module. */
 final class Registrar {
 
     private function __construct() {}
 
     /**
-     * Always a handle; a refused module's handle does nothing (`ok()` false).
+     * Adds the plugin's module and returns its handle. A refused module's handle does nothing, and its `ok()` returns false.
      *
      * @param array $args
      */
     public function module( array $args ): \YayMatik\Extension\Module {}
 
+    /** The Extension API version this site runs. */
     public function api_version(): string {}
 }
 
-/** The step an action's `handle` gets: its data, and how it ends (docs/extension-api.md §4.3). */
+/** The step an action's `handle` receives. It reads the run's data and returns how the step ends. */
 interface Step {
 
-    /** @return \WC_Order|null */
+    /**
+     * The run's order, or null when it has none.
+     *
+     * @return \WC_Order|null
+     */
     public function order();
 
     /**
-     * The order's account when there is one, else the payload's `user_id`; null for a guest.
+     * The order's account if it has one, else the account of the payload's `user_id`. It is null for a guest.
      *
      * @return \WP_User|null
      */
     public function user();
 
-    /** '' when there is none. */
+    /** The customer's email, or '' when there is none. */
     public function customer_email(): string;
 
-    /** @return object|null */
+    /**
+     * The run's saved cart, or null when it has none.
+     *
+     * @return object|null
+     */
     public function cart();
 
     /**
-     * The loaded object of a data item, or null.
+     * The loaded object of a data item, or null when the run has none.
      *
      * @param string $id
      * @return object|null
@@ -135,7 +149,7 @@ interface Step {
     public function item( string $id );
 
     /**
-     * A value by merge-tag path, e.g. `customer.first_name`, `steps.coupon.code`; null when missing.
+     * A value by its merge-tag path, such as `customer.first_name` or `steps.coupon.code`. It is null when the value is missing.
      *
      * @param string $path
      * @return mixed
@@ -143,27 +157,27 @@ interface Step {
     public function get( string $path );
 
     /**
-     * `$text` with its merge tags filled.
+     * Returns `$text` with its merge tags filled in.
      *
      * @param string $text
      * @param bool   $html Escape the values for HTML.
      */
     public function render( string $text, bool $html = false ): string;
 
-    /** Sample or made-up data: Preview and Send test. */
+    /** Whether the step runs on sample or made-up data, as in Preview and Send test. */
     public function is_preview(): bool;
 
-    /** An email action's unsubscribe link for its footer: `#` in Preview and Send test, '' outside an email's `build`. */
+    /** The unsubscribe link for an email action's footer. It is `#` in Preview and Send test, and '' outside an email's `build`. */
     public function unsubscribe_url(): string;
 
-    /** The step must do nothing real (today: an email's `build` in Send test); an action with a side effect skips it. */
+    /** Whether the step must do nothing real, as in an email's `build` during Send test. An action with a side effect then skips it. */
     public function is_test(): bool;
 
-    /** The run step's key, the same when the run is replayed; '' outside a run. A grant keeps it to run once. */
+    /** The run step's key, which stays the same when the run is replayed, or '' outside a run. Store it with a grant so the grant happens once. */
     public function key(): string;
 
     /**
-     * Return it from `handle`: the step is done.
+     * Return this from `handle` when the step is done.
      *
      * @param array $outputs
      * @return mixed
@@ -171,7 +185,7 @@ interface Step {
     public function done( array $outputs = [] );
 
     /**
-     * Return it from `handle`: nothing to do; the run goes on.
+     * Return this from `handle` when there is nothing to do. The run goes on.
      *
      * @param string $reason
      * @return mixed
@@ -179,7 +193,7 @@ interface Step {
     public function skip( string $reason );
 
     /**
-     * Return it from `handle`: an error; `on_error` decides.
+     * Return this from `handle` on an error. The step's `on_error` setting decides what happens next.
      *
      * @param string $reason
      * @return mixed
@@ -187,7 +201,7 @@ interface Step {
     public function fail( string $reason );
 }
 
-/** The Extension API version, independent of the plugin's (docs/extension-api.md). */
+/** The Extension API version, and which workflows use a plugin's steps. The version changes only when the API does, apart from the plugin's. */
 final class YayMatik {
 
     public const API_VERSION = '1.1.0';
@@ -195,7 +209,7 @@ final class YayMatik {
     private function __construct() {}
 
     /**
-     * Values of one config field still used by a step of this id in any version or draft (docs/extension-api.md §5.6).
+     * The values of one config field that steps of this id still use in any workflow version or draft, so the plugin keeps what they point to.
      *
      * @param string $step_id
      * @param string $field
@@ -204,7 +218,7 @@ final class YayMatik {
     public static function references( string $step_id, string $field ): array {}
 
     /**
-     * Whether an active workflow uses the trigger; true when that can't be read (docs/extension-api.md §5.3).
+     * Whether an active workflow uses the trigger. It returns true when that can't be read, so the plugin keeps listening.
      *
      * @param string $trigger_id
      */

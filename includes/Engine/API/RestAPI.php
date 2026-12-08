@@ -170,7 +170,7 @@ class RestAPI {
             ]
         );
 
-        // Body: { nodeId, config, graph? } — as for preview: the URL of the step's iframe editor (docs/extension-api.md §5.6).
+        // Body: { nodeId, config, graph? } — as for preview: the URL of the step's iframe editor.
         register_rest_route(
             self::REST_NAMESPACE,
             '/workflows/(?P<id>\d+)/editor',

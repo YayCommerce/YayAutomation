@@ -20,7 +20,7 @@
 | `Core/Runtime/` | `Dispatcher`, `Executor`, `Worker`, `Runtime`, `Cancellation`, `PersonSubjects`; planned: `Scheduler`, `Retention` |
 | `Core/Storage/` | Tables, upgrades, `WorkflowStore`, `VersionStore`, `RunStore` |
 | `Core/Email/`, `Core/Coupon/` | Email rendering and unsubscribe; coupon writing |
-| `AI/` | Provider interface and AI features (v2.0) |
+| `AI/` | Provider interface and AI features (v1.2) |
 
 `includes/Pro/Workflow/` (namespace `YayMatik\Pro\Workflow\`) copies the top level once a Pro file needs a folder; the free zip leaves it out.
 
@@ -131,7 +131,7 @@ Trigger: fires_for_own_runs( config )   whether its workflow reacts to events it
 ```
 
 - **Field vocabulary** (kept small; a rule value's search list is a data field's `search`, see §4, not a word here): text, textarea, html (rich text, cleaned with `wp_kses_post`; drawn as WordPress's classic editor, Visual / Code tabs, stored as WordPress saves it: paragraphs as blank lines or `<p>`, `wpautop` puts them back), emails, select, multiselect, toggle, number, number_unit, notice, rules (core only). Modifiers: `required`, `variables`, `placeholder`, `help`, `show_if`, `suggest` (names under a text input that the app loads, e.g. `customer-meta-keys`: custom field names other workflows read or write; any other text can be typed). A form that needs more gets a custom panel, not a new word.
-- **Catalog.** Steps, fields, outputs and data types go to the admin app through `yayMatikMeta` (and to the AI in v2.0).
+- **Catalog.** Steps, fields, outputs and data types go to the admin app through `yayMatikMeta` (and to the AI in v1.2).
 - **Picker sections.** `Action::category()` and `Trigger::category()` put a step under a heading in its plugin's list (Email, Order, Carts, Customers, Reviews). A trigger's is optional: one without a category has no heading. Labels come from the catalog (`automation.categories`), so another plugin's own categories show with theirs.
 - **Warnings.** `Validator::warnings()` lists what never blocks Activate: `may_refire`, an action whose `emits()` holds its workflow's trigger, when the trigger's `fires_for_own_runs()` is true. REST sends `warnings: { live, draft }` with every workflow; the step's panel shows the line from the last save.
 - **Editor checks.** Automation builds valibot rules from the PHP fields. Validation always runs in Automation, never in a panel. Rules only in PHP `validate()` show up as the step's issue after a save (under its field when the form draws it, or under its rule for a condition, else at the top of the panel; "Needs setup" on the card), and still block Activate.

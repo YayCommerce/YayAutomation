@@ -1,7 +1,7 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { __ } from '@wordpress/i18n';
 
-/** postMessage schema v1 (docs/extension-api.md §5.6). */
+/** Version 1 of the postMessage schema between the step panel and a plugin's iframe editor. */
 export const EDITOR_SOURCE = 'yaymatik-editor';
 export const EDITOR_VERSION = 1;
 /** A value the step keeps: it fits a 191-character column. */
