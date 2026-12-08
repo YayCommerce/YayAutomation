@@ -15,6 +15,7 @@ use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Email\DeliveryStatus;
 use YayMatik\Workflow\Core\Steps\Condition;
+use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\StepResult;
@@ -210,11 +211,9 @@ final class Executor {
             array_shift( $queue );
             if ( RunStepStore::STATUS_COMPLETED === $outcome['status'] ) {
                 $scope->set_step_outputs( $step_id, $outcome['output'] );
-                $queue = array_merge( $queue, self::children( $edges, $step_id, $step instanceof Condition ? self::branch( $outcome['output'] ) : null ) );
-            } elseif ( $step ? ! $step instanceof Condition : null !== StepIndex::inactive( (string) ( $node['data']['block'] ?? '' ) ) ) {
-                // Skipped, or failed with `continue`: an action's children still run, also after a step of a plugin
-                // that's off; a condition's path ends.
-                $queue = array_merge( $queue, self::children( $edges, $step_id ) );
+                $queue = array_merge( $queue, self::children( $edges, $step_id, $outcome['handle'] ) );
+            } else {
+                $queue = array_merge( $queue, self::past( $edges, $step_id, $node, $step ) );
             }
 
             $fields = [
@@ -288,7 +287,11 @@ final class Executor {
                     $this->runs->finish_step( (int) $row['id'], RunStepStore::STATUS_COMPLETED, (array) $row['output'] );
                     return self::result( RunStepStore::STATUS_COMPLETED, $output );
                 default:
-                    return self::result( (string) $row['status'], $output, $row['error'] );
+                    $outcome = self::result( (string) $row['status'], $output, $row['error'] );
+                    if ( RunStepStore::STATUS_COMPLETED === $row['status'] ) {
+                        $outcome['handle'] = self::stored_handle( $row, $step );
+                    }
+                    return $outcome;
             }
         }
 
@@ -314,8 +317,9 @@ final class Executor {
         $output   = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs() : [] ) : [];
         $error    = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
         $this->runs->finish_step( $row_id, $status, $delivery ? $output + [ 'delivery' => $delivery ] : $output, $error );
-        $outcome        = self::result( $status, $output, $error, $result->until() );
-        $outcome['row'] = $row_id;
+        $outcome           = self::result( $status, $output, $error, $result->until() );
+        $outcome['row']    = $row_id;
+        $outcome['handle'] = $result->handle();
         return $outcome;
     }
 
@@ -355,7 +359,17 @@ final class Executor {
                 /* translators: %s: what is wrong with the step's settings */
                 return StepResult::failed( sprintf( __( 'Invalid settings: %s', 'yaymatik-automation-for-woocommerce' ), is_wp_error( $valid ) ? $valid->get_error_message() : '' ) );
             }
-            return $step->run( $scope, $config );
+            $result = $step->run( $scope, $config );
+            // A wait can't carry a handle: a step with handles finishes by choosing one.
+            if ( ( $result->is_ok() || $result->is_wait() ) && ! self::declares( $step, $config, $result->handle() ) ) {
+                return StepResult::failed(
+                    null === $result->handle()
+                        ? __( 'The step didn’t choose a path.', 'yaymatik-automation-for-woocommerce' )
+                        /* translators: %s: handle id, e.g. "then" */
+                        : sprintf( __( 'The step chose a path it doesn’t have: "%s".', 'yaymatik-automation-for-woocommerce' ), $result->handle() )
+                );
+            }
+            return $result;
         } catch ( GoneEntity $gone ) {
             return StepResult::skipped( self::gone_message( $gone ) );
         } catch ( \Throwable $e ) {
@@ -486,23 +500,80 @@ final class Executor {
             'error'  => $error,
             'until'  => $until,
             'row'    => 0,
+            'handle' => null,
         ];
     }
 
-    private static function branch( array $output ): string {
-        return 'yes' === ( $output['result'] ?? '' ) ? 'then' : 'otherwise';
+    /**
+     * Whether the step has this handle; null fits a step without handles only.
+     *
+     * @param Step        $step
+     * @param array       $config
+     * @param string|null $handle
+     */
+    private static function declares( Step $step, array $config, ?string $handle ): bool {
+        $handles = $step->handles( $config );
+        return null === $handle ? ! $handles : isset( $handles[ $handle ] );
+    }
+
+    /**
+     * The handle a finished row took.
+     *
+     * @param array     $row
+     * @param Step|null $step
+     */
+    private static function stored_handle( array $row, ?Step $step ): ?string {
+        if ( isset( $row['handle'] ) && '' !== $row['handle'] ) {
+            return (string) $row['handle'];
+        }
+        // A condition's row saved by 1.0 has no handle; its result names the path.
+        if ( $step instanceof Condition ) {
+            return 'yes' === ( $row['output']['result'] ?? '' ) ? Condition::THEN : Condition::OTHERWISE;
+        }
+        return null;
+    }
+
+    /**
+     * Where the run goes on after a step that didn't complete (skipped, failed with `continue`, plugin off).
+     *
+     * @param array[]    $edges
+     * @param string     $step_id
+     * @param array|null $node
+     * @param Step|null  $step
+     * @return string[]
+     */
+    private static function past( array $edges, string $step_id, ?array $node, ?Step $step ): array {
+        if ( ! $step ) {
+            // A step of a plugin that's off has no handles; any other unknown step ends its path.
+            return null !== StepIndex::inactive( (string) ( $node['data']['block'] ?? '' ) ) ? self::children( $edges, $step_id ) : [];
+        }
+        $config = (array) ( $node['data']['config'] ?? [] );
+        try {
+            $config = $step->sanitize( $config );
+        } catch ( \Throwable $e ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- the step already failed for it; its saved config decides.
+        }
+        // A step with handles ends its path, as it chose none; a container skips its body.
+        $handles = array_map( 'strval', array_keys( $step->handles( $config ) ) );
+        if ( $step instanceof Container ) {
+            $next = [];
+            foreach ( array_diff( $handles, [ Container::BODY ] ) as $handle ) {
+                $next = array_merge( $next, self::children( $edges, $step_id, $handle ) );
+            }
+            return $next;
+        }
+        return $handles ? [] : self::children( $edges, $step_id );
     }
 
     /**
      * @param array[]     $edges
      * @param string      $source
-     * @param string|null $branch Null = no handle.
+     * @param string|null $handle Null = no handle.
      * @return string[]
      */
-    private static function children( array $edges, string $source, ?string $branch = null ): array {
+    private static function children( array $edges, string $source, ?string $handle = null ): array {
         $children = [];
         foreach ( $edges as $edge ) {
-            if ( ( $edge['source'] ?? '' ) === $source && ( $edge['sourceHandle'] ?? null ) === $branch ) {
+            if ( ( $edge['source'] ?? '' ) === $source && ( $edge['sourceHandle'] ?? null ) === $handle ) {
                 $children[] = (string) $edge['target'];
             }
         }

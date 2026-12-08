@@ -13,6 +13,7 @@ use YayMatik\Workflow\Actions\SendEmail;
 use YayMatik\Workflow\Actions\SendInternalEmail;
 use YayMatik\Workflow\Actions\Wait;
 use YayMatik\Workflow\Conditions\Criteria;
+use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepIcons;
@@ -51,6 +52,22 @@ final class StepContractTest extends TestCase {
         $this->assertNotSame( '', $step->label() );
         $this->assertNotSame( '', $step->description() );
         $this->assertContains( $step->on_error(), [ Step::ON_ERROR_STOP, Step::ON_ERROR_CONTINUE ] );
+    }
+
+    /**
+     * @dataProvider steps_provider
+     *
+     * @param Step $step
+     */
+    public function test_a_condition_has_yes_and_no_and_other_steps_no_handles( Step $step ): void {
+        $handles = $step->handles( $step->sanitize( [] ) );
+        if ( Step::KIND_CONDITION === $step->kind() ) {
+            $this->assertSame( [ 'then', 'otherwise' ], array_keys( $handles ) );
+            $this->assertSame( [ 'Yes', 'No' ], array_values( $handles ) );
+        } else {
+            $this->assertSame( [], $handles );
+        }
+        $this->assertNotInstanceOf( Container::class, $step );
     }
 
     /**

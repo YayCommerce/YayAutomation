@@ -4,6 +4,7 @@ namespace YayMatik\Tests\Unit\Core\Runtime;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeClock;
 use YayMatik\Tests\Support\FakeCondition;
+use YayMatik\Tests\Support\FakeContainer;
 use YayMatik\Tests\Support\FakeGraphSource;
 use YayMatik\Tests\Support\FakeQueue;
 use YayMatik\Tests\Support\FakeRunRepository;
@@ -480,6 +481,78 @@ final class ExecutorTest extends TestCase {
 
         $this->assertSame( 'completed', $this->slice( $id ) );
         $this->assertSame( [ 'c' => 'skipped' ], $this->statuses( $id ) );
+    }
+
+    public function test_a_container_that_fails_and_goes_on_skips_its_body(): void {
+        $this->steps['loop'] = new FakeContainer();
+        $this->graph(
+            [
+                'loop'  => [ 'loop', [ 'invalid' => true ] ],
+                'inner' => [ 'act', [] ],
+                'after' => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'inner', 'body' ], [ 'loop', 'after', 'done' ] ]
+        );
+        $id = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'loop'  => 'failed',
+                'after' => 'completed',
+            ],
+            $this->statuses( $id )
+        );
+        $this->assertSame( [], $this->steps['loop']->calls );
+    }
+
+    public function test_a_path_the_step_doesnt_have_fails_it(): void {
+        $this->steps['odd']       = new FakeStep( 'odd', fn() => StepResult::ok( [], 'then' ) );
+        $this->steps['condition'] = new class() extends \YayMatik\Workflow\Core\Steps\Condition {
+            public function id(): string {
+                return 'condition';
+            }
+            public function label(): string {
+                return '';
+            }
+            public function description(): string {
+                return '';
+            }
+            public function icon(): string {
+                return '';
+            }
+            public function fields(): array {
+                return [];
+            }
+            public function summary(): string {
+                return '';
+            }
+            public function evaluate( Scope $scope, array $config ): bool {
+                return true;
+            }
+            public function run( Scope $scope, array $config ): StepResult {
+                return empty( $config['wait'] ) ? StepResult::ok( [ 'result' => 'yes' ] ) : StepResult::wait( time() + 60 );
+            }
+        };
+        $cases                    = [
+            [ 'odd', [], 'The step chose a path it doesn’t have: "then".' ],
+            [ 'condition', [], 'The step didn’t choose a path.' ],
+            [ 'condition', [ 'wait' => true ], 'The step didn’t choose a path.' ],
+        ];
+        foreach ( $cases as list( $block, $config, $error ) ) {
+            $this->graph(
+                [
+                    's' => [ $block, $config ],
+                    'a' => [ 'act', [] ],
+                ],
+                [ [ 't', 's' ], [ 's', 'a', 'odd' === $block ? null : 'then' ] ]
+            );
+            $id = $this->new_run();
+
+            $this->assertSame( 'failed', $this->slice( $id ) );
+            $this->assertSame( $error, $this->run_of( $id )['error'] );
+            $this->assertSame( 0, $this->steps['act']->runs );
+        }
     }
 
     public function test_invalid_or_unknown_step_fails(): void {

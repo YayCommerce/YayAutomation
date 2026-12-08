@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Core\Definition;
 
+use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 
@@ -11,9 +12,8 @@ defined( 'ABSPATH' ) || exit;
  */
 final class GraphSchema {
 
-    public const VERSION = 1;
-
-    private const BRANCHES = [ 'then', 'otherwise' ];
+    // 2 adds a step's own handles and `parentId` (the container a step sits in); a version 1 graph reads as it is.
+    public const VERSION = 2;
 
     private const KINDS = [ Step::KIND_TRIGGER, Step::KIND_CONDITION, Step::KIND_ACTION ];
 
@@ -89,10 +89,18 @@ final class GraphSchema {
                 ++$triggers;
             }
 
-            $position     = is_array( $raw['position'] ?? null ) ? $raw['position'] : [];
-            $nodes[ $id ] = [
-                'id'       => $id,
-                'kind'     => $kind,
+            $position = is_array( $raw['position'] ?? null ) ? $raw['position'] : [];
+            $node     = [
+                'id'   => $id,
+                'kind' => $kind,
+            ];
+            if ( isset( $raw['parentId'] ) ) {
+                if ( Step::KIND_TRIGGER === $kind || ! is_string( $raw['parentId'] ) || $id === $raw['parentId'] || ! self::is_valid_id( $raw['parentId'] ) ) {
+                    return self::error( __( 'Invalid step container.', 'yaymatik-automation-for-woocommerce' ), $id );
+                }
+                $node['parentId'] = $raw['parentId'];
+            }
+            $nodes[ $id ] = $node + [
                 'position' => [
                     'x' => is_numeric( $position['x'] ?? null ) ? (float) $position['x'] : 0.0,
                     'y' => is_numeric( $position['y'] ?? null ) ? (float) $position['y'] : 0.0,
@@ -106,6 +114,15 @@ final class GraphSchema {
 
         if ( 1 !== $triggers ) {
             return self::error( __( 'A workflow needs exactly one trigger.', 'yaymatik-automation-for-woocommerce' ) );
+        }
+        foreach ( $nodes as $node ) {
+            $seen = [];
+            for ( $at = $node; isset( $at['parentId'] ); $at = $nodes[ $at['parentId'] ] ) {
+                $seen[ $at['id'] ] = true;
+                if ( ! self::is_container( $nodes[ $at['parentId'] ] ?? null ) || isset( $seen[ $at['parentId'] ] ) ) {
+                    return self::error( __( 'Invalid step container.', 'yaymatik-automation-for-woocommerce' ), $node['id'] );
+                }
+            }
         }
 
         $edges = [];
@@ -122,10 +139,9 @@ final class GraphSchema {
             $valid = self::is_valid_id( $id ) && ! isset( $edges[ $id ] )
                 && $source && $target && $source['id'] !== $target['id']
                 && Step::KIND_TRIGGER !== $target['kind']
-                // Only condition steps branch, and they always name the branch.
-                && ( Step::KIND_CONDITION === $source['kind']
-                    ? in_array( $handle, self::BRANCHES, true )
-                    : null === $handle )
+                && self::has_handle( $source, $handle )
+                // A step reached through a container's body sits in it; any other step sits where its parent does.
+                && ( $target['parentId'] ?? null ) === ( Container::BODY === $handle && self::is_container( $source ) ? $source['id'] : ( $source['parentId'] ?? null ) )
                 && ! isset( $has_parent[ $target['id'] ] )
                 && ! isset( $used_slots[ $source['id'] . '|' . $handle ] );
             if ( ! $valid ) {
@@ -150,6 +166,43 @@ final class GraphSchema {
             'nodes'         => array_values( $nodes ),
             'edges'         => array_values( $edges ),
         ];
+    }
+
+    /**
+     * The registered step of a prepared node, or null.
+     *
+     * @param array|null $node
+     */
+    private static function step( ?array $node ): ?Step {
+        $id = $node['data']['block'] ?? null;
+        return null === $id ? null : StepRegistry::get( (string) $id );
+    }
+
+    /**
+     * A container, or a kept step this site can't read, which keeps the shape it was saved with.
+     *
+     * @param array|null $node
+     */
+    private static function is_container( ?array $node ): bool {
+        return $node && ( self::step( $node ) instanceof Container || ( null !== $node['data']['block'] && ! self::step( $node ) ) );
+    }
+
+    /**
+     * Whether an edge may leave the node by this handle; a kept step this site can't read keeps its saved handles.
+     *
+     * @param array $node
+     * @param mixed $handle
+     */
+    private static function has_handle( array $node, $handle ): bool {
+        if ( null === $handle ) {
+            $step = self::step( $node );
+            return ! $step || ! $step->handles( $node['data']['config'] );
+        }
+        if ( ! is_string( $handle ) || ! self::is_valid_id( $handle ) ) {
+            return false;
+        }
+        $step = self::step( $node );
+        return $step ? isset( $step->handles( $node['data']['config'] )[ $handle ] ) : null !== $node['data']['block'];
     }
 
     /**
