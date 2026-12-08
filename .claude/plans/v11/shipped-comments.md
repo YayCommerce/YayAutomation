@@ -22,7 +22,6 @@ Every comment in `includes/` reads as a finished sentence to someone who has onl
 
 ## Deviations
 - The grep found 20 comments in `includes/` (`Run/RefMap.php` and `YayMatik.php:38` were not listed) and 2 in `apps/` (`types/localize.d.ts`, `useEditorChannel.ts`); all fixed.
-- `.claude/CLAUDE.md` not changed: the task said "CLAUDE.md unchanged" and the edit was blocked. The rule line waits for Jack.
 
 ## Decisions
 - Shipped comments carry no repo-doc paths; public API docblocks stand alone (decided in Review ecosystem foundation, PR #58) — confirmed

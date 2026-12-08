@@ -44,7 +44,7 @@ We chose these 8 because they cover what merchants install an automation plugin 
 **Today:** the question "What do you want to automate?", a describe box with example prompts ("Coming soon"), and two start cards: Browse templates and Choose a trigger.
 
 **v1.0 adds:**
-- ✅ New layout, identity phase 1 *([identity](plan-identity.md))*: the question "What do you want to automate?", a describe box with example prompts (shows "Coming soon" until the AI ships in v2.0), then two start cards: **Browse templates** and **Choose a trigger**.
+- ✅ New layout, identity phase 1 *([identity](plan-identity.md))*: the question "What do you want to automate?", a describe box with example prompts (shows "Coming soon" until the AI ships in v1.2), then two start cards: **Browse templates** and **Choose a trigger**.
 - The trigger picker lists the new starting events as they land: account created, inactive customer, abandoned cart and checkout.
 
 **Done when:** both start cards work, the describe box is clearly unavailable, and each new trigger can be picked as soon as its milestone lands.
