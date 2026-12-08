@@ -331,6 +331,7 @@ The leader's list (Dec 7). v1.2 adds classes, tables and MINOR API keys; it does
 - **Template library + extensions**
   - **V12.3 Feature directory** — "Install X to use this" in the pickers and the template library. *(§8)*
   - **V12.6 Templates tier 2** — "Show if" on email blocks. *(§6)*
+  - **V12.8 Template library** — templates from a remote feed on the v1.1 template registry, shown by what the site has active.
 - **Connectors**
   - **V12.4 Connector basics** (outside services) — connections (credentials) and remote options as MINOR Extension API additions, connection settings UI (D30).
   - **V12.5 Connectors** — webhook in, HTTP request, Slack message, Google Sheets, SMS; CSV source and export.

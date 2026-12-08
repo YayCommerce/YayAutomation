@@ -78,7 +78,7 @@ Each note: **Decision** · **Why** · **Rejected** · **Cost** · **For devs** (
 - Run history and run detail (M2)
 - Cancel on Deactivate (v1.0 release rule 4)
 - Retries and replay (v1.1)
-- AI "explain this failure" (v2.0)
+- AI "explain this failure" (v1.2)
 
 Today errors only go to the WooCommerce log, which merchants never open.
 
@@ -232,7 +232,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
   - Translations live in one place.
   - Options like order statuses come straight from PHP.
   - Templates can be checked in CI.
-  - The AI reads the same rules (v2.0).
+  - The AI reads the same rules (v1.2).
 - With the generic form, a simple Yay plugin step needs PHP only: no JS bundle, no build pipeline.
 
 **Options considered for the schema source.**
