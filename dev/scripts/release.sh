@@ -39,7 +39,11 @@ restore_composer() {
 cleanup() {
     cd "$PROJECT_PATH" || return
     [[ -n $EXCLUDES_TMP ]] && rm -f "$EXCLUDES_TMP"
-    restore_composer
+    # A prerelease that failed may have left vendor/ on the versions it moved to.
+    if [[ -n $COMPOSER_BACKUP ]]; then
+        restore_composer
+        composer install -q
+    fi
     # The checkout runs the Pro code.
     if $LITE_BUILT; then
         echo "Restoring the Pro build in assets/dist..."

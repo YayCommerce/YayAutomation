@@ -17,7 +17,11 @@
     "humbug/php-scoper": "0.18.20",
     "thecodingmachine/safe": "3.4.0"
   },
-  "config": {},
+  "config": {
+    "platform": {
+      "php": "8.2"
+    }
+  },
   "autoload": {
     "psr-4": {
       "YayMatik\\": "includes/"
