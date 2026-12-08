@@ -20,7 +20,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 
 | # | Plan | Covers | Edition | After | Dev | Status |
 |---|---|---|---|---|---|---|
-| 0 | [shipped-comments](shipped-comments.md) | Comments in `includes/` stand alone, with no repo-doc paths; docs: ROADMAP-dev v1.1 decisions, v1.2 rewritten | — | — | Jack | Plan written |
+| 0 | [shipped-comments](shipped-comments.md) | Comments in `includes/` stand alone, with no repo-doc paths; docs: ROADMAP-dev v1.1 decisions, v1.2 rewritten | — | — | Jack | ✅ 4aa0caf |
 | 1 | runtime-core | Step handles, graph schema v2, run position with loop frames, step rows per iteration, editor handles. No behaviour change | Free | 0 | Jack | — |
 | 2 | control-steps | V11.6 Switch, Set variable, Stop, A/B split (covers Random split) | Free; A/B Pro | 1 | Jack | — |
 | 3 | for-each | V11.1 For each over paged list sources, Wait inside a loop | Free | 2 | Jack | — |
