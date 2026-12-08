@@ -4,14 +4,124 @@ Core and product work for v1.1, as `docs/ROADMAP-dev.md` § v1.1 lists it (desig
 
 Extensions are not here: they stay in `../ecosystem/` with lane A (`.claude/lanes/a.md`): activation-missing-plugin, yaymagic-live-preview, copy-scaffolds, then each product's real adapter in its own repo.
 
-- [shipped-comments](shipped-comments.md): comments in includes/ stand alone, with no repo-doc paths (Jack)
-- V11.1 For each
-- V11.2 Get data
-- V11.3 Interval trigger
-- V11.4 Call workflow
-- V11.5 Manual runs
-- V11.6 More control steps
-- V11.7 Retries (D28, D29 in docs/extensions-roadmap.md)
-- V11.8 Product items
-- V11.10 Customer tags
-- Backlog picks for v1.1, e.g. Find coupon (D33)
+Scope check (Dec 8, Jack): every v1.1 item in `docs/ROADMAP-dev.md` (V11.1–V11.10 and the whole Backlog line, not only picks), `docs/ROADMAP-v1.0.md` § Out of scope, `docs/extensions-roadmap.md` (D7, D10, D16, D22, D27–D30, D33) and `docs/workflow-core-design.md` §10 is in a plan below. Where the repo and the leader disagree, the leader's latest word wins: connectors are v1.2 (Dec 7), so Slack message moves there.
+
+## Rules for every v11 plan
+
+- **1.0 has shipped.** Pro 1.0.0 sites hold live data in the same tables. Every schema change bumps `yaymatik_db_version` and upgrades with dbDelta; workflows, graphs, waiting runs and unsubscribes saved by 1.0 keep working. Each plan proves it with an upgrade test.
+- **v1.2 must not rewrite core.** v1.2 (leader, Dec 7) is template library + extensions, connectors, customer segments, AI. If getting a v11 piece wrong would force v1.2 to rewrite `Executor`, `GraphSchema`, `Validator`, `Scope` or migrate data, the v11 plan gets it right now. Anything v1.2 can add as new classes, tables or MINOR API keys stays out ("no code for later" still holds: each seam below has a v1.1 user).
+- **Editions.** The runtime is Free (design §8): For each, Get data, Interval, Call workflow, retries, replay, manual runs, Switch, Set variable, Stop, tags. Pro: A/B split and templates that combine products (D7).
+- **WordPress.org.** Lite 1.0.0 is in review. Fixes for it go on `release/1.0` (tag `v1.0.0-wporg-r2`, plan 044), then merge into `develop`. `develop` stays at 1.0.0 until `release-1.1.0`. Lite 1.1 calls no external service.
+- **Declarative steps.** Every new step has `description`, typed settings and outputs, and its `handles`: the AI catalog in v1.2 reads them as they are.
+
+## Plans in order
+
+A plan's name becomes a link to `<slug>.md` when its plan is saved.
+
+| # | Plan | Covers | Edition | After | Dev | Status |
+|---|---|---|---|---|---|---|
+| 0 | [shipped-comments](shipped-comments.md) | Comments in `includes/` stand alone, with no repo-doc paths; docs: ROADMAP-dev v1.1 decisions, v1.2 rewritten | — | — | Jack | Plan written |
+| 1 | runtime-core | Step handles, graph schema v2, run position with loop frames, step rows per iteration, editor handles. No behaviour change | Free | 0 | Jack | — |
+| 2 | control-steps | V11.6 Switch, Set variable, Stop, A/B split (covers Random split) | Free; A/B Pro | 1 | Jack | — |
+| 3 | for-each | V11.1 For each over paged list sources, Wait inside a loop | Free | 2 | Jack | — |
+| 4 | query-get-data | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | — |
+| 5 | interval-trigger | V11.3 Interval trigger | Free | 4 | Jack | — |
+| 6 | retries-replay | V11.7 retries, replay, run limit per workflow, Workflow run failed trigger | Free | 2 | Jack | — |
+| 7 | call-workflow | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | — |
+| 8 | manual-runs | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | — |
+| 9 | tags-consent | V11.10 customer tags, order tags, consent per channel, opt-in mode, transactional-only workflows | Free | 4 | Jack | — |
+| 10 | template-registry | One template registry; V11.8 templates; backlog items | Free / Pro | 2–9 | Jack | — |
+| 11 | pro-combo-templates (plan in `../ecosystem/`) | V11.9 YayMatik's part: Pro templates 19–21 (D7) on the scaffolds; asks from product teams | Pro | 10 | Jack | Adapters: YayLoyalty, YayPricing, YayWholesale done here; YayMail, YayMagic, YaySMTP by their own team |
+| 12 | release-1.1.0 | Upgrade test from 1.0, checks, build (plan 044), Lite + Pro 1.1.0 | — | all | Jack | — |
+
+## Scope per plan
+
+### 1 runtime-core
+- `Step::handles( $config )`: condition → `then` / `otherwise`, action → none. `GraphSchema` checks `sourceHandle` against it, not a fixed list.
+- Graph `schemaVersion` 2, once: handles per step and container steps (a node's parent container). A v1 graph upgrades on read; a save writes v2.
+- `StepResult` carries the chosen handle.
+- Run `position`: `{ queue, frames }`; a 1.0 `{ queue }` still reads. A frame can be saved by a Wait inside a loop body.
+- `run_steps` rows keyed by step id and iteration; `Step::key()` stays one per row (D28).
+- Catalog sends `handles` and `container` per step; the editor draws handles from it.
+- Checkpoints: step handles + schema v2; loop frames + rows per iteration + 1.0 upgrade tests; editor handles.
+
+### 2 control-steps
+- Switch: cases from rules, first match wins, a default handle.
+- Set variable: typed value with variables, output `steps.<id>.value`.
+- Stop: ends the run `completed` with its reason in run detail.
+- A/B split (Pro): weighted handles, picked from the run id so a replay takes the same path.
+
+### 3 for-each
+- Container with `body` and `done`. Source: a list source, `page( $cursor, $size )` keyset by id. Order items and cart items are one-page sources; Get data (plan 4) and segments (v1.2) are query sources.
+- The frame holds source, cursor, index; a slice ends at a batch boundary.
+- A limit per run (setting); hitting it adds a diagnostic to the run.
+- `loop.item`, `loop.index`; after `done`, `steps.<loop>.count`.
+- A Wait inside the body is allowed; Deactivate and Apply cancel such a run like any waiting run.
+- Run detail grouped per item, paged; container card in the editor.
+
+### 4 query-get-data
+- Query layer: `Criteria` rules to SQL for fields that declare `meta_key` or a column (D10); others are refused in filters. Both order stores.
+- Get orders, Get customers (accounts), Get products, Get coupons: a query source plus `count`; the panel previews the first rows. Coupon becomes an entity (D33).
+- Multi-currency totals: money totals and filters convert each order to the store currency when the order stores a rate (e.g. a multi-currency plugin's order meta), else count as stored. The plan names the rate sources it reads.
+
+### 5 interval-trigger
+- Every N minutes / hours / days, at a time, on weekdays, in the store time zone (DST as Wait until).
+- Runs without a subject; a tick is skipped while a run of the workflow is queued or running.
+- Health check warns when WP-Cron is off. Template: Interval → Get orders → For each.
+
+### 6 retries-replay
+- Per-step retries (0–5) with backoff. Only `fail( $reason, retry: true )` and timeouts retry (D29). Same row, `attempt` + 1, run waiting until the next try; the step key stays.
+- Core actions with effects (Generate coupon, Send email) check their key before acting again.
+- Replay a failed run from the failed step on its pinned version; `started_at` stays.
+- Run limit per workflow: runs per hour / day as a workflow setting, beside the rate-limit pause.
+- Workflow run failed trigger: fires after a run's last attempt fails; never for runs of workflows on this trigger.
+- Extension API 1.1.0: `fail( $reason, $retry = false )`, docs, stubs, `SurfaceTest`.
+
+### 7 call-workflow
+- Called by workflow trigger with typed inputs (the same declaration a v1.2 webhook-in trigger reuses).
+- Call workflow action: picks an active called workflow, maps inputs with variables. Async: the caller goes on; no return value in 1.1.
+- The child run stores the calling step's key, so a retried or replayed Call starts it once. Depth + 1, max 5, the loop guard as today. A called workflow off or deleted: the step is Skipped; the Validator warns.
+
+### 8 manual-runs
+- Manual trigger; Run now; Test run on a picked order or customer.
+- Dry run: every step with `is_test()` true (D27), side effects skipped, outputs from samples; test runs kept out of stats.
+
+### 9 tags-consent
+- Tags table for customers (user id, or lowercased email for a guest) and orders (order id); unique per tag and object; queryable for segments (D16).
+- Customer: Add tag, Remove tag, Tag added trigger, `customer.tags` in conditions. Order: Add order tag, Remove order tag, `order.tags` in conditions, tags shown on the order edit screen.
+- Tags page (counts, rename, delete); privacy export and erase; uninstall drops the table. Template 8 (YaySMTP bounce → tag) joins.
+- Consent per channel: the unsubscribe store gets a channel (`email` today); 1.0 unsubscribes become `email`.
+- Opt-in mode: a setting, off by default; a consent checkbox at classic and block checkout; with it on, marketing email goes only to customers who opted in.
+- Transactional-only workflows: a workflow flag whose emails skip the marketing consent check.
+
+### 10 template-registry
+- One PHP registry for core, Pro and extension templates; the 8 core TS templates move to it; template graphs may hold handles and containers; a workflow keeps its template id. The admin app reads templates from the catalog only.
+- V11.8 templates: Branched post-purchase, Nth order reward (Pro), Negative review alert, Unusual quantity alert.
+- Backlog: Stop waiting runs action; Find coupon (D33); Run once per order (`trigger_claims`); Order note added gets a `note` data item; Customer inactive stops when the customer orders during a Wait (`stop_reason`); warn on Activate when another copy of the same template is active; Stock triggers (low stock, out of stock, back in stock); one milestone claim key for a guest who later makes an account.
+
+### 11 pro-combo-templates (plan file: `../ecosystem/pro-combo-templates.md`)
+- YayMail, YayMagic and YaySMTP adapters are built by their own team in their repos; not in this area. The email stack's core side is done (lane A).
+- Pro templates 19 (YayLoyalty + YayMagic), 20 (YayWholesale + YayMail), 21 (YaySMTP + YayMail) in YayMatik Pro (D7), built on the step ids of `dev/ecosystem/` scaffolds and checked with the fake adapters (`pnpm test:php`, `./run.sh check-ecosystem`); shown only when every product is active.
+- A YayMatik-side ask from a product team becomes its own small plan in `../dev/` (like 041–043).
+
+### 12 release-1.1.0
+- Upgrade test: a Pro 1.0.0 site with waiting runs and unsubscribes updates to 1.1.0; runs resume, unsubscribes stay `email`, opt-in stays off.
+- `check-all` (`--wp-env`, `--wp-env-min`), `pnpm e2e`, `.pot`, readme, `/wp-review`; build with plan 044's pinned admin-shell; merge `release/1.0` first if the review changed it.
+- Version 1.1.0 for Lite and Pro; Extension API 1.1.0 changelog complete.
+
+## Decisions (Dec 8)
+
+- Runtime Free; A/B split and combo templates Pro.
+- Wait inside For each: allowed.
+- Call workflow: async in 1.1; waiting for a result and a Return step come later with "wait for event" (D14), as new files.
+- Consent per channel, opt-in mode and transactional-only workflows come with tags.
+- Slack message moves to v1.2 Connectors (leader, Dec 7; D30). Retries stay in 1.1: Send email and extensions use them now, connectors in v1.2.
+- Order tags stay in 1.1, on the tags table.
+- Waiting runs on Update (design §10 P3): still cancelled in 1.1.
+- Get customers: accounts only; guests come through tags and segments.
+- The whole Backlog line is in 1.1, not only picks.
+- Pro templates 19–21 are planned in `../ecosystem/` (extensions stay there); listed here so v1.1's scope reads in one place.
+
+## Out of scope for 1.1
+
+D11 search pickers and repeater, D12 promoting the API, D14 event timeline and waiting for events, D18 broadcasts and segments, connectors incl. Slack message, connections and HTTP (v1.2), segments (v1.2), AI (v1.2), the extensions-roadmap "Deferred" lines.
