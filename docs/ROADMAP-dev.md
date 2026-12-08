@@ -4,13 +4,13 @@
 
 ## Goal
 
-One ordered list of backend and UI work, from the v0.1 code to v2.0. [ROADMAP-v1.0.md](ROADMAP-v1.0.md) says *what* each page gets. This roadmap says *how and in which order* it gets built. `design §N` points to a section of [workflow-core-design.md](workflow-core-design.md).
+One ordered list of backend and UI work, from the v0.1 code to v1.2. [ROADMAP-v1.0.md](ROADMAP-v1.0.md) says *what* each page gets. This roadmap says *how and in which order* it gets built. `design §N` points to a section of [workflow-core-design.md](workflow-core-design.md).
 
 Sizes are proposals until Jack estimates after M1, as ROADMAP-v1.0 says. **S** ≤ 3 days · **M** ≈ 1–2 weeks · **L** ≈ 3–4 weeks.
 
 ## Build order
 
-**F0 → F1 (+ identity phases 1–2) → M1 → M2 → F2 → M7 → M8 → M3 → M4 → M5 → M6 → CT → Public API → M9** → v1.1 → v1.2 → v2.0
+**F0 → F1 (+ identity phases 1–2) → M1 → M2 → F2 → M7 → M8 → M3 → M4 → M5 → M6 → CT → Public API → M9** → v1.1 → v1.2
 
 Changes from the ROADMAP-v1.0 order:
 - **F0 and F1 come first.** M1 needs step outputs, templates and the new step contract. M2 needs stored runs. Building M1/M2 on the v0.1 runner means building them twice.
@@ -34,8 +34,7 @@ Changes from the ROADMAP-v1.0 order:
 | CT | Custom workflow catalog | L | 3 | M6 | ✅ Done |
 | M9 | Release hardening | M | 2 | all | In progress |
 | v1.1 | Control flow + Yay ecosystem | L+ | 3 | v1.0 | — |
-| v1.2 | Pro connectors | L+ | 3 | v1.1 | — |
-| v2.0 | AI | L+ | 3 | v1.2 | — |
+| v1.2 | Templates, connectors, segments, AI | L+ | 3 | v1.1 | — |
 | API | Public extension API (1.0, plan 034) | M | 2 | CT | ⏳ Done, merge pending |
 
 Status: ✅ done (merged into `develop`, CI green) · ⏳ done, merge pending · In progress · Next · — not started. Mark a phase and its items ✅ when it lands in `develop`.
@@ -294,33 +293,55 @@ Shop owners build their own workflows from New Workflow. Why: [decisions CT](wor
 
 ## v1.1 — Control flow + Yay ecosystem · L+
 
-- **V11.1 For each** — body / done handles, saved cursor per item, limits; container card in the editor. *(§3, §7)*
-- **V11.2 Get data** — Get orders / customers / products / coupons with filters, returning lists. Extension fields that declare their meta key are filterable (D10 in [extensions-roadmap.md](extensions-roadmap.md)).
-- **V11.3 Interval trigger** — every N minutes / hours / days, at a time, on weekdays; reuses M6.1; schedule UI.
-- **V11.4 Call workflow** — action + "Called by workflow" trigger with typed inputs; depth limit. *(§3)*
-- **V11.5 Manual runs** — Manual trigger, Run now, Test run on a picked order; dry run via `simulate()`.
-- **V11.6 More control steps** — Switch, Set variable, Stop, A/B split.
-- **V11.7 Retries** — backoff; replay a failed run from the failed step (button in run detail). `fail( $reason, retry: true )` for passing errors; a replay keeps the step's key (D28, D29).
-- **V11.8 Product items** — the v1.1 list in ROADMAP-v1.0: Branched post-purchase, Nth order reward, alerts, order tags.
-- **V11.9 Yay ecosystem** — six Yay plugins add their steps and templates through the Extension API; each product releases its extension when it is ready ([extensions-roadmap.md](extensions-roadmap.md)). The API side is done (plan 034); YayMatik builds each plugin's extension scaffold and copies it to the plugin's repo; the plugin's team fills it in. *(§5, §8)*
-- **V11.10 Customer tags** (Free) — Add tag / Remove tag actions, a Tag added trigger, `customer.tags` in conditions, a small manage page, privacy export / erase; accounts and guests by email; stored so segments can query them later (D16). Template 8 joins.
-- **Backlog** — Opt-in mode (consent checkbox) + transactional-only workflows. "Run once per order" through M6's `trigger_claims`: today a status trigger starts again when an order returns to the status (duplicate email / coupon, a second high-value alert). Customer inactive: stop a run when the customer orders during a Wait (`stop_reason`); the v1.0 templates have no Wait. Warn on Activate when another version of the same template workflow is active, or claim per template workflow (e.g. win_back) instead of per workflow. Run limit per workflow. Stock triggers. Workflow run failed trigger. Random split. Multi-currency totals. Milestones: one claim key for a guest who later makes an account. Order note added: a `note` data item (text, type), so emails can insert the note; today the trigger has none. Stop waiting runs (dropped from v1.0 in CT): cancel one person's waiting runs of the chosen workflows; its workflow list loads with the editor, so a workflow made since shows only after a reload. Find coupon: an existing coupon picked in the coupon search box, with the same outputs as Generate coupon, and a coupon source for the M1.10 check (D33 in [extensions-roadmap.md](extensions-roadmap.md)).
+Twelve plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)), in this order: runtime-core, control-steps, for-each, query-get-data, interval-trigger, retries-replay, call-workflow, manual-runs, tags-consent, template-registry, pro-combo-templates (in `.claude/plans/ecosystem/`), release-1.1.0. Each item below names its plan. 1.0 data upgrades in place: every schema change bumps `yaymatik_db_version`.
 
-## v1.2 — Pro connectors · L+
+- **Runtime** *(runtime-core)* — step handles, graph schema v2, run position with loop frames, step rows per iteration (D28), handles in the editor. No behaviour change. *(§3, §7)*
+- **V11.1 For each** *(for-each)* — body / done handles, saved cursor per item, a limit per run, a Wait inside the body; container card in the editor. *(§3, §7)*
+- **V11.2 Get data** *(query-get-data)* — Get orders / customers (accounts) / products / coupons with filters, returning lists; coupon becomes an entity (D33). Extension fields that declare their meta key are filterable (D10 in [extensions-roadmap.md](extensions-roadmap.md)).
+- **V11.3 Interval trigger** *(interval-trigger)* — every N minutes / hours / days, at a time, on weekdays; reuses M6.1; schedule UI.
+- **V11.4 Call workflow** *(call-workflow)* — action + "Called by workflow" trigger with typed inputs; async, no return value; depth limit. *(§3)*
+- **V11.5 Manual runs** *(manual-runs)* — Manual trigger, Run now, Test run on a picked order or customer; dry run with `is_test()` true (D27).
+- **V11.6 More control steps** *(control-steps)* — Switch, Set variable, Stop, A/B split (Pro).
+- **V11.7 Retries** *(retries-replay)* — backoff; replay a failed run from the failed step (button in run detail). `fail( $reason, retry: true )` for passing errors; a replay keeps the step's key (D28, D29).
+- **V11.8 Product items** *(template-registry)* — one template registry; the v1.1 templates in ROADMAP-v1.0: Branched post-purchase, Nth order reward, Negative review alert, Unusual quantity alert.
+- **V11.9 Yay ecosystem** *(pro-combo-templates)* — six Yay plugins add their steps and templates through the Extension API; each product releases its extension when it is ready ([extensions-roadmap.md](extensions-roadmap.md)). The API side is done (plan 034); YayMatik builds each plugin's extension scaffold and copies it to the plugin's repo; the plugin's team fills it in. YayMatik's part in v1.1: Pro templates 19–21 (D7). *(§5, §8)*
+- **V11.10 Customer tags** *(tags-consent)* (Free) — Add tag / Remove tag actions, a Tag added trigger, `customer.tags` in conditions, a small manage page, privacy export / erase; accounts and guests by email; stored so segments can query them later (D16). Order tags on the same table: Add / Remove order tag, `order.tags`, shown on the order edit screen. Consent per channel. Template 8 joins.
+- **Backlog** — all of it ships in 1.1:
+  - Opt-in mode (consent checkbox) + transactional-only workflows *(tags-consent)*.
+  - "Run once per order" through M6's `trigger_claims`: today a status trigger starts again when an order returns to the status (duplicate email / coupon, a second high-value alert) *(template-registry)*.
+  - Customer inactive: stop a run when the customer orders during a Wait (`stop_reason`); the v1.0 templates have no Wait *(template-registry)*.
+  - Warn on Activate when another copy of the same template workflow is active, or claim per template workflow (e.g. win_back) instead of per workflow *(template-registry)*.
+  - Run limit per workflow *(retries-replay)*.
+  - Stock triggers: low stock, out of stock, back in stock *(template-registry)*.
+  - Workflow run failed trigger *(retries-replay)*.
+  - Random split: the A/B split step *(control-steps)*.
+  - Multi-currency totals *(query-get-data)*.
+  - Milestones: one claim key for a guest who later makes an account *(template-registry)*.
+  - Order note added: a `note` data item (text, type), so emails can insert the note; today the trigger has none *(template-registry)*.
+  - Stop waiting runs (dropped from v1.0 in CT): cancel one person's waiting runs of the chosen workflows; its workflow list loads with the editor, so a workflow made since shows only after a reload *(template-registry)*.
+  - Find coupon: an existing coupon picked in the coupon search box, with the same outputs as Generate coupon, and a coupon source for the M1.10 check (D33 in [extensions-roadmap.md](extensions-roadmap.md)) *(template-registry)*.
+- **Release** *(release-1.1.0)* — upgrade test from a Pro 1.0.0 site, checks, Lite + Pro 1.1.0.
 
-- **V12.1 Pro modules** — YayMatik Pro registers its modules and multi-plugin templates. *(§8)*
-- **V12.3 Feature directory** — "Install X to use this" in the pickers and the template library. *(§8)*
-- **V12.4 Connector basics** (outside services) — connections (credentials) and remote options as MINOR Extension API additions, connection settings UI (D30).
-- **V12.5 Connectors** — webhook in, HTTP request, Slack, Google Sheets, SMS; CSV source and export.
-- **V12.6 Templates tier 2** — "Show if" on email blocks. *(§6)*
+Not in 1.1: Slack message (v1.2 Connectors). Waiting runs on Update are still cancelled (design §10 P3).
 
-## v2.0 — AI · L+
+## v1.2 — Templates, connectors, segments, AI · L+
 
-- **V20.1** Choose the provider *(§10)*; turn the catalog into JSON Schema for structured output.
-- **V20.2** Generate a draft workflow from a prompt, a business profile or Woo reports, using the feature directory. Always saved as a draft.
-- **V20.3** Review / lint a workflow; explain a failed run from `run_steps`.
-- **V20.4** AI steps: AI condition (smart judgement), generate text, extract / classify. Each has a budget, timeout and fallback branch.
-- **V20.5 UI** — AI box in the Create workflow dialog (replaces "Coming soon"), review panel, "Explain" on a run.
+The leader's list (Dec 7). v1.2 adds classes, tables and MINOR API keys; it does not rewrite the v1.1 core.
+
+- **Template library + extensions**
+  - **V12.3 Feature directory** — "Install X to use this" in the pickers and the template library. *(§8)*
+  - **V12.6 Templates tier 2** — "Show if" on email blocks. *(§6)*
+- **Connectors**
+  - **V12.4 Connector basics** (outside services) — connections (credentials) and remote options as MINOR Extension API additions, connection settings UI (D30).
+  - **V12.5 Connectors** — webhook in, HTTP request, Slack message, Google Sheets, SMS; CSV source and export.
+- **Customer segments + broadcasts**
+  - **V12.7 Segments and broadcasts** (Pro) — segments over tags and the v1.1 query layer (D16); broadcasts by a saved cursor and a send-rate setting (D18).
+- **AI**
+  - **V20.1** Choose the provider *(§10)*; turn the catalog into JSON Schema for structured output.
+  - **V20.2** Generate a draft workflow from a prompt, a business profile or Woo reports, using the feature directory. Always saved as a draft.
+  - **V20.3** Review / lint a workflow; explain a failed run from `run_steps`.
+  - **V20.4** AI steps: AI condition (smart judgement), generate text, extract / classify. Each has a budget, timeout and fallback branch.
+  - **V20.5 UI** — AI box in the Create workflow dialog (replaces "Coming soon"), review panel, "Explain" on a run.
 
 ## Public extension API · M
 

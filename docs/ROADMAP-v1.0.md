@@ -315,9 +315,9 @@ Picked Oct 26 and Nov 9 (WordPress.org submission). The acceptance list is `.cla
 
 ## Out of scope
 
-- **v1.1:** Branched post-purchase, Nth order reward, Negative review alert, Unusual quantity alert, Slack message, order tags, the Stop waiting runs action.
-- **v1.2:** Lifetime spend tiers, Review reward.
-- Later: admin lists of unsubscribed customers and tracked carts (in v1.0, run history shows when an email was skipped and why), AI workflow assistant, import, abandoned-cart revenue reports, drag-and-drop email designer, A/B tests, SMS.
+- **v1.1:** Branched post-purchase, Nth order reward, Negative review alert, Unusual quantity alert, order tags, the Stop waiting runs action.
+- **v1.2:** Lifetime spend tiers, Review reward, Slack message (Connectors), AI workflow assistant.
+- Later: admin lists of unsubscribed customers and tracked carts (in v1.0, run history shows when an email was skipped and why), import, abandoned-cart revenue reports, drag-and-drop email designer, A/B tests, SMS.
 
 ## Open questions
 

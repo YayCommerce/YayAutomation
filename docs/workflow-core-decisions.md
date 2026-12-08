@@ -36,6 +36,7 @@ Each note: **Decision** · **Why** · **Rejected** · **Cost** · **For devs** (
 | [CT](#ct-custom-workflow-catalog) | Custom workflow catalog | Owner |
 | [PI](#pi-privacy-lookup-index) | Privacy lookup index | Owner |
 | [EX](#ex-extension-api-v1) | Extension API v1 | Owner |
+| [VS](#vs-v11-scope) | v1.1 scope | Owner |
 
 "High" = recommended and accepted as-is. "Owner" = debated and decided by the product owner.
 
@@ -550,3 +551,20 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Snapshot tests that must be updated on purpose when the public surface or the core steps change.
 
 **For devs.** Anything not in extension-api.md is internal. A change to a core step id, config key, output key, operator or data field key fails the core-steps snapshot: it's a MAJOR change of the API.
+
+## VS. v1.1 scope
+
+**Decision.** Confirmed 2026-12-08. Plans: `.claude/plans/v11/README.md`; v1.2 is the leader's list of Dec 7 (template library + extensions, connectors, segments + broadcasts, AI).
+
+| ID | Decision | Why |
+|---|---|---|
+| VS1 | Runtime Free (For each, Get data, Interval, Call workflow, retries, replay, manual runs, Switch, Set variable, Stop, tags); A/B split and combo templates Pro | The runtime is free (P1); templates that combine products are Pro (D7) |
+| VS2 | A Wait inside For each is allowed | The run position saves loop frames, so a run resumes at the same item |
+| VS3 | Call workflow is async in 1.1; waiting for a result and a Return step come with "wait for event" (D14) | They can be added later as new files, without changing the 1.1 runtime |
+| VS4 | Consent per channel, opt-in mode and transactional-only workflows ship with tags | They share the customer store and the consent check (D16) |
+| VS5 | Slack message moves to v1.2 Connectors; retries stay in 1.1 | Connectors are v1.2 (leader, Dec 7; D30). Send email and extensions use retries now |
+| VS6 | Order tags stay in 1.1, on the tags table | One table for customer and order tags |
+| VS7 | Waiting runs on Update are still cancelled in 1.1 (P3) | Unchanged from v1.0 |
+| VS8 | Get customers returns accounts only | Guests come through tags and segments |
+| VS9 | The whole v1.1 Backlog ships in 1.1, not only picks | Each item has a plan |
+| VS10 | Pro templates 19–21 are planned with the extensions, in `.claude/plans/ecosystem/` | Extensions stay in their own area; the v11 README lists them so v1.1 reads in one place |
