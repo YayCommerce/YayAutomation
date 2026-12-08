@@ -1,6 +1,6 @@
 import { useContext, type ReactNode } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
-import type { WorkflowBranch, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
+import type { WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 import { Check, CircleAlert, X, type LucideIcon } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
@@ -36,8 +36,14 @@ export const kindMeta: Record<WorkflowNodeKind, { label: string; icon: LucideIco
   },
 };
 
-/** Where each condition branch leaves the card. Shared by the handles, their Yes / No and "+" buttons. */
-export const branchLeft: Record<WorkflowBranch, string> = { then: '30%', otherwise: '70%' };
+/** Where handle `index` of `count` leaves the card (and its label and "+" sit): 30% to 70%, one path in the middle. */
+export const handleLeft = (index: number, count: number) => (count < 2 ? '50%' : `${30 + (40 * index) / (count - 1)}%`);
+
+/** A condition's paths get a mark beside their label; other handles show the label alone. */
+const handleMarks: Record<string, { icon: LucideIcon; className: string }> = {
+  then: { icon: Check, className: 'text-kind-action' },
+  otherwise: { icon: X, className: 'text-muted-foreground' },
+};
 
 /**
  * Card body + handles. No form access, so it also renders on the read-only template preview.
@@ -68,6 +74,7 @@ export function NodeCardView({
   const summary = stepDef?.summary(data.config, trigger);
   // Kept as saved while YayMatik Pro isn't here: greyed like a step whose plugin is off.
   const needs = needsPro({ data });
+  const handles = stepDef?.handles ?? [];
 
   return (
     <div className={cn('group relative', className)} style={{ width: CARD_WIDTH }}>
@@ -108,17 +115,17 @@ export function NodeCardView({
             </div>
           )}
         </div>
-        {/* Yes / No right above their handles. */}
-        {type === 'condition' && (
+        {handles.length > 0 && (
           <div className="relative mt-2.5 h-5.5 basis-full text-xs font-semibold" aria-hidden>
-            <span className={branchPill} style={{ left: branchLeft.then }}>
-              <Check className="text-kind-action size-3.25 stroke-[2.5]" />
-              {__('Yes', 'yaymatik-automation-for-woocommerce')}
-            </span>
-            <span className={branchPill} style={{ left: branchLeft.otherwise }}>
-              <X className="text-muted-foreground size-3.25 stroke-[2.5]" />
-              {__('No', 'yaymatik-automation-for-woocommerce')}
-            </span>
+            {handles.map((handle, index) => {
+              const mark = type === 'condition' ? handleMarks[handle.id] : undefined;
+              return (
+                <span key={handle.id} className={branchPill} style={{ left: handleLeft(index, handles.length) }}>
+                  {mark && <mark.icon className={cn('size-3.25 stroke-[2.5]', mark.className)} />}
+                  {handle.label}
+                </span>
+              );
+            })}
           </div>
         )}
 
@@ -139,21 +146,16 @@ export function NodeCardView({
       </div>
       {/* Padding, not margin: the pointer crosses into the control without leaving the card's hover. */}
       {actions && <div className="absolute top-1/2 left-full -translate-y-1/2 pl-2">{actions}</div>}
-      {type === 'condition' ? (
-        <>
+      {handles.length > 0 ? (
+        handles.map((handle, index) => (
           <Handle
-            id="then"
+            key={handle.id}
+            id={handle.id}
             type="source"
             position={Position.Bottom}
-            style={{ ...sourceHandleStyle, left: branchLeft.then }}
+            style={{ ...sourceHandleStyle, left: handleLeft(index, handles.length) }}
           />
-          <Handle
-            id="otherwise"
-            type="source"
-            position={Position.Bottom}
-            style={{ ...sourceHandleStyle, left: branchLeft.otherwise }}
-          />
-        </>
+        ))
       ) : (
         <Handle type="source" position={Position.Bottom} style={sourceHandleStyle} />
       )}

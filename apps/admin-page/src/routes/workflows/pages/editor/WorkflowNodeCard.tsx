@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
 import { useStore } from '@tanstack/react-form';
 import type { NodeProps } from '@xyflow/react';
-import type { WorkflowBranch, WorkflowNodeKind } from '@yaymatik/types';
+import type { StepHandle, WorkflowNodeKind } from '@yaymatik/types';
 import { GitBranch, Play, Plus, Replace, Trash2 } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
@@ -13,9 +13,9 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { addNode, createId, hasChild } from '../../model/graph';
+import { addNode, createId, handlesOf, hasChild } from '../../model/graph';
 import type { FlowNode } from '../../shared/canvas/flow';
-import { branchLeft, kindMeta, NodeCardView } from '../../shared/canvas/NodeCardView';
+import { handleLeft, kindMeta, NodeCardView } from '../../shared/canvas/NodeCardView';
 import { useEditorContext } from './editor.context';
 import { useWorkflowFormContext } from './useWorkflowForm';
 
@@ -45,6 +45,7 @@ function WorkflowNodeCard({ id, type, data, selected }: NodeProps<FlowNode>) {
   const { openNodeId, openPanel, issueModes, requestDelete } = useEditorContext();
   // Steps hang off a chosen trigger (its data decides what they can use) or a chosen action.
   const canAdd = type === 'condition' || !!data.block;
+  const handles = handlesOf(data);
 
   const control =
     type === 'trigger' ? (
@@ -96,11 +97,10 @@ function WorkflowNodeCard({ id, type, data, selected }: NodeProps<FlowNode>) {
       className="cursor-pointer"
       actions={control}
     >
-      {!canAdd ? null : type === 'condition' ? (
-        <>
-          <AddNodeButton nodeId={id} branch="then" left={branchLeft.then} />
-          <AddNodeButton nodeId={id} branch="otherwise" left={branchLeft.otherwise} />
-        </>
+      {!canAdd ? null : handles.length > 0 ? (
+        handles.map((handle, index) => (
+          <AddNodeButton key={handle.id} nodeId={id} handle={handle.id} left={handleLeft(index, handles.length)} />
+        ))
       ) : (
         <AddNodeButton nodeId={id} left="50%" />
       )}
@@ -109,18 +109,18 @@ function WorkflowNodeCard({ id, type, data, selected }: NodeProps<FlowNode>) {
 }
 
 /** "+" under a source handle. Hidden once that handle already has a child. */
-function AddNodeButton({ nodeId, branch, left }: { nodeId: string; branch?: WorkflowBranch; left: string }) {
+function AddNodeButton({ nodeId, handle, left }: { nodeId: string; handle?: StepHandle; left: string }) {
   const form = useWorkflowFormContext();
   const { openPanel } = useEditorContext();
   // Subscribe to just this boolean so the button re-renders only when it flips.
-  const occupied = useStore(form.store, (state) => hasChild(state.values.graph, nodeId, branch));
+  const occupied = useStore(form.store, (state) => hasChild(state.values.graph, nodeId, handle));
 
   if (occupied) return null;
 
   // The new step's panel opens right away: an action on its picker, a condition on its criteria.
   const add = (kind: 'condition' | 'action') => {
     const id = createId(kind);
-    form.setFieldValue('graph', (graph) => addNode(graph, nodeId, kind, branch, id));
+    form.setFieldValue('graph', (graph) => addNode(graph, nodeId, kind, handle, id));
     openPanel(id);
   };
 

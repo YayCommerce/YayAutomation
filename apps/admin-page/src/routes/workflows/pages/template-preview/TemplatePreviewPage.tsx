@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/breadcrumb';
 import { LoadingButton } from '@/components/ui/button';
 import { useHeaderSlot } from '@/routes/layout/useHeaderSlot';
-import { stepsInOrder, triggerOf } from '../../model/graph';
+import { handlesOf, stepsInOrder, triggerOf } from '../../model/graph';
 import { validateWorkflow } from '../../model/validation';
 import { kindMeta } from '../../shared/canvas/NodeCardView';
 import { ReadOnlyCanvas } from '../../shared/canvas/ReadOnlyCanvas';
@@ -160,7 +160,13 @@ function ProductReviewsWarning() {
  * versions, what to set up first, what's next.
  */
 function TemplateSidePanel({ template, navState }: { template: WorkflowTemplate; navState: unknown }) {
-  const incoming = new Map(template.graph.edges.map((edge) => [edge.target, edge.sourceHandle]));
+  const nodes = new Map(template.graph.nodes.map((node) => [node.id, node]));
+  const incoming = new Map(
+    template.graph.edges.map((edge) => {
+      const parent = nodes.get(edge.source);
+      return [edge.target, parent && handlesOf(parent.data).find((handle) => handle.id === edge.sourceHandle)?.label];
+    }),
+  );
   const versions = versionsOf(template);
   const setupCoupon = shippingSetupCoupons(template)[0];
   const setupTracking = needsCartTracking(template.graph);
@@ -196,9 +202,11 @@ function TemplateSidePanel({ template, navState }: { template: WorkflowTemplate;
                   <span className="block font-medium">
                     {branch && (
                       <span className="text-muted-foreground font-normal">
-                        {branch === 'then'
-                          ? __('Yes:', 'yaymatik-automation-for-woocommerce')
-                          : __('No:', 'yaymatik-automation-for-woocommerce')}{' '}
+                        {sprintf(
+                          /* translators: %s: the path a step hangs from, e.g. "Yes" */
+                          __('%s:', 'yaymatik-automation-for-woocommerce'),
+                          branch,
+                        )}{' '}
                       </span>
                     )}
                     {stepDef?.label ?? kindMeta[node.kind].label}

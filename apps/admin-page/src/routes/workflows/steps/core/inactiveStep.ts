@@ -17,6 +17,9 @@ export function inactiveSteps(): Record<string, Step> {
         provides: [],
         requires: [],
         outputs: meta.outputs.map((output) => ({ ...output, type: 'string' })),
+        // Another plugin's steps have no handles (Extension API).
+        handles: [],
+        container: false,
         defaults: () => ({}),
         normalize: (config) => config,
         firstIssue: () => null,
