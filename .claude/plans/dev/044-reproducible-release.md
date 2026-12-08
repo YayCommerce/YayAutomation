@@ -26,10 +26,10 @@ Two parts, on two branches.
 
 ### Part B — develop
 
-- ✅ **B1 — Track the lock.** (1e710c5) Remove `composer.lock` from `.gitignore` and commit the lock. Pin `humbug/php-scoper` and `thecodingmachine/safe` in `require-dev`.
+- ✅ **B1 — Track the lock.** (1e710c5, fix 9e99cb3) Remove `composer.lock` from `.gitignore` and commit the lock. Pin `humbug/php-scoper` and `thecodingmachine/safe` in `require-dev`.
 - ⏳ **B2 — Staged prerelease.** Open, not done in this PR: `release.sh` keeps the in-place prerelease call. B2 is the real fix for the php-scoper and safe versions. `release.sh` calls `yaycommerce-prerelease --stage`, then builds and dumps the autoloader inside the staging folder. The checkout's `composer.json` and `vendor/` are unchanged after a release (`git status` clean).
 - ✅ **B3 — Explicit upgrade step.** (e436a1c) A dev script (or documented command) that upgrades admin-shell, reruns the free-admin-shell patches, `check-lite-zip.sh` and check-wporg, and updates the readme's admin-shell version. Docs: `.claude/docs/ops-release.md`.
-- ✅ **B4 — Prove it.** Two release builds of the same commit, a day apart or with a cleared composer cache, give byte-identical zips apart from the allowed differences in A2.
+- ✅ **B4 — Prove it.** Same day only, see Results. Two release builds of the same commit, a day apart or with a cleared composer cache, give byte-identical zips apart from the allowed differences in A2.
 
 ## Out of Scope
 
@@ -48,9 +48,12 @@ Part B without B2 (branch `chore/044-reproducible-release`):
 
 - Pins: admin-shell `2.14.0`, `humbug/php-scoper` `0.18.20`, `thecodingmachine/safe` `3.4.0`, `composer.lock` committed.
 - The prerelease used (printed by `release.sh`, every build): admin-shell v2.14.0, php-scoper 0.18.20, safe v3.5.0. Its `composer require` without a constraint still moves safe to the latest; only B2 stops that.
-- B4: two builds of 1e710c5 (Lite + Pro, composer cache cleared before each). `diff -rq` of the unzipped zips: only `languages/yaymatik-automation-for-woocommerce.pot` differs, and only in `POT-Creation-Date`. `vendor-prefixed/` identical in both editions. Both zips' `composer.json` is byte-identical to `git show HEAD:composer.json`. `git status` clean after each build. A build before the commit differs in `vendor/composer/installed.php` too, which records the root package's commit.
+- B4: two builds of 9e99cb3 in a row (Lite + Pro, composer cache cleared before each). `diff -rq` of the unzipped zips: only `languages/yaymatik-automation-for-woocommerce.pot` differs, and only in `POT-Creation-Date`. `vendor-prefixed/` identical in both editions, and identical to two earlier builds of 1e710c5. Both zips' `composer.json` is byte-identical to `git show HEAD:composer.json`. `git status` clean after each build. Builds of different commits also differ in `vendor/composer/installed.php`, which records the root package's commit.
+- Same day only. The prerelease's `composer require … --with-all-dependencies` also moves php-scoper's dependencies (`nikic/php-parser`, `jetbrains/phpstorm-stubs`, `symfony/*`) to the latest on the day, so `vendor-prefixed/` can still change between days on the same commit. B2 fixes this.
 
 ## Deviations
 
 - B1: the in-place prerelease rewrites `composer.json` and `composer.lock` (safe `^3.5`), which defeats the pins without B2. Jack chose a wrapper: `release.sh` backs both files up, prints the versions the prerelease resolved, restores them and runs `composer install --no-dev` before packaging; the EXIT trap restores them on failure. The prerelease call itself is unchanged.
+- Review: the first lock, resolved on PHP 8.3, held `fidry/filesystem` 1.3.0 (`php ^8.3`), so `./run.sh setup` would fail on PHP 8.2. `config.platform.php` is `8.2` (php-scoper 0.18.20's own minimum) and the lock was re-resolved (9e99cb3). The EXIT trap also reruns `composer install` after restoring the files, so a failed prerelease doesn't leave `vendor/` on the versions it moved to.
+- Commit subjects use `plan dev/044 B1` instead of `plan 044 CPn`: this plan names its checkpoints B1–B4.
 - `.gitignore`: the `!/dev/tools/*/composer.lock` negation and its comment went with the `composer.lock` line.
