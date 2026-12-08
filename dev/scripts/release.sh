@@ -29,9 +29,21 @@ DEST_PATH="$BUILD_PATH/$PLUGIN_SLUG"
 # One EXIT trap for both editions (a second `trap … EXIT` replaces the first): it puts the checkout back however the release ends.
 LITE_BUILT=false
 EXCLUDES_TMP=""
+COMPOSER_BACKUP=""
+restore_composer() {
+    [[ -n $COMPOSER_BACKUP ]] || return 0
+    cp "$COMPOSER_BACKUP/composer.json" "$COMPOSER_BACKUP/composer.lock" "$PROJECT_PATH/"
+    rm -rf "$COMPOSER_BACKUP"
+    COMPOSER_BACKUP=""
+}
 cleanup() {
     cd "$PROJECT_PATH" || return
     [[ -n $EXCLUDES_TMP ]] && rm -f "$EXCLUDES_TMP"
+    # A prerelease that failed may have left vendor/ on the versions it moved to.
+    if [[ -n $COMPOSER_BACKUP ]]; then
+        restore_composer
+        composer install -q
+    fi
     # The checkout runs the Pro code.
     if $LITE_BUILT; then
         echo "Restoring the Pro build in assets/dist..."
@@ -87,7 +99,20 @@ if [[ ! -f vendor/autoload.php ]]; then
 fi
 
 echo "Rebuilding scoped admin-shell..."
+# The prerelease runs `composer require --dev humbug/php-scoper thecodingmachine/safe` without a constraint, which moves
+# both past their pins and rewrites composer.json and the lock. Put the committed files back before anything is packaged.
+COMPOSER_BACKUP=$(mktemp -d)
+cp composer.json composer.lock "$COMPOSER_BACKUP/"
 ./vendor/bin/yaycommerce-prerelease || exit 1
+echo "Prerelease used:"
+php -r '$lock = json_decode(file_get_contents("composer.lock"), true);
+foreach (array_merge($lock["packages"], $lock["packages-dev"]) as $p) {
+    if (in_array($p["name"], ["yaycommerce/admin-shell", "humbug/php-scoper", "thecodingmachine/safe"], true)) {
+        echo "  $p[name] $p[version]\n";
+    }
+}'
+restore_composer
+composer install --no-dev --no-interaction || exit 1
 
 echo "Generating build directory..."
 # Only this edition's output: the other edition's zip stays.
