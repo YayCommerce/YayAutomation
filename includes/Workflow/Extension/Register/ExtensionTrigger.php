@@ -11,8 +11,7 @@ use YayMatik\Workflow\Extension\Run\RefMap;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Another plugin's trigger, from its declaration (docs/extension-api.md §5.3). Its events come
- * through `yaymatik_fire` (`Fire`), already mapped by `args()`.
+ * Another plugin's trigger, from its declaration. Its events come through `yaymatik_fire` (`Fire`), already mapped by `args()`.
  *
  * @internal
  */

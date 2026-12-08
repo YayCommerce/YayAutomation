@@ -11,7 +11,7 @@ use YayMatik\Workflow\DataItems\ReviewData;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * A `yaymatik_fire` payload's ids and email as the refs and subject core triggers use (docs/extension-api.md §5.3).
+ * A `yaymatik_fire` payload's ids and email as the refs and subject core triggers use.
  *
  * @internal
  */

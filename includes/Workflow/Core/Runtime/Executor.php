@@ -333,7 +333,7 @@ final class Executor {
             $block    = (string) ( $node['data']['block'] ?? '' );
             $inactive = StepIndex::inactive( $block );
             if ( $inactive ) {
-                // The plugin is off: the run goes on without this step (docs/extension-api.md §10).
+                // The plugin is off: the run goes on without this step.
                 /* translators: %s: plugin name, e.g. "YayMail" */
                 return StepResult::skipped( sprintf( __( '%s isn’t active.', 'yaymatik-automation-for-woocommerce' ), $inactive['plugin'] ) );
             }

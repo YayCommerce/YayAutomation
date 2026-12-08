@@ -11,7 +11,7 @@ use YayMatik\Workflow\Extension\Run\RunAdapter;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Another plugin's action, from its declaration (docs/extension-api.md §5.4).
+ * Another plugin's action, from its declaration.
  *
  * @internal
  */

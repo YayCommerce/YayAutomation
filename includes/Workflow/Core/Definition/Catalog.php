@@ -74,7 +74,7 @@ final class Catalog {
     }
 
     /**
-     * Steps of other plugins that aren't active now, and YayMatik Pro's when it isn't, by id: what the editor shows for them (docs/extension-api.md §10).
+     * Steps of other plugins that aren't active now, and YayMatik Pro's when it isn't, by id: what the editor shows for them.
      *
      * @return array[] `module`, `plugin` (label), `kind`, `label`, `outputs` ([ key, label ]), `facts` (keys).
      */

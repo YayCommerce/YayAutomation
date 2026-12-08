@@ -18,9 +18,8 @@ use YayMatik\Workflow\Extension\Run\CustomerViewAdapter;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Public type names and data field arrays (docs/extension-api.md §4.2, §6) as core types and field
- * definitions. Every callback runs under `Guard`, gets the public object (`CustomerView`, `CartView`),
- * and its HTML is kses'd.
+ * Public type names and data field arrays as core types and field definitions. Every callback runs
+ * under `Guard`, gets the public object (`CustomerView`, `CartView`), and its HTML is kses'd.
  *
  * @internal
  */

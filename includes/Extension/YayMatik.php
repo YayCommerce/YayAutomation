@@ -6,7 +6,7 @@ use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 defined( 'ABSPATH' ) || exit;
 
-/** The Extension API version, independent of the plugin's (docs/extension-api.md). */
+/** The Extension API version, and which workflows use a plugin's steps. The version changes only when the API does, apart from the plugin's. */
 final class YayMatik {
 
     public const API_VERSION = '1.1.0';
@@ -15,7 +15,7 @@ final class YayMatik {
     }
 
     /**
-     * Values of one config field still used by a step of this id in any version or draft (docs/extension-api.md §5.6).
+     * The values of one config field that steps of this id still use in any workflow version or draft, so the plugin keeps what they point to.
      *
      * @param string $step_id
      * @param string $field
@@ -35,7 +35,7 @@ final class YayMatik {
     }
 
     /**
-     * Whether an active workflow uses the trigger; true when that can't be read (docs/extension-api.md §5.3).
+     * Whether an active workflow uses the trigger. It returns true when that can't be read, so the plugin keeps listening.
      *
      * @param string $trigger_id
      */

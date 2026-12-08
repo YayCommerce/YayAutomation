@@ -18,7 +18,7 @@ use YayMatik\Workflow\Extension\Run\RunAdapter;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Another plugin's email action: its `build`, then core's merge tags, footer and sending (docs/extension-api.md §5.5).
+ * Another plugin's email action: its `build`, then core's merge tags, footer and sending.
  *
  * @internal
  */

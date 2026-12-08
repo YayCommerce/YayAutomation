@@ -3,18 +3,18 @@ namespace YayMatik\Extension;
 
 defined( 'ABSPATH' ) || exit;
 
-/** The customer a data field on `customer` reads, the same whatever the trigger (order, cart, account, review). */
+/** The customer that a data field on `customer` reads. It is the same whatever the trigger: order, cart, account or review. */
 interface CustomerView {
 
     public function email(): string;
 
-    /** 0 for a guest. */
+    /** The customer's account id, or 0 for a guest. */
     public function user_id(): int;
 
     public function first_name(): string;
 
     public function last_name(): string;
 
-    /** 0 unless the customer comes from an order. */
+    /** The order id, or 0 unless the customer comes from an order. */
     public function order_id(): int;
 }

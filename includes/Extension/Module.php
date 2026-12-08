@@ -5,7 +5,7 @@ use YayMatik\Workflow\Extension\Register\ExtensionModule;
 
 defined( 'ABSPATH' ) || exit;
 
-/** A plugin's module; a refused one accepts every call and does nothing. */
+/** A plugin's module, which adds its steps, data and templates. A refused module accepts every call and does nothing. */
 final class Module {
 
     /** @var ExtensionModule|null Null when refused. */
@@ -18,11 +18,14 @@ final class Module {
         $this->module = $module;
     }
 
+    /** Whether core accepted the module. */
     public function ok(): bool {
         return null !== $this->module;
     }
 
     /**
+     * Adds a trigger. It returns false when the trigger is refused.
+     *
      * @param string $id
      * @param array  $args
      */
@@ -31,6 +34,8 @@ final class Module {
     }
 
     /**
+     * Adds an action. It returns false when the action is refused.
+     *
      * @param string $id
      * @param array  $args
      */
@@ -39,7 +44,7 @@ final class Module {
     }
 
     /**
-     * A new data item (docs/extension-api.md §6.2).
+     * Adds a new data item: an object that triggers provide and fields read.
      *
      * @param string $id
      * @param array  $args
@@ -49,7 +54,7 @@ final class Module {
     }
 
     /**
-     * Fields on a data item: conditions and merge tags (docs/extension-api.md §6.1).
+     * Adds fields to a data item, for use in conditions and merge tags.
      *
      * @param string $item_id
      * @param array  $fields
@@ -59,7 +64,7 @@ final class Module {
     }
 
     /**
-     * A ready-made workflow in Browse templates (docs/extension-api.md §7).
+     * Adds a ready-made workflow to Browse templates.
      *
      * @param string $id
      * @param array  $args
@@ -69,7 +74,7 @@ final class Module {
     }
 
     /**
-     * A picker section for this module's steps.
+     * Adds a section to the step picker for this module's steps.
      *
      * @param string $id
      * @param string $label
