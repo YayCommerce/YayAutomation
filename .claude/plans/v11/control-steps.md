@@ -134,6 +134,7 @@ Four declarative control steps on the runtime-core handles: Switch, Set variable
 - Browser test: an empty Stop reason shows the default reason on the card (the catalog placeholder, PHP `Stop::default_reason()`), not "Not set".
 - Browser test: past two paths a card was still `CARD_WIDTH`, so 5+ labels ran past its edges and short ones were cut. A card is now `nodeWidth( paths )` = max(`CARD_WIDTH`, 88px a path); each path gets an equal slot and the label row spans the whole card, so pills sit over their handles. New steps line up by centre, not left edge (`addNode()`). Supersedes the CP4 review's 72px spacing.
 - Browser test: `addNode()` placed a child by the path count at the time, so after a 5th case its child landed on another. When a step's paths change (`updateNodeConfig()`: add, delete, reorder), it keeps its centre as its width changes and each step under it moves under its path, with its subtree by the same amount (not the steps inside a container, which move with it). Trade-off: a step under such a path that the user moved by hand is placed again.
+- Browser test: run detail showed a Set variable's card summary ("Order value = Order total"), not what it set. `runResults.ts` gives it "<name> = <value>" from `output.value`: number and money as stored, text whitespace-collapsed and cut at 80 characters with "…" (the line wraps, and text may run to 1,000). No output (e.g. a failed or old row) falls back to the summary.
 
 ## Meta
 - Dev: Jack
