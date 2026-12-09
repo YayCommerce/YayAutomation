@@ -2,8 +2,10 @@
 namespace YayMatik\Workflow\Core\Data;
 
 use YayMatik\Workflow\Core\Cart\CartCustomer;
+use YayMatik\Workflow\Core\Cart\CartLine;
 use YayMatik\Workflow\Core\Cart\SavedCart;
 use YayMatik\Workflow\DataItems\CartData;
+use YayMatik\Workflow\DataItems\CartItemData;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\DataItems\OrderItemData;
@@ -59,6 +61,7 @@ final class RefResolver {
         return $loaders + [
             OrderData::ID     => fn( string $id ) => self::order( $id ),
             CartData::ID      => fn( string $id ) => SavedCart::find( (int) $id ),
+            CartItemData::ID  => fn( string $id ) => CartLine::find( $id ),
             OrderItemData::ID => function ( string $id ) {
                 $item = function_exists( 'WC' ) ? \WC_Order_Factory::get_order_item( (int) $id ) : false;
                 return $item ? $item : null;

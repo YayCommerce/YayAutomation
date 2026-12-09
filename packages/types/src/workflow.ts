@@ -29,6 +29,7 @@ export type StepId =
   | 'wait'
   | 'wait_until'
   | 'set_variable'
+  | 'for_each'
   | 'stop'
   | 'change_order_status'
   | 'add_order_note'

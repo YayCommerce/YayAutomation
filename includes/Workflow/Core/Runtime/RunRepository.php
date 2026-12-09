@@ -39,9 +39,10 @@ interface RunRepository {
      * @param string $step_id
      * @param int    $iteration
      * @param array  $input
+     * @param string $path      Item positions of the loops the step is in, e.g. `3.1`; '' outside loops.
      * @return int Row id; 0 when it couldn't be saved.
      */
-    public function start_step( int $run_id, string $step_id, int $iteration, array $input ): int;
+    public function start_step( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int;
 
     public function finish_step( int $id, string $status, array $output = [], ?string $error = null, ?string $handle = null ): bool;
 

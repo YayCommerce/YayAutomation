@@ -99,6 +99,17 @@ A free For each step that runs its body once per item of a list (order items, ca
 8. `RefList` pages by size, keyset on list position; a frame holds at most one page — added in review
 
 ## Deviations
+- CP1: `Container` also gains `batch_read( $state )`: whether `next()` read a new page to reach the state, so the Executor ends the slice there. A container's `run()` is its result when the list is empty (For each: `count` 0, path `done`).
+- CP1: `cart_item` has name, quantity and total, no `product` relation: core has no product entity (order items have none either). Review nit, kept.
+- CP1: `CartSnapshot` lines now keep WooCommerce's cart item `key`. A line saved by 1.0 has none: its key is `md5( line_key ) . '-' . <place in the cart>`, as two lines of one product with different add-ons look the same without their cart item data (review fix).
+- CP1: a For each source is a core data field marked `for_each` (`order.items`, `cart.line_items`), not any `list<entity>` field: other plugins' list fields stay out (review fix).
+- CP1: the item limit is checked after `next()`, so a list that ends exactly at the limit has no note (review fix).
+- CP1: `Schema` drops `KEY run_id` after the table check, so a failed dbDelta keeps its own error in the log (review fix).
+- CP1 review, skipped: `RefList`'s cursor is a position (as decided in review, decision 8), so an order line removed during a Wait before page 2 shifts what page 2 reads. Only orders with more than 50 lines and a Wait in the body are affected.
+- CP1 review, skipped: `cart.line_items` and `cart.items` share the label "Cart items"; `line_items` is neither a merge tag nor comparable, so only the For each list select shows it.
+- CP1: Switch inside the body is tested with a rule on `order.total`; rules on `loop.item` come with the field-source seam (CP2).
+- CP1: Deactivate / Apply while waiting in a body is checked on a real DB in `check-runs` (12b), beside the Executor's own cancel test.
+- CP1: a minimal TS `defineStep( 'for_each' )` keeps catalog parity; its form and card come in CP3. Step counts in `src/lite/steps.test.ts`, `src/pro/steps.test.ts`, `src/lite/teaser.test.tsx` count it.
 
 ## Meta
 - Dev: Jack

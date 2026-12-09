@@ -7,6 +7,7 @@ use YayMatik\Workflow\Actions\GenerateCoupon;
 use YayMatik\Workflow\Actions\SendEmail;
 use YayMatik\Workflow\Actions\SendInternalEmail;
 use YayMatik\Workflow\DataItems\CartData;
+use YayMatik\Workflow\DataItems\CartItemData;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\DataItems\OrderItemData;
@@ -77,6 +78,6 @@ class WoocommerceModule extends Module {
     }
 
     public function data_items(): array {
-        return [ OrderData::class, CartData::class, CustomerData::class, RefundData::class, ReviewData::class, OrderItemData::class ];
+        return [ OrderData::class, CartData::class, CustomerData::class, RefundData::class, ReviewData::class, OrderItemData::class, CartItemData::class ];
     }
 }

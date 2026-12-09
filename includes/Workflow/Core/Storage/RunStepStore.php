@@ -38,9 +38,10 @@ final class RunStepStore {
      * @param string $step_id   Node id in the pinned graph.
      * @param int    $iteration
      * @param array  $input     Config, merge tags unrendered.
+     * @param string $path      Item positions of the loops the step is in, e.g. `3.1`; '' outside loops.
      * @return int Row id; 0 when the insert failed (logged).
      */
-    public static function start( int $run_id, string $step_id, int $iteration, array $input ): int {
+    public static function start( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
         global $wpdb;
         $json = (string) wp_json_encode( $input );
         $ok   = $wpdb->insert(
@@ -50,10 +51,11 @@ final class RunStepStore {
                 'step_id'    => $step_id,
                 'iteration'  => $iteration,
                 'status'     => self::STATUS_RUNNING,
+                'path'       => '' === $path ? null : $path,
                 'input'      => $json,
                 'started_at' => current_time( 'mysql', true ),
             ],
-            [ '%d', '%s', '%d', '%s', '%s', '%s' ]
+            [ '%d', '%s', '%d', '%s', '%s', '%s', '%s' ]
         );
         if ( ! $ok ) {
             Logger::error( 'Could not save a step: ' . $wpdb->last_error, [ 'run_id' => $run_id ] );

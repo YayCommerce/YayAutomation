@@ -34,6 +34,7 @@ final class SettingsTest extends TestCase {
                 'capture_guest_email' => true,
                 'cart_retention_days' => 60,
                 'run_retention_days'  => 90,
+                'loop_item_limit'     => 500,
                 'unsubscribe_text'    => '',
             ],
             Settings::all()
@@ -152,6 +153,8 @@ final class SettingsTest extends TestCase {
             'carts above'   => [ 'cart_retention_days', 366, 'Enter a whole number from 7 to 365.' ],
             'runs below'    => [ 'run_retention_days', 6, 'Enter a whole number from 7 to 730.' ],
             'runs above'    => [ 'run_retention_days', 731, 'Enter a whole number from 7 to 730.' ],
+            'items below'   => [ 'loop_item_limit', 9, 'Enter a whole number from 10 to 5000.' ],
+            'items above'   => [ 'loop_item_limit', 5001, 'Enter a whole number from 10 to 5000.' ],
         ];
     }
 
@@ -202,6 +205,7 @@ final class SettingsTest extends TestCase {
                 'abandon_minutes'     => [ 15, 1440 ],
                 'cart_retention_days' => [ 7, 365 ],
                 'run_retention_days'  => [ 7, 730 ],
+                'loop_item_limit'     => [ 10, 5000 ],
             ],
             $class->getConstant( 'RANGES' )
         );

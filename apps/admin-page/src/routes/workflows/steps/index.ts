@@ -3,6 +3,7 @@ import type { StepId, WorkflowNodeData } from '@yaymatik/types';
 
 import { addOrderNoteStep } from './actions/add-order-note';
 import { changeOrderStatusStep } from './actions/change-order-status';
+import { forEachStep } from './actions/for-each';
 import { generateCouponStep } from './actions/generate-coupon';
 import { sendEmailStep } from './actions/send-email';
 import { EmailActions } from './actions/send-email/EmailActions';
@@ -48,6 +49,7 @@ const coreSteps = [
   waitStep,
   setVariableStep,
   stopStep,
+  forEachStep,
   ...editionSteps,
 ];
 

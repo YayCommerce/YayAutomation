@@ -251,6 +251,14 @@ final class RunStepStoreTest extends TestCase {
         $this->assertSame( 'then', $writes[1][2]['handle'] );
     }
 
+    public function test_start_saves_the_item_path_and_none_at_top_level(): void {
+        RunStepStore::start( 7, 'n2', 4, [], '3.1' );
+        RunStepStore::start( 7, 'n3', 0, [] );
+
+        $inserts = array_values( array_filter( $this->db->calls, fn( array $call ) => 'insert' === $call[0] ) );
+        $this->assertSame( [ '3.1', null ], [ $inserts[0][2]['path'], $inserts[1][2]['path'] ] );
+    }
+
     public function test_claim_takes_a_waiting_run_only_after_its_time(): void {
         $this->db->result = 1;
 

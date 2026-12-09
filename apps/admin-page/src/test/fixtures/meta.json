@@ -302,6 +302,56 @@
                 ],
                 "outputs": []
             },
+            "for_each": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "For each",
+                "description": "Run the steps inside once for each item of a list.",
+                "icon": "repeat",
+                "summary": "{{ config.source }}",
+                "onError": "stop",
+                "handles": [
+                    {
+                        "id": "body",
+                        "label": "Each item"
+                    },
+                    {
+                        "id": "done",
+                        "label": "After the last item"
+                    }
+                ],
+                "container": true,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "source",
+                        "type": "select",
+                        "label": "List",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a list.",
+                        "options": [
+                            {
+                                "value": "order.items",
+                                "label": "Order items"
+                            },
+                            {
+                                "value": "cart.line_items",
+                                "label": "Cart items"
+                            }
+                        ],
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "count",
+                        "label": "Items done",
+                        "type": "number"
+                    }
+                ]
+            },
             "wait_until": {
                 "kind": "action",
                 "plugin": "yaymatik",
@@ -1785,8 +1835,8 @@
             "customer": "Customers",
             "review": "Reviews"
         },
-        "inactivePlugins": {},
         "inactiveSteps": [],
+        "inactivePlugins": {},
         "data": [
             {
                 "id": "site",
@@ -4888,6 +4938,14 @@
                         "block": true
                     },
                     {
+                        "key": "cart.line_items",
+                        "label": "Cart items",
+                        "type": "string",
+                        "valueType": "list<entity<cart_item>>",
+                        "conditional": false,
+                        "mergeTag": false
+                    },
+                    {
                         "key": "cart.restore_button",
                         "label": "Restore my cart button",
                         "type": "string",
@@ -6036,6 +6094,118 @@
                             {
                                 "value": "shop_manager",
                                 "label": "Shop manager"
+                            },
+                            {
+                                "value": "bookly_supervisor",
+                                "label": "Bookly Supervisor"
+                            },
+                            {
+                                "value": "bookly_administrator",
+                                "label": "Bookly Administrator"
+                            },
+                            {
+                                "value": "medarbejder",
+                                "label": "Medarbejder"
+                            },
+                            {
+                                "value": "seller",
+                                "label": "Vendor"
+                            },
+                            {
+                                "value": "vendor_staff",
+                                "label": "Vendor Staff"
+                            },
+                            {
+                                "value": "wcfm_vendor",
+                                "label": "Store Vendor"
+                            },
+                            {
+                                "value": "disable_vendor",
+                                "label": "Disable Vendor"
+                            },
+                            {
+                                "value": "wcwp_pending",
+                                "label": "Pending"
+                            },
+                            {
+                                "value": "wcwp_wholesale",
+                                "label": "Wholesale"
+                            },
+                            {
+                                "value": "vip-1",
+                                "label": "VIP 1"
+                            },
+                            {
+                                "value": "lp_teacher",
+                                "label": "LP Instructor"
+                            },
+                            {
+                                "value": "diamon",
+                                "label": "Diamon"
+                            },
+                            {
+                                "value": "gold",
+                                "label": "Gold"
+                            },
+                            {
+                                "value": "silver",
+                                "label": "Silver"
+                            },
+                            {
+                                "value": "bronze",
+                                "label": "Bronze"
+                            },
+                            {
+                                "value": "platinum",
+                                "label": "Platinum"
+                            },
+                            {
+                                "value": "retail-partner",
+                                "label": "Retail Partner"
+                            },
+                            {
+                                "value": "distributor",
+                                "label": "Distributor"
+                            },
+                            {
+                                "value": "reseller",
+                                "label": "Reseller"
+                            },
+                            {
+                                "value": "bulk-buyer",
+                                "label": "Bulk Buyer"
+                            },
+                            {
+                                "value": "corporate-client",
+                                "label": "Corporate Client"
+                            },
+                            {
+                                "value": "trade-account",
+                                "label": "Trade Account"
+                            },
+                            {
+                                "value": "agent-dealer",
+                                "label": "Agent Dealer"
+                            },
+                            {
+                                "value": "b2b-member",
+                                "label": "B2B Member"
+                            },
+                            {
+                                "value": "bookster_manager",
+                                "label": "Bookster Manager"
+                            },
+                            {
+                                "value": "bookster_agent",
+                                "label": "Bookster Agent"
+                            },
+                            {
+                                "value": "ywhs_default_role",
+                                "label": "YayWholesale Role"
+                            },
+                            {
+                                "value": "vip",
+                                "label": "VIP"
                             }
                         ]
                     },

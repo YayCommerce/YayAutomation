@@ -1465,7 +1465,7 @@ final class ExecutorTest extends TestCase {
         $this->setUp();
         $this->graph( [ 'a' => [ 'act', [] ] ], [ [ 't', 'a' ] ] );
         $this->runs = new class() extends \YayMatik\Tests\Support\FakeRunRepository {
-            public function start_step( int $run_id, string $step_id, int $iteration, array $input ): int {
+            public function start_step( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
                 return 0;
             }
         };

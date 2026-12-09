@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Tests\Support;
 
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Container;
@@ -71,6 +72,14 @@ final class FakeContainer extends Action implements Container {
         }
         $index = null === $state ? 0 : $state['index'] + 1;
         return $index < (int) ( $config['items'] ?? 0 ) ? [ 'index' => $index ] : null;
+    }
+
+    public function item( array $state ): ?Ref {
+        return null;
+    }
+
+    public function batch_read( array $state ): bool {
+        return false;
     }
 
     public function run( Scope $scope, array $config ): StepResult {

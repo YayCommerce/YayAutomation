@@ -34,12 +34,13 @@ final class CartSnapshot {
         }
         $incl  = $cart->display_prices_including_tax();
         $lines = [];
-        foreach ( $cart->get_cart() as $item ) {
+        foreach ( $cart->get_cart() as $key => $item ) {
             $product = $item['data'] ?? null;
             if ( ! $product instanceof \WC_Product ) {
                 continue;
             }
             $lines[] = [
+                'key'          => (string) $key,
                 'product_id'   => (int) $item['product_id'],
                 'variation_id' => (int) $item['variation_id'],
                 'quantity'     => (int) $item['quantity'],
@@ -53,7 +54,7 @@ final class CartSnapshot {
     }
 
     /**
-     * @param array[] $lines product_id, variation_id, quantity, variation, name, price, line_total.
+     * @param array[] $lines key, product_id, variation_id, quantity, variation, name, price, line_total.
      * @param float   $total
      * @param string  $currency
      */

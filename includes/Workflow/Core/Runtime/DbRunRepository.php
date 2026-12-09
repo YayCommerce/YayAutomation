@@ -30,8 +30,8 @@ final class DbRunRepository implements RunRepository {
         return RunStore::recent_counts( $workflow_id, $subject, $seconds );
     }
 
-    public function start_step( int $run_id, string $step_id, int $iteration, array $input ): int {
-        return RunStepStore::start( $run_id, $step_id, $iteration, $input );
+    public function start_step( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
+        return RunStepStore::start( $run_id, $step_id, $iteration, $input, $path );
     }
 
     public function finish_step( int $id, string $status, array $output = [], ?string $error = null, ?string $handle = null ): bool {

@@ -22,6 +22,7 @@ defined( 'ABSPATH' ) || exit;
  * - `merge_tag`   bool, default true; false = not offered by "Insert variable" and not a known tag
  * - `conditional` bool, default true; false = display only
  * - `block`       bool, default false; a ready-made email block (HTML display), inserted on its own line
+ * - `for_each`    bool, default false; a `list<entity>` field For each may run over (core's own; other plugins' lists are not sources)
  *
  * @internal Experimental: may change before Extension API v1.
  */
@@ -85,6 +86,7 @@ abstract class DataItem {
                     'options'      => null,
                     'conditional'  => true,
                     'block'        => false,
+                    'for_each'     => false,
                     'display'      => null,
                     'timestamp'    => null,
                     'help'         => null,
