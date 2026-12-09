@@ -526,8 +526,8 @@ final class Validator {
         $missing = null === $available ? [] : array_diff( $step->uses( $config ), $available );
         if ( $missing ) {
             $item = DataRegistry::items()[ reset( $missing ) ] ?? null;
-            // Only a rules field reads data items besides the ones a step always needs.
-            $rules = array_filter( $step->fields(), fn( Field $field ) => Field::RULES === $field->type() );
+            // Only a rules field, or a paths field holding rules, reads data items besides the ones a step always needs.
+            $rules = array_filter( $step->fields(), fn( Field $field ) => in_array( $field->type(), [ Field::RULES, Field::PATHS ], true ) );
             return self::issue( 'missing_data', self::missing_message( $item ? $item->label() : reset( $missing ) ), $rules ? reset( $rules )->key() : null );
         }
         return null;
@@ -678,15 +678,20 @@ final class Validator {
     }
 
     /**
-     * A settings error as an invalid_config issue, with the field and condition rule it is about.
+     * A settings error as an invalid_config issue, with the field, rule, case or path it is about.
      *
      * @param \WP_Error $error
      */
     private static function config_issue( \WP_Error $error ): array {
         $issue = self::issue( 'invalid_config', $error->get_error_message(), $error->get_error_data()['field'] ?? null );
-        $rule  = $error->get_error_data()['rule'] ?? null;
-        if ( is_array( $rule ) ) {
-            $issue['rule'] = array_map( 'intval', $rule );
+        $data  = (array) $error->get_error_data();
+        if ( is_array( $data['rule'] ?? null ) ) {
+            $issue['rule'] = array_map( 'intval', $data['rule'] );
+        }
+        foreach ( [ 'case', 'path' ] as $key ) {
+            if ( isset( $data[ $key ] ) ) {
+                $issue[ $key ] = (int) $data[ $key ];
+            }
         }
         return $issue;
     }

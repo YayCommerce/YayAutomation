@@ -28,7 +28,8 @@ export type FieldWidget =
   | 'number'
   | 'number_unit'
   | 'notice'
-  | 'rules';
+  | 'rules'
+  | 'paths';
 
 /** PHP `Field::to_array()`: one setting of a step. Optional keys are sent only when set. */
 export interface StepFieldMeta {
@@ -54,6 +55,8 @@ export interface StepFieldMeta {
   max?: number;
   /** notice: the text shown. */
   text?: string;
+  /** paths: the settings of each path besides its `id` and `label`. */
+  item?: StepFieldMeta[];
 }
 
 /** One declared output: later steps read it at `steps.<id>.<key>`. */

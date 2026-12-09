@@ -1,5 +1,14 @@
 {
     "steps": {
+        "ab_split": {
+            "kind": "condition",
+            "category": "",
+            "config": [
+                "variants"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
         "add_order_note": {
             "kind": "action",
             "category": "order",
@@ -235,6 +244,15 @@
             "category": "flow",
             "config": [
                 "reason"
+            ],
+            "outputs": [],
+            "tier": "lite"
+        },
+        "switch": {
+            "kind": "condition",
+            "category": "",
+            "config": [
+                "cases"
             ],
             "outputs": [],
             "tier": "lite"

@@ -104,6 +104,120 @@
                     }
                 ]
             },
+            "switch": {
+                "kind": "condition",
+                "plugin": "yaymatik",
+                "label": "Switch",
+                "description": "Take the path of the first case whose rules match, otherwise the Otherwise path.",
+                "icon": "list-checks",
+                "summary": "{{ config.cases }}",
+                "onError": "stop",
+                "handles": [
+                    {
+                        "id": "default",
+                        "label": "Otherwise"
+                    }
+                ],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "cases",
+                        "type": "paths",
+                        "label": "Cases",
+                        "default": [],
+                        "item": [
+                            {
+                                "key": "label",
+                                "type": "text",
+                                "label": "Name",
+                                "default": ""
+                            },
+                            {
+                                "key": "match",
+                                "type": "select",
+                                "label": "Match",
+                                "options": [
+                                    {
+                                        "value": "all",
+                                        "label": "All"
+                                    },
+                                    {
+                                        "value": "any",
+                                        "label": "Any"
+                                    }
+                                ],
+                                "default": "all"
+                            },
+                            {
+                                "key": "rules",
+                                "type": "rules",
+                                "label": "Rules",
+                                "required": true,
+                                "default": []
+                            }
+                        ]
+                    }
+                ],
+                "outputs": []
+            },
+            "ab_split": {
+                "kind": "condition",
+                "plugin": "yaymatik",
+                "label": "A/B split",
+                "description": "Send each run down one path at random, by weight.",
+                "icon": "split",
+                "summary": "{{ config.variants }}",
+                "onError": "stop",
+                "handles": [
+                    {
+                        "id": "a",
+                        "label": "A"
+                    },
+                    {
+                        "id": "b",
+                        "label": "B"
+                    }
+                ],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "variants",
+                        "type": "paths",
+                        "label": "Paths",
+                        "default": [
+                            {
+                                "id": "a",
+                                "label": "A",
+                                "weight": 50
+                            },
+                            {
+                                "id": "b",
+                                "label": "B",
+                                "weight": 50
+                            }
+                        ],
+                        "item": [
+                            {
+                                "key": "label",
+                                "type": "text",
+                                "label": "Name",
+                                "default": ""
+                            },
+                            {
+                                "key": "weight",
+                                "type": "number",
+                                "label": "Share (%)",
+                                "default": null,
+                                "min": 1,
+                                "max": 99
+                            }
+                        ]
+                    }
+                ],
+                "outputs": []
+            },
             "wait": {
                 "kind": "action",
                 "plugin": "yaymatik",

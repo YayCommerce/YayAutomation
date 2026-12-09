@@ -11,6 +11,7 @@ import { setVariableStep } from './actions/set-variable';
 import { stopStep } from './actions/stop';
 import { waitStep } from './actions/wait';
 import { criteriaStep } from './conditions/criteria';
+import { switchStep } from './conditions/switch';
 import { defineStep } from './core/defineStep';
 import { editorFooter } from './core/fields/EditorFrame';
 import { createRegistry } from './core/registry';
@@ -38,6 +39,7 @@ const coreSteps = [
   customerAccountCreatedStep,
   reviewPostedStep,
   criteriaStep,
+  switchStep,
   sendEmailStep,
   sendInternalEmailStep,
   changeOrderStatusStep,

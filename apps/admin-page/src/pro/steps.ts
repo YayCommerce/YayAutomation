@@ -4,6 +4,7 @@ import { resendWcEmailStep } from './routes/workflows/steps/actions/resend-wc-em
 import { updateCustomerMetaStep } from './routes/workflows/steps/actions/update-customer-meta';
 import { updateOrderMetaStep } from './routes/workflows/steps/actions/update-order-meta';
 import { waitUntilStep } from './routes/workflows/steps/actions/wait-until';
+import { abSplitStep } from './routes/workflows/steps/conditions/ab-split';
 import { customerInactiveStep } from './routes/workflows/steps/triggers/customer-inactive';
 import { customerLoggedInStep } from './routes/workflows/steps/triggers/customer-logged-in';
 import { customerOrderCountReachesStep } from './routes/workflows/steps/triggers/customer-order-count-reaches';
@@ -23,5 +24,6 @@ export const steps: Step[] = window.yayMatikPro.licensed
       updateCustomerMetaStep(),
       changeCustomerRoleStep(),
       waitUntilStep(),
+      abSplitStep(),
     ]
   : [];

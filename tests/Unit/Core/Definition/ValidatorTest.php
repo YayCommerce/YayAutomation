@@ -432,6 +432,26 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( self::expect( 'invalid_config', 'Choose data for each rule.', 'rules' ) + [ 'rule' => [ 0 ] ], $issue );
     }
 
+    public function test_a_switch_case_error_names_its_case(): void {
+        $case   = fn( string $id, string $field ) => [
+            'id'    => $id,
+            'label' => '',
+            'match' => 'all',
+            'rules' => [
+                [
+                    'field'    => $field,
+                    'operator' => 'greater_than',
+                    'value'    => '1',
+                ],
+            ],
+        ];
+        $issues = self::issues(
+            [ self::trigger(), self::node( 's', 'condition', 'switch', [ 'cases' => [ $case( 'case-a', 'order.total' ), $case( 'case-b', 'steps.x.y' ) ] ] ) ],
+            [ self::edge( 't', 's' ) ]
+        );
+        $this->assertContains( self::expect( 'invalid_config', 'Choose data for each rule.', 'cases' ) + [ 'rule' => [ 0 ], 'case' => 1, 'nodeId' => 's' ], $issues );
+    }
+
     public function test_issues_cover_live_and_draft(): void {
         $graph = GraphSchema::prepare(
             [

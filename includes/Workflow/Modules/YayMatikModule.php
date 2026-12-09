@@ -5,6 +5,7 @@ use YayMatik\Workflow\Actions\SetVariable;
 use YayMatik\Workflow\Actions\Stop;
 use YayMatik\Workflow\Actions\Wait;
 use YayMatik\Workflow\Conditions\Criteria;
+use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\DataItems\SiteData;
 
 defined( 'ABSPATH' ) || exit;
@@ -34,7 +35,7 @@ class YayMatikModule extends Module {
     }
 
     public function conditions(): array {
-        return [ Criteria::class ];
+        return [ Criteria::class, SwitchCases::class ];
     }
 
     public function actions(): array {

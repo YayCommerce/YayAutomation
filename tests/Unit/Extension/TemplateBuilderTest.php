@@ -147,6 +147,13 @@ final class TemplateBuilderTest extends TestCase {
                     'then' => [],
                 ],
             ],
+            'Step "s": a step with more than Yes / No paths can\'t be used in a template yet.' => [
+                $trigger,
+                [
+                    'id'   => 's',
+                    'step' => 'switch',
+                ],
+            ],
         ];
         foreach ( $cases as $reason => $steps ) {
             $this->assertSame( $reason, self::graph( $steps ) );

@@ -23,6 +23,7 @@ final class Field {
     public const NUMBER_UNIT = 'number_unit';
     public const NOTICE      = 'notice';
     public const RULES       = 'rules';
+    public const PATHS       = 'paths';
 
     /** @var string */
     private $key;
@@ -65,6 +66,9 @@ final class Field {
 
     /** @var int|float|null */
     private $max = null;
+
+    /** @var Field[] Each path's own settings, for a paths list. */
+    private $item = [];
 
     /** @var string Notice text. */
     private $text = '';
@@ -195,6 +199,19 @@ final class Field {
      */
     public static function rules( string $key, string $label ): self {
         return ( new self( self::RULES, $key, $label ) )->default( [] );
+    }
+
+    /**
+     * A list of named paths, one handle each, whose `id` the editor makes once so a move or rename keeps the edge.
+     *
+     * @param string  $key
+     * @param string  $label
+     * @param Field[] $item
+     */
+    public static function paths( string $key, string $label, array $item ): self {
+        $field       = ( new self( self::PATHS, $key, $label ) )->default( [] );
+        $field->item = $item;
+        return $field;
     }
 
     /**
@@ -330,6 +347,7 @@ final class Field {
             case self::NUMBER_UNIT:
                 return $this->sanitize_number_unit( $raw );
             case self::RULES:
+            case self::PATHS:
                 return is_array( $raw ) ? array_values( $raw ) : $this->default;
         }
         return null;
@@ -428,6 +446,9 @@ final class Field {
         }
         if ( self::NOTICE === $this->type ) {
             $data['text'] = $this->text;
+        }
+        if ( self::PATHS === $this->type ) {
+            $data['item'] = array_map( fn( Field $field ) => $field->to_array(), $this->item );
         }
         return $data;
     }

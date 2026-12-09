@@ -104,6 +104,63 @@
                     }
                 ]
             },
+            "switch": {
+                "kind": "condition",
+                "plugin": "yaymatik",
+                "label": "Switch",
+                "description": "Take the path of the first case whose rules match, otherwise the Otherwise path.",
+                "icon": "list-checks",
+                "summary": "{{ config.cases }}",
+                "onError": "stop",
+                "handles": [
+                    {
+                        "id": "default",
+                        "label": "Otherwise"
+                    }
+                ],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "cases",
+                        "type": "paths",
+                        "label": "Cases",
+                        "default": [],
+                        "item": [
+                            {
+                                "key": "label",
+                                "type": "text",
+                                "label": "Name",
+                                "default": ""
+                            },
+                            {
+                                "key": "match",
+                                "type": "select",
+                                "label": "Match",
+                                "options": [
+                                    {
+                                        "value": "all",
+                                        "label": "All"
+                                    },
+                                    {
+                                        "value": "any",
+                                        "label": "Any"
+                                    }
+                                ],
+                                "default": "all"
+                            },
+                            {
+                                "key": "rules",
+                                "type": "rules",
+                                "label": "Rules",
+                                "required": true,
+                                "default": []
+                            }
+                        ]
+                    }
+                ],
+                "outputs": []
+            },
             "wait": {
                 "kind": "action",
                 "plugin": "yaymatik",
@@ -1094,6 +1151,14 @@
                         "label": "Roles after"
                     }
                 ],
+                "facts": []
+            },
+            "ab_split": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "condition",
+                "label": "A/B split",
+                "outputs": [],
                 "facts": []
             }
         },

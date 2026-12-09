@@ -221,7 +221,7 @@ final class RunPresenterTest extends TestCase {
         $this->assertArrayNotHasKey( 'scope', $detail );
         $step = $detail['steps'][0];
         $this->assertSame(
-            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'attempt', 'startedAt', 'finishedAt', 'stepType' ],
+            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'handle', 'attempt', 'startedAt', 'finishedAt', 'stepType', 'handleLabel' ],
             array_keys( $step )
         );
         $this->assertSame( '19', $step['runId'] );
@@ -234,6 +234,40 @@ final class RunPresenterTest extends TestCase {
         // Objects, so an empty output is `{}` in JSON, not `[]`.
         $this->assertSame( '{}', wp_json_encode( $step['output'] ) );
         $this->assertSame( '{"subject":"Order {{ order.number }}"}', wp_json_encode( $step['input'] ) );
+    }
+
+    public function test_a_step_row_names_the_path_it_took_from_the_pinned_settings(): void {
+        $graph = [
+            'nodes' => [
+                [
+                    'id'   => 'sw',
+                    'data' => [
+                        'block'  => 'switch',
+                        'config' => [
+                            'cases' => [
+                                [
+                                    'id'    => 'case-vip',
+                                    'label' => 'VIP',
+                                    'rules' => [],
+                                ],
+                                [
+                                    'id'    => 'case-2',
+                                    'label' => '',
+                                    'rules' => [],
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        $taken = fn( ?string $handle ) => RunPresenter::detail( self::run_row(), [ [ 'step_id' => 'sw', 'handle' => $handle ] + self::step_row() ], $graph )['steps'][0];
+
+        $this->assertSame( [ 'case-vip', 'VIP' ], [ $taken( 'case-vip' )['handle'], $taken( 'case-vip' )['handleLabel'] ] );
+        $this->assertSame( 'Case 2', $taken( 'case-2' )['handleLabel'] );
+        $this->assertSame( 'Otherwise', $taken( 'default' )['handleLabel'] );
+        $this->assertSame( [ null, null ], [ $taken( null )['handle'], $taken( null )['handleLabel'] ] );
+        $this->assertNull( $taken( 'gone' )['handleLabel'] );
     }
 
     public function test_stats_are_zero_for_a_workflow_that_never_ran(): void {

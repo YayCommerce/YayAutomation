@@ -32,7 +32,7 @@ abstract class Module {
         return [];
     }
 
-    /** @return array Condition classes (or conditions), in picker order. */
+    /** @return array Step classes of kind condition (or such steps), in picker order. */
     public function conditions(): array {
         return [];
     }
