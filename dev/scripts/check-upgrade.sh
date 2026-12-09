@@ -93,10 +93,14 @@ code=$(requests)
 out=$(phase verify wp-content/yaymatik-upgrade/before.json "$edition")
 report "$out"
 echo "Changed keys: $(sed -n 's/^CHANGED //p' <<<"$out")"
+report "$(phase opens)"
 report "$(phase finish)"
 before=$(phase starts | sed -n 's/^BEFORE //p' | tr -d '\r')
 report "$(phase started "$before")"
 [[ $edition == pro ]] && report "$(phase pro wp-content/yaymatik-upgrade/login-no-cart.json)"
+# The control steps on the updated site, in their own calls: runs start at the end of the process that saw the orders.
+report "$(phase controls "$edition")"
+report "$(phase controls-check "$edition")"
 
 new=$(comm -13 <(echo "$baseline") <(logged))
 [[ -z $baseline ]] || echo "Logged before the replace too (not counted): $(echo "$baseline" | cut -c1-160 | paste -sd'|' -)"

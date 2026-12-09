@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { edgeTypes } from './CurvedEdge';
 import { EdgeArrowDefs } from './EdgeArrow';
-import { CanvasGraphContext, canvasStyle, spacedPositions, toFlowEdges, toFlowNodes } from './flow';
+import { CanvasGraphContext, canvasStyle, spacedPositions, toFlowEdges, toFlowNodes, useCanvasGraph } from './flow';
 import { readOnlyNodeTypes } from './NodeCardView';
 
 // Zoom out as far as needed so the whole graph fits on narrow screens. By default never zoom small
@@ -36,10 +36,11 @@ export function ReadOnlyCanvas({
 }) {
   const fitViewOptions = useMemo(() => ({ minZoom: MIN_ZOOM, maxZoom, padding: 0.2, duration: 0 }), [maxZoom]);
   const nodes = useMemo(() => toFlowNodes(graph), [graph]);
+  const canvasGraph = useCanvasGraph(graph);
   const edges = useMemo(() => toFlowEdges(graph), [graph]);
 
   return (
-    <CanvasGraphContext.Provider value={graph}>
+    <CanvasGraphContext.Provider value={canvasGraph}>
       <ReactFlow
         defaultNodes={nodes}
         defaultEdges={edges}

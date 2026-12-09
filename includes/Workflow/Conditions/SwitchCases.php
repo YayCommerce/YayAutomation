@@ -45,14 +45,7 @@ class SwitchCases extends Step {
     }
 
     public function fields(): array {
-        $rules = self::rules_step();
-        return [
-            Field::paths(
-                'cases',
-                __( 'Cases', 'yaymatik-automation-for-woocommerce' ),
-                array_merge( [ Field::text( 'label', __( 'Name', 'yaymatik-automation-for-woocommerce' ) ) ], $rules->fields() )
-            ),
-        ];
+        return [ Field::paths( 'cases', __( 'Cases', 'yaymatik-automation-for-woocommerce' ) ) ];
     }
 
     public function summary(): string {

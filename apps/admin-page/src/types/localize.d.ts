@@ -55,8 +55,6 @@ export interface StepFieldMeta {
   max?: number;
   /** notice: the text shown. */
   text?: string;
-  /** paths: the settings of each path besides its `id` and `label`. */
-  item?: StepFieldMeta[];
 }
 
 /** One declared output: later steps read it at `steps.<id>.<key>`. */

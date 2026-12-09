@@ -5,7 +5,7 @@ import { Check, CircleAlert, X, type LucideIcon } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
 import { cn } from '@/lib/utils';
-import { CARD_WIDTH, handlesOf, triggerOf } from '../../model/graph';
+import { CARD_WIDTH, handlesOf } from '../../model/graph';
 import { needsPro } from '../../model/proUsage';
 import { plainSummary, stepOf, SummaryText } from '../../steps';
 import { kindIcons, StepTile } from '../../steps/core/StepTile';
@@ -36,12 +36,19 @@ export const kindMeta: Record<WorkflowNodeKind, { label: string; icon: LucideIco
   },
 };
 
-/** Where handle `index` of `count` leaves the card (and its label and "+" sit): two at 30% and 70%, more across 10%–90%. */
+/** Where handle `index` of `count` leaves the card (and its label and "+" sit): two at 30% and 70%, more spread about the middle. */
 export const handleLeft = (index: number, count: number) =>
-  count < 2 ? '50%' : count === 2 ? `${30 + 40 * index}%` : `${10 + (80 * index) / (count - 1)}%`;
+  count < 2
+    ? '50%'
+    : count === 2
+      ? `${30 + 40 * index}%`
+      : `calc(50% + ${Math.round((index / (count - 1) - 0.5) * pathsSpan(count))}px)`;
+
+/** Past two paths they spread over most of the card, and past the card once they'd crowd each other. */
+const pathsSpan = (count: number) => Math.max(CARD_WIDTH * 0.8, (count - 1) * 72);
 
 /** Past two paths, a label gets the room between its neighbours and is cut. */
-const pillWidth = (count: number) => (count > 2 ? Math.floor((CARD_WIDTH * 0.8) / (count - 1)) - 4 : undefined);
+const pillWidth = (count: number) => (count > 2 ? Math.floor(pathsSpan(count) / (count - 1)) - 4 : undefined);
 
 /** A condition's paths get a mark beside their label; other handles show the label alone. */
 const handleMarks: Record<string, { icon: LucideIcon; className: string }> = {
@@ -76,7 +83,7 @@ export function NodeCardView({
 }) {
   const { label: kindLabel, choose } = kindMeta[type];
   const graph = useContext(CanvasGraphContext);
-  const trigger = triggerOf(graph);
+  const { trigger } = graph;
   const stepDef = stepOf(data);
   const summary = stepDef?.summary(data.config, trigger);
   // Kept as saved while YayMatik Pro isn't here: greyed like a step whose plugin is off.

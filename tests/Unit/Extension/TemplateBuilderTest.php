@@ -139,6 +139,17 @@ final class TemplateBuilderTest extends TestCase {
                     'step' => 'wait',
                 ],
             ],
+            'Step "end": it ends the run, so it ends its list.' => [
+                $trigger,
+                [
+                    'id'   => 'end',
+                    'step' => 'stop',
+                ],
+                [
+                    'id'   => 'w',
+                    'step' => 'wait',
+                ],
+            ],
             'Step "w": only a condition has "then" / "otherwise".' => [
                 $trigger,
                 [

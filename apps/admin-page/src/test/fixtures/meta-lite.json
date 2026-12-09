@@ -125,38 +125,7 @@
                         "key": "cases",
                         "type": "paths",
                         "label": "Cases",
-                        "default": [],
-                        "item": [
-                            {
-                                "key": "label",
-                                "type": "text",
-                                "label": "Name",
-                                "default": ""
-                            },
-                            {
-                                "key": "match",
-                                "type": "select",
-                                "label": "Match",
-                                "options": [
-                                    {
-                                        "value": "all",
-                                        "label": "All"
-                                    },
-                                    {
-                                        "value": "any",
-                                        "label": "Any"
-                                    }
-                                ],
-                                "default": "all"
-                            },
-                            {
-                                "key": "rules",
-                                "type": "rules",
-                                "label": "Rules",
-                                "required": true,
-                                "default": []
-                            }
-                        ]
+                        "default": []
                     }
                 ],
                 "outputs": []

@@ -15,7 +15,14 @@ import {
 import { moveNode } from '../../model/graph';
 import { edgeTypes } from '../../shared/canvas/CurvedEdge';
 import { EdgeArrowDefs } from '../../shared/canvas/EdgeArrow';
-import { CanvasGraphContext, canvasStyle, toFlowEdges, toFlowNodes, type FlowNode } from '../../shared/canvas/flow';
+import {
+  CanvasGraphContext,
+  canvasStyle,
+  toFlowEdges,
+  toFlowNodes,
+  useCanvasGraph,
+  type FlowNode,
+} from '../../shared/canvas/flow';
 import { useEditorContext } from './editor.context';
 import { revealViewport } from './revealViewport';
 import { useWorkflowFormContext } from './useWorkflowForm';
@@ -50,6 +57,7 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
     const heights = Object.fromEntries(Object.entries(viewState).map(([id, state]) => [id, state.measured?.height]));
     return toFlowNodes(graph, heights).map((node) => ({ ...node, ...viewState[node.id] }));
   }, [graph, viewState]);
+  const canvasGraph = useCanvasGraph(graph);
   const edges = useMemo(() => toFlowEdges(graph, { editing: true }), [graph]);
 
   const onNodesChange = (changes: NodeChange<FlowNode>[]) => {
@@ -82,7 +90,7 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
   };
 
   return (
-    <CanvasGraphContext.Provider value={graph}>
+    <CanvasGraphContext.Provider value={canvasGraph}>
       <ReactFlow
         nodes={nodes}
         edges={edges}

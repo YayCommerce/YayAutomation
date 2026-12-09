@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Extension\Register;
 
 use YayMatik\Workflow\Core\Steps\Condition;
+use YayMatik\Workflow\Core\Steps\EndsRun;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 
@@ -70,6 +71,9 @@ final class TemplateBuilder {
             $is_condition = Step::KIND_CONDITION === $kind;
             if ( ! $is_condition && ( isset( $item['then'] ) || isset( $item['otherwise'] ) ) ) {
                 return "Step \"{$id}\": only a condition has \"then\" / \"otherwise\".";
+            }
+            if ( $step instanceof EndsRun && $i < count( $steps ) - 1 ) {
+                return "Step \"{$id}\": it ends the run, so it ends its list.";
             }
             if ( $is_condition && $i < count( $steps ) - 1 ) {
                 return "Step \"{$id}\": a condition ends its list; put the steps after it under \"then\" / \"otherwise\".";

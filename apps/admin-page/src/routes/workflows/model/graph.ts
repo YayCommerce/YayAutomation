@@ -25,7 +25,7 @@ export const BRANCH_OFFSET = 200;
 export const CARD_WIDTH = 290;
 
 /** The step's paths out, in order (a condition's Yes, then No); none = one unnamed path. */
-export function handlesOf(graph: WorkflowGraph, node: Pick<WorkflowNode, 'id' | 'kind' | 'data'>) {
+export function handlesOf(graph: Pick<WorkflowGraph, 'edges'>, node: Pick<WorkflowNode, 'id' | 'kind' | 'data'>) {
   const stepDef = stepOf(node.data);
   // Only a condition's own code names its paths; one this site can't read keeps its saved ones, numbered.
   if (!stepDef?.inactive || node.kind !== 'condition') return stepDef?.handles(node.data.config) ?? [];
@@ -187,9 +187,13 @@ export function stepsUnder(graph: WorkflowGraph, nodeId: string, handle: StepHan
   return edge ? 1 + descendantsOf(graph, edge.target).size : 0;
 }
 
-/** Chooses (or swaps) a trigger's or action's step; its config resets to that step's defaults. */
-export const setNodeStep = (graph: WorkflowGraph, nodeId: string, stepId: StepId) =>
-  updateNodeData(graph, nodeId, (data) => withStep(data, stepId));
+/** Chooses (or swaps) a trigger's or action's step; its config resets to that step's defaults. A step that ends the run loses its link down. */
+export function setNodeStep(graph: WorkflowGraph, nodeId: string, stepId: StepId): WorkflowGraph {
+  const next = updateNodeData(graph, nodeId, (data) => withStep(data, stepId));
+  const node = next.nodes.find((each) => each.id === nodeId);
+  if (!node || !stepOf(node.data)?.ends) return next;
+  return { ...next, edges: next.edges.filter((edge) => edge.source !== nodeId) };
+}
 
 /**
  * Steps in reading order: the trigger, then down the flow, a step's paths in its handles' order (a condition's Yes

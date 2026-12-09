@@ -46,6 +46,7 @@ final class AbSplitTest extends TestCase {
         $this->assertSame( 'The shares must add up to 100%.', $check( self::variants( [ 50, 40 ] ) ) );
         $this->assertSame( 'Each share is a whole number from 1 to 99.', $check( self::variants( [ 0, 100 ] ) ) );
         $this->assertSame( 'Each share is a whole number from 1 to 99.', $check( self::variants( [ 49.5, 50.5 ] ) ) );
+        $this->assertTrue( $check( self::variants( [ '50.0', '50' ] ) ) );
         $this->assertSame( 'Use 2 to 5 paths.', $check( self::variants( [ 99 ] ) ) );
         $this->assertSame( 'Use 2 to 5 paths.', $check( self::variants( [ 10, 10, 10, 10, 10, 50 ] ) ) );
         $twins          = self::variants( [ 50, 50 ] );

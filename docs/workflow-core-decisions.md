@@ -35,6 +35,8 @@ Each note: **Decision** · **Why** · **Rejected** · **Cost** · **For devs** (
 | [M6](#m6-win-back) | Win-back | Owner |
 | [CT](#ct-custom-workflow-catalog) | Custom workflow catalog | Owner |
 | [PI](#pi-privacy-lookup-index) | Privacy lookup index | Owner |
+| [SV](#sv-set-variable-values-in-run-history) | Set variable values in run history | Owner |
+| [CS](#cs-control-steps) | Control steps | Owner |
 | [EX](#ex-extension-api-v1) | Extension API v1 | Owner |
 | [VS](#vs-v11-scope) | v1.1 scope | Owner |
 
@@ -529,6 +531,31 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Indexing emails inside text values now: covers addresses, not names, and not order runs.
 
 **Cost.** Until erase handles it (plan tags-consent), an erase request leaves text Set variable values in run history until cleanup deletes the run.
+
+## CS. Control steps
+
+**Decision.**
+- `Step::outputs()` takes the step's settings, like `handles( $config )`, on every step; no second method. Set variable's label and type come from its settings; For each and Get data need the same.
+- Switch and A/B split are kind `condition`; Set variable and Stop are actions under Flow.
+- A case or path id is made once by the editor and stored; `default` is fixed. Never from position or label, so reorder and rename keep edges.
+- Deleting a case or path that has steps under it asks, then leaves the steps unlinked (`unlinked` blocks Activate), as deleting a step does.
+- Stop ends the run `completed`, its reason in `runs.error`; no schema change. It ends the whole run, inside a loop too.
+- A/B split picks by `md5( run id : step id : item position )`, the position being the enclosing loop frames' indexes, not the run's iteration counter.
+- Set variable types are text, number and money. Number and money read one merge tag raw.
+
+**Why.**
+- `runs.error` is already the run's note in run detail and the runs list, and no reader treats it as a failure; statuses decide.
+- The iteration counter grows with every pass of a run, so a replay that rebuilds the frames would count differently; the item position doesn't change.
+- A money merge tag renders through `wc_price()` in the store's separators and currency; parsing that back fails on stores with `,` decimals.
+- Deleting the steps under a case would lose work on a misclick; unlinked steps stay visible until the user deletes them.
+
+**Rejected.**
+- A second method `outputs_for( $config )` beside `outputs()`: two names for one thing.
+- Run-wide mutable variables: one value per step and pass is enough, and later steps read `steps.<id>.value`.
+- Rules on step outputs in this plan: plan for-each adds them for `loop.item` and `steps.<id>.value` together.
+- Ids from position or label: a reorder or rename would move or drop edges.
+
+**Cost.** Another plugin's template can't use Switch or A/B split yet: `TemplateBuilder` chains only Yes / No paths and refuses a step with others until template-registry.
 
 ## EX. Extension API v1
 

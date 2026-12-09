@@ -301,7 +301,7 @@ Twelve plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)),
 - **V11.3 Interval trigger** *(interval-trigger)* — every N minutes / hours / days, at a time, on weekdays; reuses M6.1; schedule UI.
 - **V11.4 Call workflow** *(call-workflow)* — action + "Called by workflow" trigger with typed inputs; async, no return value; depth limit. *(§3)*
 - **V11.5 Manual runs** *(manual-runs)* — Manual trigger, Run now, Test run on a picked order or customer; dry run with `is_test()` true (D27).
-- **V11.6 More control steps** *(control-steps)* — Switch, Set variable, Stop, A/B split (Pro).
+- ✅ **V11.6 More control steps** *(control-steps)* — Switch, Set variable, Stop, A/B split (Pro).
 - **V11.7 Retries** *(retries-replay)* — backoff; replay a failed run from the failed step (button in run detail). `fail( $reason, retry: true )` for passing errors; a replay keeps the step's key (D28, D29).
 - **V11.8 Product items** *(template-registry)* — one template registry; the v1.1 templates in ROADMAP-v1.0: Branched post-purchase, Nth order reward, Negative review alert, Unusual quantity alert.
 - **V11.9 Yay ecosystem** *(pro-combo-templates)* — six Yay plugins add their steps and templates through the Extension API; each product releases its extension when it is ready ([extensions-roadmap.md](extensions-roadmap.md)). The API side is done (plan 034); YayMatik builds each plugin's extension scaffold and copies it to the plugin's repo; the plugin's team fills it in. YayMatik's part in v1.1: Pro templates 19–21 (D7). *(§5, §8)*

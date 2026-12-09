@@ -44,14 +44,7 @@ class AbSplit extends Step {
 
     public function fields(): array {
         return [
-            Field::paths(
-                'variants',
-                __( 'Paths', 'yaymatik-automation-for-woocommerce' ),
-                [
-                    Field::text( 'label', __( 'Name', 'yaymatik-automation-for-woocommerce' ) ),
-                    Field::number( 'weight', __( 'Share (%)', 'yaymatik-automation-for-woocommerce' ) )->min( 1 )->max( 99 ),
-                ]
-            )->default( self::defaults() ),
+            Field::paths( 'variants', __( 'Paths', 'yaymatik-automation-for-woocommerce' ) )->default( self::defaults() ),
         ];
     }
 
@@ -89,8 +82,8 @@ class AbSplit extends Step {
             $variants[] = [
                 'id'     => self::scalar( $variant['id'] ?? '' ),
                 'label'  => sanitize_text_field( self::scalar( $variant['label'] ?? '' ) ),
-                // A non-whole share stays wrong, so the check names it.
-                'weight' => is_numeric( $weight ) ? $weight + 0 : 0,
+                // A non-whole share stays wrong, so the check names it; a whole one (50.0, "50") is an int, as in the editor.
+                'weight' => is_numeric( $weight ) ? self::share( $weight + 0 ) : 0,
             ];
         }
         return [ 'variants' => $variants ];
@@ -144,6 +137,14 @@ class AbSplit extends Step {
             }
         }
         return (string) end( $variants )['id'];
+    }
+
+    /**
+     * @param int|float $weight
+     * @return int|float
+     */
+    private static function share( $weight ) {
+        return is_float( $weight ) && floor( $weight ) === $weight && abs( $weight ) < PHP_INT_MAX ? (int) $weight : $weight;
     }
 
     private static function defaults(): array {

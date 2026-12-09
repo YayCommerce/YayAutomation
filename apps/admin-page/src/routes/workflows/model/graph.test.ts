@@ -116,6 +116,12 @@ describe('graph queries and updates', () => {
     expect(data.block).toBe('add_order_note');
     expect(data.config).not.toHaveProperty('subject');
   });
+
+  it('setNodeStep to a step that ends the run unlinks the steps below it', () => {
+    const graph = setNodeStep(addNode(base(), 'email', 'action', undefined, 'next'), 'email', 'stop');
+    expect(graph.edges.some((edge) => edge.source === 'email')).toBe(false);
+    expect(graph.nodes.some((node) => node.id === 'next')).toBe(true);
+  });
 });
 
 describe('stepsInOrder', () => {
