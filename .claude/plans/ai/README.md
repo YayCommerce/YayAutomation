@@ -10,6 +10,8 @@ Started 2026-12-08 in the "Advisor YayMatik" session.
 - Near: 12 extensions, 100 templates, 10 connectors (~100–150K tokens if sent whole).
 - The AI must know every plugin, step, template and connector, and which features are Pro.
 - Jobs: draft a workflow from a prompt; discover other plugins; judge cross-sells; design a system of several workflows; diagnose a running workflow (does it work, is the logic right).
+- Mati judge: a step that answers one question per run ("Is this review malicious?", "Does this order look like a scam?") with a verdict, a confidence and a reason, then branches on then / otherwise. Store data is untrusted input, so injection is the main risk. A cheap model is likely enough; it is metered per run, not per chat.
+- Mati personas, shaped like a Claude Project: instructions + a slice of the knowledge base + tools + the shared site profile. "Marketing Advisor" is admin-facing and reads store data. "Front Desk" faces shoppers, the highest risk: strangers, injection, data leaking between customers, cost abuse.
 
 ## Pieces by risk
 
@@ -181,3 +183,5 @@ Small explores, one question each. Each ends with a short findings note here; a 
 | E6 | Server shape | Cloudflare Worker + AI Gateway + license limits + site ↔ server contract | One job end to end from a dev site |
 | — | Gate 2 | Production plans for v1.2 / v1.3 | Plans written |
 | E7 | Design a system | Can the agent plan and draft several connected workflows? | 10 multi-workflow requests graded |
+| E8 | Mati judge | How accurate, cheap and fast is a yes/no judge on reviews and orders, and does injected text flip it? Can run before Gate 1: it doesn't depend on E2/E3 | Labeled made-up set (~50 reviews, ~50 orders, ~10 injection attempts) × models: accuracy, $ per 1K runs, latency |
+| E9 | Persona | Can one admin persona (Marketing Advisor) use tools + site profile and stay inside its role? Front Desk only after its own security review | 20 graded conversations |
