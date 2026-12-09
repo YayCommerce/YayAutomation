@@ -89,6 +89,11 @@ export function stepResult(step: RunStepRow, run: RunContext): string {
     if (result) return result(step, run);
     const own = step.stepType && steps[step.stepType]?.result;
     if (own) return own(step, run, summary(step, run));
+    // A step whose only result is the path it took (Switch, A/B split).
+    if (step.handleLabel && step.stepType && !steps[step.stepType]?.outputs(step.input).length) {
+      /* translators: %s: name of the path a step took, e.g. "VIP" */
+      return sprintf(__('Path: %s', 'yaymatik-automation-for-woocommerce'), step.handleLabel);
+    }
     if (step.status === 'completed') {
       const line = catalogResult(step);
       if (line) return line;

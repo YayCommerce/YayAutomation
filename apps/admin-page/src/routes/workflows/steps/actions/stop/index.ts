@@ -1,4 +1,30 @@
-import { defineStep } from '../../core/defineStep';
+import * as v from 'valibot';
+import { __, sprintf } from '@wordpress/i18n';
 
-/** Form and checks come from includes/Workflow/Actions/Stop.php `fields()`. */
-export const stopStep = defineStep({ id: 'stop', kind: 'action' });
+import { defineStep } from '../../core/defineStep';
+import { schemaFromFields } from '../../core/fields/catalogSchema';
+
+const REASON_MAX = 200;
+
+const catalog = window.yayMatikMeta.automation.steps.stop;
+
+/** PHP `Stop::validate()`: the reason's length, then the field checks. */
+const schema = v.pipe(
+  v.record(v.string(), v.unknown()),
+  v.rawCheck(({ dataset, addIssue }) => {
+    // PHP `mb_strlen()`: code points.
+    if (!dataset.typed || [...String(dataset.value.reason ?? '').trim()].length <= REASON_MAX) return;
+    addIssue({
+      /* translators: %d: most characters allowed */
+      message: sprintf(
+        __('Use at most %d characters for the reason.', 'yaymatik-automation-for-woocommerce'),
+        REASON_MAX,
+      ),
+      path: [{ type: 'object', origin: 'value', input: dataset.value, key: 'reason', value: dataset.value.reason }],
+    });
+  }),
+  schemaFromFields(catalog?.fields ?? [], catalog?.label ?? ''),
+);
+
+/** Form comes from includes/Workflow/Actions/Stop.php `fields()`. */
+export const stopStep = defineStep({ id: 'stop', kind: 'action', schema });

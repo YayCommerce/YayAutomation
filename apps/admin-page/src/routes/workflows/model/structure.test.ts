@@ -74,4 +74,25 @@ describe('structureErrors', () => {
       'Invalid connection "e-condition-email" (condition → email)',
     ]);
   });
+
+  it("takes the paths a Switch's settings have, and none out of Stop", () => {
+    const graph = base();
+    const rules = node(graph, 'condition').data.config;
+    node(graph, 'condition').data = { block: 'switch', config: { cases: [{ id: 'Case-A', label: '', ...rules }] } };
+    graph.edges.find((e) => e.id === 'e-condition-email')!.sourceHandle = 'Case-A';
+    expect(structureErrors(graph)).toEqual([]);
+
+    node(graph, 'condition').data.config = { cases: [{ id: 'case-b', label: '', ...rules }] };
+    expect(structureErrors(graph)).toEqual(['Invalid connection "e-condition-email" (condition → email)']);
+
+    node(graph, 'condition').data.config = { cases: [{ id: 'Case-A', label: '', ...rules }] };
+    node(graph, 'email').data = { block: 'stop', config: { reason: '' } };
+    graph.nodes.push({
+      ...node(graph, 'email'),
+      id: 'after',
+      data: { block: 'add_order_note', config: { note: 'x' } },
+    });
+    graph.edges.push({ id: 'e-email-after', source: 'email', target: 'after' });
+    expect(structureErrors(graph)).toEqual(['Invalid connection "e-email-after" (email → after)']);
+  });
 });

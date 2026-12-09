@@ -14,11 +14,14 @@ export function createRegistry(list: Step[], conditionStep: StepId) {
     steps[stepDef.id] = stepDef;
   }
 
-  /** Data for a fresh step: triggers and actions start unchosen, a condition with its defaults. */
-  function newNodeData(kind: WorkflowNodeKind): WorkflowNodeData {
+  /** Data for a fresh step: triggers and actions start unchosen, a condition (Condition unless `block` names another) with its defaults. */
+  function newNodeData(kind: WorkflowNodeKind, block: StepId = conditionStep): WorkflowNodeData {
     if (kind !== 'condition') return { block: null, config: {} };
-    return { block: conditionStep, config: steps[conditionStep].defaults() };
+    return { block, config: steps[block].defaults() };
   }
+
+  /** The steps a new condition can be, Condition first. */
+  const conditionSteps = list.filter((stepDef) => stepDef.kind === 'condition');
 
   /** Data after choosing a step for a trigger or action step: its defaults. Re-picking the same step keeps its settings. */
   function withStep(data: WorkflowNodeData, id: StepId): WorkflowNodeData {
@@ -30,5 +33,5 @@ export function createRegistry(list: Step[], conditionStep: StepId) {
   const stepOf = (data: WorkflowNodeData): Step | undefined =>
     data.block ? (steps[data.block] ?? inactive[data.block]) : undefined;
 
-  return { steps, newNodeData, withStep, stepOf };
+  return { steps, newNodeData, withStep, stepOf, conditionSteps };
 }

@@ -41,9 +41,14 @@ import { DataSelect, MetaKeyInput, ValueInput } from './ValueInput';
  * The condition as a sentence: "Take the Yes path when [all / any] of these match:", one box per rule
  * (data, comparison, value) or group joined by "and" / "or", then "Otherwise the No path runs." A rule
  * added with "Add rule" opens its data picker at once and goes away if nothing is picked. The condition
- * always keeps one item: deleting the last one empties it instead.
+ * always keeps one item: deleting the last one empties it instead. `inCase`: the rules of a Switch case, which
+ * names no path.
  */
-export function CriteriaForm({ config, onChange }: StepFormProps<CriteriaConfig>) {
+export function CriteriaForm({
+  config,
+  onChange,
+  inCase = false,
+}: StepFormProps<CriteriaConfig> & { inCase?: boolean }) {
   const [value, setValue] = useState(config);
   // The rule just added by "Add rule", until its data is picked.
   const [pending, setPending] = useState<number | null>(null);
@@ -77,28 +82,29 @@ export function CriteriaForm({ config, onChange }: StepFormProps<CriteriaConfig>
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center gap-1.5 text-sm/7.5">
-        {
-          /* translators: 1: the Yes path's tag, 2: "all" or "any" */ __(
-            'Take the %1$s path when %2$s of these match:',
-            'yaymatik-automation-for-woocommerce',
-          )
-            .split(/(%\d\$s)/)
-            .map((part, i) =>
-              part === '%1$s' ? (
-                <span
-                  key={i}
-                  className="inline-flex h-5.5 items-center gap-1 rounded-full border pr-2 pl-1.5 text-[12.5px] font-semibold"
-                >
-                  <Check className="text-kind-action size-3 stroke-[2.5]" aria-hidden />
-                  {__('Yes', 'yaymatik-automation-for-woocommerce')}
-                </span>
-              ) : part === '%2$s' ? (
-                <MatchSelect key={i} match={value.match} onChange={(match) => update({ ...value, match })} />
-              ) : (
-                part.trim() && <span key={i}>{part.trim()}</span>
-              ),
+        {(inCase
+          ? /* translators: %s: "all" or "any" */ __('When %s of these match:', 'yaymatik-automation-for-woocommerce')
+          : /* translators: 1: the Yes path's tag, 2: "all" or "any" */ __(
+              'Take the %1$s path when %2$s of these match:',
+              'yaymatik-automation-for-woocommerce',
             )
-        }
+        )
+          .split(/(%(?:\d\$)?s)/)
+          .map((part, i) =>
+            part === '%1$s' ? (
+              <span
+                key={i}
+                className="inline-flex h-5.5 items-center gap-1 rounded-full border pr-2 pl-1.5 text-[12.5px] font-semibold"
+              >
+                <Check className="text-kind-action size-3 stroke-[2.5]" aria-hidden />
+                {__('Yes', 'yaymatik-automation-for-woocommerce')}
+              </span>
+            ) : part === '%2$s' || part === '%s' ? (
+              <MatchSelect key={i} match={value.match} onChange={(match) => update({ ...value, match })} />
+            ) : (
+              part.trim() && <span key={i}>{part.trim()}</span>
+            ),
+          )}
       </div>
 
       <div className="flex flex-col gap-2">
@@ -147,10 +153,12 @@ export function CriteriaForm({ config, onChange }: StepFormProps<CriteriaConfig>
         )}
       </div>
 
-      <p className="text-muted-foreground flex items-center gap-1.5 text-[12.5px]">
-        <Info className="size-3.25 shrink-0" aria-hidden />
-        {__('Otherwise the No path runs.', 'yaymatik-automation-for-woocommerce')}
-      </p>
+      {!inCase && (
+        <p className="text-muted-foreground flex items-center gap-1.5 text-[12.5px]">
+          <Info className="size-3.25 shrink-0" aria-hidden />
+          {__('Otherwise the No path runs.', 'yaymatik-automation-for-woocommerce')}
+        </p>
+      )}
     </div>
   );
 }

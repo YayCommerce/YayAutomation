@@ -8,10 +8,9 @@ import { __ } from '@wordpress/i18n';
 
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
-import { triggerOf } from '../../model/graph';
 import { edgeTypes } from './CurvedEdge';
 import { EdgeArrowDefs } from './EdgeArrow';
-import { canvasStyle, CanvasTriggerContext, spacedPositions, toFlowEdges, toFlowNodes } from './flow';
+import { CanvasGraphContext, canvasStyle, spacedPositions, toFlowEdges, toFlowNodes } from './flow';
 import { readOnlyNodeTypes } from './NodeCardView';
 
 // Zoom out as far as needed so the whole graph fits on narrow screens. By default never zoom small
@@ -40,7 +39,7 @@ export function ReadOnlyCanvas({
   const edges = useMemo(() => toFlowEdges(graph), [graph]);
 
   return (
-    <CanvasTriggerContext.Provider value={triggerOf(graph)}>
+    <CanvasGraphContext.Provider value={graph}>
       <ReactFlow
         defaultNodes={nodes}
         defaultEdges={edges}
@@ -65,7 +64,7 @@ export function ReadOnlyCanvas({
           <CanvasControls fitViewOptions={fitViewOptions} />
         </Panel>
       </ReactFlow>
-    </CanvasTriggerContext.Provider>
+    </CanvasGraphContext.Provider>
   );
 }
 

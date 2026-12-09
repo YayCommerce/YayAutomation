@@ -14,10 +14,12 @@ const row = (over: Partial<Row>): Row => ({
   input: {},
   output: {},
   error: null,
+  handle: null,
   attempt: 1,
   startedAt: '2026-10-09T15:00:00+00:00',
   finishedAt: '2026-10-09T15:00:01+00:00',
   stepType: null,
+  handleLabel: null,
   ...over,
 });
 
@@ -27,6 +29,14 @@ describe('stepResult', () => {
   it('reads a condition as Yes / No', () => {
     expect(stepResult(row({ stepType: 'condition', output: { result: 'yes' } }), run)).toBe('Yes');
     expect(stepResult(row({ stepType: 'condition', output: { result: 'no' } }), run)).toBe('No');
+  });
+
+  it('names the path a Switch took; a condition keeps its Yes / No', () => {
+    expect(stepResult(row({ stepType: 'switch', handle: 'case-a', handleLabel: 'VIP' }), run)).toBe('Path: VIP');
+    expect(stepResult(row({ stepType: 'switch', handle: 'case-a', handleLabel: null }), run)).not.toMatch(/^Path/);
+    expect(
+      stepResult(row({ stepType: 'condition', output: { result: 'yes' }, handle: 'then', handleLabel: 'Yes' }), run),
+    ).toBe('Yes');
   });
 
   it('says until when a waiting wait continues, and when a finished one resumed', () => {

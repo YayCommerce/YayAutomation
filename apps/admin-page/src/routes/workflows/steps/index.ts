@@ -1,5 +1,5 @@
 import { steps as editionSteps } from '@edition/steps';
-import type { StepId } from '@yaymatik/types';
+import type { StepId, WorkflowNodeData } from '@yaymatik/types';
 
 import { addOrderNoteStep } from './actions/add-order-note';
 import { changeOrderStatusStep } from './actions/change-order-status';
@@ -69,4 +69,13 @@ const moduleSteps = Object.entries(window.yayMatikMeta.automation.steps)
  * actions/ (named after the step id in kebab-case), add its PHP class, and list it here; a Pro one goes in
  * `src/pro/` and its list.
  */
-export const { steps, newNodeData, withStep, stepOf } = createRegistry([...coreSteps, ...moduleSteps], 'condition');
+export const { steps, newNodeData, withStep, stepOf, conditionSteps } = createRegistry(
+  [...coreSteps, ...moduleSteps],
+  'condition',
+);
+
+/** A step's outputs for its settings, for `availableVariables()`; none from a step whose plugin is off, as in PHP. */
+export const outputsOf = (data: WorkflowNodeData) => {
+  const stepDef = stepOf(data);
+  return stepDef && !stepDef.inactive ? stepDef.outputs(data.config) : [];
+};

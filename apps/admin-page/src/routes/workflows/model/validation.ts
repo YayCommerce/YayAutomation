@@ -2,7 +2,6 @@ import type { Workflow, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowWarn
 import { __, sprintf } from '@wordpress/i18n';
 
 import { stepOf } from '../steps';
-import { inactiveRulePlugin, normalize } from '../steps/conditions/criteria/schema';
 import {
   alwaysAvailable,
   fieldByKey,
@@ -76,8 +75,7 @@ export function validateWorkflow({ name, graph }: Pick<Workflow, 'name' | 'graph
 function inactivePluginOf(node: WorkflowNode): string | null {
   const step = stepOf(node.data);
   if (step?.inactive) return step.inactive;
-  // The one condition step (GraphSchema allows no other).
-  return step?.kind === 'condition' ? inactiveRulePlugin(normalize(node.data.config)) : null;
+  return step?.inactivePlugin(node.data.config) ?? null;
 }
 
 /**
@@ -238,7 +236,7 @@ function reachProblem(
     const node = graph.nodes.find((n) => n.id === segments[1]);
     if (!node) return { code: 'invalid_config', message: sprintf(messages.stepGone, tag) };
     const stepDef = stepOf(node.data);
-    if (!stepDef?.outputs.some((output) => output.key === segments[2])) {
+    if (!stepDef?.outputs(node.data.config).some((output) => output.key === segments[2])) {
       return { code: 'invalid_config', message: sprintf(messages.unknownVariable, tag) };
     }
     return above.has(node.id)

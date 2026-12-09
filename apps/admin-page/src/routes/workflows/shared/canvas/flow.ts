@@ -5,8 +5,8 @@ import type { WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymati
 import { triggerOf } from '../../model/graph';
 import { stepOf } from '../../steps';
 
-/** The canvas workflow's `triggerOf()`, for its cards' summaries. */
-export const CanvasTriggerContext = createContext<string | null>(null);
+/** The canvas workflow, for its cards' summaries (its trigger) and paths (`handlesOf()`). */
+export const CanvasGraphContext = createContext<WorkflowGraph>({ nodes: [], edges: [] });
 
 /** ReactFlow node typed by our data + kind. `type` picks the component from `nodeTypes`. */
 export type FlowNode = Node<WorkflowNodeData, WorkflowNodeKind>;

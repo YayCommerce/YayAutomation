@@ -24,7 +24,7 @@ export interface VariableScope {
 }
 
 export const VariableScopeContext = createContext<VariableScope>({
-  variables: availableVariables({ nodes: [], edges: [] }, ''),
+  variables: availableVariables({ nodes: [], edges: [] }, '', () => []),
   trigger: null,
   steps: {},
 });

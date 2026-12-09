@@ -12,10 +12,10 @@ import {
   type NodeChange,
 } from '@xyflow/react';
 
-import { moveNode, triggerOf } from '../../model/graph';
+import { moveNode } from '../../model/graph';
 import { edgeTypes } from '../../shared/canvas/CurvedEdge';
 import { EdgeArrowDefs } from '../../shared/canvas/EdgeArrow';
-import { canvasStyle, CanvasTriggerContext, toFlowEdges, toFlowNodes, type FlowNode } from '../../shared/canvas/flow';
+import { CanvasGraphContext, canvasStyle, toFlowEdges, toFlowNodes, type FlowNode } from '../../shared/canvas/flow';
 import { useEditorContext } from './editor.context';
 import { revealViewport } from './revealViewport';
 import { useWorkflowFormContext } from './useWorkflowForm';
@@ -82,7 +82,7 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
   };
 
   return (
-    <CanvasTriggerContext.Provider value={triggerOf(graph)}>
+    <CanvasGraphContext.Provider value={graph}>
       <ReactFlow
         nodes={nodes}
         edges={edges}
@@ -111,7 +111,7 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
         <Controls showInteractive={false} style={panelInset ? { left: panelInset } : undefined} />
         <ViewKeeper panelInset={panelInset} openNodeId={openNodeId} />
       </ReactFlow>
-    </CanvasTriggerContext.Provider>
+    </CanvasGraphContext.Provider>
   );
 }
 

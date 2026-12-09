@@ -95,7 +95,7 @@ afterEach(() => {
 
 /** The scope "Insert variable" and the condition form get in a workflow on this trigger. */
 const scopeOn = (mod: Awaited<ReturnType<typeof load>>, block: StepId) => ({
-  variables: mod.availableVariables(graphOn(block), 'c'),
+  variables: mod.availableVariables(graphOn(block), 'c', () => []),
   trigger: { id: block, label: block, kind: 'trigger' as const, provides: ['customer'] },
   steps: {},
 });

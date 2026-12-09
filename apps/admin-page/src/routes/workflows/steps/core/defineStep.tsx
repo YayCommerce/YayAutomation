@@ -48,6 +48,9 @@ export function defineStep<TConfig extends Config>({
   summaryValues,
   Form,
   Footer,
+  handles,
+  outputs,
+  inactivePlugin,
   ...spec
 }: StepSpec<TConfig>): Step {
   const catalog: CatalogStepMeta | undefined = window.yayMatikMeta.automation.steps[spec.id];
@@ -115,9 +118,10 @@ export function defineStep<TConfig extends Config>({
     plugin: catalog.plugin,
     provides: catalog.provides ?? [],
     requires,
-    outputs: catalog.outputs,
-    handles: catalog.handles,
+    outputs: (config) => (outputs ? outputs(normalize(config)) : catalog.outputs),
+    handles: (config) => (handles ? handles(normalize(config)) : catalog.handles),
     container: catalog.container,
+    ends: catalog.ends,
     category: catalog.category,
     email: catalog.email,
     defaults,
@@ -133,6 +137,7 @@ export function defineStep<TConfig extends Config>({
       const items = uses ? uses(normalize(config)) : requires;
       return [...new Set(items)].filter((item) => !alwaysAvailable.includes(item));
     },
+    inactivePlugin: (config) => (inactivePlugin ? inactivePlugin(normalize(config)) : null),
     summary: (config, trigger) => renderSummary(catalog.summary, fields, normalize(config), summaryValues, trigger),
     Form: hasForm ? StepConfigForm : undefined,
   };

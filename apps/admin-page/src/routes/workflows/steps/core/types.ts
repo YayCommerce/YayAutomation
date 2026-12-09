@@ -46,7 +46,15 @@ export interface StepSpec<TConfig extends Config> {
   Actions?: ComponentType;
   /** Its run history line, when the card summary doesn't say what it did. */
   result?: StepResultText;
+  /** Paths out that depend on the settings. Mirrors the PHP step's `handles( $config )`. */
+  handles?: (config: TConfig) => StepHandleMeta[];
+  /** Outputs that depend on the settings. Mirrors the PHP step's `outputs( $config )`. */
+  outputs?: (config: TConfig) => StepOutputMeta[];
+  /** The plugin, off now, whose data the settings read. Mirrors the PHP step's `inactive_plugin()`. */
+  inactivePlugin?: (config: TConfig) => string | null;
 }
+
+export type StepHandleMeta = CatalogStepMeta['handles'][number];
 
 /** A step with its config type erased. Every method normalizes first. */
 export interface Step {
@@ -60,9 +68,12 @@ export interface Step {
   /** Data items needed whatever the config; the picker dims the action without them. */
   requires: string[];
   /** What later steps can read at `steps.<id>.<key>`. */
-  outputs: StepOutputMeta[];
-  handles: CatalogStepMeta['handles'];
+  outputs: (config: Config) => StepOutputMeta[];
+  /** Its paths out, in order; none = one unnamed path. */
+  handles: (config: Config) => StepHandleMeta[];
   container: boolean;
+  /** Ends the run: no step goes under it. */
+  ends: boolean;
   category?: StepMeta['category'];
   /** Sends an email (PHP `EmailStep`): `customer` has an unsubscribe link, `staff` none. */
   email?: CatalogStepMeta['email'];
@@ -77,6 +88,7 @@ export interface Step {
   drawsField: (key: string) => boolean;
   /** Data items the step reads besides its merge tags, `site` excluded. */
   uses: (config: Config) => string[];
+  inactivePlugin: (config: Config) => string | null;
   /** Card text, with `SummaryText` marks; `trigger` (its step id) names its facts. */
   summary: (config: Config, trigger?: string | null) => string;
   icon?: LucideIcon;

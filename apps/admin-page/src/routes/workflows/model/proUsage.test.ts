@@ -25,6 +25,13 @@ describe('needsPro, as PHP ProUsage::node()', () => {
     expect(needsPro(condition([rule('order.total', 'order.subtotal', 'variable')]))).toBe(lite);
     expect(needsPro(node('n', 'action', 'add_order_note', { note: '{{ order.customer.total_spent }}' }))).toBe(lite);
 
+    const switchCase = (rules: unknown[]) =>
+      node('s', 'condition', 'switch', { cases: [{ id: 'case-a', label: '', match: 'all', rules }] });
+    expect(needsPro(switchCase([{ match: 'any', rules: [rule('order.total')] }]))).toBe(lite);
+    expect(needsPro(switchCase([rule('customer.total_spent')]))).toBe(lite);
+    expect(needsPro(node('s', 'condition', 'ab_split'))).toBe(lite);
+
+    expect(needsPro(switchCase([rule('order.total')]))).toBe(false);
     expect(needsPro(condition([rule('order.total')]))).toBe(false);
     expect(needsPro(node('n', 'action', 'add_order_note', { note: 'Hi {{ customer.first_name }}' }))).toBe(false);
   });

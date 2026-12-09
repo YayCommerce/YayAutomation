@@ -4801,7 +4801,8 @@
                 "resend_wc_email",
                 "update_order_meta",
                 "update_customer_meta",
-                "change_customer_role"
+                "change_customer_role",
+                "ab_split"
             ],
             "fields": [
                 "customer.paid_order_count",

@@ -164,7 +164,10 @@ function TemplateSidePanel({ template, navState }: { template: WorkflowTemplate;
   const incoming = new Map(
     template.graph.edges.map((edge) => {
       const parent = nodes.get(edge.source);
-      return [edge.target, parent && handlesOf(parent.data).find((handle) => handle.id === edge.sourceHandle)?.label];
+      return [
+        edge.target,
+        parent && handlesOf(template.graph, parent).find((handle) => handle.id === edge.sourceHandle)?.label,
+      ];
     }),
   );
   const versions = versionsOf(template);

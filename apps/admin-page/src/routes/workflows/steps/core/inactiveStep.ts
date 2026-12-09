@@ -16,10 +16,11 @@ export function inactiveSteps(): Record<string, Step> {
         plugin: meta.module as WorkflowPlugin,
         provides: [],
         requires: [],
-        outputs: meta.outputs.map((output) => ({ ...output, type: 'string' })),
-        // Another plugin's steps have no handles (Extension API).
-        handles: [],
+        outputs: () => meta.outputs.map((output) => ({ ...output, type: 'string' })),
+        // A saved condition's paths come from its edges (`handlesOf()`).
+        handles: () => [],
         container: false,
+        ends: false,
         defaults: () => ({}),
         normalize: (config) => config,
         firstIssue: () => null,
@@ -27,6 +28,7 @@ export function inactiveSteps(): Record<string, Step> {
         tags: () => [],
         drawsField: () => false,
         uses: () => [],
+        inactivePlugin: () => null,
         /* translators: %s: plugin name, e.g. "YayMail" */
         summary: () =>
           sprintf(__('Needs %s — the plugin isn’t active.', 'yaymatik-automation-for-woocommerce'), meta.plugin),
