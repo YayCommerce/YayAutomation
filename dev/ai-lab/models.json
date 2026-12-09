@@ -1,0 +1,9 @@
+[
+  { "id": "gemini-flash", "provider": "google", "model": "gemini-flash-latest", "price": [0, 0] },
+  { "id": "gemini-flash-lite", "provider": "google", "model": "gemini-flash-lite-latest", "price": [0, 0] },
+  { "id": "groq-gpt-oss-120b", "provider": "groq", "model": "openai/gpt-oss-120b", "price": [0, 0] },
+  { "id": "groq-qwen3-32b", "provider": "groq", "model": "qwen/qwen3-32b", "price": [0, 0] },
+  { "id": "or-llama-70b-free", "provider": "openrouter", "model": "meta-llama/llama-3.3-70b-instruct:free", "price": [0, 0] },
+  { "id": "or-qwen-coder-free", "provider": "openrouter", "model": "qwen/qwen3-coder:free", "price": [0, 0] },
+  { "id": "or-haiku-5.5", "provider": "openrouter", "model": "anthropic/claude-haiku-5.5", "price": [0.1, 0.5], "paid": true }
+]

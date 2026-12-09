@@ -1,0 +1,35 @@
+[
+  { "id": "t01", "group": "template", "text": "Email customers who leave items in their cart.", "trigger": ["cart_abandoned"], "must": ["@email"] },
+  { "id": "t02", "group": "template", "text": "Ask customers for a review a week after their order is completed.", "trigger": ["order_status_changed"], "must": ["wait|wait_until", "@email"] },
+  { "id": "t03", "group": "template", "text": "Send a thank-you email when someone pays for an order.", "trigger": ["order_paid", "order_status_changed"], "must": ["@email"] },
+  { "id": "t04", "group": "template", "text": "Welcome new customers when they create an account.", "trigger": ["customer_account_created"], "must": ["@email"] },
+  { "id": "t05", "group": "template", "text": "Email me when a big order over $500 comes in.", "trigger": ["order_paid", "order_created", "order_status_changed"], "must": ["condition", "send_internal_email"] },
+  { "id": "t06", "group": "template", "text": "Remind customers who started checkout but didn't finish.", "trigger": ["checkout_abandoned"], "must": ["@email"] },
+  { "id": "t07", "group": "template", "text": "Let loyalty members know their points are about to expire.", "trigger": ["yayloyalty_points_expiring"], "must": ["@email"] },
+  { "id": "t08", "group": "template", "text": "Tell a wholesale applicant when they've been approved.", "trigger": ["yaywholesale_approved"], "must": ["@email"] },
+  { "id": "t09", "group": "template", "text": "Notify me when an email from my store fails to send.", "trigger": ["yaysmtp_email_failed"], "must": ["send_internal_email"] },
+  { "id": "t10", "group": "template", "text": "Win back customers who haven't ordered in 90 days with a coupon.", "trigger": ["customer_inactive"], "must": ["generate_coupon", "@email"] },
+
+  { "id": "c01", "group": "combine", "text": "When an order is refunded, add a note to the order and email the store manager.", "trigger": ["order_refunded"], "must": ["add_order_note", "send_internal_email"] },
+  { "id": "c02", "group": "combine", "text": "After a customer's 5th order, email them a 15% coupon.", "trigger": ["customer_order_count_reaches"], "must": ["generate_coupon", "@email"] },
+  { "id": "c03", "group": "combine", "text": "When a customer has spent over $1000 in total, change their role to VIP.", "trigger": ["customer_total_spend_reaches"], "must": ["change_customer_role"] },
+  { "id": "c04", "group": "combine", "text": "If an order is paid with cash on delivery, put it on hold.", "trigger": ["order_created", "order_paid", "order_status_changed"], "must": ["condition", "change_order_status"] },
+  { "id": "c05", "group": "combine", "text": "Two days after an order is completed, email care instructions, then three days later ask for a review.", "trigger": ["order_status_changed"], "must": ["wait|wait_until", "@email"] },
+  { "id": "c06", "group": "combine", "text": "When an order total is above $300, save 'vip_order' = yes in the order meta.", "trigger": ["order_created", "order_paid", "order_status_changed"], "must": ["condition", "update_order_meta"] },
+  { "id": "c07", "group": "combine", "text": "When a note is added to an order, resend the customer their processing order email.", "trigger": ["order_note_added"], "must": ["resend_wc_email"] },
+  { "id": "c08", "group": "combine", "text": "Remind customers who abandon their cart after 1 hour, and again after 1 day with a 10% coupon.", "trigger": ["cart_abandoned"], "must": ["wait|wait_until", "generate_coupon", "@email"] },
+  { "id": "c09", "group": "combine", "text": "When a customer creates an account, wait a day, then email them our newest products.", "trigger": ["customer_account_created"], "must": ["wait|wait_until", "@email"] },
+  { "id": "c10", "group": "combine", "text": "When an order fails, email the store team.", "trigger": ["order_status_changed"], "must": ["send_internal_email"] },
+  { "id": "c11", "group": "combine", "text": "Thank first-time buyers with a free shipping coupon.", "trigger": ["customer_order_count_reaches", "order_paid", "order_status_changed"], "must": ["generate_coupon", "@email"] },
+  { "id": "c12", "group": "combine", "text": "When a customer posts a review, email them a thank-you with a 5% coupon.", "trigger": ["review_posted"], "must": ["generate_coupon", "@email"] },
+
+  { "id": "y01", "group": "yay", "text": "When a customer posts a review, award them 50 loyalty points.", "trigger": ["review_posted"], "must": ["yayloyalty_award_points"] },
+  { "id": "y02", "group": "yay", "text": "When a customer reaches a new loyalty tier, send them a coupon.", "trigger": ["yayloyalty_tier_reached"], "must": ["generate_coupon", "@email"] },
+  { "id": "y03", "group": "yay", "text": "When a wholesale request is submitted, email me the details.", "trigger": ["yaywholesale_request_submitted"], "must": ["send_internal_email"] },
+  { "id": "y04", "group": "yay", "text": "When a wholesale customer is approved, give them the wholesale role and send a welcome email.", "trigger": ["yaywholesale_approved"], "must": ["yaywholesale_set_role", "@email"] },
+  { "id": "y05", "group": "yay", "text": "Send the order thank-you email with the design I made in YayMail.", "trigger": ["order_paid", "order_status_changed"], "must": ["yaymail_send_email"] },
+
+  { "id": "x01", "group": "impossible", "text": "Post a message to our Slack channel for every new order.", "possible": false },
+  { "id": "x02", "group": "impossible", "text": "Send an SMS to customers when their order ships.", "possible": false },
+  { "id": "x03", "group": "impossible", "text": "Reorder stock from my supplier automatically when inventory is low.", "possible": false }
+]

@@ -163,7 +163,7 @@ Output: a production blueprint (KB format, tool set, model per job, cost and tim
 
 - **9. Real UI.** ✅ Confirmed 2026-12-09: no UI until E5; then a real assistant panel on an experiment-only branch, never merged.
 - **10. Name.** ✅ Confirmed 2026-12-09: **Mati** (Sanskrit: thought, understanding; echoes YayMatik). One assistant across the Yay ecosystem: YayPricing drafts a price rule, then suggests YayMatik, same guide. Trademark check before launch. Rejected: Maven (Maven AGI, Apache Maven), Maxim (magazine brand).
-- **Icon idea.** A small lamp flame (diya): knowledge removing darkness; reads like the AI sparkle. Runner-up: owl (wisdom; Lakshmi's companion, wealth). Avoid sacred symbols (Om, deities, "म").
+- **Icon idea.** Energetic, meaning growth: the flame alone, no lamp bowl (the bowl reads calm). Bold, tilted forward, a small spark breaking off the tip: "light of knowledge" plus the AI sparkle. Warm bright gradient (orange → yellow, or Yay brand colours). Flickers or bursts a spark while Mati thinks or drafts. Avoid sacred symbols (Om, deities, "म").
 - **Shared site profile.** Every Yay plugin reads and writes one profile on the site, so the assistant is the same "person" everywhere. Needs one owner and a shared component across Yay plugins.
 
 ## Explore roadmap (proposed)
