@@ -96,7 +96,8 @@ export function EmailActions() {
             {__('Preview', 'yaymatik-automation-for-woocommerce')}
           </LoadingButton>
           <ButtonGroupSeparator className="bg-primary-foreground/30" />
-          <DropdownMenu>
+          {/* Non-modal: a modal menu locks scroll with `overflow` on <body>, which shifts the page under the admin bar. */}
+          <DropdownMenu modal={false}>
             <DropdownMenuTrigger asChild>
               <Button
                 size="sm"
