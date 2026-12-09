@@ -7,7 +7,7 @@ Plan: [control-steps.md](control-steps.md). Branch `feature/v11-control-steps`.
 | 1 | c0ef7f3, a0f844b | Outputs by settings, `EndsRun`, Set variable, Stop; text capped, privacy policy line |
 | 2 | 2df486c | Switch, A/B split (Pro), run detail path, TemplateBuilder guard |
 | 3 | 76d6c81 | Editor: paths by settings, Switch and A/B split panels, Flow steps |
-| 4 | see README row 2 | 1.0 upgrade check with the new steps, Lite zip check, docs |
+| 4 | 99f34f5 | 1.0 upgrade check with the new steps, Lite zip check, docs |
 
 Four new steps: Switch, Set variable and Stop in the free plugin, A/B split in YayMatik Pro. 1.0 workflows look and run as they did.
 
