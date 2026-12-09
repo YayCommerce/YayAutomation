@@ -10,6 +10,7 @@ import {
   handlesOf,
   hasChild,
   moveNode,
+  nodeWidth,
   removeNode,
   ROW_GAP,
   sameLogic,
@@ -207,6 +208,70 @@ describe('paths that depend on settings', () => {
     expect(x('under-big')).toBe(x('condition'));
     expect(x('under-default') - x('under-big')).toBe(2 * BRANCH_OFFSET);
     expect(2 * BRANCH_OFFSET).toBeGreaterThan(CARD_WIDTH);
+  });
+
+  it('widens a card for its paths', () => {
+    expect(nodeWidth(0)).toBe(CARD_WIDTH);
+    expect(nodeWidth(3)).toBe(CARD_WIDTH);
+    expect(nodeWidth(6)).toBeGreaterThan(CARD_WIDTH);
+    expect(nodeWidth(6) / 6).toBeGreaterThanOrEqual(80);
+  });
+
+  describe('steps under a Switch whose cases change', () => {
+    type Cases = { cases: { id: string; label: string }[] };
+    const casesOf = (graph: WorkflowGraph) => structuredClone(node(graph, 'condition').data.config as Cases).cases;
+    const node = (graph: WorkflowGraph, id: string) => graph.nodes.find((n) => n.id === id)!;
+    const centre = (graph: WorkflowGraph, id: string) =>
+      node(graph, id).position.x + nodeWidth(handlesOf(graph, node(graph, id)).length) / 2;
+
+    /** A Switch with four cases and a step under each path, the last of them with a step below it. */
+    const fourCases = () => {
+      let graph = withSwitch();
+      const [vip, big] = casesOf(graph);
+      graph = updateNodeConfig(graph, 'condition', {
+        cases: [vip, big, { ...big, id: 'mid' }, { ...big, id: 'small' }],
+      });
+      for (const handle of ['big', 'mid', 'small', 'default']) {
+        graph = addNode(graph, 'condition', 'action', handle, `under-${handle}`);
+      }
+      return addNode(graph, 'under-default', 'action', undefined, 'below-default');
+    };
+
+    /** Children in their paths' order sit left to right, a card apart at least, centred under the Switch. */
+    const expectUnderTheirPaths = (graph: WorkflowGraph) => {
+      const handles = handlesOf(graph, node(graph, 'condition')).map((handle) => handle.id);
+      const children = handles.flatMap((handle) =>
+        graph.edges.filter((e) => e.source === 'condition' && e.sourceHandle === handle).map((e) => e.target),
+      );
+      expect(children).toHaveLength(handles.length);
+      const xs = children.map((id) => node(graph, id).position.x);
+      xs.slice(1).forEach((x, index) => expect(x - xs[index]).toBeGreaterThanOrEqual(CARD_WIDTH));
+      const centres = children.map((id) => centre(graph, id));
+      expect((centres[0] + centres.at(-1)!) / 2).toBe(centre(graph, 'condition'));
+    };
+
+    it('places them under their paths, centred', () => {
+      expectUnderTheirPaths(fourCases());
+    });
+
+    it('moves them, and what hangs below, when a case is added', () => {
+      let graph = fourCases();
+      const before = centre(graph, 'condition');
+      const gap = node(graph, 'below-default').position.x - node(graph, 'under-default').position.x;
+      const cases = casesOf(graph);
+      graph = updateNodeConfig(graph, 'condition', { cases: [...cases, { ...cases[1], id: 'tiny' }] });
+      graph = addNode(graph, 'condition', 'action', 'tiny', 'under-tiny');
+      expectUnderTheirPaths(graph);
+      expect(centre(graph, 'condition')).toBe(before);
+      expect(node(graph, 'below-default').position.x - node(graph, 'under-default').position.x).toBe(gap);
+    });
+
+    it('moves them when the cases are reordered', () => {
+      let graph = fourCases();
+      graph = updateNodeConfig(graph, 'condition', { cases: casesOf(graph).reverse() });
+      expectUnderTheirPaths(graph);
+      expect(node(graph, 'under-small').position.x).toBeLessThan(node(graph, 'under-big').position.x);
+    });
   });
 
   it('drops the edge of a deleted case; the steps under it stay, unlinked', () => {

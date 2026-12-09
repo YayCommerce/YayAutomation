@@ -5,7 +5,7 @@ import { Check, CircleAlert, X, type LucideIcon } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
 import { cn } from '@/lib/utils';
-import { CARD_WIDTH, handlesOf } from '../../model/graph';
+import { handlesOf, nodeWidth } from '../../model/graph';
 import { needsPro } from '../../model/proUsage';
 import { plainSummary, stepOf, SummaryText } from '../../steps';
 import { kindIcons, StepTile } from '../../steps/core/StepTile';
@@ -36,19 +36,12 @@ export const kindMeta: Record<WorkflowNodeKind, { label: string; icon: LucideIco
   },
 };
 
-/** Where handle `index` of `count` leaves the card (and its label and "+" sit): two at 30% and 70%, more spread about the middle. */
+/** Where handle `index` of `count` leaves the card (and its label and "+" sit): two at 30% and 70%, more in equal slots. */
 export const handleLeft = (index: number, count: number) =>
-  count < 2
-    ? '50%'
-    : count === 2
-      ? `${30 + 40 * index}%`
-      : `calc(50% + ${Math.round((index / (count - 1) - 0.5) * pathsSpan(count))}px)`;
+  count < 2 ? '50%' : count === 2 ? `${30 + 40 * index}%` : `${(100 * (index + 0.5)) / count}%`;
 
-/** Past two paths they spread over most of the card, and past the card once they'd crowd each other. */
-const pathsSpan = (count: number) => Math.max(CARD_WIDTH * 0.8, (count - 1) * 72);
-
-/** Past two paths, a label gets the room between its neighbours and is cut. */
-const pillWidth = (count: number) => (count > 2 ? Math.floor(pathsSpan(count) / (count - 1)) - 4 : undefined);
+/** Past two paths, a label gets its slot and is cut only when longer. */
+const pillWidth = (count: number) => (count > 2 ? Math.floor(nodeWidth(count) / count) - 8 : undefined);
 
 /** A condition's paths get a mark beside their label; other handles show the label alone. */
 const handleMarks: Record<string, { icon: LucideIcon; className: string }> = {
@@ -106,7 +99,7 @@ export function NodeCardView({
   useRemeasureHandles(id, handles.map((handle) => handle.id).join('\n'));
 
   return (
-    <div className={cn('group relative', className)} style={{ width: CARD_WIDTH }}>
+    <div className={cn('group relative', className)} style={{ width: nodeWidth(handles.length) }}>
       {type !== 'trigger' && <Handle type="target" position={Position.Top} style={targetHandleStyle} />}
 
       <div
@@ -145,7 +138,7 @@ export function NodeCardView({
           )}
         </div>
         {handles.length > 0 && (
-          <div className="relative mt-2.5 h-5.5 basis-full text-xs font-semibold" aria-hidden>
+          <div className="relative -mx-3.5 mt-2.5 h-5.5 basis-[calc(100%+1.75rem)] text-xs font-semibold" aria-hidden>
             {handles.map((handle, index) => {
               const mark = type === 'condition' ? handleMarks[handle.id] : undefined;
               return (

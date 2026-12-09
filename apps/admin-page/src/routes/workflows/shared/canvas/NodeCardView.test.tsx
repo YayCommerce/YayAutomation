@@ -3,6 +3,7 @@ import type { WorkflowNodeData } from '@yaymatik/types';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CARD_WIDTH, nodeWidth } from '../../model/graph';
 import { NodeCardView } from './NodeCardView';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -50,5 +51,13 @@ describe('NodeCardView', () => {
 
     render(switchNode([{ ...b, label: 'Renamed' }]));
     expect(updateNodeInternals).toHaveBeenCalledTimes(3);
+  });
+
+  it('grows with its paths', () => {
+    const width = () => (container.firstElementChild as HTMLElement).style.width;
+    render(switchNode([{ id: 'a', label: 'A' }]));
+    expect(width()).toBe(`${CARD_WIDTH}px`);
+    render(switchNode(['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, label: id }))));
+    expect(width()).toBe(`${nodeWidth(6)}px`);
   });
 });
