@@ -3,24 +3,26 @@ import type { WorkflowGraph } from '@yaymatik/types';
 import { stepOf } from '../steps';
 
 const ID = /^[A-Za-z0-9_-]{1,200}$/;
-const BRANCHES = ['then', 'otherwise'];
+const BODY = 'body';
 
 /**
  * Why the server would reject this graph's shape on save, one message per problem (empty = fine).
  * Same rules as PHP `GraphSchema::prepare()`: valid unique step ids, known steps of the
- * right kind (or none yet on a trigger or action), exactly one trigger, and edges that form a tree (only conditions branch, and always
- * name the branch; one parent per step; one child per handle).
+ * right kind (or none yet on a trigger or action), exactly one trigger, containers, and edges that form a tree.
  *
  * The editor can't produce a bad shape, so this guards hand-written graphs (templates). Run it before
  * `validateWorkflow()`, which assumes every step exists.
  */
 export function structureErrors(graph: WorkflowGraph): string[] {
   const errors: string[] = [];
-  const kinds = new Map<string, string>();
+  const nodes = new Map<
+    string,
+    { kind: string; parentId?: string; badParent: boolean; handles: string[]; kept: boolean; container: boolean }
+  >();
   let triggers = 0;
 
   for (const node of graph.nodes) {
-    if (!ID.test(node.id) || kinds.has(node.id)) errors.push(`Invalid or duplicate step id "${node.id}"`);
+    if (!ID.test(node.id) || nodes.has(node.id)) errors.push(`Invalid or duplicate step id "${node.id}"`);
     // A trigger or action may be added before its step is chosen; a condition has just one step.
     const stepDef = node.data.block === null ? null : stepOf(node.data);
     if (stepDef === undefined) errors.push(`Step "${node.id}": unknown step "${node.data.block}"`);
@@ -29,26 +31,62 @@ export function structureErrors(graph: WorkflowGraph): string[] {
     else if (stepDef && stepDef.kind !== node.kind)
       errors.push(`Step "${node.id}": step "${stepDef.id}" isn't a ${node.kind}`);
     if (node.kind === 'trigger') triggers++;
-    kinds.set(node.id, node.kind);
+    const parentId = node.parentId;
+    const badParent =
+      parentId !== undefined &&
+      (node.kind === 'trigger' || typeof parentId !== 'string' || parentId === node.id || !ID.test(parentId));
+    if (badParent) errors.push(`Step "${node.id}": invalid container "${parentId}"`);
+    nodes.set(node.id, {
+      kind: node.kind,
+      parentId,
+      badParent,
+      handles: stepDef ? stepDef.handles.map((handle) => handle.id) : [],
+      // A step whose plugin is off keeps the paths and steps it was saved with; a step already reported above isn't
+      // reported again for its paths.
+      kept: !!stepDef?.inactive || stepDef === undefined || (stepDef === null && node.kind === 'condition'),
+      container:
+        !!stepDef?.container ||
+        ((!!stepDef?.inactive || (stepDef === undefined && node.data.block !== null)) && node.kind === 'action'),
+    });
   }
   if (triggers !== 1) errors.push(`Needs exactly one trigger (found ${triggers})`);
+  for (const [id, node] of nodes) {
+    const seen = new Set([id]);
+    let at = node;
+    while (at.parentId !== undefined && !node.badParent) {
+      const parent = nodes.get(at.parentId);
+      if (!parent?.container || seen.has(at.parentId)) {
+        errors.push(`Step "${id}": invalid container "${node.parentId}"`);
+        break;
+      }
+      seen.add(at.parentId);
+      at = parent;
+    }
+  }
 
   const edgeIds = new Set<string>();
   const hasParent = new Set<string>();
   const usedSlots = new Set<string>();
   for (const edge of graph.edges) {
-    const source = kinds.get(edge.source);
-    const target = kinds.get(edge.target);
+    const source = nodes.get(edge.source);
+    const target = nodes.get(edge.target);
     const handle = edge.sourceHandle ?? null;
     const slot = `${edge.source}|${handle}`;
+    const handleOk =
+      source !== undefined &&
+      (handle === null
+        ? source.kept || source.handles.length === 0
+        : source.handles.includes(handle) || (source.kept && ID.test(handle)));
+    const sitsIn = source && handle === BODY && source.container ? edge.source : source?.parentId;
     const valid =
       ID.test(edge.id) &&
       !edgeIds.has(edge.id) &&
       source !== undefined &&
       target !== undefined &&
       edge.source !== edge.target &&
-      target !== 'trigger' &&
-      (source === 'condition' ? handle !== null && BRANCHES.includes(handle) : handle === null) &&
+      target.kind !== 'trigger' &&
+      handleOk &&
+      target.parentId === sitsIn &&
       !hasParent.has(edge.target) &&
       !usedSlots.has(slot);
     if (!valid) errors.push(`Invalid connection "${edge.id}" (${edge.source} → ${edge.target})`);

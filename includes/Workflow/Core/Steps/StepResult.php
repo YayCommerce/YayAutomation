@@ -22,6 +22,9 @@ final class StepResult {
     /** @var string Why it was skipped or failed. */
     private $message = '';
 
+    /** @var string|null The handle whose path goes on; null for a step without handles. */
+    private $handle;
+
     /** @var int Unix time to resume at, when waiting. */
     private $until = 0;
 
@@ -30,11 +33,13 @@ final class StepResult {
     }
 
     /**
-     * @param array $outputs As the step's `outputs()` declares them.
+     * @param array       $outputs As the step's `outputs()` declares them.
+     * @param string|null $handle
      */
-    public static function ok( array $outputs = [] ): self {
+    public static function ok( array $outputs = [], ?string $handle = null ): self {
         $result          = new self( self::OK );
         $result->outputs = $outputs;
+        $result->handle  = $handle;
         return $result;
     }
 
@@ -88,6 +93,11 @@ final class StepResult {
     /** Why the step was skipped or failed; '' otherwise. */
     public function message(): string {
         return $this->message;
+    }
+
+    /** The chosen handle; null unless ok on a step with handles. */
+    public function handle(): ?string {
+        return $this->handle;
     }
 
     /** Unix time to resume at; 0 unless waiting. */

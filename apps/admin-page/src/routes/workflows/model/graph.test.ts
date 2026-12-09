@@ -35,11 +35,27 @@ describe('addNode', () => {
   });
 
   it('offsets a condition branch to its side', () => {
-    const graph = addNode(base(), 'condition', 'action', 'otherwise', 'other');
+    const graph = addNode(
+      addNode(base(), 'condition', 'action', 'otherwise', 'other'),
+      'condition',
+      'action',
+      'then',
+      'yes',
+    );
     const condition = graph.nodes.find((node) => node.id === 'condition')!;
     const other = graph.nodes.find((node) => node.id === 'other')!;
+    const yes = graph.nodes.find((node) => node.id === 'yes')!;
     expect(other.position.x).toBe(condition.position.x + BRANCH_OFFSET);
-    expect(graph.edges.at(-1)?.sourceHandle).toBe('otherwise');
+    expect(yes.position.x).toBe(condition.position.x - BRANCH_OFFSET);
+    expect(graph.edges.at(-2)?.sourceHandle).toBe('otherwise');
+  });
+
+  it('puts a new step where its parent sits', () => {
+    const graph = base();
+    graph.nodes.find((node) => node.id === 'email')!.parentId = 'loop';
+    const next = addNode(graph, 'email', 'action', undefined, 'next').nodes.at(-1)!;
+    expect(next.parentId).toBe('loop');
+    expect('parentId' in addNode(base(), 'email', 'action', undefined, 'next').nodes.at(-1)!).toBe(false);
   });
 
   it('returns the same graph for an unknown parent', () => {
@@ -53,6 +69,15 @@ describe('removeNode', () => {
     const graph = removeNode(base(), 'condition');
     expect(graph.nodes.map((node) => node.id)).toEqual(['trigger', 'email']);
     expect(graph.edges).toEqual([]);
+  });
+
+  it('moves the steps of a removed container to where it sat', () => {
+    const graph = base();
+    graph.nodes.find((node) => node.id === 'email')!.parentId = 'condition';
+    expect(removeNode(graph, 'condition').nodes.find((node) => node.id === 'email')).not.toHaveProperty('parentId');
+
+    graph.nodes.find((node) => node.id === 'condition')!.parentId = 'outer';
+    expect(removeNode(graph, 'condition').nodes.find((node) => node.id === 'email')!.parentId).toBe('outer');
   });
 
   it('never removes the trigger', () => {
@@ -133,5 +158,8 @@ describe('sameLogic', () => {
     expect(sameLogic(graph, updateNodeConfig(graph, 'email', { ...email.data.config, subject: 'Other' }))).toBe(false);
     expect(sameLogic(graph, addNode(graph, 'email', 'action', undefined, 'next'))).toBe(false);
     expect(sameLogic(graph, { ...graph, edges: graph.edges.slice(1) })).toBe(false);
+    const inside = structuredClone(graph);
+    inside.nodes.find((node) => node.id === 'email')!.parentId = 'loop';
+    expect(sameLogic(graph, inside)).toBe(false);
   });
 });

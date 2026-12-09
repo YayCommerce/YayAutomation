@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '8';
+    private const DB_VERSION        = '9';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
@@ -154,6 +154,7 @@ final class Schema {
                 step_id varchar(100) NOT NULL,
                 iteration int(10) unsigned NOT NULL DEFAULT 0,
                 status varchar(20) NOT NULL,
+                handle varchar(100) NULL,
                 input longtext NULL,
                 output longtext NULL,
                 error text NULL,
@@ -161,7 +162,8 @@ final class Schema {
                 started_at datetime NULL,
                 finished_at datetime NULL,
                 PRIMARY KEY  (id),
-                KEY run_id (run_id)
+                KEY run_id (run_id),
+                KEY step (run_id,step_id,iteration)
             )",
             // Addresses that get no customer emails, lowercased. 190 chars keeps the key within utf8mb4 index limits.
             "CREATE TABLE {$unsubs} (

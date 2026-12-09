@@ -1,6 +1,6 @@
-import type { StepId, WorkflowBranch, WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
+import type { StepHandle, StepId, WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 
-import { newNodeData, withStep } from '../steps';
+import { newNodeData, stepOf, withStep } from '../steps';
 
 /**
  * Pure graph updates: (graph, …args) → new graph. The form calls these through
@@ -20,9 +20,12 @@ export function createId(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
-/** True when the node's source handle (or condition branch) already has an outgoing edge. */
-export function hasChild(graph: WorkflowGraph, nodeId: string, branch?: WorkflowBranch) {
-  return graph.edges.some((edge) => edge.source === nodeId && edge.sourceHandle === branch);
+/** The step's paths out, in order (a condition's Yes, then No); none = one unnamed path. */
+export const handlesOf = (data: WorkflowNodeData) => stepOf(data)?.handles ?? [];
+
+/** True when the node's source handle (none for a step without handles) already has an outgoing edge. */
+export function hasChild(graph: WorkflowGraph, nodeId: string, handle?: StepHandle) {
+  return graph.edges.some((edge) => edge.source === nodeId && edge.sourceHandle === handle);
 }
 
 /** Appends a node below its parent and connects it. */
@@ -30,14 +33,20 @@ export function addNode(
   graph: WorkflowGraph,
   parentId: string,
   kind: Exclude<WorkflowNodeKind, 'trigger'>,
-  branch?: WorkflowBranch,
+  handle?: StepHandle,
   /** Pass one to know the new step's id (e.g. to open its panel). */
   id = createId(kind),
 ): WorkflowGraph {
   const parent = graph.nodes.find((node) => node.id === parentId);
   if (!parent) return graph;
 
-  const offsetX = branch === 'then' ? -BRANCH_OFFSET : branch === 'otherwise' ? BRANCH_OFFSET : 0;
+  // Spread under the parent by handle: the first one BRANCH_OFFSET left, the last one as far right.
+  const handles = handlesOf(parent.data).map((each) => each.id);
+  const index = handle === undefined ? -1 : handles.indexOf(handle);
+  const offsetX = index < 0 || handles.length < 2 ? 0 : ((2 * index) / (handles.length - 1) - 1) * BRANCH_OFFSET;
+
+  // A step through a container's body sits in it; any other sits where its parent does.
+  const parentInside = handle === 'body' && stepOf(parent.data)?.container ? parent.id : parent.parentId;
 
   return {
     nodes: [
@@ -45,11 +54,12 @@ export function addNode(
       {
         id,
         kind,
+        ...(parentInside === undefined ? {} : { parentId: parentInside }),
         position: { x: parent.position.x + offsetX, y: parent.position.y + ROW_GAP },
         data: newNodeData(kind),
       },
     ],
-    edges: [...graph.edges, { id: `e-${parentId}-${id}`, source: parentId, target: id, sourceHandle: branch }],
+    edges: [...graph.edges, { id: `e-${parentId}-${id}`, source: parentId, target: id, sourceHandle: handle }],
   };
 }
 
@@ -62,7 +72,15 @@ export function removeNode(graph: WorkflowGraph, nodeId: string): WorkflowGraph 
   if (!node || node.kind === 'trigger') return graph;
 
   return {
-    nodes: graph.nodes.filter((n) => n.id !== nodeId),
+    // The steps of a removed container sit where it did.
+    nodes: graph.nodes
+      .filter((n) => n.id !== nodeId)
+      .map((n) => {
+        if (n.parentId !== nodeId) return n;
+        const moved = { ...n, parentId: node.parentId };
+        if (moved.parentId === undefined) delete moved.parentId;
+        return moved;
+      }),
     edges: graph.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
   };
 }
@@ -100,7 +118,10 @@ export function sameLogic(a: WorkflowGraph, b: WorkflowGraph) {
 
 function logicKey(graph: WorkflowGraph) {
   return JSON.stringify(
-    sortedKeys({ nodes: graph.nodes.map(({ id, kind, data }) => ({ id, kind, data })), edges: graph.edges }),
+    sortedKeys({
+      nodes: graph.nodes.map(({ id, kind, parentId, data }) => ({ id, kind, parentId, data })),
+      edges: graph.edges,
+    }),
   );
 }
 
@@ -137,17 +158,20 @@ export const setNodeStep = (graph: WorkflowGraph, nodeId: string, stepId: StepId
   updateNodeData(graph, nodeId, (data) => withStep(data, stepId));
 
 /**
- * Steps in reading order: the trigger, then down the flow, a condition's Yes path before its No
- * path. Steps not linked to the trigger come last, as stored.
+ * Steps in reading order: the trigger, then down the flow, a step's paths in its handles' order (a condition's Yes
+ * path before its No path). Steps not linked to the trigger come last, as stored.
  */
 export function stepsInOrder(graph: WorkflowGraph): WorkflowGraph['nodes'] {
   const byId = new Map(graph.nodes.map((node) => [node.id, node]));
-  const rank = (handle?: WorkflowBranch) => (handle === 'otherwise' ? 1 : 0);
-  const children = (id: string) =>
-    graph.edges
+  const children = (id: string) => {
+    const node = byId.get(id);
+    const order = node ? handlesOf(node.data).map((each) => each.id) : [];
+    const rank = (handle?: StepHandle) => (handle === undefined ? -1 : order.indexOf(handle));
+    return graph.edges
       .filter((edge) => edge.source === id)
       .sort((a, b) => rank(a.sourceHandle) - rank(b.sourceHandle))
       .map((edge) => edge.target);
+  };
 
   const seen = new Set<string>();
   const ordered: WorkflowGraph['nodes'] = [];

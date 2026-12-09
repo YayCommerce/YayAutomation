@@ -2,8 +2,8 @@
 
 export type WorkflowNodeKind = 'trigger' | 'condition' | 'action';
 
-/** Outgoing branch of a condition node. Used as the edge `sourceHandle`. */
-export type WorkflowBranch = 'then' | 'otherwise';
+/** A path out of a step (a condition's `then` / `otherwise`), from the step's catalog `handles`. Used as the edge `sourceHandle`. */
+export type StepHandle = string;
 
 /**
  * Step type. Core's have a TS folder (admin app `steps/<kind>/<id-in-kebab-case>/`) and a PHP class
@@ -47,6 +47,8 @@ export type WorkflowNodeData = {
 export interface WorkflowNode {
   id: string;
   kind: WorkflowNodeKind;
+  /** The container step this step sits in. */
+  parentId?: string;
   position: { x: number; y: number };
   data: WorkflowNodeData;
 }
@@ -55,8 +57,8 @@ export interface WorkflowEdge {
   id: string;
   source: string;
   target: string;
-  /** Set only on edges leaving a condition node. */
-  sourceHandle?: WorkflowBranch;
+  /** Set only on edges leaving a step with handles. */
+  sourceHandle?: StepHandle;
 }
 
 export interface WorkflowGraph {

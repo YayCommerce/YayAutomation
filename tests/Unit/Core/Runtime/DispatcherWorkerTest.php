@@ -301,7 +301,7 @@ final class DispatcherWorkerTest extends TestCase {
         $this->steps[ OrderStatusChanged::ID ] = $trigger;
         $this->dispatcher->collect( $trigger, $this->event() );
         $this->dispatcher->flush();
-        $this->runs->start_step( 1, 'a', [] );
+        $this->runs->start_step( 1, 'a', 0, [] );
         $this->workflows->deactivate( 1 );
 
         $this->assertSame( 'cancelled', $this->worker->run( 1 ) );
@@ -730,7 +730,7 @@ final class DispatcherWorkerTest extends TestCase {
     public function test_cancelling_before_the_first_step_closes_a_first_step_left_running(): void {
         $id = $this->queued_run( [] );
         $this->runs->claim_run( $id, [ 'queued' ] );
-        $this->runs->start_step( $id, 'a', [] );
+        $this->runs->start_step( $id, 'a', 0, [] );
         $this->workflows->workflows[1]['status'] = 'inactive';
 
         $this->assertSame( 'cancelled', $this->worker->run( $id, true ) );
@@ -763,7 +763,7 @@ final class DispatcherWorkerTest extends TestCase {
         $id = $this->queued_run( [] );
         $this->runs->claim_run( $id, [ 'queued' ] );
         $this->runs->save_run( $id, [ 'position' => [ 'queue' => [ 'a' ] ] ] );
-        $this->runs->start_step( $id, 'a', [] );
+        $this->runs->start_step( $id, 'a', 0, [] );
 
         // A normal job can't take a running run; the recovery job can.
         $this->assertNull( $this->worker->run( $id ) );

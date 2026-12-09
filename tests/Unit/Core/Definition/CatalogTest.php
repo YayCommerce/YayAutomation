@@ -23,11 +23,31 @@ final class CatalogTest extends TestCase {
         $this->assertSame( [ 'kind', 'plugin', 'provides', 'category', 'label' ], array_slice( array_keys( $steps['order_created'] ), 0, 5 ) );
         $this->assertSame( [ 'kind', 'plugin', 'category', 'requires', 'label' ], array_slice( array_keys( $steps['add_order_note'] ), 0, 5 ) );
         foreach ( $steps as $id => $step ) {
-            foreach ( [ 'kind', 'plugin', 'label', 'description', 'icon', 'summary', 'onError', 'fields', 'outputs' ] as $key ) {
+            foreach ( [ 'kind', 'plugin', 'label', 'description', 'icon', 'summary', 'onError', 'handles', 'container', 'fields', 'outputs' ] as $key ) {
                 $this->assertArrayHasKey( $key, $step, "$id.$key" );
             }
         }
         $this->assertSame( 'yaymatik', $steps['condition']['plugin'] );
+    }
+
+    public function test_each_step_sends_its_handles_in_order_and_whether_it_is_a_container(): void {
+        $steps = $this->steps();
+
+        $this->assertSame(
+            [
+                [
+                    'id'    => 'then',
+                    'label' => 'Yes',
+                ],
+                [
+                    'id'    => 'otherwise',
+                    'label' => 'No',
+                ],
+            ],
+            $steps['condition']['handles']
+        );
+        $this->assertSame( [], $steps['add_order_note']['handles'] );
+        $this->assertSame( [ false ], array_values( array_unique( array_column( $steps, 'container' ) ) ) );
     }
 
     public function test_plugins_and_step_identity_match_the_app_fixture(): void {

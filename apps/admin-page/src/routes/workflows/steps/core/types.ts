@@ -61,6 +61,8 @@ export interface Step {
   requires: string[];
   /** What later steps can read at `steps.<id>.<key>`. */
   outputs: StepOutputMeta[];
+  handles: CatalogStepMeta['handles'];
+  container: boolean;
   category?: StepMeta['category'];
   /** Sends an email (PHP `EmailStep`): `customer` has an unsubscribe link, `staff` none. */
   email?: CatalogStepMeta['email'];

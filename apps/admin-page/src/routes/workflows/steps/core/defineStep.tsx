@@ -116,6 +116,8 @@ export function defineStep<TConfig extends Config>({
     provides: catalog.provides ?? [],
     requires,
     outputs: catalog.outputs,
+    handles: catalog.handles,
+    container: catalog.container,
     category: catalog.category,
     email: catalog.email,
     defaults,

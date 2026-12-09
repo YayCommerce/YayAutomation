@@ -58,6 +58,15 @@ abstract class Step {
      */
     abstract public function run( Scope $scope, array $config ): StepResult;
 
+    /**
+     * The paths that leave this step, handle id => label; none = one unnamed path.
+     *
+     * @param array $config
+     */
+    public function handles( array $config ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- for steps whose paths depend on their settings.
+        return [];
+    }
+
     /** What happens to the run when this step fails: ON_ERROR_STOP or ON_ERROR_CONTINUE. */
     public function on_error(): string {
         return self::ON_ERROR_STOP;

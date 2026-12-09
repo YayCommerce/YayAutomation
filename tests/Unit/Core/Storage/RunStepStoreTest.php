@@ -35,7 +35,7 @@ final class RunStepStoreTest extends TestCase {
     }
 
     public function test_start_inserts_a_running_row_with_json_input(): void {
-        $id = RunStepStore::start( 7, 'n2', [ 'note' => 'Hi {{ order.number }}' ] );
+        $id = RunStepStore::start( 7, 'n2', 0, [ 'note' => 'Hi {{ order.number }}' ] );
 
         $this->assertSame( 1, $id );
         list( , $table, $data ) = $this->db->calls[0];
@@ -157,8 +157,9 @@ final class RunStepStoreTest extends TestCase {
     }
 
     public function test_resumed_condition_row_from_the_table_follows_its_stored_branch(): void {
-        // Every read returns the condition's finished row: a crash came after it, before the cursor save.
-        $this->db->result        = [ self::db_row( 'c', '{"result":"yes"}' ) ];
+        // The condition's finished row, as 1.0 saved it (no handle): a crash came after it, before the cursor save.
+        $this->db->results       = [ self::db_row( 'c', '{"result":"yes"}' ) ];
+        $this->db->result        = null;
         $condition               = new FakeCondition();
         $then                    = new FakeStep( 'act' );
         $graphs                  = new FakeGraphSource();
@@ -231,6 +232,25 @@ final class RunStepStoreTest extends TestCase {
         $this->assertSame( [ 'result' => 'yes' ], json_decode( $last[2]['scope'], true )['steps']['c'] );
     }
 
+    public function test_find_reads_the_latest_row_of_a_step_in_one_iteration(): void {
+        $this->db->results = [ self::db_row( 'c', '{"result":"no"}' ), null ];
+
+        $row = RunStepStore::find( 7, 'c', 3 );
+
+        $this->assertSame( "SELECT * FROM `wp_yaymatik_run_steps` WHERE run_id = 7 AND step_id = 'c' AND iteration = 3 ORDER BY id DESC LIMIT 1", $this->db->last_sql() );
+        $this->assertSame( [ 1, [ 'result' => 'no' ] ], [ $row['id'], $row['output'] ] );
+        $this->assertNull( RunStepStore::find( 7, 'c', 4 ) );
+    }
+
+    public function test_start_saves_the_iteration_and_finish_the_handle(): void {
+        RunStepStore::start( 7, 'n2', 5, [] );
+        RunStepStore::finish( 1, RunStepStore::STATUS_COMPLETED, [], null, 'then' );
+
+        $writes = array_values( array_filter( $this->db->calls, fn( array $call ) => in_array( $call[0], [ 'insert', 'update' ], true ) ) );
+        $this->assertSame( 5, $writes[0][2]['iteration'] );
+        $this->assertSame( 'then', $writes[1][2]['handle'] );
+    }
+
     public function test_claim_takes_a_waiting_run_only_after_its_time(): void {
         $this->db->result = 1;
 
@@ -273,7 +293,7 @@ final class RunStepStoreTest extends TestCase {
         $this->assertSame( 1, Cancellation::waiting( 9, 'Off.' ) );
         $this->assertCount( 3, $this->db->calls );
         $this->assertMatchesRegularExpression(
-            "/^UPDATE `wp_yaymatik_run_steps` s INNER JOIN `wp_yaymatik_runs` r ON r.id = s.run_id SET s.status = 'cancelled', s.error = 'Off.', s.finished_at = '[0-9: -]+' WHERE s.run_id IN \\(4,5\\) AND r.status = 'cancelled' AND s.status = 'waiting'$/",
+            "/^UPDATE `wp_yaymatik_run_steps` s INNER JOIN `wp_yaymatik_runs` r ON r.id = s.run_id SET s.status = 'cancelled', s.error = 'Off.', s.finished_at = '[0-9: -]+' WHERE s.run_id IN \\(4,5\\) AND r.status = 'cancelled' AND s.status IN \\('running','waiting'\\)$/",
             $this->db->last_sql()
         );
     }

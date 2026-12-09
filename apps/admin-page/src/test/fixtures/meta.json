@@ -49,6 +49,17 @@
                 "icon": "git-branch",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
+                "handles": [
+                    {
+                        "id": "then",
+                        "label": "Yes"
+                    },
+                    {
+                        "id": "otherwise",
+                        "label": "No"
+                    }
+                ],
+                "container": false,
                 "fields": [
                     {
                         "key": "match",
@@ -102,6 +113,8 @@
                 "icon": "clock",
                 "summary": "Wait {{ config.delay }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "delay",
@@ -144,6 +157,8 @@
                 "icon": "history",
                 "summary": "Until {{ config.time }} · {{ config.weekdays }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "time",
@@ -212,6 +227,8 @@
                 "icon": "shopping-bag",
                 "summary": "When a new order is created",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -228,6 +245,8 @@
                 "icon": "shopping-bag",
                 "summary": "{{ config.from }} → {{ config.to }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "from",
@@ -336,6 +355,8 @@
                 "icon": "circle-check",
                 "summary": "When an order is paid",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -353,6 +374,8 @@
                 "icon": "refresh-cw",
                 "summary": "When an order is refunded",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -369,6 +392,8 @@
                 "icon": "message-square",
                 "summary": "{{ config.note_type }} added to an order",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "note_type",
@@ -421,6 +446,8 @@
                 "icon": "shopping-cart",
                 "summary": "When a cart is abandoned",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -437,6 +464,8 @@
                 "icon": "credit-card",
                 "summary": "When a checkout is abandoned",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -452,6 +481,8 @@
                 "icon": "user-plus",
                 "summary": "When a customer creates an account",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -468,6 +499,8 @@
                 "icon": "star",
                 "summary": "When a product review is approved",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -484,6 +517,8 @@
                 "icon": "hourglass",
                 "summary": "When {{ config.days }} days without an order",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "days",
@@ -510,6 +545,8 @@
                 "icon": "activity",
                 "summary": "When a customer reaches {{ config.count }} paid orders",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "count",
@@ -536,6 +573,8 @@
                 "icon": "heart-pulse",
                 "summary": "When a customer’s total spent reaches {{ config.amount }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "amount",
@@ -570,6 +609,8 @@
                 "icon": "user",
                 "summary": "When a user logs in · once every {{ config.days }} days",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "when",
@@ -668,6 +709,8 @@
                 "icon": "user",
                 "summary": "When a customer logs in · once every {{ config.days }} days",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "when",
@@ -716,6 +759,8 @@
                 "icon": "send",
                 "summary": "Send to {{ config.to }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "from",
@@ -779,6 +824,8 @@
                 "icon": "mail",
                 "summary": "Send to {{ config.recipients }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "from",
@@ -833,6 +880,8 @@
                 "icon": "tag",
                 "summary": "Set to {{ config.status }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "status",
@@ -971,6 +1020,8 @@
                 "icon": "message-square",
                 "summary": "{{ config.type }}: {{ config.note }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "type",
@@ -1026,6 +1077,8 @@
                 "icon": "ticket",
                 "summary": "{{ config.discount_type }}, {{ config.expiry_days }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "discount_type",
@@ -1135,6 +1188,8 @@
                 "icon": "refresh-cw",
                 "summary": "Resend {{ config.email }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "email",
@@ -1191,6 +1246,8 @@
                 "icon": "list",
                 "summary": "Set {{ config.key }} to {{ config.value }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "key",
@@ -1234,6 +1291,8 @@
                 "icon": "list",
                 "summary": "Set {{ config.key }} to {{ config.value }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "key",
@@ -1277,6 +1336,8 @@
                 "icon": "user",
                 "summary": "{{ config.mode }}: {{ config.role }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "mode",

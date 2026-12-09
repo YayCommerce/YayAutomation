@@ -49,6 +49,17 @@
                 "icon": "git-branch",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
+                "handles": [
+                    {
+                        "id": "then",
+                        "label": "Yes"
+                    },
+                    {
+                        "id": "otherwise",
+                        "label": "No"
+                    }
+                ],
+                "container": false,
                 "fields": [
                     {
                         "key": "match",
@@ -102,6 +113,8 @@
                 "icon": "clock",
                 "summary": "Wait {{ config.delay }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "delay",
@@ -147,6 +160,8 @@
                 "icon": "shopping-bag",
                 "summary": "When a new order is created",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -163,6 +178,8 @@
                 "icon": "shopping-bag",
                 "summary": "{{ config.from }} → {{ config.to }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "from",
@@ -271,6 +288,8 @@
                 "icon": "circle-check",
                 "summary": "When an order is paid",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -288,6 +307,8 @@
                 "icon": "refresh-cw",
                 "summary": "When an order is refunded",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -304,6 +325,8 @@
                 "icon": "message-square",
                 "summary": "{{ config.note_type }} added to an order",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "note_type",
@@ -356,6 +379,8 @@
                 "icon": "shopping-cart",
                 "summary": "When a cart is abandoned",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -372,6 +397,8 @@
                 "icon": "credit-card",
                 "summary": "When a checkout is abandoned",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -387,6 +414,8 @@
                 "icon": "user-plus",
                 "summary": "When a customer creates an account",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -403,6 +432,8 @@
                 "icon": "star",
                 "summary": "When a product review is approved",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [],
                 "outputs": []
             },
@@ -417,6 +448,8 @@
                 "icon": "send",
                 "summary": "Send to {{ config.to }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "from",
@@ -480,6 +513,8 @@
                 "icon": "mail",
                 "summary": "Send to {{ config.recipients }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "from",
@@ -534,6 +569,8 @@
                 "icon": "tag",
                 "summary": "Set to {{ config.status }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "status",
@@ -672,6 +709,8 @@
                 "icon": "message-square",
                 "summary": "{{ config.type }}: {{ config.note }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "type",
@@ -727,6 +766,8 @@
                 "icon": "ticket",
                 "summary": "{{ config.discount_type }}, {{ config.expiry_days }}",
                 "onError": "stop",
+                "handles": [],
+                "container": false,
                 "fields": [
                     {
                         "key": "discount_type",

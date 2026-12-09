@@ -271,7 +271,7 @@ try {
     as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
     RunStore::claim( $run_id );
     RunStore::save( $run_id, [ 'position' => [ 'queue' => [ 'note' ] ] ] );
-    RunStepStore::start( $run_id, 'note', [] );
+    RunStepStore::start( $run_id, 'note', 0, [] );
     $before = $notes( wc_get_order( $order->get_id() ) );
     $ok( null === Runtime::worker()->run( $run_id ), 'recovery: a normal job can\'t take a running run' );
     $ok( 'failed' === Runtime::worker()->run( $run_id, true ), 'recovery: the recovery job takes it (MySQL claim from running)' );

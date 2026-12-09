@@ -52,4 +52,26 @@ describe('structureErrors', () => {
       'Invalid connection "e-trigger-email" (trigger → email)',
     ]);
   });
+
+  it('takes only the handles a step declares', () => {
+    const graph = base();
+    graph.edges.find((e) => e.id === 'e-condition-email')!.sourceHandle = 'maybe';
+    graph.edges.find((e) => e.id === 'e-trigger-condition')!.sourceHandle = 'then';
+    expect(structureErrors(graph)).toEqual([
+      'Invalid connection "e-trigger-condition" (trigger → condition)',
+      'Invalid connection "e-condition-email" (condition → email)',
+    ]);
+  });
+
+  it('rejects a parent that is not a container', () => {
+    const graph = base();
+    node(graph, 'email').parentId = 'condition';
+    node(graph, 'trigger').parentId = 'condition';
+    expect(structureErrors(graph)).toEqual([
+      'Step "trigger": invalid container "condition"',
+      'Step "email": invalid container "condition"',
+      'Invalid connection "e-trigger-condition" (trigger → condition)',
+      'Invalid connection "e-condition-email" (condition → email)',
+    ]);
+  });
 });

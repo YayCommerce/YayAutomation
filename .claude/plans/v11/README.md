@@ -1,6 +1,6 @@
 # v11: the rest of v1.1
 
-Core and product work for v1.1, as `docs/ROADMAP-dev.md` § v1.1 lists it (design: `docs/workflow-core-design.md`). One plan per item, `<slug>.md` here; link it below when saved. The area closes when v1.1 ships.
+Core and product work for v1.1, as `docs/ROADMAP-dev.md` § v1.1 lists it (design: `docs/workflow-core-design.md`). One plan per item, `<slug>.md` here; link it below when saved, and mark its row ✅ with its last code commit on the plan's branch before its PR. The area closes when v1.1 ships.
 
 Extensions are not here: they stay in `../ecosystem/` with lane A (`.claude/lanes/a.md`): activation-missing-plugin, yaymagic-live-preview, copy-scaffolds, then each product's real adapter in its own repo.
 
@@ -21,7 +21,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | # | Plan | Covers | Edition | After | Dev | Status |
 |---|---|---|---|---|---|---|
 | 0 | [shipped-comments](shipped-comments.md) | Comments in `includes/` stand alone, with no repo-doc paths; docs: ROADMAP-dev v1.1 decisions, v1.2 rewritten | — | — | Jack | ✅ 4aa0caf |
-| 1 | runtime-core | Step handles, graph schema v2, run position with loop frames, step rows per iteration, editor handles. No behaviour change | Free | 0 | Jack | — |
+| 1 | [runtime-core](runtime-core.md) | Step handles, graph schema v2, run position with loop frames, step rows per iteration, editor handles. No behaviour change | Free | 0 | Jack | ✅ 7a9f5a1 |
 | 2 | control-steps | V11.6 Switch, Set variable, Stop, A/B split (covers Random split) | Free; A/B Pro | 1 | Jack | — |
 | 3 | for-each | V11.1 For each over paged list sources, Wait inside a loop | Free | 2 | Jack | — |
 | 4 | query-get-data | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | — |

@@ -7,6 +7,7 @@ use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\Extension\Register\ExtensionModule;
 use YayMatik\Workflow\ModuleRegistry;
 use YayMatik\Workflow\Core\Email\EmailStep;
+use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
@@ -156,9 +157,27 @@ final class Catalog {
             'icon'        => $step->icon(),
             'summary'     => $step->summary(),
             'onError'     => $step->on_error(),
+            'handles'     => self::handles( $step ),
+            'container'   => $step instanceof Container,
             'fields'      => array_map( fn( Field $field ) => $field->to_array(), $step->fields() ),
             'outputs'     => self::outputs( $step->outputs() ),
         ];
+    }
+
+    /**
+     * The paths that leave a step with its default settings, `{ id, label }` in order.
+     *
+     * @param Step $step
+     */
+    private static function handles( Step $step ): array {
+        $handles = [];
+        foreach ( $step->handles( $step->sanitize( [] ) ) as $id => $label ) {
+            $handles[] = [
+                'id'    => (string) $id,
+                'label' => $label,
+            ];
+        }
+        return $handles;
     }
 
     /**
