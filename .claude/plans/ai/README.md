@@ -170,11 +170,12 @@ Output: a production blueprint (KB format, tool set, model per job, cost and tim
 
 ## Explore roadmap (proposed)
 
-Small explores, one question each. Each ends with a short findings note here; a gate after E3 and E6 decides whether to continue.
+Small explores, one question each. Each ends with a short findings note here; a gate after E3 and E6 decides whether to continue. Order as listed: E8 runs right after E1 (decided 2026-12-09), since it doesn't depend on E2/E3.
 
 | # | Explore | Question | Done when |
 |---|---|---|---|
 | E1 | Grounded draft | Can a model draft valid, on-intent workflows from today's catalog? Which model is enough? | 30 requests × 3+ models, `Validator` pass and intent scores, the grading harness |
+| E8 | Mati judge | How accurate, cheap and fast is a yes/no judge on reviews and orders, and does injected text flip it? | Labeled made-up set (~50 reviews, ~50 orders, ~10 injection attempts) × models: accuracy, $ per 1K runs, latency |
 | E2 | Knowledge at scale | Does index + lookup tools find the right step / template / plugin at ~100 templates, with correct Pro tags? | Padded test KB, discovery and Pro-tag accuracy |
 | E3 | Explain and diagnose | Can it explain a failed run and judge "is the logic right" from run history? | Run fixtures, explanations graded |
 | — | Gate 1 | Is quality good enough to build on? | Go / change / stop |
@@ -183,5 +184,4 @@ Small explores, one question each. Each ends with a short findings note here; a 
 | E6 | Server shape | Cloudflare Worker + AI Gateway + license limits + site ↔ server contract | One job end to end from a dev site |
 | — | Gate 2 | Production plans for v1.2 / v1.3 | Plans written |
 | E7 | Design a system | Can the agent plan and draft several connected workflows? | 10 multi-workflow requests graded |
-| E8 | Mati judge | How accurate, cheap and fast is a yes/no judge on reviews and orders, and does injected text flip it? Can run before Gate 1: it doesn't depend on E2/E3 | Labeled made-up set (~50 reviews, ~50 orders, ~10 injection attempts) × models: accuracy, $ per 1K runs, latency |
 | E9 | Persona | Can one admin persona (Marketing Advisor) use tools + site profile and stay inside its role? Front Desk only after its own security review | 20 graded conversations |
