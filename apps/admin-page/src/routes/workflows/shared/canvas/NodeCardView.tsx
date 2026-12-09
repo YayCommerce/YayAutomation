@@ -1,5 +1,5 @@
-import { useContext, type ReactNode } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { useContext, useEffect, useRef, type ReactNode } from 'react';
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import type { WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 import { Check, CircleAlert, X, type LucideIcon } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
@@ -61,6 +61,20 @@ const handleMarks: Record<string, { icon: LucideIcon; className: string }> = {
  * Tile, then an eyebrow (kind · plugin), the step's name and a one-line summary. Not chosen yet: a
  * dashed card that asks for the step. `issue` adds a badge on the top-right corner.
  */
+/**
+ * React Flow measures a node's handles when it mounts, not when they change: a case or path added, deleted or moved
+ * would leave its edges unlinked or starting where the old handles were.
+ */
+function useRemeasureHandles(id: string, handleIds: string) {
+  const updateNodeInternals = useUpdateNodeInternals();
+  const measured = useRef(handleIds);
+  useEffect(() => {
+    if (measured.current === handleIds) return;
+    measured.current = handleIds;
+    updateNodeInternals(id);
+  }, [id, handleIds, updateNodeInternals]);
+}
+
 export function NodeCardView({
   id,
   type,
@@ -89,6 +103,7 @@ export function NodeCardView({
   // Kept as saved while YayMatik Pro isn't here: greyed like a step whose plugin is off.
   const needs = needsPro({ data });
   const handles = handlesOf(graph, { id, kind: type, data });
+  useRemeasureHandles(id, handles.map((handle) => handle.id).join('\n'));
 
   return (
     <div className={cn('group relative', className)} style={{ width: CARD_WIDTH }}>
