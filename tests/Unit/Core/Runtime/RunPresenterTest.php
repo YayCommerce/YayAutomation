@@ -261,7 +261,16 @@ final class RunPresenterTest extends TestCase {
                 ],
             ],
         ];
-        $taken = fn( ?string $handle ) => RunPresenter::detail( self::run_row(), [ [ 'step_id' => 'sw', 'handle' => $handle ] + self::step_row() ], $graph )['steps'][0];
+        $taken = fn( ?string $handle ) => RunPresenter::detail(
+            self::run_row(),
+            [
+                [
+                    'step_id' => 'sw',
+                    'handle'  => $handle,
+                ] + self::step_row(),
+            ],
+            $graph
+        )['steps'][0];
 
         $this->assertSame( [ 'case-vip', 'VIP' ], [ $taken( 'case-vip' )['handle'], $taken( 'case-vip' )['handleLabel'] ] );
         $this->assertSame( 'Case 2', $taken( 'case-2' )['handleLabel'] );

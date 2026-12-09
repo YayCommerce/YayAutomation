@@ -1665,7 +1665,7 @@ final class ExecutorTest extends TestCase {
                 return StepResult::ok();
             }
         );
-        $this->orders[7] = new \WC_Order(
+        $this->orders[7]             = new \WC_Order(
             [
                 'total'    => 1234.5,
                 'currency' => '',

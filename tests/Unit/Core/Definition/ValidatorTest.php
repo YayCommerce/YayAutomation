@@ -449,7 +449,14 @@ final class ValidatorTest extends TestCase {
             [ self::trigger(), self::node( 's', 'condition', 'switch', [ 'cases' => [ $case( 'case-a', 'order.total' ), $case( 'case-b', 'steps.x.y' ) ] ] ) ],
             [ self::edge( 't', 's' ) ]
         );
-        $this->assertContains( self::expect( 'invalid_config', 'Choose data for each rule.', 'cases' ) + [ 'rule' => [ 0 ], 'case' => 1, 'nodeId' => 's' ], $issues );
+        $this->assertContains(
+            self::expect( 'invalid_config', 'Choose data for each rule.', 'cases' ) + [
+                'rule'   => [ 0 ],
+                'case'   => 1,
+                'nodeId' => 's',
+            ],
+            $issues
+        );
     }
 
     public function test_issues_cover_live_and_draft(): void {
@@ -1103,10 +1110,10 @@ final class ValidatorTest extends TestCase {
     }
 
     public function test_a_variable_name_and_a_stop_reason_have_a_length_limit(): void {
-        $set = self::set_variable( 'set', 'text', 'x' );
+        $set                           = self::set_variable( 'set', 'text', 'x' );
         $set['data']['config']['name'] = str_repeat( 'n', 41 );
-        $stop = self::node( 'stop', 'action', 'stop', [ 'reason' => str_repeat( 'r', 201 ) ] );
-        $issues = self::issues( [ self::trigger(), $set, $stop ], [ self::edge( 't', 'set' ), self::edge( 'set', 'stop' ) ] );
+        $stop                          = self::node( 'stop', 'action', 'stop', [ 'reason' => str_repeat( 'r', 201 ) ] );
+        $issues                        = self::issues( [ self::trigger(), $set, $stop ], [ self::edge( 't', 'set' ), self::edge( 'set', 'stop' ) ] );
         $this->assertSame(
             [ 'Use at most 40 characters for the name.', 'Use at most 200 characters for the reason.' ],
             array_column( $issues, 'message' )

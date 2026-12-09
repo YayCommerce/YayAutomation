@@ -48,7 +48,7 @@ final class AbSplitTest extends TestCase {
         $this->assertSame( 'Each share is a whole number from 1 to 99.', $check( self::variants( [ 49.5, 50.5 ] ) ) );
         $this->assertSame( 'Use 2 to 5 paths.', $check( self::variants( [ 99 ] ) ) );
         $this->assertSame( 'Use 2 to 5 paths.', $check( self::variants( [ 10, 10, 10, 10, 10, 50 ] ) ) );
-        $twins = self::variants( [ 50, 50 ] );
+        $twins          = self::variants( [ 50, 50 ] );
         $twins[1]['id'] = 'v0';
         $this->assertSame( 'Each path needs its own id.', $check( $twins ) );
     }
@@ -91,7 +91,11 @@ final class AbSplitTest extends TestCase {
         foreach ( range( 1, 10000 ) as $run ) {
             ++$counts[ AbSplit::pick( $variants, (string) $run, 'split', '' ) ];
         }
-        foreach ( [ 'v0' => 2000, 'v1' => 3000, 'v2' => 5000 ] as $id => $expected ) {
+        foreach ( [
+            'v0' => 2000,
+            'v1' => 3000,
+            'v2' => 5000,
+        ] as $id => $expected ) {
             $this->assertEqualsWithDelta( $expected, $counts[ $id ], 200, "$id within 2 points" );
         }
     }

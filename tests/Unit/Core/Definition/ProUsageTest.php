@@ -169,7 +169,7 @@ final class ProUsageTest extends TestCase {
     }
 
     public function test_the_free_edition_keeps_a_saved_ab_split_with_its_paths(): void {
-        $split = self::node(
+        $split  = self::node(
             's',
             'condition',
             'ab_split',

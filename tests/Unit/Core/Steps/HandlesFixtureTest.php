@@ -30,7 +30,7 @@ final class HandlesFixtureTest extends TestCase {
         if ( 'ab_split' === $step_id && YAYMATIK_TEST_LITE ) {
             $this->markTestSkipped( 'A Pro step.' );
         }
-        $steps = [
+        $steps    = [
             Criteria::ID    => fn() => new Criteria(),
             SwitchCases::ID => fn() => new SwitchCases(),
             'ab_split'      => fn() => new \YayMatik\Pro\Workflow\Conditions\AbSplit(),

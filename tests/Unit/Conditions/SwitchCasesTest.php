@@ -82,7 +82,10 @@ final class SwitchCasesTest extends TestCase {
 
     public function test_cases_need_rules_and_their_own_ids(): void {
         $step    = new SwitchCases();
-        $message = fn( array $cases ) => ( $error = $step->validate( $step->sanitize( [ 'cases' => $cases ] ) ) ) === true ? true : [ $error->get_error_message(), $error->get_error_data() ];
+        $message = function ( array $cases ) use ( $step ) {
+            $error = $step->validate( $step->sanitize( [ 'cases' => $cases ] ) );
+            return true === $error ? true : [ $error->get_error_message(), $error->get_error_data() ];
+        };
         $ok      = self::case_over( 'case-a', '', 1 );
 
         $this->assertTrue( $message( [ $ok ] ) );
@@ -96,7 +99,13 @@ final class SwitchCasesTest extends TestCase {
         $this->assertSame( 'Use at most 40 characters for a case name.', $message( [ [ 'label' => str_repeat( 'x', 41 ) ] + $ok ] )[0] );
 
         $no_rules = [ 'rules' => [] ] + $ok;
-        $this->assertSame( [ 'field' => 'cases', 'case' => 1 ], $message( [ $ok + [], [ 'id' => 'case-b' ] + $no_rules ] )[1] );
+        $this->assertSame(
+            [
+                'field' => 'cases',
+                'case'  => 1,
+            ],
+            $message( [ $ok + [], [ 'id' => 'case-b' ] + $no_rules ] )[1]
+        );
     }
 
     public function test_an_edge_on_a_deleted_case_is_refused(): void {
@@ -169,14 +178,14 @@ final class SwitchCasesTest extends TestCase {
     }
 
     public function test_a_case_with_a_group_needs_pro_in_the_free_edition(): void {
-        $group = self::case_over( 'case-a', '', 1 );
+        $group          = self::case_over( 'case-a', '', 1 );
         $group['rules'] = [
             [
                 'match' => 'any',
                 'rules' => $group['rules'],
             ],
         ];
-        $node = [
+        $node           = [
             'id'   => 's',
             'kind' => 'condition',
             'data' => [
