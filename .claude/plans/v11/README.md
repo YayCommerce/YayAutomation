@@ -22,7 +22,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 |---|---|---|---|---|---|---|
 | 0 | [shipped-comments](shipped-comments.md) | Comments in `includes/` stand alone, with no repo-doc paths; docs: ROADMAP-dev v1.1 decisions, v1.2 rewritten | — | — | Jack | ✅ 4aa0caf |
 | 1 | [runtime-core](runtime-core.md) | Step handles, graph schema v2, run position with loop frames, step rows per iteration, editor handles. No behaviour change | Free | 0 | Jack | ✅ 7a9f5a1 |
-| 2 | control-steps | V11.6 Switch, Set variable, Stop, A/B split (covers Random split) | Free; A/B Pro | 1 | Jack | — |
+| 2 | [control-steps](control-steps.md) | V11.6 Switch, Set variable, Stop, A/B split (covers Random split) | Free; A/B Pro | 1 | Jack | — |
 | 3 | for-each | V11.1 For each over paged list sources, Wait inside a loop | Free | 2 | Jack | — |
 | 4 | query-get-data | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | — |
 | 5 | interval-trigger | V11.3 Interval trigger | Free | 4 | Jack | — |
@@ -56,6 +56,8 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - The frame holds source, cursor, index; a slice ends at a batch boundary.
 - A limit per run (setting); hitting it adds a diagnostic to the run.
 - `loop.item`, `loop.index`; after `done`, `steps.<loop>.count`.
+- Rules (Condition, Switch) on `loop.item` and `steps.<id>.value` through one field-source seam (follow-up from control-steps, decision 2).
+- The frame's item `index` and `run.path` exist since control-steps (A/B split reads them).
 - A Wait inside the body is allowed; Deactivate and Apply cancel such a run like any waiting run.
 - Run detail grouped per item, paged; container card in the editor.
 
