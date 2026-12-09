@@ -132,6 +132,8 @@ Four declarative control steps on the runtime-core handles: Switch, Set variable
 - Browser test: React Flow measured a card's handles only at mount, so adding, deleting or moving a case / path left edges undrawn or starting from old spots until reload. `NodeCardView` calls `useUpdateNodeInternals()` when its handle ids or their order change (editor and read-only canvas; a label change alone doesn't).
 - Browser test (older bug): the "+" menu and the email actions menu were modal Radix menus, whose scroll lock sets `overflow` on `<body>` and shifted the page under the admin bar. Both are now `modal={false}`, like the other two menus; the popovers are non-modal by default.
 - Browser test: an empty Stop reason shows the default reason on the card (the catalog placeholder, PHP `Stop::default_reason()`), not "Not set".
+- Browser test: past two paths a card was still `CARD_WIDTH`, so 5+ labels ran past its edges and short ones were cut. A card is now `nodeWidth( paths )` = max(`CARD_WIDTH`, 88px a path); each path gets an equal slot and the label row spans the whole card, so pills sit over their handles. New steps line up by centre, not left edge (`addNode()`). Supersedes the CP4 review's 72px spacing.
+- Browser test: `addNode()` placed a child by the path count at the time, so after a 5th case its child landed on another. When a step's paths change (`updateNodeConfig()`: add, delete, reorder), it keeps its centre as its width changes and each step under it moves under its path, with its subtree by the same amount (not the steps inside a container, which move with it). Trade-off: a step under such a path that the user moved by hand is placed again.
 
 ## Meta
 - Dev: Jack

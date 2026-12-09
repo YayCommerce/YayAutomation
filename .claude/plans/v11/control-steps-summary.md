@@ -41,7 +41,7 @@ Four new steps: Switch, Set variable and Stop in the free plugin, A/B split in Y
 - "+" lists every condition-kind step (Condition, Switch, then A/B split with Pro), then Action. No "+" under Stop.
 - Switch panel: case rows (name, up / down, delete, the Condition rules editor), up to 10. A/B split panel: name and share per path, running total, 2–5.
 - Deleting a case or path drops its edge in the same edit (`updateNodeConfig()`). When steps hang under it, the panel asks first; they stay, unlinked.
-- Under 3+ paths, new steps sit `2 × BRANCH_OFFSET` apart; handles spread over most of the card, 72px apart at least (past the card from five paths), with labels cut.
+- A card widens with its paths (`nodeWidth()`: 88px a path, at least `CARD_WIDTH`); past two paths each gets an equal slot, and only a longer label is cut. Steps under it sit `2 × BRANCH_OFFSET` apart, centred under it. When its paths change (add, delete, reorder) it keeps its centre and the steps under it move under their paths, with what hangs below.
 - Run detail shows "Path: <label>" for a step without outputs that took a path.
 - Parity: `tests/fixtures/handles.json` (PHP `HandlesFixtureTest`, Vitest `handles.test.ts`); `variables.json` has a Set variable case.
 
