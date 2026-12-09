@@ -39,6 +39,19 @@ describe('stepResult', () => {
     ).toBe('Yes');
   });
 
+  it('shows the value a Set variable set; its card summary when there is none', () => {
+    const set = (type: string, output: Record<string, unknown>) =>
+      stepResult(
+        row({ stepType: 'set_variable', input: { name: 'Order value', type, value: '{{ order.total }}' }, output }),
+        run,
+      );
+    expect(set('text', { value: 'Hi Ann' })).toBe('Order value = Hi Ann');
+    expect(set('text', { value: 'x'.repeat(1000) })).toBe(`Order value = ${'x'.repeat(79)}…`);
+    expect(set('number', { value: 3 })).toBe('Order value = 3');
+    expect(set('money', { value: 1234.5 })).toBe('Order value = 1234.5');
+    expect(set('money', {})).toBe('Order value = Order total');
+  });
+
   it('says until when a waiting wait continues, and when a finished one resumed', () => {
     const wait = { stepType: 'wait' as const, input: { delay: { value: 1, unit: 'days' } } };
     expect(

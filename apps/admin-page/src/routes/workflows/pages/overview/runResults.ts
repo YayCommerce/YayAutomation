@@ -15,6 +15,14 @@ const summary = (step: RunStepRow, run: RunContext) =>
 
 type ResultText = (step: RunStepRow, run: RunContext) => string;
 
+/** Most characters of a set value a result line shows; text may run to 1,000. */
+const VALUE_MAX = 80;
+
+const cut = (value: string) => {
+  const chars = [...value.replace(/\s+/g, ' ').trim()];
+  return chars.length > VALUE_MAX ? `${chars.slice(0, VALUE_MAX - 1).join('')}…` : chars.join('');
+};
+
 /** Core's steps; another one may bring its own `result`. */
 const results: Partial<Record<StepId, ResultText>> = {
   condition: (step) =>
@@ -57,6 +65,12 @@ const results: Partial<Record<StepId, ResultText>> = {
       Array.isArray(step.output.to) ? step.output.to.join(', ') : '',
     ),
   generate_coupon: (step) => text(step.output.code),
+  set_variable: (step, run) => {
+    const { value } = step.output;
+    if (typeof value !== 'string' && typeof value !== 'number') return summary(step, run);
+    /* translators: 1: variable name, 2: the value it was set to */
+    return sprintf(__('%1$s = %2$s', 'yaymatik-automation-for-woocommerce'), text(step.input.name), cut(String(value)));
+  },
 };
 
 const placeholderText = (value: unknown) =>
