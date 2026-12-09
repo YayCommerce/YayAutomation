@@ -55,8 +55,25 @@ Four new steps: Switch, Set variable and Stop in the free plugin, A/B split in Y
 | Check | Result |
 |---|---|
 | `pnpm test:php` / `test:php:lite` | 1414 / 1142 pass |
-| `pnpm test` / `test:lite` | 602 / 481 pass |
+| `pnpm test` / `test:lite` | 614 / 493 pass |
 | `pnpm build`, `pnpm lint`, phpcs | clean (3 lint warnings in kit files, outside this plan) |
-| Lite zip | `check-lite-zip.sh` passes; fails with `ab_split` planted in `assets/dist` |
+| Lite zip | `check-lite-zip.sh` passes (23 names; rerun on the Dec 9 build); fails with `ab_split` planted in `assets/dist` |
 | `check-upgrade`, 3 paths | Lite → Lite, Pro → Pro, Lite → Pro all pass, from the submitted 1.0.0 zips: 1.0 workflows open with the issues 1.0 gave them and save as no edit; the unsubscribe stays and still skips a customer email; Set variable → Switch → emails / Stop runs on three orders (Big case, Otherwise then Stop with "Low total", unsubscribed customer skipped); on Pro the A/B split's stored path matches `AbSplit::pick()` |
-| Browser (Jack) | open |
+| `check-upgrade` rerun (Dec 9, after the browser-test fixes, zips of 6918613) | Lite → Lite 38, Pro → Pro 40, Lite → Pro 40 checks, all pass: the same 1.0 checks, the waiting run resumes and completes, Controls big / small / gone, A/B path `b` on Pro |
+| Browser (Jack, Dec 9) | T1–T6, T8–T9 pass; T7 (free edition) replaced by tests, below |
+| `/wcheck` (Dec 9) | dialog, "+" menu and select keep the admin bar and header in place; a dialog blocks clicks behind it; Escape closes it; no console errors |
+
+## Free edition coverage (T7)
+
+wp-env can't open the free edition's page (admin-shell's license redirect), so these tests stand in, under `pnpm test:lite` and `pnpm test:php:lite`:
+
+| What | Test |
+|---|---|
+| A saved `ab_split` stays as needs-Pro | `tests/Unit/Core/Definition/ProUsageTest.php` `test_the_free_edition_keeps_a_saved_ab_split_with_its_paths`; `model/proUsage.test.ts` "names each Pro part, and nothing else" |
+| Its paths are "Path 1…n" from its edges | `model/graph.test.ts` "numbers the saved paths of a step this site can't read" |
+| Its edges stay | `ProUsageTest` `test_the_free_edition_keeps_a_saved_ab_split_with_its_paths` (config and `sourceHandle` stored as sent) |
+| No "+" under it | `model/structure.test.ts` "offers \"+\" under a step that runs on, not under Stop or a split the free plugin keeps as saved" |
+| Activate refused, its path's step still linked | `ProUsageTest` `test_the_free_edition_keeps_a_saved_ab_split_with_its_paths` (`Validator::errors()` = needs_pro on the split only); `model/proUsage.test.ts` "blocks Activate on a saved A/B split in the free edition; the step on its path stays linked" |
+| "+" menu: Switch, no A/B split | `model/structure.test.ts` "lists Switch among the conditions to add; A/B split only with Pro" |
+| Set variable and Stop in the action picker | `pages/editor/StepPicker.test.tsx` "offers Set variable and Stop among the actions" |
+| The Lite zip has no `ab_split` | `dev/scripts/lib/check-lite-zip.sh`, run by `./run.sh release` (23 names checked) |
