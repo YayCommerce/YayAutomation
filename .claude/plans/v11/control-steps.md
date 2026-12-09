@@ -75,7 +75,7 @@ Four declarative control steps on the runtime-core handles: Switch, Set variable
 ## Checkpoints
 1. ✅ **Core contract + Set variable + Stop** (c0ef7f3) — Risk: 3 — `outputs( $config )` across steps and callers; `EndsRun` (`GraphSchema`, catalog `ends`, Executor end-run); `Step::inactive_plugin()`; frame `index` + `run.path`; `SetVariable`, `Stop` in `YayMatikModule`. Tests: `StepContractTest` (every step's outputs with defaults equal today's); `GraphShapeTest` (edge out of Stop refused; 1.0 fixtures unchanged); `ExecutorTest` (Set variable number / money / text with `.` and `,` decimal stores, non-numeric fails; `run.path` inside nested fake containers; Stop at top level and inside a fake-container body ends the run `completed` with the reason and closes the container row; a completed Stop row re-read on resume ends the run); `ValidatorTest` (Set variable output only below; type in `variables()`). Every runtime-core test passes unchanged.
 2. ✅ **Switch + A/B split + run detail path** (2df486c) — Risk: 2 — `SwitchCases` (Free), `AbSplit` (Pro) + `ProCatalog`, `ProUsage` for Switch cases, `RunPresenter` `handle` / `handleLabel`, `TemplateBuilder` guard. Tests: Switch first match wins, default, reorder keeps ids, dangling edge refused, skipped when a rule's plugin is off, Pro rule features need Pro on Lite; A/B weights rules, determinism (same run + step + path → same handle; a different iteration counter with the same path → same handle), spread over 10 000 run ids within ±2 % of weights; `pnpm test:php:lite` (A/B absent, saved node kept as needs-Pro).
-3. **Editor** — Risk: 2 — TS steps (`steps/conditions/switch`, `steps/actions/set-variable`, `steps/actions/stop`, `pro/…/ab-split`), `defineStep` handles / outputs, inactive-step handles, "+" menu, Flow category, case / variant delete flow, `ends` in `structure.ts`, run detail "Path:", `./run.sh meta-fixture`. Tests: Vitest parity (`handles.json`, `variables.json`), structure, graph, `pnpm test:lite`. `/wcheck` steps for Jack.
+3. ✅ **Editor** (76d6c81) — Risk: 2 — TS steps (`steps/conditions/switch`, `steps/actions/set-variable`, `steps/actions/stop`, `pro/…/ab-split`), `defineStep` handles / outputs, inactive-step handles, "+" menu, Flow category, case / variant delete flow, `ends` in `structure.ts`, run detail "Path:", `./run.sh meta-fixture`. Tests: Vitest parity (`handles.json`, `variables.json`), structure, graph, `pnpm test:lite`. `/wcheck` steps for Jack.
 4. **Upgrade check + Lite zip + docs** — Risk: 3 — `check-upgrade.php` additions above, three paths; Lite zip build + `check-lite-zip.sh` passes and fails on a planted `ab_split`; docs: `workflow-core-design.md` (control steps, `EndsRun`, outputs by settings), `workflow-core-decisions.md` (the decisions below), ROADMAP-dev V11.6; summary `control-steps-summary.md`.
 
 ## Left out of the asked scope (proposed)
@@ -116,6 +116,15 @@ Four declarative control steps on the runtime-core handles: Switch, Set variable
 - CP2: case and path ids are stored as sent (no `sanitize_key()` lowercasing, which would detach an edge on `Case-A`); `is_valid_id()` refuses anything else. Review fix.
 - CP2 review: a Switch rules error carries its `case` index (A/B: `path`) through `Validator::config_issue()`; `missing_data` points at a `paths` field too; run detail computes each step's handle labels once.
 - CP2 review, skipped: `ProUsage::texts()` also scans case / path labels; a label with `{{` only marks the node needs-Pro when it names a Pro tag, harmless. CP3 items: `validation.ts` `inactiveRulePlugin` assumes Criteria for every condition kind; StepForm has no `paths` widget yet.
+- CP3: TS `Step.handles` / `outputs` are functions of the settings; `handlesOf( graph, node )` takes the graph so a condition this site can't read numbers its saved paths. Canvas cards read the graph from `CanvasGraphContext` (was `CanvasTriggerContext`).
+- CP3: `Step.inactivePlugin( config )` mirrors PHP `Step::inactive_plugin()`; Criteria and Switch set it, replacing `validation.ts`'s Criteria-only check.
+- CP3: `updateNodeConfig()` drops the edge of a path the new settings no longer have (deleted case / variant), so the delete is one edit.
+- CP3: `availableVariables()` takes `outputsOf` from its caller (the registry's steps import it); none from an inactive step, as in PHP.
+- CP3: `createId()` moved to `model/ids.ts`: step folders import it, and `model/graph.ts` imports the steps.
+- CP3: children under 3+ paths sit `2 × BRANCH_OFFSET` apart (two paths unchanged); handles past two spread over 10–90% of the card with cut labels. Review fix.
+- CP3: no "+" under Stop (`ends`) or under a condition this site can't read; still allowed under an inactive action. Review fix.
+- CP3: `needsProductReviews` reads Switch cases too. Review fix.
+- CP3: the Lite meta fixture's `proMissing` gains `ab_split` (CP2's copy left it out).
 
 ## Meta
 - Dev: Jack
