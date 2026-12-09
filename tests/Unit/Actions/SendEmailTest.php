@@ -36,7 +36,7 @@ final class SendEmailTest extends TestCase {
                 ],
             ]
         );
-        $scope->set_current_step( 5, 'mail', '31.1791799200' );
+        $scope->set_current_step( 5, 'mail', '31.1791799200', '' );
         return $scope;
     }
 

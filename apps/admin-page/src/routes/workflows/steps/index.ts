@@ -7,6 +7,8 @@ import { generateCouponStep } from './actions/generate-coupon';
 import { sendEmailStep } from './actions/send-email';
 import { EmailActions } from './actions/send-email/EmailActions';
 import { sendInternalEmailStep } from './actions/send-internal-email';
+import { setVariableStep } from './actions/set-variable';
+import { stopStep } from './actions/stop';
 import { waitStep } from './actions/wait';
 import { criteriaStep } from './conditions/criteria';
 import { defineStep } from './core/defineStep';
@@ -42,6 +44,8 @@ const coreSteps = [
   addOrderNoteStep,
   generateCouponStep,
   waitStep,
+  setVariableStep,
+  stopStep,
   ...editionSteps,
 ];
 

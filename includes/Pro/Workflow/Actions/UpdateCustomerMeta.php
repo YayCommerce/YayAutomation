@@ -55,7 +55,7 @@ class UpdateCustomerMeta extends Action {
         return __( 'Set {{ config.key }} to {{ config.value }}', 'yaymatik-automation-for-woocommerce' );
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return [
             'key'     => [
                 'label' => __( 'Field name', 'yaymatik-automation-for-woocommerce' ),

@@ -38,7 +38,7 @@ class ExtensionAction extends Action {
         return $this->args['emits'] ?? [];
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return $this->args['outputs'];
     }
 
@@ -56,7 +56,7 @@ class ExtensionAction extends Action {
         return Guard::call(
             $this->module,
             'sample_outputs',
-            fn() => array_intersect_key( (array) ( $this->args['sample_outputs'] )( $config ), $this->outputs() ),
+            fn() => array_intersect_key( (array) ( $this->args['sample_outputs'] )( $config ), $this->outputs( $config ) ),
             fn() => []
         );
     }

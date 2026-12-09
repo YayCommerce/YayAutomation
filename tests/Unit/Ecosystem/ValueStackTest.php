@@ -274,7 +274,7 @@ final class ValueStackTest extends TestCase {
                 continue;
             }
             $scope = Scope::from_array( (array) $run['scope'] );
-            $scope->set_current_step( $id, (string) $row['step_id'], StepKey::of( (int) $row['id'], (string) $run['started_at'] ) );
+            $scope->set_current_step( $id, (string) $row['step_id'], StepKey::of( (int) $row['id'], (string) $run['started_at'] ), '' );
             $this->assertTrue( $step->run( $scope, (array) $row['input'] )->is_ok(), "{$row['step_id']} retried" );
         }
     }

@@ -63,7 +63,7 @@ class ChangeCustomerRole extends Action {
         return __( '{{ config.mode }}: {{ config.role }}', 'yaymatik-automation-for-woocommerce' );
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return [
             'from' => [
                 'label' => __( 'Roles before', 'yaymatik-automation-for-woocommerce' ),

@@ -127,7 +127,7 @@ function yaymatik_check_value_retry( int $run_id ): array {
         }
         $step  = StepRegistry::get( CHECK_VALUE_GRANTS[ $row['step_id'] ][1] );
         $scope = Scope::from_array( (array) $run['scope'] );
-        $scope->set_current_step( $run_id, (string) $row['step_id'], StepKey::of( (int) $row['id'], (string) $run['started_at'] ) );
+        $scope->set_current_step( $run_id, (string) $row['step_id'], StepKey::of( (int) $row['id'], (string) $run['started_at'] ), '' );
         if ( ! $step || ! $step->run( $scope, (array) $row['input'] )->is_ok() ) {
             $errors[] = "{$row['step_id']}: the retry did not complete";
         }

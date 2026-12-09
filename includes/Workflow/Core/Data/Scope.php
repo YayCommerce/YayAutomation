@@ -98,15 +98,17 @@ final class Scope implements Values {
     }
 
     /**
-     * The run and the step running now, as `run.id` and `run.step`, and its key.
+     * The run and the step running now, as `run.id`, `run.step` and `run.path`, and its key.
      *
      * @param int    $run_id
      * @param string $step_id
      * @param string $key
+     * @param string $path The step's item position in the loops it is in, e.g. `3.1`; '' outside loops.
      */
-    public function set_current_step( int $run_id, string $step_id, string $key ): void {
+    public function set_current_step( int $run_id, string $step_id, string $key, string $path ): void {
         $this->data['run']['id']   = $run_id;
         $this->data['run']['step'] = $step_id;
+        $this->data['run']['path'] = $path;
         $this->key                 = $key;
     }
 

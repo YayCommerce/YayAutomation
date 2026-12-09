@@ -117,7 +117,7 @@ class GenerateCoupon extends Action {
         return '{{ config.discount_type }}' . wp_get_list_item_separator() . '{{ config.expiry_days }}';
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return [
             'code'       => [
                 'label' => __( 'Coupon code', 'yaymatik-automation-for-woocommerce' ),

@@ -213,7 +213,7 @@ try {
     ];
     $declared   = true;
     foreach ( $steps as $step ) {
-        $keys     = array_keys( StepRegistry::get( $node_block[ $step['step_id'] ] )->outputs() );
+        $keys     = array_keys( StepRegistry::get( $node_block[ $step['step_id'] ] )->outputs( (array) $step['input'] ) );
         $declared = $declared && array_keys( $step['output'] ) === $keys;
     }
     $ok( $steps && $declared, 'status changed: outputs exactly as declared' );

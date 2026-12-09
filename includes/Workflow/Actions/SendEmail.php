@@ -83,7 +83,7 @@ class SendEmail extends Action implements EmailStep {
         return __( 'Send to {{ config.to }}', 'yaymatik-automation-for-woocommerce' );
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return [
             'to' => [
                 'label' => __( 'Sent to', 'yaymatik-automation-for-woocommerce' ),

@@ -13,8 +13,12 @@ abstract class Condition extends Step {
         return self::KIND_CONDITION;
     }
 
-    /** Declared here so the result survives the Executor, which keeps declared outputs only. */
-    public function outputs(): array {
+    /**
+     * Declared here so the result survives the Executor, which keeps declared outputs only.
+     *
+     * @param array $config
+     */
+    public function outputs( array $config ): array {
         return [
             'result' => [
                 'label'   => __( 'Result', 'yaymatik-automation-for-woocommerce' ),

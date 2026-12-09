@@ -2,7 +2,6 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Utils\Logger;
-use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\GoneEntity;
@@ -16,6 +15,7 @@ use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Email\DeliveryStatus;
 use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Container;
+use YayMatik\Workflow\Core\Steps\EndsRun;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\StepResult;
@@ -118,7 +118,7 @@ final class Executor {
         return function ( string $step_id, string $key, array $outputs, bool $html ) use ( $nodes, $steps ): ?string {
             $id     = (string) ( $nodes[ $step_id ]['data']['block'] ?? '' );
             $step   = '' === $id ? null : $steps( $id );
-            $output = $step instanceof Step ? ( $step->outputs()[ $key ] ?? null ) : null;
+            $output = $step instanceof Step ? ( $step->outputs( (array) ( $nodes[ $step_id ]['data']['config'] ?? [] ) )[ $key ] ?? null ) : null;
             if ( isset( $output['display'] ) ) {
                 return (string) ( $output['display'] )( $outputs, $html );
             }
@@ -200,6 +200,7 @@ final class Executor {
                     ],
                     $step_id,
                     $iteration,
+                    implode( '.', array_map( fn( array $frame ) => (int) ( $frame['index'] ?? 0 ), $position['frames'] ) ),
                     $node,
                     $step,
                     $row,
@@ -218,12 +219,16 @@ final class Executor {
                     $position['frames'][] = [
                         'step'      => $step_id,
                         'iteration' => ++$position['iterations'],
+                        'index'     => 1,
                         'state'     => $outcome['state'],
                         'after'     => $rest,
                     ];
                     $position['queue']    = self::children( $edges, $step_id, Container::BODY );
                 } elseif ( RunStepStore::STATUS_COMPLETED === $outcome['status'] ) {
                     $scope->set_step_outputs( $step_id, $outcome['output'] );
+                    if ( $step instanceof EndsRun ) {
+                        return $this->end( $id, $position, $scope, $step->reason( $step->sanitize( (array) ( $node['data']['config'] ?? [] ) ) ) );
+                    }
                     $next              = $step instanceof Container ? self::past( $edges, $step_id, $node, $step ) : self::children( $edges, $step_id, $outcome['handle'] );
                     $position['queue'] = array_merge( $rest, $next );
                 } else {
@@ -339,6 +344,7 @@ final class Executor {
             array_pop( $position['frames'] );
             $frame['state']       = $state;
             $frame['iteration']   = ++$position['iterations'];
+            $frame['index']       = (int) ( $frame['index'] ?? 0 ) + 1;
             $position['frames'][] = $frame;
             $position['queue']    = self::children( $edges, (string) $frame['step'], Container::BODY );
             return null;
@@ -364,12 +370,13 @@ final class Executor {
      * @param array      $graph
      * @param string     $step_id
      * @param int        $iteration
+     * @param string     $path      Item positions of the loops the step is in, e.g. `3.1`.
      * @param array|null $node
      * @param Step|null  $step      Null when unknown or not runnable.
      * @param array|null $row       From an earlier slice.
      * @param Scope      $scope
      */
-    private function outcome( array $run, array $graph, string $step_id, int $iteration, ?array $node, ?Step $step, ?array $row, Scope $scope ): array {
+    private function outcome( array $run, array $graph, string $step_id, int $iteration, string $path, ?array $node, ?Step $step, ?array $row, Scope $scope ): array {
         $run_id = (int) $run['id'];
         // A step with a row already ran: its stored result applies, so a finished step never runs twice.
         if ( $row ) {
@@ -421,7 +428,7 @@ final class Executor {
         }
 
         $key = StepKey::of( $row_id, (string) $run['started_at'] );
-        $scope->set_current_step( $run_id, $step_id, $key );
+        $scope->set_current_step( $run_id, $step_id, $key, $path );
         $state = null;
         $enter = $step instanceof Container ? function () use ( $step, $config, $scope, &$state ): StepResult {
             $state = $step->next( $scope, $config, null );
@@ -438,7 +445,7 @@ final class Executor {
             return $outcome;
         }
         $status = self::STATUS_OF[ $result->status() ];
-        $output = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs() : [] ) : [];
+        $output = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs( $config ) : [] ) : [];
         $error  = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
         $this->runs->finish_step( $row_id, $status, $delivery ? $output + [ 'delivery' => $delivery ] : $output, $error, $result->handle() );
         $outcome           = self::result( $status, $output, $error, $result->until() );
@@ -470,7 +477,7 @@ final class Executor {
             return StepResult::failed( sprintf( __( 'Step type "%s" is not available.', 'yaymatik-automation-for-woocommerce' ), $block ) );
         }
         try {
-            $off = $step instanceof Criteria ? $step->inactive_plugin( $config ) : null;
+            $off = $step->inactive_plugin( $config );
             if ( $off ) {
                 // Its rule's data is gone with the plugin: the path ends here, as when the step's own plugin is off.
                 /* translators: %s: plugin name, e.g. "YayPricing" */
@@ -598,6 +605,37 @@ final class Executor {
         // A container the run was in is still open.
         $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, $error );
         return RunStore::STATUS_FAILED;
+    }
+
+    /**
+     * Ends the run `completed` at a step that ends it: pending paths and open loops are dropped.
+     *
+     * @param int    $id
+     * @param array  $position
+     * @param Scope  $scope
+     * @param string $reason
+     */
+    private function end( int $id, array $position, Scope $scope, string $reason ): string {
+        // The containers the run is in end with it, innermost first; each row sits at its outer loop's iteration.
+        while ( $position['frames'] ) {
+            $frame = array_pop( $position['frames'] );
+            $row   = $this->runs->step( $id, (string) $frame['step'], self::iteration( $position ) );
+            if ( $row ) {
+                $this->runs->finish_step( (int) $row['id'], RunStepStore::STATUS_COMPLETED, [] );
+            }
+        }
+        $position['queue'] = [];
+        $this->runs->save_run(
+            $id,
+            [
+                'status'     => RunStore::STATUS_COMPLETED,
+                'error'      => $reason,
+                'wait_until' => null,
+                'position'   => $position,
+                'scope'      => $scope->to_array(),
+            ]
+        );
+        return RunStore::STATUS_COMPLETED;
     }
 
     /**

@@ -13,6 +13,8 @@ use YayMatik\Tests\Support\FakeTrigger;
 use YayMatik\Tests\Support\FakeWorkflows;
 use YayMatik\Workflow\Actions\AddOrderNote;
 use YayMatik\Workflow\Actions\ChangeOrderStatus;
+use YayMatik\Workflow\Actions\SetVariable;
+use YayMatik\Workflow\Actions\Stop;
 use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\Ref;
@@ -681,6 +683,7 @@ final class ExecutorTest extends TestCase {
                     [
                         'step'      => 'loop',
                         'iteration' => 1,
+                        'index'     => 1,
                         'state'     => [ 'index' => 0 ],
                         'after'     => [],
                     ],
@@ -1644,5 +1647,216 @@ final class ExecutorTest extends TestCase {
             $results,
             'money: 10.0 is 10; text: "10.0" isn\'t "10"'
         );
+    }
+
+    /**
+     * Runs trigger → set (Set variable) → read (fake step recording `steps.set.value` raw and as text) on order 7 of total 1234.5.
+     *
+     * @param array $config Set variable's.
+     * @return array [ run status, raw value, text value, run ]
+     */
+    private function set_variable_run( array $config ): array {
+        $this->steps['set_variable'] = new SetVariable();
+        $seen                        = [];
+        $this->steps['read']         = new FakeStep(
+            'read',
+            function ( Scope $scope ) use ( &$seen ) {
+                $seen = [ $scope->get( 'steps.set.value' ), $scope->text( 'steps.set.value', false ) ];
+                return StepResult::ok();
+            }
+        );
+        $this->orders[7] = new \WC_Order(
+            [
+                'total'    => 1234.5,
+                'currency' => '',
+            ]
+        );
+        $this->graph(
+            [
+                'set'  => [ 'set_variable', ( new SetVariable() )->sanitize( $config ) ],
+                'read' => [ 'read', [] ],
+            ],
+            [ [ 't', 'set' ], [ 'set', 'read' ] ]
+        );
+        $id     = $this->new_run( ( new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', 7 ) ] ], null, [] ) )->to_array() );
+        $status = $this->slice( $id );
+        return [ $status, $seen[0] ?? null, $seen[1] ?? null, $this->run_of( $id ) ];
+    }
+
+    public function test_set_variable_reads_a_money_tag_raw_whatever_the_store_separators(): void {
+        foreach ( [ [ '.', ',' ], [ ',', '.' ] ] as $separators ) {
+            $GLOBALS['yaymatik_test_separators'] = $separators;
+            try {
+                foreach ( [ 'money', 'number' ] as $type ) {
+                    list( $status, $raw ) = $this->set_variable_run(
+                        [
+                            'name'  => 'Total',
+                            'type'  => $type,
+                            'value' => '{{ order.total }}',
+                        ]
+                    );
+                    $this->assertSame( [ 'completed', 1234.5 ], [ $status, $raw ], "$type, decimal {$separators[0]}" );
+                }
+                list( , $raw ) = $this->set_variable_run(
+                    [
+                        'name'  => 'Total',
+                        'type'  => 'text',
+                        'value' => 'Total {{ order.total }}',
+                    ]
+                );
+                // As text the tag prints in the store's format, which is why number and money read it raw.
+                $this->assertSame( ',' === $separators[0] ? 'Total $1.234,50' : 'Total $1,234.50', $raw );
+            } finally {
+                unset( $GLOBALS['yaymatik_test_separators'] );
+            }
+        }
+    }
+
+    public function test_set_variable_keeps_fixed_numbers_and_shows_money_as_money(): void {
+        list( $status, $raw, $text ) = $this->set_variable_run(
+            [
+                'name'  => 'Fee',
+                'type'  => 'money',
+                'value' => '12.5',
+            ]
+        );
+        $this->assertSame( [ 'completed', 12.5, '$12.50' ], [ $status, $raw, $text ] );
+
+        list( , $raw ) = $this->set_variable_run(
+            [
+                'name'  => 'Count',
+                'type'  => 'number',
+                'value' => ' 3 ',
+            ]
+        );
+        $this->assertSame( 3, $raw );
+    }
+
+    public function test_set_variable_fails_on_a_value_that_isnt_a_number_at_run_time(): void {
+        list( $status, , , $run ) = $this->set_variable_run(
+            [
+                'name'  => 'Total',
+                'type'  => 'number',
+                'value' => '{{ order.number }}',
+            ]
+        );
+        $this->assertSame( 'failed', $status );
+        $this->assertSame( '“{{ order.number }}” isn’t a number here.', $run['error'] );
+    }
+
+    public function test_stop_ends_the_run_completed_with_its_reason_and_skips_what_follows(): void {
+        $this->steps['stop'] = new Stop();
+        $this->graph(
+            [
+                'a'    => [ 'act', [] ],
+                'stop' => [ 'stop', [ 'reason' => 'Low total' ] ],
+            ],
+            [ [ 't', 'a' ], [ 'a', 'stop' ] ]
+        );
+        $id = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( 'Low total', $this->run_of( $id )['error'] );
+        $this->assertSame(
+            [
+                'a@0'    => 'completed',
+                'stop@0' => 'completed',
+            ],
+            $this->rows( $id )
+        );
+        $this->assertSame( self::position_at( [] ), $this->run_of( $id )['position'] );
+    }
+
+    public function test_stop_without_a_reason_says_the_workflow_stopped_the_run(): void {
+        $this->steps['stop'] = new Stop();
+        $this->graph( [ 'stop' => [ 'stop', [] ] ], [ [ 't', 'stop' ] ] );
+        $id = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( 'The workflow stopped the run.', $this->run_of( $id )['error'] );
+    }
+
+    public function test_stop_in_a_loop_body_ends_the_whole_run_and_closes_the_loop(): void {
+        $this->steps['loop'] = new FakeContainer();
+        $this->steps['stop'] = new Stop();
+        $this->graph(
+            [
+                'loop' => [ 'loop', [ 'items' => 3 ] ],
+                'a'    => [ 'act', [] ],
+                'stop' => [ 'stop', [ 'reason' => 'Enough' ] ],
+                'c'    => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'a', 'body' ], [ 'a', 'stop' ], [ 'loop', 'c', 'done' ] ]
+        );
+        $id = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame(
+            [
+                'loop@0' => 'completed',
+                'a@1'    => 'completed',
+                'stop@1' => 'completed',
+            ],
+            $this->rows( $id ),
+            'no second item, no done path'
+        );
+        $this->assertSame( 'Enough', $this->run_of( $id )['error'] );
+        $this->assertSame( [], $this->run_of( $id )['position']['frames'] );
+    }
+
+    public function test_a_stop_row_read_again_on_resume_ends_the_run(): void {
+        $this->steps['stop'] = new Stop();
+        $this->graph(
+            [
+                'stop' => [ 'stop', [ 'reason' => 'Done here' ] ],
+                'a'    => [ 'act', [] ],
+            ],
+            [ [ 't', 'stop' ] ]
+        );
+        $id  = $this->new_run();
+        $row = $this->runs->start_step( $id, 'stop', 0, [] );
+        $this->runs->finish_step( $row, 'completed', [] );
+        $this->runs->save_run( $id, [ 'position' => self::position_at( [ 'stop' ] ) ] );
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( 'Done here', $this->run_of( $id )['error'] );
+        $this->assertCount( 1, $this->runs->steps( $id ) );
+    }
+
+    public function test_steps_in_nested_loops_read_their_item_position_path(): void {
+        $paths               = [];
+        $this->steps['loop'] = new FakeContainer();
+        $this->steps['seen'] = new FakeStep(
+            'seen',
+            function ( Scope $scope ) use ( &$paths ) {
+                $paths[] = $scope->get( 'run.path' );
+                return StepResult::ok();
+            }
+        );
+        $this->graph(
+            [
+                'top'   => [ 'seen', [] ],
+                'outer' => [ 'loop', [ 'items' => 2 ] ],
+                'a'     => [ 'seen', [] ],
+                'inner' => [ 'loop', [ 'items' => 2 ] ],
+                'b'     => [ 'seen', [] ],
+            ],
+            [ [ 't', 'top' ], [ 'top', 'outer' ], [ 'outer', 'a', 'body' ], [ 'a', 'inner' ], [ 'inner', 'b', 'body' ] ]
+        );
+        $graph = $this->graphs->graphs[ self::VERSION ];
+        foreach ( $graph['nodes'] as &$node ) {
+            if ( in_array( $node['id'], [ 'a', 'inner' ], true ) ) {
+                $node['parentId'] = 'outer';
+            }
+            if ( 'b' === $node['id'] ) {
+                $node['parentId'] = 'inner';
+            }
+        }
+        unset( $node );
+        $this->graphs->graphs[ self::VERSION ] = $graph;
+        $id                                    = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( [ '', '1', '1.1', '1.2', '2', '2.1', '2.2' ], $paths );
     }
 }

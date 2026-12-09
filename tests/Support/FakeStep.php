@@ -59,7 +59,7 @@ final class FakeStep extends Action {
         return [];
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return [
             'to' => [
                 'label' => 'To',

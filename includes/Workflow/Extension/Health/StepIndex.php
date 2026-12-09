@@ -135,7 +135,7 @@ final class StepIndex {
         foreach ( array_merge( $module->triggers(), $module->actions() ) as $step ) {
             $steps[ $step->id() ] = [
                 array_map( fn( $field ) => array_intersect_key( $field->to_array(), array_flip( [ 'key', 'type', 'required', 'variables', 'showIf' ] ) ), $step->fields() ),
-                array_keys( $step->outputs() ),
+                array_keys( $step->outputs( $step->sanitize( [] ) ) ),
                 $step->kind(),
                 $step instanceof Trigger ? array_keys( $step->facts() ) : $step->requires(),
             ];
@@ -157,7 +157,7 @@ final class StepIndex {
             'plugin'  => $module->label(),
             'kind'    => $step->kind(),
             'label'   => $step->label(),
-            'outputs' => array_map( fn( array $output ) => (string) $output['label'], $step->outputs() ),
+            'outputs' => array_map( fn( array $output ) => (string) $output['label'], $step->outputs( $step->sanitize( [] ) ) ),
             'facts'   => $step instanceof Trigger ? array_map( fn( array $fact ) => (string) $fact['label'], $step->facts() ) : [],
         ];
     }

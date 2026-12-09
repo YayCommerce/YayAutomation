@@ -217,6 +217,28 @@
             ],
             "tier": "lite"
         },
+        "set_variable": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "name",
+                "type",
+                "value"
+            ],
+            "outputs": [
+                "value"
+            ],
+            "tier": "lite"
+        },
+        "stop": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "reason"
+            ],
+            "outputs": [],
+            "tier": "lite"
+        },
         "update_customer_meta": {
             "kind": "action",
             "category": "customer",

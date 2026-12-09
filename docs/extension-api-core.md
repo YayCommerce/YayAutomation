@@ -29,6 +29,8 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `review_posted` | trigger | `review` | — | — | lite |
 | `send_email` | action | `email` | `from`, `to`, `subject`, `heading`, `message` | `to` | lite |
 | `send_internal_email` | action | `email` | `from`, `recipients`, `subject`, `message` | `to` | lite |
+| `set_variable` | action | `flow` | `name`, `type`, `value` | `value` | lite |
+| `stop` | action | `flow` | `reason` | — | lite |
 | `update_customer_meta` | action | `customer` | `key`, `value` | `key`, `changed` | pro |
 | `update_order_meta` | action | `order` | `key`, `value` | `key`, `changed` | pro |
 | `user_logged_in` | trigger | `customer` | `when`, `days`, `roles` | — | pro |

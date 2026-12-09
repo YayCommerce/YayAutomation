@@ -107,8 +107,8 @@ final class StepContractTest extends TestCase {
      * @param Step $step
      */
     public function test_outputs_are_typed( Step $step ): void {
-        $this->assertIsArray( $step->outputs() );
-        foreach ( $step->outputs() as $key => $output ) {
+        $this->assertIsArray( $step->outputs( $step->sanitize( [] ) ) );
+        foreach ( $step->outputs( $step->sanitize( [] ) ) as $key => $output ) {
             $this->assertMatchesRegularExpression( '/^[a-z_]+$/', $key );
             $this->assertNotSame( '', $output['label'] );
             $this->assertInstanceOf( Type::class, $output['type'] );
@@ -116,7 +116,7 @@ final class StepContractTest extends TestCase {
     }
 
     public function test_outputs_are_what_run_history_shows(): void {
-        $outputs = array_map( fn( Step $step ) => array_keys( $step->outputs() ), array_diff_key( self::steps(), ProCatalog::STEPS ) );
+        $outputs = array_map( fn( Step $step ) => array_keys( $step->outputs( $step->sanitize( [] ) ) ), array_diff_key( self::steps(), ProCatalog::STEPS ) );
 
         $this->assertSame(
             [
@@ -138,7 +138,7 @@ final class StepContractTest extends TestCase {
         );
         $this->assertSame(
             [ 'yes', 'no' ],
-            array_keys( self::steps()['condition']->outputs()['result']['options'] )
+            array_keys( self::steps()['condition']->outputs( [] )['result']['options'] )
         );
     }
 

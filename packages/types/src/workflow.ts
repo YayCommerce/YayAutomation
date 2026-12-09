@@ -28,6 +28,8 @@ export type StepId =
   | 'generate_coupon'
   | 'wait'
   | 'wait_until'
+  | 'set_variable'
+  | 'stop'
   | 'change_order_status'
   | 'add_order_note'
   | 'update_order_meta'

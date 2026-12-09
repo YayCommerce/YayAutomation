@@ -93,7 +93,7 @@ final class StepRunTest extends TestCase {
      */
     private function assert_ok_outputs( Step $step, StepResult $result ): void {
         $this->assertTrue( $result->is_ok(), $result->message() );
-        $this->assertSame( array_keys( $step->outputs() ), array_keys( $result->outputs() ) );
+        $this->assertSame( array_keys( $step->outputs( [] ) ), array_keys( $result->outputs() ) );
     }
 
     public function test_wait_resumes_after_the_delay_in_fixed_seconds(): void {

@@ -11,7 +11,6 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Utils\Logger;
-use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 
 defined( 'ABSPATH' ) || exit;
@@ -326,7 +325,7 @@ final class Validator {
         foreach ( array_reverse( array_keys( self::ancestors( $node_id, $parents ) ) ) as $id ) {
             $node = $by_id[ $id ] ?? null;
             $step = $node && ! empty( $node['data']['block'] ) ? StepRegistry::get( $node['data']['block'] ) : null;
-            foreach ( $step ? $step->outputs() : [] as $key => $output ) {
+            foreach ( $step ? $step->outputs( $node['data']['config'] ) : [] as $key => $output ) {
                 /** @var Type $type */
                 $type   = $output['type'];
                 $list[] = [
@@ -450,8 +449,8 @@ final class Validator {
         $block = (string) ( $node['data']['block'] ?? '' );
         $step  = '' === $block ? null : StepRegistry::get( $block );
         if ( $step ) {
-            // A stored graph read as is (Health check) may hold a condition without rules.
-            return $step instanceof Criteria && is_array( $node['data']['config']['rules'] ?? null ) ? $step->inactive_plugin( $node['data']['config'] ) : null;
+            // A stored graph read as is (Health check) may hold a config the step never saved, e.g. a condition without rules.
+            return $step->inactive_plugin( $step->sanitize( is_array( $node['data']['config'] ?? null ) ? $node['data']['config'] : [] ) );
         }
         return '' === $block ? null : ( StepIndex::inactive( $block )['plugin'] ?? null );
     }
@@ -614,7 +613,7 @@ final class Validator {
             if ( $inactive && isset( $inactive['outputs'][ $segments[2] ] ) ) {
                 return isset( $above[ $node['id'] ] ) ? null : [ 'missing_data', Messages::get( 'stepNotAbove', $tag, $inactive['label'] ) ];
             }
-            if ( ! $step || ! isset( $step->outputs()[ $segments[2] ] ) ) {
+            if ( ! $step || ! isset( $step->outputs( $node['data']['config'] )[ $segments[2] ] ) ) {
                 return $unknown;
             }
             return isset( $above[ $node['id'] ] ) ? null : [ 'missing_data', Messages::get( 'stepNotAbove', $tag, $step->label() ) ];

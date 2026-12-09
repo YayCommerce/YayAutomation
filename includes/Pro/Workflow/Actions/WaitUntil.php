@@ -57,7 +57,7 @@ class WaitUntil extends Action {
         return __( 'Until {{ config.time }} · {{ config.weekdays }}', 'yaymatik-automation-for-woocommerce' );
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return [
             'until' => [
                 'label' => __( 'Waited until', 'yaymatik-automation-for-woocommerce' ),

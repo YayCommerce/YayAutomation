@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Definition;
 
 use YayMatik\Workflow\Core\Steps\Container;
+use YayMatik\Workflow\Core\Steps\EndsRun;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 
@@ -139,6 +140,7 @@ final class GraphSchema {
             $valid = self::is_valid_id( $id ) && ! isset( $edges[ $id ] )
                 && $source && $target && $source['id'] !== $target['id']
                 && Step::KIND_TRIGGER !== $target['kind']
+                && ! self::step( $source ) instanceof EndsRun
                 && self::has_handle( $source, $handle )
                 // A step reached through a container's body sits in it; any other step sits where its parent does.
                 && ( $target['parentId'] ?? null ) === ( Container::BODY === $handle && self::is_container( $source ) ? $source['id'] : ( $source['parentId'] ?? null ) )

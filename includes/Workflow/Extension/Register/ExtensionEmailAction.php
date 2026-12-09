@@ -38,7 +38,7 @@ final class ExtensionEmailAction extends ExtensionAction implements EmailStep {
         $this->delivery = $delivery ?? new EmailDelivery();
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return [
             'to' => [
                 'label' => __( 'Sent to', 'yaymatik-automation-for-woocommerce' ),
