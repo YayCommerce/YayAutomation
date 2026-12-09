@@ -129,6 +129,9 @@ Four declarative control steps on the runtime-core handles: Switch, Set variable
 - CP4 review: `Field::paths()` loses `$item` (no reader; the Switch and A/B split panels are custom); the catalog no longer sends `item`.
 - CP4 review: swapping a step for Stop drops its link down (`setNodeStep()`); `TemplateBuilder` refuses a step after Stop with its own message; an A/B share sent as `"50.0"` counts as 50.
 - CP4 review: past four paths the handles keep 72px apart and may run past the card. Canvas cards read `{ edges, trigger }` from `CanvasGraphContext`, memoised, so dragging a card doesn't redraw the others.
+- Browser test: React Flow measured a card's handles only at mount, so adding, deleting or moving a case / path left edges undrawn or starting from old spots until reload. `NodeCardView` calls `useUpdateNodeInternals()` when its handle ids or their order change (editor and read-only canvas; a label change alone doesn't).
+- Browser test (older bug): the "+" menu and the email actions menu were modal Radix menus, whose scroll lock sets `overflow` on `<body>` and shifted the page under the admin bar. Both are now `modal={false}`, like the other two menus; the popovers are non-modal by default.
+- Browser test: an empty Stop reason shows the default reason on the card (the catalog placeholder, PHP `Stop::default_reason()`), not "Not set".
 
 ## Meta
 - Dev: Jack
