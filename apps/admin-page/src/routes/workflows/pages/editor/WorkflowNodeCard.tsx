@@ -131,9 +131,8 @@ function AddNodeButton({ nodeId, handle, left }: { nodeId: string; handle?: Step
     openPanel(id);
   };
 
-  // Non-modal: a modal menu locks scroll with `overflow` on <body>, which shifts the page under the admin bar.
   return (
-    <DropdownMenu modal={false}>
+    <DropdownMenu>
       {/* The padding bridges the gap under the card, so the pointer can reach "+" without losing the hover. */}
       <div
         className="nodrag absolute top-full -translate-x-1/2 pt-3"
