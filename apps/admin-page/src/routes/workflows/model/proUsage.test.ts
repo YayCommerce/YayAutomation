@@ -48,4 +48,26 @@ describe('needsPro, as PHP ProUsage::node()', () => {
 
     expect(issues.map((issue) => issue.code)).toEqual(lite ? ['needs_pro'] : []);
   });
+
+  it('blocks Activate on a saved A/B split in the free edition; the step on its path stays linked', () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node('t', 'trigger', 'order_created'),
+        node('s', 'condition', 'ab_split', {
+          variants: [
+            { id: 'a', label: 'A', weight: 50 },
+            { id: 'b', label: 'B', weight: 50 },
+          ],
+        }),
+        node('n', 'action', 'add_order_note', { note: 'Hi', type: 'private' }),
+      ],
+      edges: [
+        { id: 't-s', source: 't', target: 's' },
+        { id: 's-n', source: 's', target: 'n', sourceHandle: 'b' },
+      ],
+    };
+    const issues = validateWorkflow({ name: 'Split', graph });
+
+    expect(issues.map((issue) => [issue.code, issue.nodeId])).toEqual(lite ? [['needs_pro', 's']] : []);
+  });
 });

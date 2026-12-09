@@ -1,8 +1,9 @@
 import type { WorkflowGraph } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 
+import { conditionSteps } from '../steps';
 import highValueOrderAlert from '../templates/high-value-order-alert';
-import { structureErrors } from './structure';
+import { canAddUnder, structureErrors } from './structure';
 
 const base = (): WorkflowGraph => structuredClone(highValueOrderAlert.graph);
 /** Steps and edges by id, so editing the template doesn't change what a test covers. */
@@ -94,5 +95,23 @@ describe('structureErrors', () => {
     });
     graph.edges.push({ id: 'e-email-after', source: 'email', target: 'after' });
     expect(structureErrors(graph)).toEqual(['Invalid connection "e-email-after" (email → after)']);
+  });
+});
+
+describe('canAddUnder', () => {
+  const lite = !!window.yayMatikMeta.automation.inactiveSteps.ab_split;
+
+  it('offers "+" under a step that runs on, not under Stop or a split the free plugin keeps as saved', () => {
+    expect(canAddUnder('trigger', { block: null, config: {} })).toBe(false);
+    expect(canAddUnder('action', { block: 'set_variable', config: {} })).toBe(true);
+    expect(canAddUnder('condition', { block: 'switch', config: {} })).toBe(true);
+    expect(canAddUnder('action', { block: 'stop', config: {} })).toBe(false);
+    expect(canAddUnder('condition', { block: 'ab_split', config: {} })).toBe(!lite);
+  });
+
+  it('lists Switch among the conditions to add; A/B split only with Pro', () => {
+    expect(conditionSteps.map((stepDef) => stepDef.id)).toEqual(
+      lite ? ['condition', 'switch'] : ['condition', 'switch', 'ab_split'],
+    );
   });
 });

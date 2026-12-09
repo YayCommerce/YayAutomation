@@ -209,5 +209,13 @@ final class ProUsageTest extends TestCase {
         $this->assertSame( $split['data']['config'], $stored['nodes'][1]['data']['config'] );
         $this->assertSame( 'variant-x', $stored['edges'][1]['sourceHandle'] );
         $this->assertSame( YAYMATIK_TEST_LITE ? [ 's' ] : [], ProUsage::of( $stored ) );
+
+        $issues = Validator::errors(
+            [
+                'name'  => 'Split',
+                'graph' => $stored,
+            ]
+        );
+        $this->assertSame( YAYMATIK_TEST_LITE ? [ [ 'needs_pro', 's' ] ] : [], array_map( fn( array $issue ) => [ $issue['code'], $issue['nodeId'] ], $issues ), 'Activate refused on the split alone; the step on its path stays linked' );
     }
 }

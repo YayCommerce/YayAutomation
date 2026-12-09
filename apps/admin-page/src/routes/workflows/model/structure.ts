@@ -1,4 +1,4 @@
-import type { WorkflowGraph } from '@yaymatik/types';
+import type { WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 
 import { stepOf } from '../steps';
 
@@ -105,4 +105,13 @@ export function structureErrors(graph: WorkflowGraph): string[] {
     usedSlots.add(slot);
   }
   return errors;
+}
+
+/**
+ * Whether the editor offers "+" under a step: a chosen trigger (its data decides what later steps can use), a chosen
+ * action or a condition; not a step that ends the run, nor a condition this site can't read (its paths stay as saved).
+ */
+export function canAddUnder(kind: WorkflowNodeKind, data: WorkflowNodeData) {
+  const stepDef = stepOf(data);
+  return (kind === 'condition' || !!data.block) && !stepDef?.ends && !(stepDef?.inactive && kind === 'condition');
 }

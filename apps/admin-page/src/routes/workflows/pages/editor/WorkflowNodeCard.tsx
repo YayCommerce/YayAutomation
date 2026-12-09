@@ -15,9 +15,10 @@ import {
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { addNode, handlesOf, hasChild } from '../../model/graph';
 import { createId } from '../../model/ids';
+import { canAddUnder } from '../../model/structure';
 import { CanvasGraphContext, type FlowNode } from '../../shared/canvas/flow';
 import { handleLeft, kindMeta, NodeCardView } from '../../shared/canvas/NodeCardView';
-import { conditionSteps, stepOf } from '../../steps';
+import { conditionSteps } from '../../steps';
 import { useEditorContext } from './editor.context';
 import { useWorkflowFormContext } from './useWorkflowForm';
 
@@ -46,11 +47,7 @@ const onHover = (slideFrom: 'left' | 'top') =>
 function WorkflowNodeCard({ id, type, data, selected }: NodeProps<FlowNode>) {
   const { openNodeId, openPanel, issueModes, requestDelete } = useEditorContext();
   const graph = useContext(CanvasGraphContext);
-  const stepDef = stepOf(data);
-  // Steps hang off a chosen trigger (its data decides what they can use), a chosen action or a condition; not under a
-  // step that ends the run, nor under a condition this site can't read (its paths are kept as saved).
-  const canAdd =
-    (type === 'condition' || !!data.block) && !stepDef?.ends && !(stepDef?.inactive && type === 'condition');
+  const canAdd = canAddUnder(type, data);
   const handles = handlesOf(graph, { id, kind: type, data });
 
   const control =
