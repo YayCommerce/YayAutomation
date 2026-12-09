@@ -95,6 +95,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Consent per channel: the unsubscribe store gets a channel (`email` today); 1.0 unsubscribes become `email`.
 - Opt-in mode: a setting, off by default; a consent checkbox at classic and block checkout; with it on, marketing email goes only to customers who opted in.
 - Transactional-only workflows: a workflow flag whose emails skip the marketing consent check.
+- Privacy erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email). Follow-up from control-steps (decisions doc SV).
 
 ### 10 template-registry
 - One PHP registry for core, Pro and extension templates; the 8 core TS templates move to it; template graphs may hold handles and containers; a workflow keeps its template id. The admin app reads templates from the catalog only.

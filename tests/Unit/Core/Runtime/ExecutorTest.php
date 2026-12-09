@@ -1732,6 +1732,17 @@ final class ExecutorTest extends TestCase {
         $this->assertSame( 3, $raw );
     }
 
+    public function test_a_text_variable_keeps_at_most_1000_characters(): void {
+        list( $status, $raw ) = $this->set_variable_run(
+            [
+                'name'  => 'Long',
+                'type'  => 'text',
+                'value' => str_repeat( 'é', 1001 ),
+            ]
+        );
+        $this->assertSame( [ 'completed', str_repeat( 'é', 1000 ) ], [ $status, $raw ] );
+    }
+
     public function test_set_variable_fails_on_a_value_that_isnt_a_number_at_run_time(): void {
         list( $status, , , $run ) = $this->set_variable_run(
             [

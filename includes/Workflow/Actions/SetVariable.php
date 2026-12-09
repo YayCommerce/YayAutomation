@@ -18,6 +18,9 @@ class SetVariable extends Action {
 
     public const NAME_MAX = 40;
 
+    /** Run history keeps the value as it was set, until the run is deleted. */
+    public const TEXT_MAX = 1000;
+
     public function id(): string {
         return self::ID;
     }
@@ -109,7 +112,7 @@ class SetVariable extends Action {
 
     public function run( Scope $scope, array $config ): StepResult {
         if ( 'text' === $config['type'] ) {
-            return StepResult::ok( [ 'value' => self::render( $config['value'], $scope ) ] );
+            return StepResult::ok( [ 'value' => mb_substr( self::render( $config['value'], $scope ), 0, self::TEXT_MAX ) ] );
         }
         $tag = self::tag( $config['value'] );
         // Raw, not as text: a money tag prints through wc_price(), in the store's separators and currency.

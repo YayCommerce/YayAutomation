@@ -516,6 +516,20 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - An overwritten value leaves its row until an erase finds the run and removes it.
 - No backfill: before v1.0, dev data is reset (`./run.sh reset-data`) after deploy.
 
+## SV. Set variable values in run history
+
+**Decision.** A Set variable value is a snapshot for every type: the step renders it once per pass and stores the result in its `run_steps` row and the run's scope. Text is cut to 1,000 characters (`SetVariable::TEXT_MAX`). Run history cleanup deletes it with the run (`run_retention_days`, default 90, 7–730; waiting runs stay until they finish). The privacy policy text says run records may hold details a workflow step saved, such as a name.
+
+**Why.**
+- A stored template, filled in when read, would keep customer data out of runs, but it reads the data of the moment, not of the step: after a Wait it changes, and after For each `loop.item` no longer exists. A type that is a snapshot for numbers and live for text would mean two things under one name.
+- Until now runs held refs and whole email addresses, which the privacy index (PI) finds and erase replaces. Text such as "Contact jane@example.com" or a name is new: the index sees only whole-string emails, and an order run isn't linked to its customer's email at all.
+
+**Rejected.**
+- Template stored, rendered on read (above).
+- Indexing emails inside text values now: covers addresses, not names, and not order runs.
+
+**Cost.** Until erase handles it (plan tags-consent), an erase request leaves text Set variable values in run history until cleanup deletes the run.
+
 ## EX. Extension API v1
 
 **Decision.** Other plugins add steps, data, templates and an iframe editor through `yaymatik_register` and a declarative registrar: args arrays and callables, wrapped by core in internal adapters. Contract: [extension-api.md](extension-api.md). Confirmed 2026-11-13.

@@ -101,6 +101,7 @@ Four declarative control steps on the runtime-core handles: Switch, Set variable
 8. Set variable types: text, number, money; number / money = a fixed number or one merge tag read raw — confirmed
 9. Inactive step's saved handles drawn as "Path 1…n" from its edges, no "+" — confirmed
 10. Run detail "Path: <label>" only for rows with a handle on steps without outputs (Condition rows unchanged) — confirmed
+11. Set variable values are snapshots for every type, text capped at 1,000 characters, kept until run history cleanup; privacy policy line; erase in plan 9 (decisions doc SV) — confirmed (Dec 9, after CP1 review)
 
 ## Deviations
 - CP1: number / money Set variable refuses a tag with filters (a filter gives text, never the raw number); review fix.
@@ -108,7 +109,7 @@ Four declarative control steps on the runtime-core handles: Switch, Set variable
 - CP1: Set variable has `sample_outputs()` (a value without variables is its own sample), so previews and test emails show it; review fix.
 - CP1: `dev/scripts/check-runs.php` and `check-ecosystem.php` follow the new `outputs( $config )` / `set_current_step( …, $path )`; review fix.
 - CP1: `ends` (catalog type) and `run.path` have their readers in CP3 (editor) and CP2 (A/B split).
-- CP1 open (review, important): a text Set variable stores rendered text in `run_steps.output` and `runs.scope`, so customer data (a name, an email inside a sentence) sits in runs where the privacy index and erase don't reach it. Asked Jack.
+- CP1 review (important): a text Set variable stores rendered text, so customer data (a name, an email inside a sentence) sits in runs where the privacy index and erase don't reach it. Jack (Dec 9): keep the snapshot for every type; cap text at 1,000 characters; run history cleanup deletes it (`run_retention_days`, default 90, checked); privacy policy line; decisions doc SV; erase follow-up in plan 9 (README).
 
 ## Meta
 - Dev: Jack
