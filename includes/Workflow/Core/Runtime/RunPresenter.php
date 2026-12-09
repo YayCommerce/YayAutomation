@@ -108,25 +108,44 @@ final class RunPresenter {
     }
 
     /**
-     * A run with its subject and step rows; each names its step type from the pinned graph (null when the node is gone).
+     * A run with its subject and step rows, each with its step type and the label of the path it took.
      *
      * @param array      $run
      * @param array[]    $steps
      * @param array|null $graph
      */
     public static function detail( array $run, array $steps, ?array $graph ): array {
-        $types = [];
+        $types   = [];
+        $configs = [];
         foreach ( (array) ( $graph['nodes'] ?? [] ) as $node ) {
             $block = $node['data']['block'] ?? null;
             if ( is_string( $block ) && '' !== $block ) {
-                $types[ (string) ( $node['id'] ?? '' ) ] = $block;
+                $types[ (string) ( $node['id'] ?? '' ) ]   = $block;
+                $configs[ (string) ( $node['id'] ?? '' ) ] = (array) ( $node['data']['config'] ?? [] );
             }
         }
+        $labels = [];
+        $path   = function ( array $step ) use ( $types, $configs, &$labels ): ?string {
+            $handle  = (string) ( $step['handle'] ?? '' );
+            $step_id = (string) $step['step_id'];
+            $type    = $types[ $step_id ] ?? null;
+            if ( '' === $handle || null === $type ) {
+                return null;
+            }
+            if ( ! isset( $labels[ $step_id ] ) ) {
+                $def                = StepRegistry::get( $type );
+                $labels[ $step_id ] = $def ? $def->handles( $def->sanitize( $configs[ $step_id ] ) ) : [];
+            }
+            return $labels[ $step_id ][ $handle ] ?? null;
+        };
         return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ) ) + [
             'facts'             => self::facts( $run ),
             'stoppedByOrderUrl' => self::stopped_by_order_url( $run ),
             'steps'             => array_map(
-                fn( array $step ) => self::step( $step ) + [ 'stepType' => $types[ (string) $step['step_id'] ] ?? null ],
+                fn( array $step ) => self::step( $step ) + [
+                    'stepType'    => $types[ (string) $step['step_id'] ] ?? null,
+                    'handleLabel' => $path( $step ),
+                ],
                 $steps
             ),
         ];
@@ -197,6 +216,7 @@ final class RunPresenter {
             'input'      => (object) $step['input'],
             'output'     => (object) $step['output'],
             'error'      => null === $step['error'] ? null : (string) $step['error'],
+            'handle'     => isset( $step['handle'] ) && '' !== $step['handle'] ? (string) $step['handle'] : null,
             'attempt'    => (int) $step['attempt'],
             'startedAt'  => self::iso( $step['started_at'] ?? null ),
             'finishedAt' => self::iso( $step['finished_at'] ?? null ),

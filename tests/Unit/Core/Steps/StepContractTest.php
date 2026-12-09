@@ -11,8 +11,12 @@ use YayMatik\Workflow\Actions\ChangeOrderStatus;
 use YayMatik\Workflow\Actions\GenerateCoupon;
 use YayMatik\Workflow\Actions\SendEmail;
 use YayMatik\Workflow\Actions\SendInternalEmail;
+use YayMatik\Workflow\Actions\SetVariable;
+use YayMatik\Workflow\Actions\Stop;
 use YayMatik\Workflow\Actions\Wait;
 use YayMatik\Workflow\Conditions\Criteria;
+use YayMatik\Workflow\Conditions\SwitchCases;
+use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
@@ -33,7 +37,7 @@ final class StepContractTest extends TestCase {
     /** @return Step[] Keyed by id: core's, then Pro's when the run loads them. */
     private static function steps(): array {
         $steps = [];
-        foreach ( [ new OrderCreated(), new OrderStatusChanged(), new OrderPaid(), new OrderRefunded(), new OrderNoteAdded(), new ReviewPosted(), new Criteria(), new SendEmail(), new SendInternalEmail(), new ChangeOrderStatus(), new AddOrderNote(), new GenerateCoupon(), new Wait() ] as $step ) {
+        foreach ( [ new OrderCreated(), new OrderStatusChanged(), new OrderPaid(), new OrderRefunded(), new OrderNoteAdded(), new ReviewPosted(), new Criteria(), new SendEmail(), new SendInternalEmail(), new ChangeOrderStatus(), new AddOrderNote(), new GenerateCoupon(), new Wait(), new SetVariable(), new Stop(), new SwitchCases() ] as $step ) {
             $steps[ $step->id() ] = $step;
         }
         return $steps + array_intersect_key( ModuleRegistry::steps( ModuleRegistry::from( ModuleRegistry::classes() ) ), ProCatalog::STEPS );
@@ -61,9 +65,12 @@ final class StepContractTest extends TestCase {
      */
     public function test_a_condition_has_yes_and_no_and_other_steps_no_handles( Step $step ): void {
         $handles = $step->handles( $step->sanitize( [] ) );
-        if ( Step::KIND_CONDITION === $step->kind() ) {
+        if ( $step instanceof Condition ) {
             $this->assertSame( [ 'then', 'otherwise' ], array_keys( $handles ) );
             $this->assertSame( [ 'Yes', 'No' ], array_values( $handles ) );
+        } elseif ( Step::KIND_CONDITION === $step->kind() ) {
+            // Switch and A/B split: paths from their settings, at least one with the defaults.
+            $this->assertNotSame( [], $handles );
         } else {
             $this->assertSame( [], $handles );
         }
@@ -107,8 +114,8 @@ final class StepContractTest extends TestCase {
      * @param Step $step
      */
     public function test_outputs_are_typed( Step $step ): void {
-        $this->assertIsArray( $step->outputs() );
-        foreach ( $step->outputs() as $key => $output ) {
+        $this->assertIsArray( $step->outputs( $step->sanitize( [] ) ) );
+        foreach ( $step->outputs( $step->sanitize( [] ) ) as $key => $output ) {
             $this->assertMatchesRegularExpression( '/^[a-z_]+$/', $key );
             $this->assertNotSame( '', $output['label'] );
             $this->assertInstanceOf( Type::class, $output['type'] );
@@ -116,7 +123,7 @@ final class StepContractTest extends TestCase {
     }
 
     public function test_outputs_are_what_run_history_shows(): void {
-        $outputs = array_map( fn( Step $step ) => array_keys( $step->outputs() ), array_diff_key( self::steps(), ProCatalog::STEPS ) );
+        $outputs = array_map( fn( Step $step ) => array_keys( $step->outputs( $step->sanitize( [] ) ) ), array_diff_key( self::steps(), ProCatalog::STEPS ) );
 
         $this->assertSame(
             [
@@ -133,12 +140,15 @@ final class StepContractTest extends TestCase {
                 'add_order_note'       => [ 'type' ],
                 'generate_coupon'      => [ 'code', 'amount', 'expires_at', 'box' ],
                 'wait'                 => [],
+                'set_variable'         => [ 'value' ],
+                'stop'                 => [],
+                'switch'               => [],
             ],
             $outputs
         );
         $this->assertSame(
             [ 'yes', 'no' ],
-            array_keys( self::steps()['condition']->outputs()['result']['options'] )
+            array_keys( self::steps()['condition']->outputs( [] )['result']['options'] )
         );
     }
 
@@ -205,6 +215,9 @@ final class StepContractTest extends TestCase {
             'change_customer_role'         => [ 'role' => '' ],
             'resend_wc_email'              => [ 'email' => '' ],
             'wait_until'                   => [ 'hour' => '9' ],
+            'set_variable'                 => [ 'name' => '' ],
+            'switch'                       => [],
+            'ab_split'                     => [ 'variants' => [] ],
             'wait'                         => [
                 'delay' => [
                     'value' => 0,

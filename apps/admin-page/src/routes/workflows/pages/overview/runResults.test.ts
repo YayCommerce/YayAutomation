@@ -14,10 +14,12 @@ const row = (over: Partial<Row>): Row => ({
   input: {},
   output: {},
   error: null,
+  handle: null,
   attempt: 1,
   startedAt: '2026-10-09T15:00:00+00:00',
   finishedAt: '2026-10-09T15:00:01+00:00',
   stepType: null,
+  handleLabel: null,
   ...over,
 });
 
@@ -27,6 +29,27 @@ describe('stepResult', () => {
   it('reads a condition as Yes / No', () => {
     expect(stepResult(row({ stepType: 'condition', output: { result: 'yes' } }), run)).toBe('Yes');
     expect(stepResult(row({ stepType: 'condition', output: { result: 'no' } }), run)).toBe('No');
+  });
+
+  it('names the path a Switch took; a condition keeps its Yes / No', () => {
+    expect(stepResult(row({ stepType: 'switch', handle: 'case-a', handleLabel: 'VIP' }), run)).toBe('Path: VIP');
+    expect(stepResult(row({ stepType: 'switch', handle: 'case-a', handleLabel: null }), run)).not.toMatch(/^Path/);
+    expect(
+      stepResult(row({ stepType: 'condition', output: { result: 'yes' }, handle: 'then', handleLabel: 'Yes' }), run),
+    ).toBe('Yes');
+  });
+
+  it('shows the value a Set variable set; its card summary when there is none', () => {
+    const set = (type: string, output: Record<string, unknown>) =>
+      stepResult(
+        row({ stepType: 'set_variable', input: { name: 'Order value', type, value: '{{ order.total }}' }, output }),
+        run,
+      );
+    expect(set('text', { value: 'Hi Ann' })).toBe('Order value = Hi Ann');
+    expect(set('text', { value: 'x'.repeat(1000) })).toBe(`Order value = ${'x'.repeat(79)}…`);
+    expect(set('number', { value: 3 })).toBe('Order value = 3');
+    expect(set('money', { value: 1234.5 })).toBe('Order value = 1234.5');
+    expect(set('money', {})).toBe('Order value = Order total');
   });
 
   it('says until when a waiting wait continues, and when a finished one resumed', () => {

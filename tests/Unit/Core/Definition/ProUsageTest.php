@@ -167,4 +167,55 @@ final class ProUsageTest extends TestCase {
         $this->assertSame( 'Spent {{ customer.total_spent }}', $saved['nodes'][2]['data']['config']['note'], 'the edit is kept, not the stored note' );
         $this->assertNotSame( $before, $graph );
     }
+
+    public function test_the_free_edition_keeps_a_saved_ab_split_with_its_paths(): void {
+        $split  = self::node(
+            's',
+            'condition',
+            'ab_split',
+            [
+                'variants' => [
+                    [
+                        'id'     => 'a',
+                        'label'  => 'A',
+                        'weight' => 30,
+                    ],
+                    [
+                        'id'     => 'variant-x',
+                        'label'  => 'B',
+                        'weight' => 70,
+                    ],
+                ],
+            ]
+        );
+        $graph  = [
+            'nodes' => [ self::node( 't', 'trigger', 'order_created' ), $split, self::node( 'n', 'action', 'add_order_note', [ 'note' => 'Hi' ] ) ],
+            'edges' => [
+                [
+                    'id'     => 't-s',
+                    'source' => 't',
+                    'target' => 's',
+                ],
+                [
+                    'id'           => 's-n',
+                    'source'       => 's',
+                    'target'       => 'n',
+                    'sourceHandle' => 'variant-x',
+                ],
+            ],
+        ];
+        $stored = GraphSchema::prepare( $graph, [ $split ] );
+
+        $this->assertSame( $split['data']['config'], $stored['nodes'][1]['data']['config'] );
+        $this->assertSame( 'variant-x', $stored['edges'][1]['sourceHandle'] );
+        $this->assertSame( YAYMATIK_TEST_LITE ? [ 's' ] : [], ProUsage::of( $stored ) );
+
+        $issues = Validator::errors(
+            [
+                'name'  => 'Split',
+                'graph' => $stored,
+            ]
+        );
+        $this->assertSame( YAYMATIK_TEST_LITE ? [ [ 'needs_pro', 's' ] ] : [], array_map( fn( array $issue ) => [ $issue['code'], $issue['nodeId'] ], $issues ), 'Activate refused on the split alone; the step on its path stays linked' );
+    }
 }

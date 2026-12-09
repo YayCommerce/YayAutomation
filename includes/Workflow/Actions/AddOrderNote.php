@@ -59,7 +59,7 @@ class AddOrderNote extends Action {
         return __( '{{ config.type }}: {{ config.note }}', 'yaymatik-automation-for-woocommerce' );
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return [
             'type' => [
                 'label'   => __( 'Note type', 'yaymatik-automation-for-woocommerce' ),

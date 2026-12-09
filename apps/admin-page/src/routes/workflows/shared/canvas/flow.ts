@@ -1,12 +1,20 @@
-import { createContext, type CSSProperties } from 'react';
+import { createContext, useMemo, type CSSProperties } from 'react';
 import type { Edge, Node } from '@xyflow/react';
-import type { WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
+import type { StepId, WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 
 import { triggerOf } from '../../model/graph';
 import { stepOf } from '../../steps';
 
-/** The canvas workflow's `triggerOf()`, for its cards' summaries. */
-export const CanvasTriggerContext = createContext<string | null>(null);
+type CanvasGraph = Pick<WorkflowGraph, 'edges'> & { trigger: StepId | null };
+
+/** What the canvas cards read: the trigger for their summaries, the edges for their paths (`handlesOf()`). */
+export const CanvasGraphContext = createContext<CanvasGraph>({ edges: [], trigger: null });
+
+/** Same value while only cards move, so a drag doesn't redraw every card. */
+export function useCanvasGraph(graph: WorkflowGraph): CanvasGraph {
+  const trigger = triggerOf(graph);
+  return useMemo(() => ({ edges: graph.edges, trigger }), [graph.edges, trigger]);
+}
 
 /** ReactFlow node typed by our data + kind. `type` picks the component from `nodeTypes`. */
 export type FlowNode = Node<WorkflowNodeData, WorkflowNodeKind>;

@@ -40,6 +40,9 @@ final class ModuleRegistryTest extends TestCase {
         'generate_coupon',
         'condition',
         'wait',
+        'set_variable',
+        'stop',
+        'switch',
     ];
 
     /** @var callable|null */
@@ -61,7 +64,7 @@ final class ModuleRegistryTest extends TestCase {
         $this->assertSame( 'yaymatik', $plugins['condition'] );
         $this->assertSame(
             [
-                'yaymatik'    => 2,
+                'yaymatik'    => 5,
                 'woocommerce' => 14,
             ],
             array_count_values( $plugins )

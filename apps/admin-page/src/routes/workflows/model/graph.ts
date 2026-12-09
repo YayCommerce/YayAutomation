@@ -1,6 +1,15 @@
-import type { StepHandle, StepId, WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
+import type {
+  StepHandle,
+  StepId,
+  WorkflowGraph,
+  WorkflowNode,
+  WorkflowNodeData,
+  WorkflowNodeKind,
+} from '@yaymatik/types';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { newNodeData, stepOf, withStep } from '../steps';
+import { createId } from './ids';
 
 /**
  * Pure graph updates: (graph, …args) → new graph. The form calls these through
@@ -12,16 +21,35 @@ import { newNodeData, stepOf, withStep } from '../steps';
 // Branches sit far enough apart that two 290px cards side by side keep a gap.
 export const ROW_GAP = 170;
 export const BRANCH_OFFSET = 200;
-/** Every card's width, so a step and its branches line up. Positions are cards' top-left corners. */
+/** A card's least width. Positions are cards' top-left corners. */
 export const CARD_WIDTH = 290;
+/** Room for one path's label under a card with many paths. */
+const PATH_WIDTH = 88;
 
-/** Short unique id with a readable prefix. Not `crypto.randomUUID()`: it's undefined on non-HTTPS WP sites. */
-export function createId(prefix: string) {
-  return `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-}
+/** A card's width: wider when its paths' labels need the room. */
+export const nodeWidth = (pathCount: number) => Math.max(CARD_WIDTH, pathCount * PATH_WIDTH);
+
+const widthOf = (graph: Pick<WorkflowGraph, 'edges'>, node: Pick<WorkflowNode, 'id' | 'kind' | 'data'>) =>
+  nodeWidth(handlesOf(graph, node).length);
+
+/** Where a child on path `index` of `count` sits, centre to the parent's centre: 2 × BRANCH_OFFSET apart and centred. */
+const branchOffset = (index: number, count: number) =>
+  index < 0 || count < 2 ? 0 : (2 * index - (count - 1)) * BRANCH_OFFSET;
 
 /** The step's paths out, in order (a condition's Yes, then No); none = one unnamed path. */
-export const handlesOf = (data: WorkflowNodeData) => stepOf(data)?.handles ?? [];
+export function handlesOf(graph: Pick<WorkflowGraph, 'edges'>, node: Pick<WorkflowNode, 'id' | 'kind' | 'data'>) {
+  const stepDef = stepOf(node.data);
+  // Only a condition's own code names its paths; one this site can't read keeps its saved ones, numbered.
+  if (!stepDef?.inactive || node.kind !== 'condition') return stepDef?.handles(node.data.config) ?? [];
+  const saved = graph.edges.flatMap((edge) =>
+    edge.source === node.id && edge.sourceHandle !== undefined ? [edge.sourceHandle] : [],
+  );
+  return [...new Set(saved)].map((id, index) => ({
+    id,
+    /* translators: %d: path number, starting at 1 */
+    label: sprintf(__('Path %d', 'yaymatik-automation-for-woocommerce'), index + 1),
+  }));
+}
 
 /** True when the node's source handle (none for a step without handles) already has an outgoing edge. */
 export function hasChild(graph: WorkflowGraph, nodeId: string, handle?: StepHandle) {
@@ -36,14 +64,17 @@ export function addNode(
   handle?: StepHandle,
   /** Pass one to know the new step's id (e.g. to open its panel). */
   id = createId(kind),
+  /** A condition's step, when not Condition. */
+  block?: StepId,
 ): WorkflowGraph {
   const parent = graph.nodes.find((node) => node.id === parentId);
   if (!parent) return graph;
 
-  // Spread under the parent by handle: the first one BRANCH_OFFSET left, the last one as far right.
-  const handles = handlesOf(parent.data).map((each) => each.id);
+  const handles = handlesOf(graph, parent).map((each) => each.id);
   const index = handle === undefined ? -1 : handles.indexOf(handle);
-  const offsetX = index < 0 || handles.length < 2 ? 0 : ((2 * index) / (handles.length - 1) - 1) * BRANCH_OFFSET;
+  const data = newNodeData(kind, block);
+  const centre = parent.position.x + widthOf(graph, parent) / 2 + branchOffset(index, handles.length);
+  const x = centre - widthOf(graph, { id, kind, data }) / 2;
 
   // A step through a container's body sits in it; any other sits where its parent does.
   const parentInside = handle === 'body' && stepOf(parent.data)?.container ? parent.id : parent.parentId;
@@ -55,8 +86,8 @@ export function addNode(
         id,
         kind,
         ...(parentInside === undefined ? {} : { parentId: parentInside }),
-        position: { x: parent.position.x + offsetX, y: parent.position.y + ROW_GAP },
-        data: newNodeData(kind),
+        position: { x, y: parent.position.y + ROW_GAP },
+        data,
       },
     ],
     edges: [...graph.edges, { id: `e-${parentId}-${id}`, source: parentId, target: id, sourceHandle: handle }],
@@ -150,12 +181,69 @@ function updateNodeData(
   };
 }
 
-export const updateNodeConfig = (graph: WorkflowGraph, nodeId: string, config: Record<string, unknown>) =>
-  updateNodeData(graph, nodeId, (data) => ({ ...data, config }));
+/**
+ * New settings; a path they no longer have (a deleted Switch case) loses its edge, and the steps under it stay unlinked.
+ * When the paths change, the step keeps its centre as its width changes and the steps under it move under their paths.
+ */
+export function updateNodeConfig(graph: WorkflowGraph, nodeId: string, config: Record<string, unknown>): WorkflowGraph {
+  const before = graph.nodes.find((each) => each.id === nodeId);
+  const next = updateNodeData(graph, nodeId, (data) => ({ ...data, config }));
+  const node = next.nodes.find((each) => each.id === nodeId);
+  const stepDef = node && stepOf(node.data);
+  if (!before || !node || !stepDef || stepDef.inactive) return next;
+  const handles = stepDef.handles(config).map((handle) => handle.id);
+  const kept = new Set(handles);
+  const edges = next.edges.filter(
+    (edge) => edge.source !== nodeId || edge.sourceHandle === undefined || kept.has(edge.sourceHandle),
+  );
+  const linked = edges.length === next.edges.length ? next : { ...next, edges };
+  const old = handlesOf(graph, before).map((handle) => handle.id);
+  return old.join('\n') === handles.join('\n') ? linked : placeChildren(linked, nodeId, nodeWidth(old.length));
+}
 
-/** Chooses (or swaps) a trigger's or action's step; its config resets to that step's defaults. */
-export const setNodeStep = (graph: WorkflowGraph, nodeId: string, stepId: StepId) =>
-  updateNodeData(graph, nodeId, (data) => withStep(data, stepId));
+/**
+ * Re-centres a step whose width changed and puts each step under it beneath its path, moving what hangs below by the
+ * same amount. A step the user had moved by hand goes back under its path.
+ */
+function placeChildren(graph: WorkflowGraph, nodeId: string, oldWidth: number): WorkflowGraph {
+  const parent = graph.nodes.find((each) => each.id === nodeId)!;
+  const width = widthOf(graph, parent);
+  const shifts = new Map<string, number>([[nodeId, (oldWidth - width) / 2]]);
+  const left = parent.position.x + shifts.get(nodeId)!;
+  const handles = handlesOf(graph, parent).map((handle) => handle.id);
+  const byId = new Map(graph.nodes.map((each) => [each.id, each]));
+  for (const edge of graph.edges) {
+    const child = edge.source === nodeId ? byId.get(edge.target) : undefined;
+    if (!child || edge.sourceHandle === undefined) continue;
+    const centre = left + width / 2 + branchOffset(handles.indexOf(edge.sourceHandle), handles.length);
+    const delta = centre - widthOf(graph, child) / 2 - child.position.x;
+    // Steps inside a container are placed relative to it, so they move with it already.
+    for (const id of [child.id, ...descendantsOf(graph, child.id)]) {
+      if (byId.get(id)?.parentId === parent.parentId) shifts.set(id, delta);
+    }
+  }
+  return {
+    ...graph,
+    nodes: graph.nodes.map((each) => {
+      const delta = shifts.get(each.id);
+      return delta ? { ...each, position: { ...each.position, x: each.position.x + delta } } : each;
+    }),
+  };
+}
+
+/** How many steps hang under one of the step's paths. */
+export function stepsUnder(graph: WorkflowGraph, nodeId: string, handle: StepHandle) {
+  const edge = graph.edges.find((each) => each.source === nodeId && each.sourceHandle === handle);
+  return edge ? 1 + descendantsOf(graph, edge.target).size : 0;
+}
+
+/** Chooses (or swaps) a trigger's or action's step; its config resets to that step's defaults. A step that ends the run loses its link down. */
+export function setNodeStep(graph: WorkflowGraph, nodeId: string, stepId: StepId): WorkflowGraph {
+  const next = updateNodeData(graph, nodeId, (data) => withStep(data, stepId));
+  const node = next.nodes.find((each) => each.id === nodeId);
+  if (!node || !stepOf(node.data)?.ends) return next;
+  return { ...next, edges: next.edges.filter((edge) => edge.source !== nodeId) };
+}
 
 /**
  * Steps in reading order: the trigger, then down the flow, a step's paths in its handles' order (a condition's Yes
@@ -165,7 +253,7 @@ export function stepsInOrder(graph: WorkflowGraph): WorkflowGraph['nodes'] {
   const byId = new Map(graph.nodes.map((node) => [node.id, node]));
   const children = (id: string) => {
     const node = byId.get(id);
-    const order = node ? handlesOf(node.data).map((each) => each.id) : [];
+    const order = node ? handlesOf(graph, node).map((each) => each.id) : [];
     const rank = (handle?: StepHandle) => (handle === undefined ? -1 : order.indexOf(handle));
     return graph.edges
       .filter((edge) => edge.source === id)

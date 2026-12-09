@@ -5,6 +5,7 @@ import type { StepId, WorkflowGraph } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 import { sprintf } from '@wordpress/i18n';
 
+import { outputsOf } from '..';
 import { messages } from '../../model/messages';
 import { fieldByPath, tagError } from './data';
 import { availableVariables, groupVariables, ruleOnlyVariables } from './variables';
@@ -19,12 +20,12 @@ const inEdition = (keys: string[]) => keys.filter((key) => key.startsWith('steps
 
 describe('availableVariables', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, { graph, nodeId, keys }) => {
-    expect(availableVariables(graph, nodeId).map((variable) => variable.key)).toEqual(inEdition(keys));
+    expect(availableVariables(graph, nodeId, outputsOf).map((variable) => variable.key)).toEqual(inEdition(keys));
   });
 
   it('carries label and type', () => {
     const { graph } = cases.find((c) => c.nodeId === 'status')!;
-    const variables = availableVariables(graph, 'status');
+    const variables = availableVariables(graph, 'status', outputsOf);
     expect(variables).toContainEqual({
       key: 'order.total',
       label: 'Order total',
@@ -37,6 +38,29 @@ describe('availableVariables', () => {
       type: 'enum',
       block: false,
     });
+  });
+
+  it.each([
+    ['money', 'money'],
+    ['number', 'number'],
+    ['text', 'string'],
+  ])('lists a Set variable %s value by its name, as type %s', (type, expected) => {
+    const { graph } = cases.find((c) => c.nodeId === 'note' && c.graph.nodes.some((n) => n.id === 'sv'))!;
+    const withType = {
+      ...graph,
+      nodes: graph.nodes.map((n) =>
+        n.id === 'sv' ? { ...n, data: { ...n.data, config: { ...n.data.config, type } } } : n,
+      ),
+    };
+    expect(availableVariables(withType, 'note', outputsOf).at(-1)).toEqual({
+      key: 'steps.sv.value',
+      label: 'Bonus',
+      type: expected,
+      block: false,
+    });
+    expect(availableVariables(withType, 'sv', outputsOf).map((variable) => variable.key)).not.toContain(
+      'steps.sv.value',
+    );
   });
 
   it('flags block data fields and block outputs, e.g. the product grids and the coupon box of a Generate coupon above', () => {
@@ -57,7 +81,7 @@ describe('availableVariables', () => {
         { id: 'c-m', source: 'c', target: 'm' },
       ],
     };
-    const variables = availableVariables(graph, 'm');
+    const variables = availableVariables(graph, 'm', outputsOf);
     expect(variables.filter((variable) => variable.block).map((variable) => variable.key)).toEqual(
       inEdition([
         'order.cross_sell_products',
@@ -90,6 +114,7 @@ describe('custom fields', () => {
         edges: [],
       },
       't',
+      outputsOf,
     ).map((variable) => variable.key);
     expect(keys).not.toContain('order.meta');
     expect(keys).not.toContain('customer.meta');
@@ -119,7 +144,7 @@ describe.runIf(criteriaFeatures.groups)('ruleOnlyVariables', () => {
 describe('groupVariables', () => {
   it('groups by data item, relations as labelled sections, then one group per step above', () => {
     const { graph } = cases.find((c) => c.nodeId === 'status')!;
-    const groups = groupVariables(availableVariables(graph, 'status'));
+    const groups = groupVariables(availableVariables(graph, 'status', outputsOf));
     const order = groups.find((g) => g.id === 'order')!;
 
     expect(order.source).toBe('data');

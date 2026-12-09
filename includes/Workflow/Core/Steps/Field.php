@@ -23,6 +23,7 @@ final class Field {
     public const NUMBER_UNIT = 'number_unit';
     public const NOTICE      = 'notice';
     public const RULES       = 'rules';
+    public const PATHS       = 'paths';
 
     /** @var string */
     private $key;
@@ -198,6 +199,16 @@ final class Field {
     }
 
     /**
+     * A list of named paths, one handle each, whose `id` the editor makes once so a move or rename keeps the edge.
+     *
+     * @param string $key
+     * @param string $label
+     */
+    public static function paths( string $key, string $label ): self {
+        return ( new self( self::PATHS, $key, $label ) )->default( [] );
+    }
+
+    /**
      * Must not be blank.
      *
      * @param string $message `{{ step }}` is the step's label, filled when shown so a renamed step never leaves a stale name; '' = a generic one.
@@ -330,6 +341,7 @@ final class Field {
             case self::NUMBER_UNIT:
                 return $this->sanitize_number_unit( $raw );
             case self::RULES:
+            case self::PATHS:
                 return is_array( $raw ) ? array_values( $raw ) : $this->default;
         }
         return null;

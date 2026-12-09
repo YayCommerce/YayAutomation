@@ -1,6 +1,6 @@
-import type { StepId, WorkflowGraph } from '@yaymatik/types';
+import type { StepId, WorkflowGraph, WorkflowNodeData } from '@yaymatik/types';
 
-import type { DataItemMeta } from '@/types/localize';
+import type { DataItemMeta, StepOutputMeta } from '@/types/localize';
 import { alwaysAvailable, dataItems, pathLabel } from './data';
 
 /** One merge tag a step can insert. */
@@ -21,7 +21,12 @@ export interface Variable {
  * the always-available items. Mirrors PHP `Validator::variables()`; shared cases in
  * tests/fixtures/variables.json.
  */
-export function availableVariables(graph: WorkflowGraph, nodeId: string): Variable[] {
+export function availableVariables(
+  graph: WorkflowGraph,
+  nodeId: string,
+  // Passed in: the registry's steps import this file.
+  outputsOf: (data: WorkflowNodeData) => StepOutputMeta[],
+): Variable[] {
   const block = (id: string) => graph.nodes.find((node) => node.id === id)?.data.block ?? null;
   const trigger = graph.nodes.find((node) => node.kind === 'trigger');
   const triggerBlock = trigger?.data.block;
@@ -49,8 +54,8 @@ export function availableVariables(graph: WorkflowGraph, nodeId: string): Variab
   ];
 
   for (const id of above) {
-    const stepId = block(id);
-    const outputs = stepId ? (window.yayMatikMeta.automation.steps[stepId]?.outputs ?? []) : [];
+    const node = graph.nodes.find((each) => each.id === id);
+    const outputs = node ? outputsOf(node.data) : [];
     for (const output of outputs) {
       list.push({
         key: `steps.${id}.${output.key}`,

@@ -432,6 +432,33 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( self::expect( 'invalid_config', 'Choose data for each rule.', 'rules' ) + [ 'rule' => [ 0 ] ], $issue );
     }
 
+    public function test_a_switch_case_error_names_its_case(): void {
+        $case   = fn( string $id, string $field ) => [
+            'id'    => $id,
+            'label' => '',
+            'match' => 'all',
+            'rules' => [
+                [
+                    'field'    => $field,
+                    'operator' => 'greater_than',
+                    'value'    => '1',
+                ],
+            ],
+        ];
+        $issues = self::issues(
+            [ self::trigger(), self::node( 's', 'condition', 'switch', [ 'cases' => [ $case( 'case-a', 'order.total' ), $case( 'case-b', 'steps.x.y' ) ] ] ) ],
+            [ self::edge( 't', 's' ) ]
+        );
+        $this->assertContains(
+            self::expect( 'invalid_config', 'Choose data for each rule.', 'cases' ) + [
+                'rule'   => [ 0 ],
+                'case'   => 1,
+                'nodeId' => 's',
+            ],
+            $issues
+        );
+    }
+
     public function test_issues_cover_live_and_draft(): void {
         $graph = GraphSchema::prepare(
             [
@@ -1022,5 +1049,74 @@ final class ValidatorTest extends TestCase {
     public function test_an_unknown_fact_of_a_free_trigger_is_still_reported(): void {
         $errors = self::emailing( 'order_created', [], '<p>{{ trigger.nope }}</p>' );
         $this->assertSame( [ Messages::get( 'unknownVariable', '{{ trigger.nope }}' ) ], array_column( $errors, 'message' ) );
+    }
+
+    /**
+     * @param string $id
+     * @param string $type
+     * @param string $value
+     */
+    private static function set_variable( string $id, string $type, string $value ): array {
+        return self::node(
+            $id,
+            'action',
+            'set_variable',
+            [
+                'name'  => 'Discount',
+                'type'  => $type,
+                'value' => $value,
+            ]
+        );
+    }
+
+    public function test_a_variable_is_listed_by_its_name_and_type_below_its_step_only(): void {
+        $graph = GraphSchema::prepare(
+            [
+                'nodes' => [ self::trigger(), self::note( 'Before', 'above' ), self::set_variable( 'set', 'money', '{{ order.total }}' ), self::note( 'After' ) ],
+                'edges' => [ self::edge( 't', 'above' ), self::edge( 'above', 'set' ), self::edge( 'set', 'note' ) ],
+            ]
+        );
+        $below = array_column( Validator::variables( $graph, 'note' ), null, 'key' );
+        $this->assertSame(
+            [
+                'key'   => 'steps.set.value',
+                'label' => 'Discount',
+                'type'  => 'money',
+            ],
+            $below['steps.set.value']
+        );
+        $this->assertArrayNotHasKey( 'steps.set.value', array_column( Validator::variables( $graph, 'above' ), null, 'key' ) );
+    }
+
+    public function test_a_variable_read_above_its_step_is_missing_data(): void {
+        $issues = self::issues(
+            [ self::trigger(), self::note( 'Got {{ steps.set.value }}', 'above' ), self::set_variable( 'set', 'text', 'x' ), self::note( 'After {{ steps.set.value }}' ) ],
+            [ self::edge( 't', 'above' ), self::edge( 'above', 'set' ), self::edge( 'set', 'note' ) ]
+        );
+        $this->assertSame( [ [ 'missing_data', 'above' ] ], array_map( fn( array $issue ) => [ $issue['code'], $issue['nodeId'] ?? null ], $issues ) );
+    }
+
+    public function test_a_number_variable_takes_a_number_or_one_tag(): void {
+        $codes = function ( string $type, string $value ): array {
+            $issues = self::issues( [ self::trigger(), self::set_variable( 'set', $type, $value ) ], [ self::edge( 't', 'set' ) ] );
+            return array_map( fn( array $issue ) => $issue['code'] . ':' . $issue['message'], $issues );
+        };
+        $this->assertSame( [], $codes( 'number', '12.5' ) );
+        $this->assertSame( [], $codes( 'money', '{{ order.total }}' ) );
+        $this->assertSame( [], $codes( 'text', 'Total {{ order.total }}' ) );
+        $this->assertSame( [ 'invalid_config:Enter a number or one variable.' ], $codes( 'number', 'Total {{ order.total }}' ) );
+        $this->assertSame( [ 'invalid_config:Enter a number or one variable.' ], $codes( 'money', '12,5' ) );
+        $this->assertSame( [ 'invalid_config:Enter a number or one variable.' ], $codes( 'money', '{{ order.total | money }}' ) );
+    }
+
+    public function test_a_variable_name_and_a_stop_reason_have_a_length_limit(): void {
+        $set                           = self::set_variable( 'set', 'text', 'x' );
+        $set['data']['config']['name'] = str_repeat( 'n', 41 );
+        $stop                          = self::node( 'stop', 'action', 'stop', [ 'reason' => str_repeat( 'r', 201 ) ] );
+        $issues                        = self::issues( [ self::trigger(), $set, $stop ], [ self::edge( 't', 'set' ), self::edge( 'set', 'stop' ) ] );
+        $this->assertSame(
+            [ 'Use at most 40 characters for the name.', 'Use at most 200 characters for the reason.' ],
+            array_column( $issues, 'message' )
+        );
     }
 }

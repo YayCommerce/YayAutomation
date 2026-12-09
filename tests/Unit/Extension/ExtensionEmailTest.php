@@ -223,7 +223,7 @@ final class ExtensionEmailTest extends TestCase {
         );
 
         $scope = self::scope();
-        $scope->set_current_step( 5, 'mail', '31.1791799200' );
+        $scope->set_current_step( 5, 'mail', '31.1791799200', '' );
         $result = $action->run( $scope, [ 'to' => 'Team@Example.test' ] );
 
         $this->assertTrue( $result->is_ok() );
@@ -290,7 +290,7 @@ final class ExtensionEmailTest extends TestCase {
         $action = $this->action( [] );
         $this->assertSame( 'customer', $action->email_audience() );
         $this->assertSame( [ 'customer' ], $action->requires(), '{{ customer.email }} needs a customer' );
-        $this->assertSame( [ 'to' ], array_keys( $action->outputs() ) );
+        $this->assertSame( [ 'to' ], array_keys( $action->outputs( [] ) ) );
         $this->assertSame( 'Sent to {{ output.to }}', $action->client_meta()['result'] );
         $this->assertSame( 'Mailed', $this->action( [], [], [ 'result' => 'Mailed' ] )->client_meta()['result'] );
     }

@@ -1,6 +1,8 @@
 <?php
 namespace YayMatik\Workflow\Extension\Register;
 
+use YayMatik\Workflow\Core\Steps\Condition;
+use YayMatik\Workflow\Core\Steps\EndsRun;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 
@@ -63,9 +65,15 @@ final class TemplateBuilder {
             if ( ( null === $above ) !== ( Step::KIND_TRIGGER === $kind ) ) {
                 return null === $above ? 'The first step must be a trigger.' : "Step \"{$id}\": a trigger can only be the first step.";
             }
+            if ( Step::KIND_CONDITION === $kind && ! $step instanceof Condition ) {
+                return "Step \"{$id}\": a step with more than Yes / No paths can't be used in a template yet.";
+            }
             $is_condition = Step::KIND_CONDITION === $kind;
             if ( ! $is_condition && ( isset( $item['then'] ) || isset( $item['otherwise'] ) ) ) {
                 return "Step \"{$id}\": only a condition has \"then\" / \"otherwise\".";
+            }
+            if ( $step instanceof EndsRun && $i < count( $steps ) - 1 ) {
+                return "Step \"{$id}\": it ends the run, so it ends its list.";
             }
             if ( $is_condition && $i < count( $steps ) - 1 ) {
                 return "Step \"{$id}\": a condition ends its list; put the steps after it under \"then\" / \"otherwise\".";

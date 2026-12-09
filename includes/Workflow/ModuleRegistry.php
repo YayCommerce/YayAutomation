@@ -6,7 +6,6 @@ use YayMatik\Workflow\Modules\Module;
 use YayMatik\Workflow\Modules\WoocommerceModule;
 use YayMatik\Workflow\Modules\YayMatikModule;
 use YayMatik\Workflow\Core\Steps\Action;
-use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
@@ -151,9 +150,9 @@ final class ModuleRegistry {
         $plugins = [];
         foreach ( $modules as $module ) {
             $lists = [
-                Trigger::class   => $module->triggers(),
-                Condition::class => $module->conditions(),
-                Action::class    => $module->actions(),
+                Trigger::class => $module->triggers(),
+                Step::class    => $module->conditions(),
+                Action::class  => $module->actions(),
             ];
             foreach ( $lists as $kind => $classes ) {
                 foreach ( $classes as $class ) {
@@ -161,6 +160,10 @@ final class ModuleRegistry {
                         continue;
                     }
                     $step = is_string( $class ) ? new $class() : $class;
+                    // Any step of kind condition: Switch and A/B split have their own paths, not Yes / No.
+                    if ( Step::KIND_CONDITION !== $step->kind() && Step::class === $kind ) {
+                        continue;
+                    }
                     if ( isset( $steps[ $step->id() ] ) ) {
                         self::taken( $module->id(), 'step', $step->id() );
                         continue;

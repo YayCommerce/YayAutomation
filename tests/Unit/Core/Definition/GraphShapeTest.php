@@ -495,4 +495,21 @@ final class GraphShapeTest extends TestCase {
         $graph['edges'][1]['sourceHandle'] = 'not an id';
         $this->assertSame( self::BAD_EDGE, GraphSchema::prepare( $graph, [ $kept ] )->get_error_message() );
     }
+
+    public function test_no_step_follows_a_step_that_ends_the_run(): void {
+        $graph = [
+            'nodes' => [
+                self::node( 't', 'trigger', 'order_created' ),
+                self::node( 's', 'action', 'stop' ),
+                self::node( 'a', 'action', 'add_order_note', [ 'note' => 'Hi' ] ),
+            ],
+            'edges' => [ self::edge( 'e1', 't', 's' ) ],
+        ];
+        $this->assertIsArray( GraphSchema::prepare( $graph ) );
+
+        $graph['edges'][] = self::edge( 'e2', 's', 'a' );
+        $result           = GraphSchema::prepare( $graph );
+        $this->assertInstanceOf( \WP_Error::class, $result );
+        $this->assertSame( self::BAD_EDGE, $result->get_error_message() );
+    }
 }

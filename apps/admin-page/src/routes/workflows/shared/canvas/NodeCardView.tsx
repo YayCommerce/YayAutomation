@@ -1,16 +1,16 @@
-import { useContext, type ReactNode } from 'react';
-import { Handle, Position, type NodeProps } from '@xyflow/react';
+import { useContext, useEffect, useRef, type ReactNode } from 'react';
+import { Handle, Position, useUpdateNodeInternals, type NodeProps } from '@xyflow/react';
 import type { WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 import { Check, CircleAlert, X, type LucideIcon } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
 import { cn } from '@/lib/utils';
-import { CARD_WIDTH } from '../../model/graph';
+import { handlesOf, nodeWidth } from '../../model/graph';
 import { needsPro } from '../../model/proUsage';
 import { plainSummary, stepOf, SummaryText } from '../../steps';
 import { kindIcons, StepTile } from '../../steps/core/StepTile';
 import { StepEyebrow } from '../ui/StepTile';
-import { CanvasTriggerContext, sourceHandleStyle, targetHandleStyle, type FlowNode } from './flow';
+import { CanvasGraphContext, sourceHandleStyle, targetHandleStyle, type FlowNode } from './flow';
 
 /**
  * How a step card marks an issue: amber "Needs setup" (its panel was left unfinished) or red "Error"
@@ -36,8 +36,12 @@ export const kindMeta: Record<WorkflowNodeKind, { label: string; icon: LucideIco
   },
 };
 
-/** Where handle `index` of `count` leaves the card (and its label and "+" sit): 30% to 70%, one path in the middle. */
-export const handleLeft = (index: number, count: number) => (count < 2 ? '50%' : `${30 + (40 * index) / (count - 1)}%`);
+/** Where handle `index` of `count` leaves the card (and its label and "+" sit): two at 30% and 70%, more in equal slots. */
+export const handleLeft = (index: number, count: number) =>
+  count < 2 ? '50%' : count === 2 ? `${30 + 40 * index}%` : `${(100 * (index + 0.5)) / count}%`;
+
+/** Past two paths, a label gets its slot and is cut only when longer. */
+const pillWidth = (count: number) => (count > 2 ? Math.floor(nodeWidth(count) / count) - 8 : undefined);
 
 /** A condition's paths get a mark beside their label; other handles show the label alone. */
 const handleMarks: Record<string, { icon: LucideIcon; className: string }> = {
@@ -50,7 +54,22 @@ const handleMarks: Record<string, { icon: LucideIcon; className: string }> = {
  * Tile, then an eyebrow (kind · plugin), the step's name and a one-line summary. Not chosen yet: a
  * dashed card that asks for the step. `issue` adds a badge on the top-right corner.
  */
+/**
+ * React Flow measures a node's handles when it mounts, not when they change: a case or path added, deleted or moved
+ * would leave its edges unlinked or starting where the old handles were.
+ */
+function useRemeasureHandles(id: string, handleIds: string) {
+  const updateNodeInternals = useUpdateNodeInternals();
+  const measured = useRef(handleIds);
+  useEffect(() => {
+    if (measured.current === handleIds) return;
+    measured.current = handleIds;
+    updateNodeInternals(id);
+  }, [id, handleIds, updateNodeInternals]);
+}
+
 export function NodeCardView({
+  id,
   type,
   data,
   selected,
@@ -59,6 +78,7 @@ export function NodeCardView({
   actions,
   children,
 }: {
+  id: string;
   type: WorkflowNodeKind;
   data: WorkflowNodeData;
   selected?: boolean;
@@ -69,15 +89,17 @@ export function NodeCardView({
   children?: ReactNode;
 }) {
   const { label: kindLabel, choose } = kindMeta[type];
-  const trigger = useContext(CanvasTriggerContext);
+  const graph = useContext(CanvasGraphContext);
+  const { trigger } = graph;
   const stepDef = stepOf(data);
   const summary = stepDef?.summary(data.config, trigger);
   // Kept as saved while YayMatik Pro isn't here: greyed like a step whose plugin is off.
   const needs = needsPro({ data });
-  const handles = stepDef?.handles ?? [];
+  const handles = handlesOf(graph, { id, kind: type, data });
+  useRemeasureHandles(id, handles.map((handle) => handle.id).join('\n'));
 
   return (
-    <div className={cn('group relative', className)} style={{ width: CARD_WIDTH }}>
+    <div className={cn('group relative', className)} style={{ width: nodeWidth(handles.length) }}>
       {type !== 'trigger' && <Handle type="target" position={Position.Top} style={targetHandleStyle} />}
 
       <div
@@ -116,13 +138,18 @@ export function NodeCardView({
           )}
         </div>
         {handles.length > 0 && (
-          <div className="relative mt-2.5 h-5.5 basis-full text-xs font-semibold" aria-hidden>
+          <div className="relative -mx-3.5 mt-2.5 h-5.5 basis-[calc(100%+1.75rem)] text-xs font-semibold" aria-hidden>
             {handles.map((handle, index) => {
               const mark = type === 'condition' ? handleMarks[handle.id] : undefined;
               return (
-                <span key={handle.id} className={branchPill} style={{ left: handleLeft(index, handles.length) }}>
+                <span
+                  key={handle.id}
+                  className={branchPill}
+                  title={handle.label}
+                  style={{ left: handleLeft(index, handles.length), maxWidth: pillWidth(handles.length) }}
+                >
                   {mark && <mark.icon className={cn('size-3.25 stroke-[2.5]', mark.className)} />}
-                  {handle.label}
+                  <span className="truncate">{handle.label}</span>
                 </span>
               );
             })}
@@ -146,7 +173,7 @@ export function NodeCardView({
       </div>
       {/* Padding, not margin: the pointer crosses into the control without leaving the card's hover. */}
       {actions && <div className="absolute top-1/2 left-full -translate-y-1/2 pl-2">{actions}</div>}
-      {handles.length > 0 ? (
+      {stepDef?.ends ? null : handles.length > 0 ? (
         handles.map((handle, index) => (
           <Handle
             key={handle.id}
@@ -168,8 +195,8 @@ export function NodeCardView({
 const branchPill =
   'bg-card absolute inline-flex h-5.5 -translate-x-1/2 items-center gap-1 rounded-full border pr-2.25 pl-1.75';
 
-function ReadOnlyNodeCard({ type, data }: NodeProps<FlowNode>) {
-  return <NodeCardView type={type} data={data} />;
+function ReadOnlyNodeCard({ id, type, data }: NodeProps<FlowNode>) {
+  return <NodeCardView id={id} type={type} data={data} />;
 }
 
 export const readOnlyNodeTypes = {

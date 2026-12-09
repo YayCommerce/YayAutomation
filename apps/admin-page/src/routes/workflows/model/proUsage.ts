@@ -24,8 +24,14 @@ export function needsPro(node: Pick<WorkflowNode, 'data'>): boolean {
   if (!steps.length && !fields.length && !features.length) return false;
   const { block, config } = node.data;
   if (block && steps.includes(block)) return true;
-  if (block === 'condition') {
-    const items = Array.isArray(config.rules) ? (config.rules as Record<string, unknown>[]) : [];
+  const lists =
+    block === 'condition'
+      ? [config.rules]
+      : block === 'switch' && Array.isArray(config.cases)
+        ? (config.cases as Record<string, unknown>[]).map((item) => item?.rules)
+        : [];
+  for (const list of lists) {
+    const items = Array.isArray(list) ? (list as Record<string, unknown>[]) : [];
     for (const item of items) {
       const group = Array.isArray(item?.rules);
       if (group && features.includes('groups')) return true;

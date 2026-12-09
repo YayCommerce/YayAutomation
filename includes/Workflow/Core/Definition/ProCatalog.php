@@ -28,6 +28,7 @@ final class ProCatalog {
         'update_order_meta'            => 'action',
         'update_customer_meta'         => 'action',
         'change_customer_role'         => 'action',
+        'ab_split'                     => 'condition',
     ];
 
     /** Data field keys. */
@@ -94,10 +95,11 @@ final class ProCatalog {
                     'to'   => __( 'Roles after', 'yaymatik-automation-for-woocommerce' ),
                 ],
             ],
+            'ab_split'                     => [ __( 'A/B split', 'yaymatik-automation-for-woocommerce' ), [] ],
         ];
         list( $label, $outputs ) = $names[ $id ];
         return [
-            'module'  => 'wait_until' === $id ? 'yaymatik' : 'woocommerce',
+            'module'  => in_array( $id, [ 'wait_until', 'ab_split' ], true ) ? 'yaymatik' : 'woocommerce',
             'plugin'  => self::PLUGIN,
             'kind'    => self::STEPS[ $id ],
             'label'   => $label,

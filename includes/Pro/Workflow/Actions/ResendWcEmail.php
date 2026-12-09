@@ -63,7 +63,7 @@ class ResendWcEmail extends Action {
         return __( 'Resend {{ config.email }}', 'yaymatik-automation-for-woocommerce' );
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         return [
             'email' => [
                 'label' => __( 'Email', 'yaymatik-automation-for-woocommerce' ),

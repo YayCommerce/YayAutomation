@@ -44,9 +44,10 @@ abstract class Step {
     /**
      * What later steps can read at `steps.<id>.<key>`.
      *
+     * @param array $config Sanitized.
      * @return array Key => [ 'label' => string, 'type' => Data\Type, 'options'? => value => label ].
      */
-    public function outputs(): array {
+    public function outputs( array $config ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- for steps whose outputs depend on their settings.
         return [];
     }
 
@@ -65,6 +66,15 @@ abstract class Step {
      */
     public function handles( array $config ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- for steps whose paths depend on their settings.
         return [];
+    }
+
+    /**
+     * The plugin, off now, whose data the step's settings read; null when none. The step is skipped then, and the workflow can't be turned on.
+     *
+     * @param array $config Sanitized.
+     */
+    public function inactive_plugin( array $config ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- for steps whose settings read other plugins' data.
+        return null;
     }
 
     /** What happens to the run when this step fails: ON_ERROR_STOP or ON_ERROR_CONTINUE. */

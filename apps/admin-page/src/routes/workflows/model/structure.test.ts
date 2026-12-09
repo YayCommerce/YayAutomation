@@ -1,8 +1,9 @@
 import type { WorkflowGraph } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 
+import { conditionSteps } from '../steps';
 import highValueOrderAlert from '../templates/high-value-order-alert';
-import { structureErrors } from './structure';
+import { canAddUnder, structureErrors } from './structure';
 
 const base = (): WorkflowGraph => structuredClone(highValueOrderAlert.graph);
 /** Steps and edges by id, so editing the template doesn't change what a test covers. */
@@ -73,5 +74,44 @@ describe('structureErrors', () => {
       'Invalid connection "e-trigger-condition" (trigger → condition)',
       'Invalid connection "e-condition-email" (condition → email)',
     ]);
+  });
+
+  it("takes the paths a Switch's settings have, and none out of Stop", () => {
+    const graph = base();
+    const rules = node(graph, 'condition').data.config;
+    node(graph, 'condition').data = { block: 'switch', config: { cases: [{ id: 'Case-A', label: '', ...rules }] } };
+    graph.edges.find((e) => e.id === 'e-condition-email')!.sourceHandle = 'Case-A';
+    expect(structureErrors(graph)).toEqual([]);
+
+    node(graph, 'condition').data.config = { cases: [{ id: 'case-b', label: '', ...rules }] };
+    expect(structureErrors(graph)).toEqual(['Invalid connection "e-condition-email" (condition → email)']);
+
+    node(graph, 'condition').data.config = { cases: [{ id: 'Case-A', label: '', ...rules }] };
+    node(graph, 'email').data = { block: 'stop', config: { reason: '' } };
+    graph.nodes.push({
+      ...node(graph, 'email'),
+      id: 'after',
+      data: { block: 'add_order_note', config: { note: 'x' } },
+    });
+    graph.edges.push({ id: 'e-email-after', source: 'email', target: 'after' });
+    expect(structureErrors(graph)).toEqual(['Invalid connection "e-email-after" (email → after)']);
+  });
+});
+
+describe('canAddUnder', () => {
+  const lite = !!window.yayMatikMeta.automation.inactiveSteps.ab_split;
+
+  it('offers "+" under a step that runs on, not under Stop or a split the free plugin keeps as saved', () => {
+    expect(canAddUnder('trigger', { block: null, config: {} })).toBe(false);
+    expect(canAddUnder('action', { block: 'set_variable', config: {} })).toBe(true);
+    expect(canAddUnder('condition', { block: 'switch', config: {} })).toBe(true);
+    expect(canAddUnder('action', { block: 'stop', config: {} })).toBe(false);
+    expect(canAddUnder('condition', { block: 'ab_split', config: {} })).toBe(!lite);
+  });
+
+  it('lists Switch among the conditions to add; A/B split only with Pro', () => {
+    expect(conditionSteps.map((stepDef) => stepDef.id)).toEqual(
+      lite ? ['condition', 'switch'] : ['condition', 'switch', 'ab_split'],
+    );
   });
 });

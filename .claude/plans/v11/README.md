@@ -22,7 +22,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 |---|---|---|---|---|---|---|
 | 0 | [shipped-comments](shipped-comments.md) | Comments in `includes/` stand alone, with no repo-doc paths; docs: ROADMAP-dev v1.1 decisions, v1.2 rewritten | — | — | Jack | ✅ 4aa0caf |
 | 1 | [runtime-core](runtime-core.md) | Step handles, graph schema v2, run position with loop frames, step rows per iteration, editor handles. No behaviour change | Free | 0 | Jack | ✅ 7a9f5a1 |
-| 2 | control-steps | V11.6 Switch, Set variable, Stop, A/B split (covers Random split) | Free; A/B Pro | 1 | Jack | — |
+| 2 | [control-steps](control-steps.md) | V11.6 Switch, Set variable, Stop, A/B split (covers Random split) | Free; A/B Pro | 1 | Jack | ✅ 6918613 |
 | 3 | for-each | V11.1 For each over paged list sources, Wait inside a loop | Free | 2 | Jack | — |
 | 4 | query-get-data | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | — |
 | 5 | interval-trigger | V11.3 Interval trigger | Free | 4 | Jack | — |
@@ -56,6 +56,8 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - The frame holds source, cursor, index; a slice ends at a batch boundary.
 - A limit per run (setting); hitting it adds a diagnostic to the run.
 - `loop.item`, `loop.index`; after `done`, `steps.<loop>.count`.
+- Rules (Condition, Switch) on `loop.item` and `steps.<id>.value` through one field-source seam (follow-up from control-steps, decision 2).
+- The frame's item `index` and `run.path` exist since control-steps (A/B split reads them).
 - A Wait inside the body is allowed; Deactivate and Apply cancel such a run like any waiting run.
 - Run detail grouped per item, paged; container card in the editor.
 
@@ -93,11 +95,13 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Consent per channel: the unsubscribe store gets a channel (`email` today); 1.0 unsubscribes become `email`.
 - Opt-in mode: a setting, off by default; a consent checkbox at classic and block checkout; with it on, marketing email goes only to customers who opted in.
 - Transactional-only workflows: a workflow flag whose emails skip the marketing consent check.
+- Privacy erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email). Follow-up from control-steps (decisions doc SV).
 
 ### 10 template-registry
 - One PHP registry for core, Pro and extension templates; the 8 core TS templates move to it; template graphs may hold handles and containers; a workflow keeps its template id. The admin app reads templates from the catalog only.
 - V11.8 templates: Branched post-purchase, Nth order reward (Pro), Negative review alert, Unusual quantity alert.
-- Backlog: Stop waiting runs action; Find coupon (D33); Run once per order (`trigger_claims`); Order note added gets a `note` data item; Customer inactive stops when the customer orders during a Wait (`stop_reason`); warn on Activate when another copy of the same template is active; Stock triggers (low stock, out of stock, back in stock); one milestone claim key for a guest who later makes an account.
+- Layout of steps with 3+ paths (follow-up from control-steps): a stored graph whose step has 3+ paths draws the wider card from its saved left edge (nothing re-centres on load), so template graphs with a Switch or A/B split must be laid out centred (`nodeWidth()`, children under their paths).
+- Backlog: Stop waiting runs action; Find coupon (D33); Run once per order (`trigger_claims`); Order note added gets a `note` data item; Customer inactive stops when the customer orders during a Wait (`stop_reason`); warn on Activate when another copy of the same template is active; Stock triggers (low stock, out of stock, back in stock); one milestone claim key for a guest who later makes an account; insert a step between two linked steps in the editor (today "+" only shows under a path with no step; from control-steps).
 
 ### 11 pro-combo-templates (plan file: `../ecosystem/pro-combo-templates.md`)
 - YayMail, YayMagic and YaySMTP adapters are built by their own team in their repos; not in this area. The email stack's core side is done (lane A).

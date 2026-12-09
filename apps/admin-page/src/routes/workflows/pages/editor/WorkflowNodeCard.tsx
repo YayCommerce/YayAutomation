@@ -1,7 +1,7 @@
-import type { MouseEvent } from 'react';
+import { useContext, type MouseEvent } from 'react';
 import { useStore } from '@tanstack/react-form';
 import type { NodeProps } from '@xyflow/react';
-import type { StepHandle, WorkflowNodeKind } from '@yaymatik/types';
+import type { StepHandle, StepId, WorkflowNodeKind } from '@yaymatik/types';
 import { GitBranch, Play, Plus, Replace, Trash2 } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
@@ -13,9 +13,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { addNode, createId, handlesOf, hasChild } from '../../model/graph';
-import type { FlowNode } from '../../shared/canvas/flow';
+import { addNode, handlesOf, hasChild } from '../../model/graph';
+import { createId } from '../../model/ids';
+import { canAddUnder } from '../../model/structure';
+import { CanvasGraphContext, type FlowNode } from '../../shared/canvas/flow';
 import { handleLeft, kindMeta, NodeCardView } from '../../shared/canvas/NodeCardView';
+import { conditionSteps } from '../../steps';
 import { useEditorContext } from './editor.context';
 import { useWorkflowFormContext } from './useWorkflowForm';
 
@@ -43,9 +46,9 @@ const onHover = (slideFrom: 'left' | 'top') =>
  */
 function WorkflowNodeCard({ id, type, data, selected }: NodeProps<FlowNode>) {
   const { openNodeId, openPanel, issueModes, requestDelete } = useEditorContext();
-  // Steps hang off a chosen trigger (its data decides what they can use) or a chosen action.
-  const canAdd = type === 'condition' || !!data.block;
-  const handles = handlesOf(data);
+  const graph = useContext(CanvasGraphContext);
+  const canAdd = canAddUnder(type, data);
+  const handles = handlesOf(graph, { id, kind: type, data });
 
   const control =
     type === 'trigger' ? (
@@ -90,6 +93,7 @@ function WorkflowNodeCard({ id, type, data, selected }: NodeProps<FlowNode>) {
 
   return (
     <NodeCardView
+      id={id}
       type={type}
       data={data}
       selected={selected || openNodeId === id}
@@ -117,10 +121,10 @@ function AddNodeButton({ nodeId, handle, left }: { nodeId: string; handle?: Step
 
   if (occupied) return null;
 
-  // The new step's panel opens right away: an action on its picker, a condition on its criteria.
-  const add = (kind: 'condition' | 'action') => {
+  // The new step's panel opens right away: an action on its picker, a condition on its settings.
+  const add = (kind: 'condition' | 'action', block?: StepId) => {
     const id = createId(kind);
-    form.setFieldValue('graph', (graph) => addNode(graph, nodeId, kind, handle, id));
+    form.setFieldValue('graph', (graph) => addNode(graph, nodeId, kind, handle, id, block));
     openPanel(id);
   };
 
@@ -145,10 +149,15 @@ function AddNodeButton({ nodeId, handle, left }: { nodeId: string; handle?: Step
       </div>
       {/* Portaled, but React events still bubble to the node; keep menu clicks from opening its settings. */}
       <DropdownMenuContent onClick={(event) => event.stopPropagation()}>
-        <DropdownMenuItem onSelect={() => add('condition')}>
-          <GitBranch />
-          {kindMeta.condition.label}
-        </DropdownMenuItem>
+        {conditionSteps.map((stepDef) => {
+          const Icon = stepDef.icon ?? GitBranch;
+          return (
+            <DropdownMenuItem key={stepDef.id} onSelect={() => add('condition', stepDef.id)}>
+              <Icon />
+              {stepDef.label}
+            </DropdownMenuItem>
+          );
+        })}
         <DropdownMenuItem onSelect={() => add('action')}>
           <Play />
           {kindMeta.action.label}

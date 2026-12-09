@@ -199,7 +199,7 @@ final class DeclarationTest extends TestCase {
             $outputs[ $key ] = $type + [ 'label' => strtoupper( $key ) ];
         }
 
-        $types = array_map( fn( array $output ) => $output['type']->to_string(), self::action( [ 'outputs' => $outputs ] )->outputs() );
+        $types = array_map( fn( array $output ) => $output['type']->to_string(), self::action( [ 'outputs' => $outputs ] )->outputs( [] ) );
 
         $this->assertSame(
             [

@@ -11,7 +11,6 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Utils\Logger;
-use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 
 defined( 'ABSPATH' ) || exit;
@@ -326,7 +325,7 @@ final class Validator {
         foreach ( array_reverse( array_keys( self::ancestors( $node_id, $parents ) ) ) as $id ) {
             $node = $by_id[ $id ] ?? null;
             $step = $node && ! empty( $node['data']['block'] ) ? StepRegistry::get( $node['data']['block'] ) : null;
-            foreach ( $step ? $step->outputs() : [] as $key => $output ) {
+            foreach ( $step ? $step->outputs( $node['data']['config'] ) : [] as $key => $output ) {
                 /** @var Type $type */
                 $type   = $output['type'];
                 $list[] = [
@@ -450,8 +449,8 @@ final class Validator {
         $block = (string) ( $node['data']['block'] ?? '' );
         $step  = '' === $block ? null : StepRegistry::get( $block );
         if ( $step ) {
-            // A stored graph read as is (Health check) may hold a condition without rules.
-            return $step instanceof Criteria && is_array( $node['data']['config']['rules'] ?? null ) ? $step->inactive_plugin( $node['data']['config'] ) : null;
+            // A stored graph read as is (Health check) may hold a config the step never saved, e.g. a condition without rules.
+            return $step->inactive_plugin( $step->sanitize( is_array( $node['data']['config'] ?? null ) ? $node['data']['config'] : [] ) );
         }
         return '' === $block ? null : ( StepIndex::inactive( $block )['plugin'] ?? null );
     }
@@ -527,8 +526,8 @@ final class Validator {
         $missing = null === $available ? [] : array_diff( $step->uses( $config ), $available );
         if ( $missing ) {
             $item = DataRegistry::items()[ reset( $missing ) ] ?? null;
-            // Only a rules field reads data items besides the ones a step always needs.
-            $rules = array_filter( $step->fields(), fn( Field $field ) => Field::RULES === $field->type() );
+            // Only a rules field, or a paths field holding rules, reads data items besides the ones a step always needs.
+            $rules = array_filter( $step->fields(), fn( Field $field ) => in_array( $field->type(), [ Field::RULES, Field::PATHS ], true ) );
             return self::issue( 'missing_data', self::missing_message( $item ? $item->label() : reset( $missing ) ), $rules ? reset( $rules )->key() : null );
         }
         return null;
@@ -614,7 +613,7 @@ final class Validator {
             if ( $inactive && isset( $inactive['outputs'][ $segments[2] ] ) ) {
                 return isset( $above[ $node['id'] ] ) ? null : [ 'missing_data', Messages::get( 'stepNotAbove', $tag, $inactive['label'] ) ];
             }
-            if ( ! $step || ! isset( $step->outputs()[ $segments[2] ] ) ) {
+            if ( ! $step || ! isset( $step->outputs( $node['data']['config'] )[ $segments[2] ] ) ) {
                 return $unknown;
             }
             return isset( $above[ $node['id'] ] ) ? null : [ 'missing_data', Messages::get( 'stepNotAbove', $tag, $step->label() ) ];
@@ -679,15 +678,20 @@ final class Validator {
     }
 
     /**
-     * A settings error as an invalid_config issue, with the field and condition rule it is about.
+     * A settings error as an invalid_config issue, with the field, rule, case or path it is about.
      *
      * @param \WP_Error $error
      */
     private static function config_issue( \WP_Error $error ): array {
         $issue = self::issue( 'invalid_config', $error->get_error_message(), $error->get_error_data()['field'] ?? null );
-        $rule  = $error->get_error_data()['rule'] ?? null;
-        if ( is_array( $rule ) ) {
-            $issue['rule'] = array_map( 'intval', $rule );
+        $data  = (array) $error->get_error_data();
+        if ( is_array( $data['rule'] ?? null ) ) {
+            $issue['rule'] = array_map( 'intval', $data['rule'] );
+        }
+        foreach ( [ 'case', 'path' ] as $key ) {
+            if ( isset( $data[ $key ] ) ) {
+                $issue[ $key ] = (int) $data[ $key ];
+            }
         }
         return $issue;
     }

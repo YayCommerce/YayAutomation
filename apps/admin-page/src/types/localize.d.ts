@@ -28,7 +28,8 @@ export type FieldWidget =
   | 'number'
   | 'number_unit'
   | 'notice'
-  | 'rules';
+  | 'rules'
+  | 'paths';
 
 /** PHP `Field::to_array()`: one setting of a step. Optional keys are sent only when set. */
 export interface StepFieldMeta {
@@ -108,6 +109,8 @@ export interface CatalogStepMeta extends StepMeta {
   handles: { id: string; label: string }[];
   /** Its `body` handle leads to steps it runs once per item. */
   container: boolean;
+  /** Ends the run when it completes: no path leaves it. */
+  ends: boolean;
   /** In form order. */
   fields: StepFieldMeta[];
   outputs: StepOutputMeta[];

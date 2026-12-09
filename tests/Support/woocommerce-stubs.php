@@ -258,7 +258,9 @@ if ( ! function_exists( 'wc_light_or_dark' ) ) {
 
 if ( ! function_exists( 'wc_price' ) ) {
     function wc_price( $amount, $args = [] ) {
-        return '<span class="amount">' . ( $args['currency'] ?? '' ) . '&#36;' . number_format( (float) $amount, 2 ) . '</span>';
+        // A test may set the store's decimal and thousand separators.
+        list( $decimal, $thousand ) = $GLOBALS['yaymatik_test_separators'] ?? [ '.', ',' ];
+        return '<span class="amount">' . ( $args['currency'] ?? '' ) . '&#36;' . number_format( (float) $amount, 2, $decimal, $thousand ) . '</span>';
     }
 }
 

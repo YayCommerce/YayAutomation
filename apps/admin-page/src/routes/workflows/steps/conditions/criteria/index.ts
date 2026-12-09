@@ -7,6 +7,7 @@ import { CriteriaForm } from './Form';
 import {
   defaults,
   factIssue,
+  inactiveRulePlugin,
   isGroup,
   joinerText,
   normalize,
@@ -103,6 +104,7 @@ export const criteriaStep = defineStep<CriteriaConfig>({
       .filter((key) => !key.startsWith('trigger.'))
       .map(itemOf),
   contextIssue: factIssue,
+  inactivePlugin: inactiveRulePlugin,
   // The rules on one line, joined by "and" / "or"; blank until a rule has its variable.
   summaryValues: {
     rules: ({ match, rules }, trigger) => {

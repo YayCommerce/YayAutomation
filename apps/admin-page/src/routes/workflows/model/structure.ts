@@ -1,4 +1,4 @@
-import type { WorkflowGraph } from '@yaymatik/types';
+import type { WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 
 import { stepOf } from '../steps';
 
@@ -17,7 +17,15 @@ export function structureErrors(graph: WorkflowGraph): string[] {
   const errors: string[] = [];
   const nodes = new Map<
     string,
-    { kind: string; parentId?: string; badParent: boolean; handles: string[]; kept: boolean; container: boolean }
+    {
+      kind: string;
+      parentId?: string;
+      badParent: boolean;
+      handles: string[];
+      kept: boolean;
+      container: boolean;
+      ends: boolean;
+    }
   >();
   let triggers = 0;
 
@@ -40,13 +48,14 @@ export function structureErrors(graph: WorkflowGraph): string[] {
       kind: node.kind,
       parentId,
       badParent,
-      handles: stepDef ? stepDef.handles.map((handle) => handle.id) : [],
+      handles: stepDef ? stepDef.handles(node.data.config).map((handle) => handle.id) : [],
       // A step whose plugin is off keeps the paths and steps it was saved with; a step already reported above isn't
       // reported again for its paths.
       kept: !!stepDef?.inactive || stepDef === undefined || (stepDef === null && node.kind === 'condition'),
       container:
         !!stepDef?.container ||
         ((!!stepDef?.inactive || (stepDef === undefined && node.data.block !== null)) && node.kind === 'action'),
+      ends: !!stepDef?.ends,
     });
   }
   if (triggers !== 1) errors.push(`Needs exactly one trigger (found ${triggers})`);
@@ -74,6 +83,7 @@ export function structureErrors(graph: WorkflowGraph): string[] {
     const slot = `${edge.source}|${handle}`;
     const handleOk =
       source !== undefined &&
+      !source.ends &&
       (handle === null
         ? source.kept || source.handles.length === 0
         : source.handles.includes(handle) || (source.kept && ID.test(handle)));
@@ -95,4 +105,13 @@ export function structureErrors(graph: WorkflowGraph): string[] {
     usedSlots.add(slot);
   }
   return errors;
+}
+
+/**
+ * Whether the editor offers "+" under a step: a chosen trigger (its data decides what later steps can use), a chosen
+ * action or a condition; not a step that ends the run, nor a condition this site can't read (its paths stay as saved).
+ */
+export function canAddUnder(kind: WorkflowNodeKind, data: WorkflowNodeData) {
+  const stepDef = stepOf(data);
+  return (kind === 'condition' || !!data.block) && !stepDef?.ends && !(stepDef?.inactive && kind === 'condition');
 }

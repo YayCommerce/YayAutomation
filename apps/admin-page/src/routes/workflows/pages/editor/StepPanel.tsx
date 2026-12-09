@@ -19,17 +19,18 @@ import {
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { openStepEditor, previewEmail, sendTestEmail } from '../../api/workflow.api';
-import { updateNodeConfig } from '../../model/graph';
+import { stepsUnder, updateNodeConfig } from '../../model/graph';
 import { needsPro } from '../../model/proUsage';
 import { availableData, sameItems } from '../../model/validation';
 import { kindMeta } from '../../shared/canvas/NodeCardView';
 import { StepEyebrow } from '../../shared/ui/StepTile';
 import { WarningBadge } from '../../shared/ui/WarningBadge';
-import { steps as stepDefs, stepOf } from '../../steps';
+import { outputsOf, steps as stepDefs, stepOf } from '../../steps';
 import { alwaysAvailable } from '../../steps/core/data';
 import { EditorToolsContext, type EditorTools } from '../../steps/core/fields/editorTools';
 import { EmailToolsContext, type EmailTools } from '../../steps/core/fields/emailTools';
 import { FeedbackContext, FieldIssueContext, type Feedback } from '../../steps/core/fields/feedback';
+import { PathStepsContext } from '../../steps/core/fields/paths';
 import { VariableScopeContext, type VariableScope } from '../../steps/core/fields/variableScope';
 import { plainSummary } from '../../steps/core/marks';
 import { StepTile } from '../../steps/core/StepTile';
@@ -122,7 +123,11 @@ export function StepPanel({
     (state) => availableData(state.values.graph)?.(nodeId) ?? alwaysAvailable,
     sameItems,
   );
-  const variables = useStore(form.store, (state) => availableVariables(state.values.graph, nodeId), sameVariables);
+  const variables = useStore(
+    form.store,
+    (state) => availableVariables(state.values.graph, nodeId, outputsOf),
+    sameVariables,
+  );
   // Each step's tile and card summary: not positions, so moving cards doesn't rebuild the scope.
   const steps = useStore(
     form.store,
@@ -277,7 +282,11 @@ export function StepPanel({
       ? issue
       : undefined;
   // A condition draws its own rules: an issue that names its rule goes under that rule.
-  const underField = shown?.field && (stepDef.drawsField(shown.field) || shown.rule) ? shown : undefined;
+  const underField =
+    shown?.field &&
+    (stepDef.drawsField(shown.field) || shown.rule || shown.case !== undefined || shown.path !== undefined)
+      ? shown
+      : undefined;
   // The cart trigger's notes already warn about tracking, with a link to fix it.
   const notice = underField || shown?.code === 'cart_tracking_off' ? undefined : shown;
 
@@ -350,12 +359,14 @@ export function StepPanel({
             <FeedbackContext.Provider value={feedback}>
               <FieldIssueContext.Provider value={underField}>
                 <VariableScopeContext.Provider value={scope}>
-                  {/* Keyed by step and step, so switching either starts a fresh form. */}
-                  <stepDef.Form
-                    key={`${node.id}:${stepDef.id}:${formRevision}`}
-                    config={node.data.config}
-                    onChange={(config) => update((graph) => updateNodeConfig(graph, node.id, config))}
-                  />
+                  <PathStepsContext.Provider value={(handle) => stepsUnder(form.state.values.graph, node.id, handle)}>
+                    {/* Keyed by step and step, so switching either starts a fresh form. */}
+                    <stepDef.Form
+                      key={`${node.id}:${stepDef.id}:${formRevision}`}
+                      config={node.data.config}
+                      onChange={(config) => update((graph) => updateNodeConfig(graph, node.id, config))}
+                    />
+                  </PathStepsContext.Provider>
                 </VariableScopeContext.Provider>
               </FieldIssueContext.Provider>
             </FeedbackContext.Provider>

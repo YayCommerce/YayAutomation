@@ -4,8 +4,8 @@ import { steps } from '@/routes/workflows/steps';
 
 const count = (kind: string) => Object.values(steps).filter((step) => step.kind === kind).length;
 
-it('adds 5 triggers and 5 actions to the free edition’s 9 and 6', () => {
-  expect([count('trigger'), count('action')]).toEqual([14, 11]);
+it('adds 5 triggers and 5 actions to the free edition’s 9 and 8', () => {
+  expect([count('trigger'), count('action')]).toEqual([14, 13]);
 });
 
 it('draws the customer milestones with the icons the pages mock draws', () => {

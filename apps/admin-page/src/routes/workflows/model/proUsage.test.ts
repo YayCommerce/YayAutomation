@@ -25,6 +25,13 @@ describe('needsPro, as PHP ProUsage::node()', () => {
     expect(needsPro(condition([rule('order.total', 'order.subtotal', 'variable')]))).toBe(lite);
     expect(needsPro(node('n', 'action', 'add_order_note', { note: '{{ order.customer.total_spent }}' }))).toBe(lite);
 
+    const switchCase = (rules: unknown[]) =>
+      node('s', 'condition', 'switch', { cases: [{ id: 'case-a', label: '', match: 'all', rules }] });
+    expect(needsPro(switchCase([{ match: 'any', rules: [rule('order.total')] }]))).toBe(lite);
+    expect(needsPro(switchCase([rule('customer.total_spent')]))).toBe(lite);
+    expect(needsPro(node('s', 'condition', 'ab_split'))).toBe(lite);
+
+    expect(needsPro(switchCase([rule('order.total')]))).toBe(false);
     expect(needsPro(condition([rule('order.total')]))).toBe(false);
     expect(needsPro(node('n', 'action', 'add_order_note', { note: 'Hi {{ customer.first_name }}' }))).toBe(false);
   });
@@ -40,5 +47,27 @@ describe('needsPro, as PHP ProUsage::node()', () => {
     const issues = validateWorkflow({ name: 'Spend', graph }).filter((issue) => issue.nodeId === 'n');
 
     expect(issues.map((issue) => issue.code)).toEqual(lite ? ['needs_pro'] : []);
+  });
+
+  it('blocks Activate on a saved A/B split in the free edition; the step on its path stays linked', () => {
+    const graph: WorkflowGraph = {
+      nodes: [
+        node('t', 'trigger', 'order_created'),
+        node('s', 'condition', 'ab_split', {
+          variants: [
+            { id: 'a', label: 'A', weight: 50 },
+            { id: 'b', label: 'B', weight: 50 },
+          ],
+        }),
+        node('n', 'action', 'add_order_note', { note: 'Hi', type: 'private' }),
+      ],
+      edges: [
+        { id: 't-s', source: 't', target: 's' },
+        { id: 's-n', source: 's', target: 'n', sourceHandle: 'b' },
+      ],
+    };
+    const issues = validateWorkflow({ name: 'Split', graph });
+
+    expect(issues.map((issue) => [issue.code, issue.nodeId])).toEqual(lite ? [['needs_pro', 's']] : []);
   });
 });

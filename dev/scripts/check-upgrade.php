@@ -9,6 +9,10 @@
  *   finish                 the waiting run's time is up: it must complete, through its second condition
  *   starts / started <n>   a new paid order; the active workflow must have started one more run
  *   pro <template.json>    resume time set, the login template validates and activates
+ *   opens                  each 1.0 workflow opens with the issues 1.0 gave it and saves without reading as edited
+ *   controls <edition>     a new workflow: Set variable, then a Switch on the total (big: emails, with an A/B split on Pro;
+ *                          else Stop "Low total"), active; three paid orders, one to the unsubscribed address
+ *   controls-check <edition> after the queue: each run took its path, Stop ended its run, the unsubscribe still blocks
  * Prints PASS / FAIL lines. Run through check-upgrade.sh.
  *
  * @package YayMatik
@@ -16,6 +20,8 @@
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.AlternativeFunctions
 
+use YayMatik\Workflow\Core\Definition\GraphSchema;
+use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
 use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
@@ -135,14 +141,134 @@ $graph = function ( string $trigger, int $days ): array {
     ];
 };
 
-$paid_order = function ( string $email ): int {
+$paid_order = function ( string $email, float $total = 30 ): int {
     $order = new WC_Order();
     $order->set_billing_email( $email );
     $order->set_billing_first_name( 'Upgrade' );
-    $order->set_total( 30 );
+    $order->set_total( $total );
     $order->save();
     $order->update_status( 'processing' );
     return $order->get_id();
+};
+
+/**
+ * Order paid → Set variable (the total, as money) → Switch: total ≥ 50 → [Pro: A/B split, each path →] staff email with the
+ * variable → customer email; Otherwise → Stop "Low total".
+ *
+ * @param string $edition
+ */
+$controls_graph = function ( string $edition ): array {
+    $node  = fn( string $id, string $kind, string $block, array $config ) => [
+        'id'       => $id,
+        'kind'     => $kind,
+        'type'     => $kind,
+        'position' => [
+            'x' => 0,
+            'y' => 0,
+        ],
+        'data'     => [
+            'block'  => $block,
+            'config' => $config,
+        ],
+    ];
+    $edge  = fn( string $source, string $target, ?string $handle = null ) => [
+        'id'     => "{$source}-{$target}",
+        'source' => $source,
+        'target' => $target,
+    ] + ( $handle ? [ 'sourceHandle' => $handle ] : [] );
+    $mails = fn( string $suffix ) => [
+        $node(
+            "staff{$suffix}",
+            'action',
+            'send_internal_email',
+            [
+                'subject' => 'Big order',
+                'message' => 'Total {{ steps.total.value }}',
+            ]
+        ),
+        $node(
+            "customer{$suffix}",
+            'action',
+            'send_email',
+            [
+                'to'      => '{{ customer.email }}',
+                'subject' => 'Thanks',
+                'heading' => 'Thanks',
+                'message' => '<p>Thanks.</p>',
+            ]
+        ),
+    ];
+    $nodes = [
+        $node( 'trigger', 'trigger', 'order_paid', [] ),
+        $node(
+            'total',
+            'action',
+            'set_variable',
+            [
+                'name'  => 'Total',
+                'type'  => 'money',
+                'value' => '{{ order.total }}',
+            ]
+        ),
+        $node(
+            'size',
+            'condition',
+            'switch',
+            [
+                'cases' => [
+                    [
+                        'id'    => 'big',
+                        'label' => 'Big',
+                        'match' => 'all',
+                        'rules' => [
+                            [
+                                'field'    => 'order.total',
+                                'operator' => 'greater_or_equal',
+                                'value'    => '50',
+                            ],
+                        ],
+                    ],
+                ],
+            ]
+        ),
+        $node( 'stop', 'action', 'stop', [ 'reason' => 'Low total' ] ),
+    ];
+    $edges = [ $edge( 'trigger', 'total' ), $edge( 'total', 'size' ), $edge( 'size', 'stop', 'default' ) ];
+    if ( 'pro' === $edition ) {
+        $nodes[] = $node(
+            'split',
+            'condition',
+            'ab_split',
+            [
+                'variants' => [
+                    [
+                        'id'     => 'a',
+                        'label'  => 'A',
+                        'weight' => 50,
+                    ],
+                    [
+                        'id'     => 'b',
+                        'label'  => 'B',
+                        'weight' => 50,
+                    ],
+                ],
+            ]
+        );
+        $nodes   = array_merge( $nodes, $mails( '-a' ), $mails( '-b' ) );
+        $edges[] = $edge( 'size', 'split', 'big' );
+        foreach ( [ 'a', 'b' ] as $path ) {
+            $edges[] = $edge( 'split', "staff-{$path}", $path );
+            $edges[] = $edge( "staff-{$path}", "customer-{$path}" );
+        }
+    } else {
+        $nodes   = array_merge( $nodes, $mails( '' ) );
+        $edges[] = $edge( 'size', 'staff', 'big' );
+        $edges[] = $edge( 'staff', 'customer' );
+    }
+    return [
+        'nodes' => $nodes,
+        'edges' => $edges,
+    ];
 };
 
 $run_queue = function () {
@@ -203,6 +329,18 @@ switch ( $phase ) {
             $flows[ $key ] = is_array( $created ) ? (int) $created['id'] : 0;
         }
         update_option( 'yaymatik_upgrade_check', $flows, false );
+        // What 1.0 itself says about them: activating through the store skips the REST checks (the review flow reads order data).
+        $issues_at_seed = [];
+        foreach ( $flows as $key => $flow_id ) {
+            $workflow               = WorkflowStore::find( $flow_id );
+            $issues_at_seed[ $key ] = Validator::errors(
+                [
+                    'name'  => $workflow['name'],
+                    'graph' => GraphSchema::prepare( $workflow['graph'] ),
+                ]
+            );
+        }
+        update_option( 'yaymatik_upgrade_issues', $issues_at_seed, false );
         break;
 
     case 'events':
@@ -331,6 +469,77 @@ switch ( $phase ) {
         $created  = WorkflowStore::create( 'upgrade login template', $template );
         $done     = is_array( $created ) ? WorkflowStore::activate( (int) $created['id'] ) : null;
         $ok( true === $done, 'Pro: the login template validates and activates' . ( is_wp_error( $done ) ? ': ' . $done->get_error_message() : '' ) );
+        break;
+
+    case 'opens':
+        $issues_at_seed = get_option( 'yaymatik_upgrade_issues' );
+        foreach ( get_option( 'yaymatik_upgrade_check' ) as $key => $flow_id ) {
+            $workflow = WorkflowStore::find( (int) $flow_id );
+            $prepared = GraphSchema::prepare( $workflow['graph'] );
+            $issues   = is_wp_error( $prepared ) ? [] : Validator::errors(
+                [
+                    'name'  => $workflow['name'],
+                    'graph' => $prepared,
+                ]
+            );
+            $ok( ! is_wp_error( $prepared ) && $issues === $issues_at_seed[ $key ], "1.0 workflow {$key} opens with the issues 1.0 gave it (" . count( $issues ) . ')' . ( $issues === $issues_at_seed[ $key ] ? '' : ': ' . wp_json_encode( $issues ) ) );
+            $ok( ! is_wp_error( $prepared ) && GraphSchema::same( $workflow['graph'], $prepared ), "… and saving it as opened is no edit ({$key})" );
+        }
+        break;
+
+    case 'controls':
+        $created = WorkflowStore::create( 'upgrade controls', $controls_graph( $args[1] ?? 'lite' ) );
+        $done    = is_array( $created ) ? WorkflowStore::activate( (int) $created['id'] ) : $created;
+        $ok( true === $done, 'Controls: Set variable → Switch → emails / Stop validates and activates' . ( is_wp_error( $done ) ? ': ' . $done->get_error_message() . ' ' . wp_json_encode( $done->get_error_data() ) : '' ) );
+        $orders = [
+            'big'   => $paid_order( 'big@upgrade.test', 120 ),
+            'small' => $paid_order( 'small@upgrade.test', 20 ),
+            'gone'  => $paid_order( 'gone@upgrade.test', 80 ),
+        ];
+        update_option(
+            'yaymatik_upgrade_controls',
+            [
+                'workflow' => is_array( $created ) ? (int) $created['id'] : 0,
+                'orders'   => $orders,
+            ],
+            false
+        );
+        break;
+
+    case 'controls-check':
+        $run_queue();
+        $controls = get_option( 'yaymatik_upgrade_controls' );
+        $edition  = $args[1] ?? 'lite';
+        $ok( UnsubscribeStore::has( 'gone@upgrade.test' ), 'The 1.0 unsubscribe is still there' );
+        $by_order = [];
+        foreach ( $runs_of( (int) $controls['workflow'] ) as $run_id ) {
+            $run = RunStore::find( $run_id );
+            $by_order[ (int) explode( ':', (string) $run['subject'] )[1] ] = $run;
+        }
+        foreach ( $controls['orders'] as $key => $order_id ) {
+            $run  = $by_order[ $order_id ] ?? null;
+            $rows = $run ? $wpdb->get_results( $wpdb->prepare( 'SELECT step_id, status, handle, output FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d ORDER BY id', $run['id'] ), ARRAY_A ) : [];
+            $seen = implode( ' ', array_map( fn( $row ) => "{$row['step_id']}:{$row['status']}" . ( $row['handle'] ? ":{$row['handle']}" : '' ), $rows ) );
+            $ok( $run && RunStore::STATUS_COMPLETED === $run['status'], "Controls {$key}: the run completes (" . ( $run['status'] ?? 'no run' ) . ')' );
+            $value = $rows ? json_decode( (string) $rows[0]['output'], true )['value'] ?? null : null;
+            $total = (float) wc_get_order( $order_id )->get_total();
+            $ok( 'total:completed' === ( $seen ? explode( ' ', $seen )[0] : '' ) && is_numeric( $value ) && (float) $value === $total, "Controls {$key}: Set variable keeps the order total as a number (" . wp_json_encode( $value ) . ')' );
+            if ( 'small' === $key ) {
+                $ok( 'total:completed size:completed:default stop:completed' === $seen, "Controls small: Otherwise, then Stop ({$seen})" );
+                $ok( 'Low total' === $run['error'], 'Controls small: Stop\'s reason is the run\'s note (' . wp_json_encode( $run['error'] ) . ')' );
+                continue;
+            }
+            $taken = '';
+            if ( 'pro' === $edition ) {
+                $split = $controls_graph( 'pro' )['nodes'][4]['data']['config']['variants'];
+                $taken = \YayMatik\Pro\Workflow\Conditions\AbSplit::pick( $split, (string) $run['id'], 'split', '' );
+            }
+            $customer = 'gone' === $key ? 'skipped' : 'completed';
+            $expected = 'pro' === $edition
+                ? "total:completed size:completed:big split:completed:{$taken} staff-{$taken}:completed customer-{$taken}:{$customer}"
+                : "total:completed size:completed:big staff:completed customer:{$customer}";
+            $ok( $expected === $seen, "Controls {$key}: the Big case" . ( 'pro' === $edition ? ", the hashed A/B path {$taken}" : '' ) . ", the customer email {$customer} ({$seen})" );
+        }
         break;
 
     default:

@@ -1,5 +1,5 @@
 import { steps as editionSteps } from '@edition/steps';
-import type { StepId } from '@yaymatik/types';
+import type { StepId, WorkflowNodeData } from '@yaymatik/types';
 
 import { addOrderNoteStep } from './actions/add-order-note';
 import { changeOrderStatusStep } from './actions/change-order-status';
@@ -7,8 +7,11 @@ import { generateCouponStep } from './actions/generate-coupon';
 import { sendEmailStep } from './actions/send-email';
 import { EmailActions } from './actions/send-email/EmailActions';
 import { sendInternalEmailStep } from './actions/send-internal-email';
+import { setVariableStep } from './actions/set-variable';
+import { stopStep } from './actions/stop';
 import { waitStep } from './actions/wait';
 import { criteriaStep } from './conditions/criteria';
+import { switchStep } from './conditions/switch';
 import { defineStep } from './core/defineStep';
 import { editorFooter } from './core/fields/EditorFrame';
 import { createRegistry } from './core/registry';
@@ -36,12 +39,15 @@ const coreSteps = [
   customerAccountCreatedStep,
   reviewPostedStep,
   criteriaStep,
+  switchStep,
   sendEmailStep,
   sendInternalEmailStep,
   changeOrderStatusStep,
   addOrderNoteStep,
   generateCouponStep,
   waitStep,
+  setVariableStep,
+  stopStep,
   ...editionSteps,
 ];
 
@@ -63,4 +69,13 @@ const moduleSteps = Object.entries(window.yayMatikMeta.automation.steps)
  * actions/ (named after the step id in kebab-case), add its PHP class, and list it here; a Pro one goes in
  * `src/pro/` and its list.
  */
-export const { steps, newNodeData, withStep, stepOf } = createRegistry([...coreSteps, ...moduleSteps], 'condition');
+export const { steps, newNodeData, withStep, stepOf, conditionSteps } = createRegistry(
+  [...coreSteps, ...moduleSteps],
+  'condition',
+);
+
+/** A step's outputs for its settings, for `availableVariables()`; none from a step whose plugin is off, as in PHP. */
+export const outputsOf = (data: WorkflowNodeData) => {
+  const stepDef = stepOf(data);
+  return stepDef && !stepDef.inactive ? stepDef.outputs(data.config) : [];
+};

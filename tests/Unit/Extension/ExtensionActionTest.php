@@ -312,6 +312,6 @@ final class ExtensionActionTest extends TestCase {
         );
 
         $this->assertSame( [ 'customer', [ 'customer' ], [ 'acme_points' ], 'continue', 'Add {{ config.points }} points', '' ], [ $action->category(), $action->requires(), $action->emits(), $action->on_error(), $action->summary(), $action->icon() ] );
-        $this->assertSame( 'number', $action->outputs()['balance']['type']->to_string() );
+        $this->assertSame( 'number', $action->outputs( [] )['balance']['type']->to_string() );
     }
 }

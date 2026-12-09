@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Definition;
 
 use YayMatik\Workflow\Conditions\Criteria;
+use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\Core\Data\Template;
 
 defined( 'ABSPATH' ) || exit;
@@ -41,6 +42,11 @@ final class ProUsage {
         $config = is_array( $node['data']['config'] ?? null ) ? $node['data']['config'] : [];
         if ( Criteria::ID === $block && self::rules_need( is_array( $config['rules'] ?? null ) ? $config['rules'] : [], $missing ) ) {
             return true;
+        }
+        foreach ( SwitchCases::ID === $block && is_array( $config['cases'] ?? null ) ? $config['cases'] : [] as $case ) {
+            if ( self::rules_need( is_array( $case['rules'] ?? null ) ? $case['rules'] : [], $missing ) ) {
+                return true;
+            }
         }
         $tags = new Template();
         foreach ( self::texts( $config ) as $text ) {

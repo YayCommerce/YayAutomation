@@ -1,0 +1,182 @@
+{
+    "//": "Paths out of a step for its settings: PHP Step::handles( sanitize( config ) ). Shared with the admin app's step handles() (steps/core/handles.test.ts). A Pro step's cases run only where Pro is.",
+    "cases": [
+        {
+            "name": "Condition: Yes, then No",
+            "step": "condition",
+            "config": {
+                "match": "all",
+                "rules": [
+                    {
+                        "field": "order.total",
+                        "operator": "greater_than",
+                        "value": "100",
+                        "valueType": "value"
+                    }
+                ]
+            },
+            "handles": [
+                {
+                    "id": "then",
+                    "label": "Yes"
+                },
+                {
+                    "id": "otherwise",
+                    "label": "No"
+                }
+            ]
+        },
+        {
+            "name": "Switch: each case by its stored id, a blank name by its place, then Otherwise",
+            "step": "switch",
+            "config": {
+                "cases": [
+                    {
+                        "id": "case-vip",
+                        "label": "VIP",
+                        "match": "all",
+                        "rules": [
+                            {
+                                "field": "order.total",
+                                "operator": "greater_than",
+                                "value": "100",
+                                "valueType": "value"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "Case-B",
+                        "label": "",
+                        "match": "any",
+                        "rules": [
+                            {
+                                "field": "order.total",
+                                "operator": "greater_than",
+                                "value": "100",
+                                "valueType": "value"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "handles": [
+                {
+                    "id": "case-vip",
+                    "label": "VIP"
+                },
+                {
+                    "id": "Case-B",
+                    "label": "Case 2"
+                },
+                {
+                    "id": "default",
+                    "label": "Otherwise"
+                }
+            ]
+        },
+        {
+            "name": "Switch: reordered cases keep their ids",
+            "step": "switch",
+            "config": {
+                "cases": [
+                    {
+                        "id": "Case-B",
+                        "label": "",
+                        "match": "any",
+                        "rules": [
+                            {
+                                "field": "order.total",
+                                "operator": "greater_than",
+                                "value": "100",
+                                "valueType": "value"
+                            }
+                        ]
+                    },
+                    {
+                        "id": "case-vip",
+                        "label": "VIP",
+                        "match": "all",
+                        "rules": [
+                            {
+                                "field": "order.total",
+                                "operator": "greater_than",
+                                "value": "100",
+                                "valueType": "value"
+                            }
+                        ]
+                    }
+                ]
+            },
+            "handles": [
+                {
+                    "id": "Case-B",
+                    "label": "Case 1"
+                },
+                {
+                    "id": "case-vip",
+                    "label": "VIP"
+                },
+                {
+                    "id": "default",
+                    "label": "Otherwise"
+                }
+            ]
+        },
+        {
+            "name": "Switch: no cases, only Otherwise",
+            "step": "switch",
+            "config": {
+                "cases": []
+            },
+            "handles": [
+                {
+                    "id": "default",
+                    "label": "Otherwise"
+                }
+            ]
+        },
+        {
+            "name": "A/B split: a new one, A and B",
+            "step": "ab_split",
+            "config": {},
+            "handles": [
+                {
+                    "id": "a",
+                    "label": "A"
+                },
+                {
+                    "id": "b",
+                    "label": "B"
+                }
+            ]
+        },
+        {
+            "name": "A/B split: a blank name by its place",
+            "step": "ab_split",
+            "config": {
+                "variants": [
+                    {
+                        "id": "variant-x",
+                        "label": "",
+                        "weight": 30
+                    },
+                    {
+                        "id": "b",
+                        "label": "Control",
+                        "weight": 70
+                    }
+                ]
+            },
+            "handles": [
+                {
+                    "id": "variant-x",
+                    "label": "Path 1"
+                },
+                {
+                    "id": "b",
+                    "label": "Control"
+                }
+            ]
+        }
+    ]
+}

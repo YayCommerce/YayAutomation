@@ -60,6 +60,7 @@
                     }
                 ],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "match",
@@ -103,6 +104,73 @@
                     }
                 ]
             },
+            "switch": {
+                "kind": "condition",
+                "plugin": "yaymatik",
+                "label": "Switch",
+                "description": "Take the path of the first case whose rules match, otherwise the Otherwise path.",
+                "icon": "list-checks",
+                "summary": "{{ config.cases }}",
+                "onError": "stop",
+                "handles": [
+                    {
+                        "id": "default",
+                        "label": "Otherwise"
+                    }
+                ],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "cases",
+                        "type": "paths",
+                        "label": "Cases",
+                        "default": []
+                    }
+                ],
+                "outputs": []
+            },
+            "ab_split": {
+                "kind": "condition",
+                "plugin": "yaymatik",
+                "label": "A/B split",
+                "description": "Send each run down one path at random, by weight.",
+                "icon": "split",
+                "summary": "{{ config.variants }}",
+                "onError": "stop",
+                "handles": [
+                    {
+                        "id": "a",
+                        "label": "A"
+                    },
+                    {
+                        "id": "b",
+                        "label": "B"
+                    }
+                ],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "variants",
+                        "type": "paths",
+                        "label": "Paths",
+                        "default": [
+                            {
+                                "id": "a",
+                                "label": "A",
+                                "weight": 50
+                            },
+                            {
+                                "id": "b",
+                                "label": "B",
+                                "weight": 50
+                            }
+                        ]
+                    }
+                ],
+                "outputs": []
+            },
             "wait": {
                 "kind": "action",
                 "plugin": "yaymatik",
@@ -115,6 +183,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "delay",
@@ -147,6 +216,92 @@
                 ],
                 "outputs": []
             },
+            "set_variable": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Set variable",
+                "description": "Save a value under a name for later steps.",
+                "icon": "pencil",
+                "summary": "{{ config.name }} = {{ config.value }}",
+                "onError": "stop",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "name",
+                        "type": "text",
+                        "label": "Name",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a name.",
+                        "help": "Later steps list the value under this name.",
+                        "default": ""
+                    },
+                    {
+                        "key": "type",
+                        "type": "select",
+                        "label": "Type",
+                        "options": [
+                            {
+                                "value": "text",
+                                "label": "Text"
+                            },
+                            {
+                                "value": "number",
+                                "label": "Number"
+                            },
+                            {
+                                "value": "money",
+                                "label": "Money"
+                            }
+                        ],
+                        "default": "text"
+                    },
+                    {
+                        "key": "value",
+                        "type": "text",
+                        "label": "Value",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a value.",
+                        "variables": true,
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "value",
+                        "label": "Value",
+                        "type": "string"
+                    }
+                ]
+            },
+            "stop": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Stop",
+                "description": "End the run here as completed.",
+                "icon": "circle-check",
+                "summary": "{{ config.reason }}",
+                "onError": "stop",
+                "handles": [],
+                "container": false,
+                "ends": true,
+                "fields": [
+                    {
+                        "key": "reason",
+                        "type": "text",
+                        "label": "Reason",
+                        "placeholder": "The workflow stopped the run.",
+                        "help": "Shown in the run’s history.",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
             "wait_until": {
                 "kind": "action",
                 "plugin": "yaymatik",
@@ -159,6 +314,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "time",
@@ -229,6 +385,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -247,6 +404,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "from",
@@ -357,6 +515,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -376,6 +535,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -394,6 +554,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "note_type",
@@ -448,6 +609,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -466,6 +628,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -483,6 +646,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -501,6 +665,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -519,6 +684,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "days",
@@ -547,6 +713,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "count",
@@ -575,6 +742,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "amount",
@@ -611,6 +779,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "when",
@@ -679,6 +848,118 @@
                             {
                                 "value": "shop_manager",
                                 "label": "Shop manager"
+                            },
+                            {
+                                "value": "bookly_supervisor",
+                                "label": "Bookly Supervisor"
+                            },
+                            {
+                                "value": "bookly_administrator",
+                                "label": "Bookly Administrator"
+                            },
+                            {
+                                "value": "medarbejder",
+                                "label": "Medarbejder"
+                            },
+                            {
+                                "value": "seller",
+                                "label": "Vendor"
+                            },
+                            {
+                                "value": "vendor_staff",
+                                "label": "Vendor Staff"
+                            },
+                            {
+                                "value": "wcfm_vendor",
+                                "label": "Store Vendor"
+                            },
+                            {
+                                "value": "disable_vendor",
+                                "label": "Disable Vendor"
+                            },
+                            {
+                                "value": "wcwp_pending",
+                                "label": "Pending"
+                            },
+                            {
+                                "value": "wcwp_wholesale",
+                                "label": "Wholesale"
+                            },
+                            {
+                                "value": "vip-1",
+                                "label": "VIP 1"
+                            },
+                            {
+                                "value": "lp_teacher",
+                                "label": "LP Instructor"
+                            },
+                            {
+                                "value": "diamon",
+                                "label": "Diamon"
+                            },
+                            {
+                                "value": "gold",
+                                "label": "Gold"
+                            },
+                            {
+                                "value": "silver",
+                                "label": "Silver"
+                            },
+                            {
+                                "value": "bronze",
+                                "label": "Bronze"
+                            },
+                            {
+                                "value": "platinum",
+                                "label": "Platinum"
+                            },
+                            {
+                                "value": "retail-partner",
+                                "label": "Retail Partner"
+                            },
+                            {
+                                "value": "distributor",
+                                "label": "Distributor"
+                            },
+                            {
+                                "value": "reseller",
+                                "label": "Reseller"
+                            },
+                            {
+                                "value": "bulk-buyer",
+                                "label": "Bulk Buyer"
+                            },
+                            {
+                                "value": "corporate-client",
+                                "label": "Corporate Client"
+                            },
+                            {
+                                "value": "trade-account",
+                                "label": "Trade Account"
+                            },
+                            {
+                                "value": "agent-dealer",
+                                "label": "Agent Dealer"
+                            },
+                            {
+                                "value": "b2b-member",
+                                "label": "B2B Member"
+                            },
+                            {
+                                "value": "bookster_manager",
+                                "label": "Bookster Manager"
+                            },
+                            {
+                                "value": "bookster_agent",
+                                "label": "Bookster Agent"
+                            },
+                            {
+                                "value": "ywhs_default_role",
+                                "label": "YayWholesale Role"
+                            },
+                            {
+                                "value": "vip",
+                                "label": "VIP"
                             }
                         ],
                         "default": [
@@ -711,6 +992,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "when",
@@ -761,6 +1043,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "from",
@@ -826,6 +1109,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "from",
@@ -882,6 +1166,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "status",
@@ -1022,6 +1307,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "type",
@@ -1079,6 +1365,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "discount_type",
@@ -1190,6 +1477,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "email",
@@ -1248,6 +1536,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "key",
@@ -1293,6 +1582,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "key",
@@ -1338,6 +1628,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "mode",
@@ -1374,6 +1665,98 @@
                             {
                                 "value": "customer",
                                 "label": "Customer"
+                            },
+                            {
+                                "value": "bookly_supervisor",
+                                "label": "Bookly Supervisor"
+                            },
+                            {
+                                "value": "bookly_administrator",
+                                "label": "Bookly Administrator"
+                            },
+                            {
+                                "value": "vendor_staff",
+                                "label": "Vendor Staff"
+                            },
+                            {
+                                "value": "disable_vendor",
+                                "label": "Disable Vendor"
+                            },
+                            {
+                                "value": "wcwp_pending",
+                                "label": "Pending"
+                            },
+                            {
+                                "value": "wcwp_wholesale",
+                                "label": "Wholesale"
+                            },
+                            {
+                                "value": "vip-1",
+                                "label": "VIP 1"
+                            },
+                            {
+                                "value": "diamon",
+                                "label": "Diamon"
+                            },
+                            {
+                                "value": "gold",
+                                "label": "Gold"
+                            },
+                            {
+                                "value": "silver",
+                                "label": "Silver"
+                            },
+                            {
+                                "value": "bronze",
+                                "label": "Bronze"
+                            },
+                            {
+                                "value": "platinum",
+                                "label": "Platinum"
+                            },
+                            {
+                                "value": "retail-partner",
+                                "label": "Retail Partner"
+                            },
+                            {
+                                "value": "distributor",
+                                "label": "Distributor"
+                            },
+                            {
+                                "value": "reseller",
+                                "label": "Reseller"
+                            },
+                            {
+                                "value": "bulk-buyer",
+                                "label": "Bulk Buyer"
+                            },
+                            {
+                                "value": "corporate-client",
+                                "label": "Corporate Client"
+                            },
+                            {
+                                "value": "trade-account",
+                                "label": "Trade Account"
+                            },
+                            {
+                                "value": "agent-dealer",
+                                "label": "Agent Dealer"
+                            },
+                            {
+                                "value": "b2b-member",
+                                "label": "B2B Member"
+                            },
+                            {
+                                "value": "bookster_agent",
+                                "label": "Bookster Agent"
+                            },
+                            {
+                                "value": "ywhs_default_role",
+                                "label": "YayWholesale Role"
+                            },
+                            {
+                                "value": "vip",
+                                "label": "VIP"
                             }
                         ],
                         "default": ""

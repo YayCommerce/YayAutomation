@@ -14,10 +14,12 @@ const row = (over: Partial<Row>): Row => ({
   input: {},
   output: {},
   error: null,
+  handle: null,
   attempt: 1,
   startedAt: '2026-10-09T15:00:00+00:00',
   finishedAt: '2026-10-09T15:00:01+00:00',
   stepType: null,
+  handleLabel: null,
   ...over,
 });
 

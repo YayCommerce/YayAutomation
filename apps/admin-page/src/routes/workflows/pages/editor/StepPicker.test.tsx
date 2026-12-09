@@ -36,6 +36,17 @@ describe('StepPicker', () => {
     expect(reviews.textContent).toContain('A product review is approved');
   });
 
+  it('offers Set variable and Stop among the actions', () => {
+    act(() => root.render(<StepPicker kind="action" onPick={vi.fn()} />));
+    const yaymatik = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('YayMatik'),
+    );
+    if (yaymatik) act(() => yaymatik.click());
+
+    expect(container.textContent).toContain('Set variable');
+    expect(container.textContent).toContain('Stop');
+  });
+
   it("heads another plugin's steps with the category labels PHP sends", async () => {
     vi.resetModules();
     const automation = meta.automation;

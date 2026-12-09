@@ -1,4 +1,4 @@
-import type { TemplateCategory, TemplateWorkflow, WorkflowGraph } from '@yaymatik/types';
+import type { TemplateCategory, TemplateWorkflow, WorkflowGraph, WorkflowNodeData } from '@yaymatik/types';
 import { __ } from '@wordpress/i18n';
 
 import { stepOf } from '../../steps';
@@ -45,6 +45,14 @@ export const needsCartTracking = (graph: WorkflowGraph) => {
   );
 };
 
+/** A Condition's rules, or every Switch case's. */
+const rulesOf = ({ block, config }: WorkflowNodeData): CriteriaItem[] =>
+  block === 'condition'
+    ? ((config.rules ?? []) as CriteriaItem[])
+    : block === 'switch'
+      ? ((config.cases ?? []) as { rules?: CriteriaItem[] }[]).flatMap((item) => item.rules ?? [])
+      : [];
+
 /** The graph reads whether a product is left to review while the store has reviews off. */
 export const needsProductReviews = (graph: WorkflowGraph) => {
   // Fixed at page load: it changes in WooCommerce's settings, so the note stays until a reload.
@@ -52,12 +60,8 @@ export const needsProductReviews = (graph: WorkflowGraph) => {
   return (
     active &&
     !reviewsEnabled &&
-    graph.nodes.some(
-      (node) =>
-        node.kind === 'condition' &&
-        flatRules((node.data.config.rules ?? []) as CriteriaItem[]).some(
-          (rule) => rule.field === 'order.has_products_not_reviewed',
-        ),
+    graph.nodes.some((node) =>
+      flatRules(rulesOf(node.data)).some((rule) => rule.field === 'order.has_products_not_reviewed'),
     )
   );
 };

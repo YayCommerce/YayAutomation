@@ -28,6 +28,8 @@ export type StepId =
   | 'generate_coupon'
   | 'wait'
   | 'wait_until'
+  | 'set_variable'
+  | 'stop'
   | 'change_order_status'
   | 'add_order_note'
   | 'update_order_meta'
@@ -191,6 +193,10 @@ export interface WorkflowIssue {
   field?: string;
   /** `invalid_config` of a condition: the rule's place, `[item]` or `[group, rule]`. */
   rule?: number[];
+  /** `invalid_config` of a Switch: the case's place. */
+  case?: number;
+  /** `invalid_config` of an A/B split: the path's place. */
+  path?: number;
   /** `unlinked` only: every step not connected to the trigger. Workflow-level, so no `nodeId`. */
   nodeIds?: string[];
 }
@@ -264,6 +270,8 @@ export interface RunStep {
   /** The step's declared outputs. */
   output: Record<string, unknown>;
   error: string | null;
+  /** The path it took, on a step with paths. */
+  handle: string | null;
   attempt: number;
   startedAt: string | null;
   finishedAt: string | null;
@@ -299,5 +307,7 @@ export interface RunDetail extends Run, RunSubject {
   steps: (RunStep & {
     /** Step type id from the pinned version's graph; null when the node isn't there. */
     stepType: StepId | null;
+    /** The name of the path it took; null without one, or when this site can't read the step. */
+    handleLabel: string | null;
   })[];
 }

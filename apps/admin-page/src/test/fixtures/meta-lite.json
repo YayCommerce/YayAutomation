@@ -60,6 +60,7 @@
                     }
                 ],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "match",
@@ -103,6 +104,32 @@
                     }
                 ]
             },
+            "switch": {
+                "kind": "condition",
+                "plugin": "yaymatik",
+                "label": "Switch",
+                "description": "Take the path of the first case whose rules match, otherwise the Otherwise path.",
+                "icon": "list-checks",
+                "summary": "{{ config.cases }}",
+                "onError": "stop",
+                "handles": [
+                    {
+                        "id": "default",
+                        "label": "Otherwise"
+                    }
+                ],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "cases",
+                        "type": "paths",
+                        "label": "Cases",
+                        "default": []
+                    }
+                ],
+                "outputs": []
+            },
             "wait": {
                 "kind": "action",
                 "plugin": "yaymatik",
@@ -115,6 +142,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "delay",
@@ -147,6 +175,92 @@
                 ],
                 "outputs": []
             },
+            "set_variable": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Set variable",
+                "description": "Save a value under a name for later steps.",
+                "icon": "pencil",
+                "summary": "{{ config.name }} = {{ config.value }}",
+                "onError": "stop",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "name",
+                        "type": "text",
+                        "label": "Name",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a name.",
+                        "help": "Later steps list the value under this name.",
+                        "default": ""
+                    },
+                    {
+                        "key": "type",
+                        "type": "select",
+                        "label": "Type",
+                        "options": [
+                            {
+                                "value": "text",
+                                "label": "Text"
+                            },
+                            {
+                                "value": "number",
+                                "label": "Number"
+                            },
+                            {
+                                "value": "money",
+                                "label": "Money"
+                            }
+                        ],
+                        "default": "text"
+                    },
+                    {
+                        "key": "value",
+                        "type": "text",
+                        "label": "Value",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a value.",
+                        "variables": true,
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "value",
+                        "label": "Value",
+                        "type": "string"
+                    }
+                ]
+            },
+            "stop": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Stop",
+                "description": "End the run here as completed.",
+                "icon": "circle-check",
+                "summary": "{{ config.reason }}",
+                "onError": "stop",
+                "handles": [],
+                "container": false,
+                "ends": true,
+                "fields": [
+                    {
+                        "key": "reason",
+                        "type": "text",
+                        "label": "Reason",
+                        "placeholder": "The workflow stopped the run.",
+                        "help": "Shown in the run’s history.",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
             "order_created": {
                 "kind": "trigger",
                 "plugin": "woocommerce",
@@ -162,6 +276,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -180,6 +295,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "from",
@@ -290,6 +406,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -309,6 +426,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -327,6 +445,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "note_type",
@@ -381,6 +500,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -399,6 +519,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -416,6 +537,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -434,6 +556,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [],
                 "outputs": []
             },
@@ -450,6 +573,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "from",
@@ -515,6 +639,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "from",
@@ -571,6 +696,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "status",
@@ -711,6 +837,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "type",
@@ -768,6 +895,7 @@
                 "onError": "stop",
                 "handles": [],
                 "container": false,
+                "ends": false,
                 "fields": [
                     {
                         "key": "discount_type",
@@ -992,6 +1120,14 @@
                         "label": "Roles after"
                     }
                 ],
+                "facts": []
+            },
+            "ab_split": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "condition",
+                "label": "A/B split",
+                "outputs": [],
                 "facts": []
             }
         },
@@ -4634,7 +4770,8 @@
                 "resend_wc_email",
                 "update_order_meta",
                 "update_customer_meta",
-                "change_customer_role"
+                "change_customer_role",
+                "ab_split"
             ],
             "fields": [
                 "customer.paid_order_count",

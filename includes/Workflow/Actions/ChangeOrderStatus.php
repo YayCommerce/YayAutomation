@@ -61,7 +61,7 @@ class ChangeOrderStatus extends Action {
         return __( 'Set to {{ config.status }}', 'yaymatik-automation-for-woocommerce' );
     }
 
-    public function outputs(): array {
+    public function outputs( array $config ): array {
         $statuses = [ OrderData::class, 'statuses' ];
         return [
             'from' => [

@@ -88,7 +88,7 @@ final class MetaRunTest extends TestCase {
      */
     private function assert_ok_outputs( Step $step, StepResult $result ): void {
         $this->assertTrue( $result->is_ok(), $result->message() );
-        $this->assertSame( array_keys( $step->outputs() ), array_keys( $result->outputs() ) );
+        $this->assertSame( array_keys( $step->outputs( [] ) ), array_keys( $result->outputs() ) );
     }
 
     public function test_update_order_meta_outputs_no_values_and_adds_a_note(): void {
