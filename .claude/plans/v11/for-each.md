@@ -96,7 +96,7 @@ A free For each step that runs its body once per item of a list (order items, ca
 5. Field-source seam: `context_error()`'s `?Trigger` parameter becomes `FieldSource`; rules on `loop.item.*` / `steps.*` with a fixed value are Free — confirmed
 6. Container card = the loop card plus a computed body region behind its steps; positions stay absolute (graph `parentId` never given to React Flow); dragging a For each moves its body in one edit — confirmed, extended
 7. `loop.item` is the innermost loop's only — confirmed
-8. `RefList` pages by size, keyset on list position; a frame holds at most one page — added in review
+8. `RefList` pages by size; its cursor is the last item read (ref key + position), the position only a fallback when that item is gone; a frame holds at most one page — added in review, changed after CP1
 
 ## Deviations
 - CP1: `Container` also gains `batch_read( $state )`: whether `next()` read a new page to reach the state, so the Executor ends the slice there. A container's `run()` is its result when the list is empty (For each: `count` 0, path `done`).
@@ -105,7 +105,7 @@ A free For each step that runs its body once per item of a list (order items, ca
 - CP1: a For each source is a core data field marked `for_each` (`order.items`, `cart.line_items`), not any `list<entity>` field: other plugins' list fields stay out (review fix).
 - CP1: the item limit is checked after `next()`, so a list that ends exactly at the limit has no note (review fix).
 - CP1: `Schema` drops `KEY run_id` after the table check, so a failed dbDelta keeps its own error in the log (review fix).
-- CP1 review, skipped: `RefList`'s cursor is a position (as decided in review, decision 8), so an order line removed during a Wait before page 2 shifts what page 2 reads. Only orders with more than 50 lines and a Wait in the body are affected.
+- CP1 fix (Jack's review): `RefList`'s cursor is `<position>|<ref key>` of the last item read. Page 2, read again from the live list after a Wait, starts right after that item, and at its position only when the item itself is gone: a line removed or added on page 1 during the Wait skips none and runs none twice (order items and cart lines). Supersedes decision 8's "keyset on position".
 - CP1 review, skipped: `cart.line_items` and `cart.items` share the label "Cart items"; `line_items` is neither a merge tag nor comparable, so only the For each list select shows it.
 - CP1: Switch inside the body is tested with a rule on `order.total`; rules on `loop.item` come with the field-source seam (CP2).
 - CP1: Deactivate / Apply while waiting in a body is checked on a real DB in `check-runs` (12b), beside the Executor's own cancel test.

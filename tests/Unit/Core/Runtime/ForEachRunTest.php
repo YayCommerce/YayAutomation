@@ -326,6 +326,69 @@ final class ForEachRunTest extends TestCase {
         $this->assertSame( [ 'count' => ForEachItem::PAGE_SIZE + 2 ], $this->row( $id, 'loop' )['output'] );
     }
 
+    /**
+     * 52 items, a wait in item 10; `$change` edits the order's items during the wait. Returns the names read, in order.
+     *
+     * @param callable $change
+     * @return string[]
+     */
+    private function names_read_with_a_change_during_a_wait( callable $change ): array {
+        $this->order_items( array_map( fn( int $n ) => "Item {$n}", range( 1, ForEachItem::PAGE_SIZE + 2 ) ) );
+        $this->steps['wait'] = new FakeStep( 'wait', fn( Scope $scope ) => 10 === $scope->get( 'loop.index' ) ? StepResult::wait( $this->clock->now + 3600 ) : StepResult::ok() );
+        $this->graph(
+            [
+                'loop' => [ 'for_each', [ 'source' => 'order.items' ] ],
+                'wait' => [ 'wait', [], 'loop' ],
+                'read' => [ 'read', [], 'loop' ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'wait', 'body' ], [ 'wait', 'read' ] ]
+        );
+        $id = $this->new_run();
+        $this->assertSame( 'waiting', $this->slice( $id ) );
+        $change();
+        $this->wake( $id );
+        for ( $slices = 0; 'completed' !== $this->slice( $id ) && $slices < 5; $slices++ ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedFor -- runs slices until the run ends.
+        }
+        $this->assertSame( 'completed', $this->runs->find_run( $id )['status'] );
+        return array_values( array_filter( array_column( $this->seen, 1 ) ) );
+    }
+
+    /**
+     * The items with one inserted at a place.
+     *
+     * @param int    $at
+     * @param string $name
+     */
+    private function insert_item( int $at, string $name ): void {
+        $this->items = array_slice( $this->items, 0, $at, true ) + [
+            300 => new \WC_Order_Item_Product(
+                [
+                    'id'   => 300,
+                    'name' => $name,
+                ]
+            ),
+        ] + array_slice( $this->items, $at, null, true );
+    }
+
+    public function test_an_item_removed_from_page_1_during_a_wait_skips_none_on_page_2(): void {
+        $names = $this->names_read_with_a_change_during_a_wait( fn() => $this->items = array_diff_key( $this->items, [ 103 => true ] ) );
+
+        $this->assertSame( array_map( fn( int $n ) => "Item {$n}", range( 1, ForEachItem::PAGE_SIZE + 2 ) ), $names );
+    }
+
+    public function test_an_item_added_to_page_1_during_a_wait_runs_no_item_twice(): void {
+        $names = $this->names_read_with_a_change_during_a_wait( fn() => $this->insert_item( 4, 'Added' ) );
+
+        $this->assertSame( array_map( fn( int $n ) => "Item {$n}", range( 1, ForEachItem::PAGE_SIZE + 2 ) ), $names );
+    }
+
+    public function test_the_last_item_of_page_1_removed_during_a_wait_reads_page_2_from_its_position(): void {
+        $names = $this->names_read_with_a_change_during_a_wait( fn() => $this->items = array_diff_key( $this->items, [ 100 + ForEachItem::PAGE_SIZE => true ] ) );
+
+        // Item 50 is still in the saved page, so its pass runs and finds it gone; page 2 starts at item 51.
+        $this->assertSame( array_values( array_map( fn( int $n ) => "Item {$n}", array_diff( range( 1, ForEachItem::PAGE_SIZE + 2 ), [ ForEachItem::PAGE_SIZE ] ) ) ), $names );
+    }
+
     public function test_the_item_limit_ends_the_loop_with_a_note_and_the_run_goes_on(): void {
         Settings::update( [ 'loop_item_limit' => 10 ] );
         $this->order_items( array_map( fn( int $n ) => "Item {$n}", range( 1, 12 ) ) );
