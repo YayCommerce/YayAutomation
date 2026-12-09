@@ -18,6 +18,7 @@ const { values: args } = parseArgs({
 
 type Row = { request: string; group: string; attempts: Attempt[]; first: Grade; final: Grade; error?: string };
 
+if (!['schema', 'json', 'both'].includes(args.mode)) throw new Error(`--mode must be schema, json or both, not "${args.mode}".`);
 const modes: Mode[] = args.mode === 'both' ? ['schema', 'json'] : [args.mode as Mode];
 const delay = Number(args.delay);
 const pick = (list: string | undefined) => (list ? new Set(list.split(',')) : null);
