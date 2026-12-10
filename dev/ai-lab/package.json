@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "e1": "node --env-file-if-exists=../.env.local src/e1.ts",
-    "e8": "node --env-file-if-exists=../.env.local src/e8.ts"
+    "e8": "node --env-file-if-exists=../.env.local src/e8.ts",
+    "e2": "node --env-file-if-exists=../.env.local src/e2.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.136",

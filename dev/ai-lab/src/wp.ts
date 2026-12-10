@@ -71,3 +71,16 @@ export function validate(name: string, graph: Graph): Issue[] {
   writeFileSync(file, JSON.stringify({ name, graph }));
   return (JSON.parse(evalFile('validate.php', [file])) as { errors: Issue[] }).errors;
 }
+
+export type KbSource = {
+  steps: { id: string; plugin: string; kind: string; label: string; description: string }[];
+  fields: { key: string; label: string; group: string }[];
+  templates: { id: string; plugin: string; name: string; description: string }[];
+  plugins: { id: string; label: string; description: string }[];
+  pro_steps: string[];
+  pro_fields: string[];
+};
+
+export function kbSource(): KbSource {
+  return JSON.parse(evalFile('kb.php')) as KbSource;
+}
