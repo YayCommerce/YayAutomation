@@ -74,10 +74,7 @@ export function availableVariables(
     for (const output of outputs) {
       list.push({
         key: `steps.${id}.${output.key}`,
-        /* translators: %s: a step output's name, e.g. "Coupon code" */
-        label: lastItem
-          ? sprintf(__('%s (last item)', 'yaymatik-automation-for-woocommerce'), output.label)
-          : output.label,
+        label: lastItem ? lastItemLabel(output.label) : output.label,
         type: output.type,
         block: !!output.block,
       });
@@ -85,6 +82,11 @@ export function availableVariables(
   }
   return list;
 }
+
+/** A body step's output read after its loop: "Line total (last item)". */
+const lastItemLabel = (label: string) =>
+  /* translators: %s: a step output's name, e.g. "Coupon code" */
+  sprintf(__('%s (last item)', 'yaymatik-automation-for-woocommerce'), label);
 
 /** What a rule may compare at a step. Mirrors PHP `Validator::fields()`. */
 export function fieldsAt(
@@ -94,9 +96,14 @@ export function fieldsAt(
   loopItemOf: LoopItemOf,
 ): FieldSource {
   const outputs: Record<string, StepOutputMeta> = {};
-  for (const id of readableInOrder(graph, nodeId).keys()) {
+  for (const [id, lastItem] of readableInOrder(graph, nodeId)) {
     const node = graph.nodes.find((each) => each.id === id);
-    for (const output of node ? outputsOf(node.data) : []) outputs[`steps.${id}.${output.key}`] = output;
+    for (const output of node ? outputsOf(node.data) : []) {
+      outputs[`steps.${id}.${output.key}`] = {
+        ...output,
+        label: lastItem ? lastItemLabel(output.label) : output.label,
+      };
+    }
   }
   const trigger = graph.nodes.find((node) => node.kind === 'trigger')?.data.block ?? null;
   return fieldSource(trigger, loopOf(graph, nodeId, loopItemOf), outputs);

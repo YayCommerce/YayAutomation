@@ -180,4 +180,36 @@ describe('stepResult', () => {
     expect(stepResult(condition, { ...run, graph })).toBe('Item quantity is greater than 1');
     expect(stepResult(condition, run)).not.toContain('Item quantity');
   });
+
+  it('names the loop’s tags in a body step’s summary, from the run’s graph; the note text isn’t stored', () => {
+    const graph = {
+      nodes: [
+        { id: 't', kind: 'trigger', position: { x: 0, y: 0 }, data: { block: 'order_created', config: {} } },
+        {
+          id: 'fe',
+          kind: 'action',
+          position: { x: 0, y: 0 },
+          data: { block: 'for_each', config: { source: 'order.items' } },
+        },
+        {
+          id: 'n',
+          kind: 'action',
+          parentId: 'fe',
+          position: { x: 0, y: 0 },
+          data: { block: 'add_order_note', config: {} },
+        },
+      ],
+      edges: [
+        { id: 't-fe', source: 't', target: 'fe' },
+        { id: 'fe-n', source: 'fe', target: 'n', sourceHandle: 'body' },
+      ],
+    } as WorkflowGraph;
+    const note = row({
+      stepId: 'n',
+      stepType: 'add_order_note',
+      input: { type: 'private', note: '{{ loop.index }}: {{ loop.item.name }}' },
+    });
+
+    expect(stepResult(note, { ...run, graph })).toBe('Private note: Item number: Item name');
+  });
 });

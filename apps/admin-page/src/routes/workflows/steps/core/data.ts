@@ -57,6 +57,8 @@ export interface FieldSource {
   /** The workflow's trigger (its step id); null until one is chosen. */
   trigger: string | null;
   field: (key: string) => DataField | undefined;
+  /** A merge tag's name at the step, e.g. "Item number"; undefined when nothing there defines it. */
+  label: (path: string) => string | undefined;
 }
 
 /** Condition types of the step outputs a rule can compare. Mirrors PHP `FieldSource::from_output()`. */
@@ -103,7 +105,12 @@ export function fieldSource(
     }
     return undefined;
   };
-  return { trigger, field };
+  const label = (path: string) => {
+    const first = path.split('.')[0];
+    if (first === 'steps') return outputs[path]?.label;
+    return first === 'loop' ? field(path)?.label : pathLabel(path, trigger);
+  };
+  return { trigger, field, label };
 }
 
 /** `loop.index`'s name. */

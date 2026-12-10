@@ -2,7 +2,7 @@ import type { WorkflowGraph, WorkflowNode } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 import { sprintf } from '@wordpress/i18n';
 
-import { loopItemOf, outputsOf } from '..';
+import { loopItemOf, outputsOf, plainSummary, steps } from '..';
 import { messages } from '../../model/messages';
 import { validateWorkflow } from '../../model/validation';
 import { availableVariables, fieldsAt } from './variables';
@@ -119,5 +119,29 @@ describe('a loop tag outside a body', () => {
       code: 'missing_data',
       message: sprintf(messages.loopOutside, '{{ loop.item.name }}'),
     });
+  });
+});
+
+describe('card text in a For each', () => {
+  const graph = loopGraph(rule('loop.index', 'equal', '2'));
+  const at = (id: string) => fieldsAt(graph, id, outputsOf, loopItemOf);
+  const note = (text: string, id: string) =>
+    plainSummary(steps.add_order_note.summary({ type: 'private', note: text }, at(id)));
+
+  it('names the loop item’s fields and its number in the body', () => {
+    expect(note('{{ loop.index }}: {{ loop.item.name }} × {{ loop.item.quantity }}', 'c')).toBe(
+      'Private note: Item number: Item name × Item quantity',
+    );
+    expect(plainSummary(steps.set_variable.summary(graph.nodes[2].data.config, at('sv')))).toBe(
+      'Amount = Item quantity',
+    );
+  });
+
+  it('names the outputs read after the loop, and leaves what isn’t there as typed', () => {
+    expect(note('{{ steps.fe.count }} items, last {{ steps.sv.value }}', 'after')).toBe(
+      'Private note: Items done items, last Amount (last item)',
+    );
+    expect(note('{{ loop.index }} {{ steps.fe.count }}', 'c')).toBe('Private note: Item number {{ steps.fe.count }}');
+    expect(note('{{ loop.index }}', 'after')).toBe('Private note: {{ loop.index }}');
   });
 });
