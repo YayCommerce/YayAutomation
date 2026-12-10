@@ -1,9 +1,10 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { draftWorkflow, type Attempt, type Mode } from './draft.ts';
 import { grade, type Grade, type Request } from './grade.ts';
 import { systemPrompt } from './knowledge.ts';
-import { hasKey, keyName, languageModel, loadModels, type ModelEntry } from './models.ts';
+import { hasKey, keyName, languageModel, selectModels, type ModelEntry } from './models.ts';
+import { idSet, resultsDir, sleep } from './run.ts';
 import { catalog } from './wp.ts';
 
 const { values: args } = parseArgs({
@@ -21,17 +22,14 @@ type Row = { request: string; group: string; attempts: Attempt[]; first: Grade; 
 if (!['schema', 'json', 'both'].includes(args.mode)) throw new Error(`--mode must be schema, json or both, not "${args.mode}".`);
 const modes: Mode[] = args.mode === 'both' ? ['schema', 'json'] : [args.mode as Mode];
 const delay = Number(args.delay);
-const pick = (list: string | undefined) => (list ? new Set(list.split(',')) : null);
-const onlyModels = pick(args.models);
-const onlyRequests = pick(args.only);
+const onlyRequests = idSet(args.only);
 
 const requests = (JSON.parse(readFileSync(new URL('../requests.json', import.meta.url), 'utf8')) as Request[]).filter(
   (r) => !onlyRequests || onlyRequests.has(r.id),
 );
-const models = loadModels().filter((m) => (!onlyModels || onlyModels.has(m.id)) && (!m.paid || args.paid));
+const models = selectModels(idSet(args.models), args.paid, 'draft');
 
-const out = new URL(`../results/${new Date().toISOString().replace(/[:.]/g, '-')}/`, import.meta.url);
-mkdirSync(out, { recursive: true });
+const out = resultsDir();
 
 const cat = catalog();
 const system = systemPrompt(cat);
@@ -40,7 +38,6 @@ writeFileSync(new URL('system-prompt.md', out), system);
 console.log(`System prompt: ${system.length} chars, ~${Math.round(system.length / 4)} tokens. ${stepIds.length} steps, ${cat.templates.length} templates.`);
 console.log(`Results: ${out.pathname}\n`);
 
-const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const summary: string[] = [];
 
 for (const entry of models) {

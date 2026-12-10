@@ -190,3 +190,12 @@ Small explores, one question each. Each ends with a short findings note here; a 
 | — | Gate 2 | Production plans for v1.2 / v1.3 | Plans written |
 | E7 | Design a system | Can the agent plan and draft several connected workflows? | 10 multi-workflow requests graded |
 | E9 | Persona | Can one admin persona (Marketing Advisor) use tools + site profile and stay inside its role? Front Desk only after its own security review | 20 graded conversations |
+
+## Judge research (Dec 2026, for E8)
+
+From a web scan on 2026-12-10; latency and some model details unverified.
+
+- **Real products cascade.** DoorDash SafeChat: free moderation API clears ~90%, a fast LLM most of the rest, a precise LLM ~0.2%; later an in-house model trained on the cascade's labels. Thumbtack: a small classifier sends ~20% to a fine-tuned LLM. Takealot: BERT auto-moderates ~90% of reviews, the rest to humans. Yelp: an LLM flags reviews for human moderators. Google Ads: heuristics and clustering first, the LLM sees one ad per cluster. Riskified: AI asks the shopper for details instead of declining unclear orders.
+- **Cheap models are enough for 2–10 labels.** List prices per 1M tokens in / out: Claude Haiku 5.5 0.10 / 0.50; GPT-5 nano 0.05 / 0.40 (reasoning tokens bill as output: minimal effort); Gemini 2.5 Flash-Lite 0.10 / 0.40 with a free tier; Groq gpt-oss-20b 0.17 / 0.36, very fast; Groq gpt-oss-safeguard-20b classifies against a policy the merchant writes (preview). At ~500 tokens in and ~40 out: about $0.04–0.07 per 1K items. OpenAI's moderation endpoint is free (a first screen for abuse).
+- **Injection cannot be fully solved.** Every tested defense broke under adaptive attacks ("The Attacker Moves Second", USENIX Security '26); judges can be flipped by hidden instructions. Marking the data block lowers the odds, it does not guarantee. A small guard model (Llama Prompt Guard 2, ~$0.03/M) helps as one more signal. The real protection is limiting harm: enum outcomes only; flagged or low-confidence items go to hold or a human; a model alone never releases a fraud-side item.
+- **Stated confidence is overconfident** across model sizes. Use agreement over repeats or logprobs where offered, and set thresholds from labeled data (the merchant's replay), not from the model's words.

@@ -11,6 +11,8 @@ export type ModelEntry = {
   /** USD per million tokens: [input, output]. */
   price: [number, number];
   paid?: boolean;
+  /** Only for the judge experiment: too small for drafting. */
+  judgeOnly?: boolean;
 };
 
 const keys = {
@@ -19,8 +21,13 @@ const keys = {
   openrouter: 'OPENROUTER_API_KEY',
 } as const;
 
-export function loadModels(): ModelEntry[] {
+function loadModels(): ModelEntry[] {
   return JSON.parse(readFileSync(new URL('../models.json', import.meta.url), 'utf8')) as ModelEntry[];
+}
+
+/** The models a run uses: the ids asked for (or all), paid ones only with --paid, judge-only ones only for the judge. */
+export function selectModels(ids: Set<string> | null, paid: boolean, job: 'draft' | 'judge'): ModelEntry[] {
+  return loadModels().filter((m) => (!ids || ids.has(m.id)) && (!m.paid || paid) && (job === 'judge' || !m.judgeOnly));
 }
 
 export function hasKey(entry: ModelEntry): boolean {
