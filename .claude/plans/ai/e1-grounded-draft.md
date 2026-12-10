@@ -24,10 +24,10 @@ Find out whether a free-tier model can turn a merchant request into a valid, on-
 - Any change in `includes/` or `apps/`.
 
 ## Decisions
-- P1: branch `explore/ai-e1`; merge `dev/ai-lab` into develop, it becomes the AI regression gate. Confirmed 2026-12-09.
+- P1: branch `explore/ai-e1` (renamed `explore/ai-lab` 2026-12-10, shared with E8); merge `dev/ai-lab` into develop, it becomes the AI regression gate. Confirmed 2026-12-09.
 - P2: one paid reference model (Claude Haiku 5.5 via OpenRouter, ~$0.50 per full run), runs only if its key is set. Confirmed 2026-12-09.
 - P3: core templates exported only if their files import no UI code; otherwise skipped and noted. Confirmed 2026-12-09.
 
 ## Meta
-- Target branch: explore/ai-e1
+- Target branch: explore/ai-lab
 - Base branch: develop
