@@ -128,8 +128,11 @@ A free For each step that runs its body once per item of a list (order items, ca
 - CP4 review fixes: a run whose version graph is gone lists every row flat, as before; the pager shows a loading state and its error, and pages in SQL (`LIMIT` / `OFFSET`, `COUNT(DISTINCT path)`); a loop in an item reads its items lazily; a 404 isn't retried; run history walks each step's fields once per graph.
 - CP5: the loop check's order has lines "Loop 1…3" at 10 each (quantities 2, 1, 3). After the loop a Set variable reads `{{ steps.loop.count }}` and the staff email says `{{ steps.count.value }}`: the check reads the Set variable's value, as the email is sent in another process. On Pro the A/B split sits under the Switch's "Many" case (items 1 and 3).
 - CP5: the limit order has 12 lines of quantity 2, all on the note path, so no item waits.
-- CP5, open: a loop row that ended after its last item stores no handle; the Executor ends a container through every non-body exit and has no single handle to store. Only an empty list stores `done` (the step's own result). Nothing reads it; check-upgrade doesn't ask for it.
+- CP5, open (closed in Jack's review, item 3): a loop row that ended after its last item stored no handle.
 - CP5 review fixes (ce31d69): the TS For each `uses` its list's data item, so the editor shows PHP's missing-data issue for a list the trigger doesn't give; a canvas drag measures each move from the last drawn position, so two moves before a render don't move the body twice; docblocks.
+- Jack's browser review (F1–F10 pass), fix 1 (696ac9e): card, read-only canvas and run detail summaries name `{{ loop.index }}` ("Item number"), `{{ loop.item.<field> }}` (the item entity's field label) and `{{ steps.<id>.<key> }}` (the output's label, "(last item)" after a loop) through `FieldSource::label()`; `variableNames()` takes the step's `FieldSource` instead of the trigger. Run detail reads the config the step ran with, never rendered text (SV).
+- Jack's review, fix 2 (884c6d9): Next → Previous → Next left Next disabled. On page 1 the sheet shows the page the run brought and the page query is off, but `keepPreviousData` still gives it the last page read as a placeholder, so `isPlaceholderData` was true. The pager now waits only while the page shown isn't the page asked.
+- Jack's review, fix 3 (971e1c2): a container that ends after its last item, or at the limit, stores its one non-body handle (`done` for For each); one with several stores none. check-upgrade asks for `done` again, on the limit row too.
 
 ## Meta
 - Dev: Jack

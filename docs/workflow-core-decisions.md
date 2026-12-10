@@ -567,6 +567,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Cart items are a `cart_item` entity read live from the saved cart, by WooCommerce's cart item key, in cart order; a gone line skips the step.
 - Rules on `loop.item.*`, `loop.index` and `steps.<id>.<key>` go through one field source; with a fixed value they are Free.
 - The body box in the editor is drawn from its steps' absolute positions; React Flow never gets `parentId`. Dragging a For each moves its body in one edit.
+- A finished loop stores its one exit handle (`done`), at its last item, at the limit and on an empty list alike; a container with several exits stores none.
 
 **Why.**
 - Iteration numbers grow with every pass of the run, so they can't name an item; a column makes run detail one indexed query a page.
@@ -580,7 +581,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Failing the run at the limit: the steps after the loop still have work to do on the items read.
 - Giving React Flow `parentId`: it makes positions relative and fights the tree layout's re-placement.
 
-**Cost.** Another plugin's list field isn't a For each source: only core fields marked `for_each` are. A loop row that ended after its last item stores no handle; only an empty list stores `done`.
+**Cost.** Another plugin's list field isn't a For each source: only core fields marked `for_each` are.
 
 ## EX. Extension API v1
 
