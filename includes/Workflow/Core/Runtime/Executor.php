@@ -222,7 +222,7 @@ final class Executor {
 
                 $rest = array_slice( $position['queue'], 1 );
                 if ( self::ENTERED === $outcome['status'] && $position['iterations'] >= self::item_limit() ) {
-                    $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_COMPLETED, self::count_output( $step, $node, 0 ), self::limit_note() );
+                    $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_COMPLETED, self::count_output( $step, $node, 0 ), self::limit_note(), self::exit_handle( $step, $node ) );
                     $scope->set_step_outputs( $step_id, self::count_output( $step, $node, 0 ) );
                     $position['queue'] = array_merge( $rest, self::past( $edges, $step_id, $node, $step ) );
                 } elseif ( self::ENTERED === $outcome['status'] ) {
@@ -369,6 +369,25 @@ final class Executor {
         return array_intersect_key( [ 'count' => $count ], $step->outputs( $config ) );
     }
 
+    /**
+     * The path a finished container goes on by: its one handle besides the body; null when it has several or none.
+     *
+     * @param Step|null  $step
+     * @param array|null $node
+     */
+    private static function exit_handle( ?Step $step, ?array $node ): ?string {
+        if ( ! $step ) {
+            return null;
+        }
+        try {
+            $config = $step->sanitize( (array) ( $node['data']['config'] ?? [] ) );
+        } catch ( \Throwable $e ) {
+            return null;
+        }
+        $exits = array_values( array_diff( array_map( 'strval', array_keys( $step->handles( $config ) ) ), [ Container::BODY ] ) );
+        return 1 === count( $exits ) ? $exits[0] : null;
+    }
+
     /** Body passes one run may start, over all its loops. */
     private static function item_limit(): int {
         return (int) Settings::get( 'loop_item_limit' );
@@ -440,7 +459,7 @@ final class Executor {
         $row    = $this->runs->step( $id, (string) $frame['step'], self::iteration( $position ) );
         $output = RunStepStore::STATUS_COMPLETED === $status ? self::count_output( $step, $nodes[ $frame['step'] ] ?? null, (int) ( $frame['index'] ?? 0 ) ) : [];
         if ( $row ) {
-            $this->runs->finish_step( (int) $row['id'], $status, $output, $error ?? $note );
+            $this->runs->finish_step( (int) $row['id'], $status, $output, $error ?? $note, RunStepStore::STATUS_COMPLETED === $status ? self::exit_handle( $step, $nodes[ $frame['step'] ] ?? null ) : null );
         }
         if ( RunStepStore::STATUS_COMPLETED === $status ) {
             $scope->set_step_outputs( (string) $frame['step'], $output );

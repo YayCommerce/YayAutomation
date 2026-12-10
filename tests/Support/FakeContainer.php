@@ -49,11 +49,14 @@ final class FakeContainer extends Action implements Container {
         return self::ON_ERROR_CONTINUE;
     }
 
+    /**
+     * The body, then `done`, or the exits `$config['exits']` names.
+     *
+     * @param array $config
+     */
     public function handles( array $config ): array {
-        return [
-            Container::BODY => 'Each item',
-            'done'          => 'Done',
-        ];
+        $exits = (array) ( $config['exits'] ?? [ 'done' ] );
+        return [ Container::BODY => 'Each item' ] + array_combine( $exits, $exits );
     }
 
     /** @param mixed $config */

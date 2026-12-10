@@ -776,7 +776,7 @@ switch ( $phase ) {
         $ok( $run && RunStore::STATUS_COMPLETED === $run['status'], 'Loop: the run completes after the wait (' . ( $run['status'] ?? 'no run' ) . ')' );
         $run_id = $run ? (int) $run['id'] : 0;
         $seen   = $rows_of( $run_id );
-        $ok( (bool) preg_match( '/^loop@-:completed line@1:completed size@1:completed:many( split@1:completed:[ab])? note(-[ab])?@1:completed line@2:completed size@2:completed:default wait@2:completed line@3:completed size@3:completed:many( split@3:completed:[ab])? note(-[ab])?@3:completed count@-:completed mail@-:completed$/', $seen ), "Loop: item 2 resumes in item 2, then item 3, then the steps after the loop ({$seen})" );
+        $ok( (bool) preg_match( '/^loop@-:completed:done line@1:completed size@1:completed:many( split@1:completed:[ab])? note(-[ab])?@1:completed line@2:completed size@2:completed:default wait@2:completed line@3:completed size@3:completed:many( split@3:completed:[ab])? note(-[ab])?@3:completed count@-:completed mail@-:completed$/', $seen ), "Loop: item 2 resumes in item 2, then item 3, then the steps after the loop ({$seen})" );
         $line_totals = array_map( fn( string $item ) => $output_of( $run_id, 'line', $item )['value'] ?? null, [ '1', '2', '3' ] );
         $ok( [ 20, 10, 30 ] === array_map( 'intval', $line_totals ), 'Loop: Set variable keeps each item\'s total (' . wp_json_encode( $line_totals ) . ')' );
         $ok( 3 === (int) ( $output_of( $run_id, 'loop', '' )['count'] ?? 0 ) && 3 === (int) ( $output_of( $run_id, 'count', '' )['value'] ?? 0 ), 'Loop: the count after the loop is 3' );
@@ -809,7 +809,7 @@ switch ( $phase ) {
         $ok( $run && RunStore::STATUS_COMPLETED === $run['status'], 'Limit: the run of a 12-item order completes (' . ( $run['status'] ?? 'no run' ) . ')' );
         $row = $run ? $wpdb->get_row( $wpdb->prepare( 'SELECT status, handle, error, output FROM ' . Schema::table( Schema::RUN_STEPS ) . " WHERE run_id = %d AND step_id = 'loop'", $run['id'] ), ARRAY_A ) : null;
         $ok( $row && 10 === (int) ( json_decode( (string) $row['output'], true )['count'] ?? 0 ), 'Limit: the loop stops at 10 items (' . ( $row['output'] ?? '' ) . ')' );
-        $ok( $row && false !== strpos( (string) $row['error'], '10 items' ), 'Limit: the loop row has the note (' . wp_json_encode( $row['error'] ?? null ) . ')' );
+        $ok( $row && false !== strpos( (string) $row['error'], '10 items' ) && 'done' === $row['handle'], 'Limit: the loop row has the note and goes on by done (' . wp_json_encode( [ $row['error'] ?? null, $row['handle'] ?? null ] ) . ')' );
         $ok( 10 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT path) FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d AND path IS NOT NULL', $run['id'] ?? 0 ) ), 'Limit: 10 items have rows' );
         break;
 

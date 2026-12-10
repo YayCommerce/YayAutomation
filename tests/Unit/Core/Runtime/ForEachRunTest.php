@@ -489,7 +489,7 @@ final class ForEachRunTest extends TestCase {
         $this->assertSame( 'completed', $this->slice( $id ) );
         $this->assertCount( 10, $this->seen );
         $loop = $this->row( $id, 'loop' );
-        $this->assertSame( [ 'completed', [ 'count' => 10 ], 'Stopped at 10 items, the limit per run (Settings).' ], [ $loop['status'], $loop['output'], $loop['error'] ] );
+        $this->assertSame( [ 'completed', [ 'count' => 10 ], 'Stopped at 10 items, the limit per run (Settings).', 'done' ], [ $loop['status'], $loop['output'], $loop['error'], $loop['handle'] ] );
         $this->assertSame( 'completed', $this->row( $id, 'done' )['status'] );
     }
 
@@ -501,7 +501,7 @@ final class ForEachRunTest extends TestCase {
 
         $this->assertSame( 'completed', $this->slice( $id ) );
         $loop = $this->row( $id, 'loop' );
-        $this->assertSame( [ [ 'count' => 10 ], null ], [ $loop['output'], $loop['error'] ] );
+        $this->assertSame( [ [ 'count' => 10 ], null, 'done' ], [ $loop['output'], $loop['error'], $loop['handle'] ] );
     }
 
     public function test_the_item_limit_counts_nested_loops_and_ends_a_loop_at_entry(): void {
@@ -527,7 +527,7 @@ final class ForEachRunTest extends TestCase {
         $inner = array_values( array_filter( $this->runs->steps( $id ), fn( $row ) => 'inner' === $row['step_id'] ) );
         $this->assertSame( [ [ 'count' => 4 ], [ 'count' => 4 ] ], array_column( $inner, 'output' ) );
         $again = $this->row( $id, 'again' );
-        $this->assertSame( [ 'completed', [ 'count' => 0 ] ], [ $again['status'], $again['output'] ], 'a later loop ends at entry' );
+        $this->assertSame( [ 'completed', [ 'count' => 0 ], 'done' ], [ $again['status'], $again['output'], $again['handle'] ], 'a later loop ends at entry' );
         $this->assertSame( 'Stopped at 10 items, the limit per run (Settings).', $again['error'] );
     }
 }
