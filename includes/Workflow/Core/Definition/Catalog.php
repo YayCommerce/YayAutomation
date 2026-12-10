@@ -32,6 +32,7 @@ final class Catalog {
             'inactiveSteps'   => self::inactive_steps(),
             'inactivePlugins' => (object) StepIndex::inactive_plugins(),
             'data'            => DataRegistry::to_client(),
+            'entities'        => DataRegistry::entities_to_client(),
             'operators'       => Operators::BY_TYPE,
             'operatorLabels'  => Operators::labels(),
             'always'          => DataRegistry::ALWAYS,

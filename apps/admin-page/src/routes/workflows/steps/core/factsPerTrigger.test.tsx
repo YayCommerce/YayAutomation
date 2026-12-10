@@ -56,6 +56,7 @@ async function load() {
     ...(await import('..')),
     ...(await import('./marks')),
     ...(await import('./variables')),
+    ...(await import('./data')),
     ...(await import('./fields/VariablePicker')),
     ...(await import('./fields/variableScope')),
     ...(await import('../conditions/criteria/Form')),
@@ -95,7 +96,13 @@ afterEach(() => {
 
 /** The scope "Insert variable" and the condition form get in a workflow on this trigger. */
 const scopeOn = (mod: Awaited<ReturnType<typeof load>>, block: StepId) => ({
-  variables: mod.availableVariables(graphOn(block), 'c', () => []),
+  variables: mod.availableVariables(
+    graphOn(block),
+    'c',
+    () => [],
+    () => null,
+  ),
+  fields: mod.fieldSource(block),
   trigger: { id: block, label: block, kind: 'trigger' as const, provides: ['customer'] },
   steps: {},
 });
@@ -126,8 +133,8 @@ describe('a fact key two triggers declare with different types', () => {
   });
 
   it('the card summary names the fact of the workflow’s trigger', async () => {
-    const { steps, plainSummary } = await load();
-    const summary = (block: string) => plainSummary(steps.condition.summary(config('equal', '10'), block));
+    const { steps, plainSummary, fieldSource } = await load();
+    const summary = (block: string) => plainSummary(steps.condition.summary(config('equal', '10'), fieldSource(block)));
 
     expect(summary('acme_paid')).toBe('Paid amount is equal to 10');
     expect(summary('other_note')).toBe('Note amount is equal to 10');
@@ -175,9 +182,9 @@ describe('a fact key two triggers declare with different types', () => {
   });
 
   it('a trigger whose plugin is off: fact rules aren’t checked, in the editor as in validation', async () => {
-    const { steps, validateWorkflow } = await load();
+    const { steps, validateWorkflow, fieldSource } = await load();
 
-    expect(steps.condition.firstError(config('greater_than', '10'), 'gone_paid')).toBeNull();
+    expect(steps.condition.firstError(config('greater_than', '10'), fieldSource('gone_paid'))).toBeNull();
     expect(validateWorkflow({ name: 'A', graph: graphOn('gone_paid') }).find((i) => i.nodeId === 'c')).toBeUndefined();
   });
 });

@@ -520,6 +520,7 @@ final class Executor {
 
         $key = StepKey::of( $row_id, (string) $run['started_at'] );
         $scope->set_current_step( $run_id, $step_id, $key, $path );
+        $scope->set_fields( Validator::fields( $graph, $step_id, $scope->trigger() ) );
         $state = null;
         $enter = $step instanceof Container ? function () use ( $step, $config, $scope, &$state ): StepResult {
             $state = $step->next( $scope, $config, null );
@@ -577,7 +578,7 @@ final class Executor {
             }
             $valid = $step->validate( $config );
             if ( true === $valid ) {
-                $valid = $step->context_error( $config, self::available( $scope ), $scope->trigger(), $variables ) ?? true;
+                $valid = $step->context_error( $config, self::available( $scope ), $scope->fields(), $variables ) ?? true;
             }
             if ( true !== $valid ) {
                 /* translators: %s: what is wrong with the step's settings */

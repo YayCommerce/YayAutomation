@@ -11,7 +11,7 @@ export const sendEmailStep = defineStep<SendEmailConfig>({
   id: 'send_email',
   kind: 'action',
   summaryValues: {
-    to: ({ to }, trigger) => value(variableNames(to, trigger)),
+    to: ({ to }, fields) => value(variableNames(to, fields?.trigger)),
   },
   Footer: UnsubscribeNote,
   Actions: EmailActions,

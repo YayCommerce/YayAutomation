@@ -1,13 +1,22 @@
 import { __, _n, sprintf } from '@wordpress/i18n';
 
-import { fieldByKey, isRelative, itemOf, needsValue, operatorLabels, type DataField } from '../../core/data';
+import {
+  fieldByKey,
+  isRelative,
+  itemOf,
+  needsValue,
+  operatorLabels,
+  type DataField,
+  type FieldSource,
+} from '../../core/data';
 import { defineStep, PLACEHOLDER, value } from '../../core/defineStep';
 import { missing } from '../../core/marks';
 import { CriteriaForm } from './Form';
 import {
+  contextRulesIssue,
   defaults,
-  factIssue,
   inactiveRulePlugin,
+  isContextKey,
   isGroup,
   joinerText,
   normalize,
@@ -28,7 +37,7 @@ const optionLabel = (field: DataField | undefined, value: string) =>
 function comparedText(
   field: DataField | undefined,
   { operator, value: compared, valueType, unit }: Rule,
-  trigger: string | null | undefined,
+  fields: FieldSource | undefined,
 ) {
   if (Array.isArray(compared)) {
     if (!compared.length) return '';
@@ -55,14 +64,17 @@ function comparedText(
       amount,
     );
   }
-  return valueType === 'variable' ? (fieldByKey(compared, trigger)?.label ?? '') : optionLabel(field, compared);
+  return valueType === 'variable' ? (lookup(compared, fields)?.label ?? '') : optionLabel(field, compared);
 }
 
+/** A field by key: at the step's place when known, else a data item's. */
+const lookup = (key: string, fields: FieldSource | undefined) => (fields ? fields.field(key) : fieldByKey(key));
+
 /** "Order total is greater than or equal to 500"; placeholders for the parts still missing. */
-function describe(rule: Rule, trigger: string | null | undefined) {
+function describe(rule: Rule, fields: FieldSource | undefined) {
   const { field: key, operator } = rule;
-  const field = fieldByKey(key, trigger);
-  const shown = needsValue(operator) ? comparedText(field, rule, trigger) : '';
+  const field = lookup(key, fields);
+  const shown = needsValue(operator) ? comparedText(field, rule, fields) : '';
   // "Custom field vip is equal to yes".
   const name = field?.type === 'meta' ? `${field.label} ${rule.key || PLACEHOLDER}` : field?.label;
   return sprintf(
@@ -85,9 +97,9 @@ function joined(parts: string[], match: CriteriaConfig['match']) {
 }
 
 /** A rule, or "(A or B)" for a group of more than one. */
-function describeItem(item: CriteriaItem, trigger: string | null | undefined) {
-  if (!isGroup(item)) return describe(item, trigger);
-  const inner = item.rules.filter((rule) => rule.field).map((rule) => describe(rule, trigger));
+function describeItem(item: CriteriaItem, fields: FieldSource | undefined) {
+  if (!isGroup(item)) return describe(item, fields);
+  const inner = item.rules.filter((rule) => rule.field).map((rule) => describe(rule, fields));
   return inner.length > 1 ? `(${joined(inner, item.match)})` : inner[0];
 }
 
@@ -100,19 +112,19 @@ export const criteriaStep = defineStep<CriteriaConfig>({
   // The variable on the left, and the one on the right when comparing two.
   uses: ({ rules }) =>
     readKeys(rules)
-      // A fact (`trigger.<key>`) is the trigger's, not a data item: `contextIssue` checks it.
-      .filter((key) => !key.startsWith('trigger.'))
+      // A fact, the loop's item or a step's output isn't a data item: `contextIssue` checks it.
+      .filter((key) => !isContextKey(key))
       .map(itemOf),
-  contextIssue: factIssue,
+  contextIssue: contextRulesIssue,
   inactivePlugin: inactiveRulePlugin,
   // The rules on one line, joined by "and" / "or"; blank until a rule has its variable.
   summaryValues: {
-    rules: ({ match, rules }, trigger) => {
+    rules: ({ match, rules }, fields) => {
       if (rules.some((item) => isGroup(item) && !item.rules.some((rule) => rule.field))) {
         return missing(__('A group has no rules yet', 'yaymatik-automation-for-woocommerce'));
       }
       return joined(
-        rules.filter((item) => isGroup(item) || item.field).map((item) => describeItem(item, trigger)),
+        rules.filter((item) => isGroup(item) || item.field).map((item) => describeItem(item, fields)),
         match,
       );
     },

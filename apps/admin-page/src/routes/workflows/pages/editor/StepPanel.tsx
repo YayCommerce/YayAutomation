@@ -25,7 +25,7 @@ import { availableData, sameItems } from '../../model/validation';
 import { kindMeta } from '../../shared/canvas/NodeCardView';
 import { StepEyebrow } from '../../shared/ui/StepTile';
 import { WarningBadge } from '../../shared/ui/WarningBadge';
-import { outputsOf, steps as stepDefs, stepOf } from '../../steps';
+import { loopItemOf, outputsOf, steps as stepDefs, stepOf } from '../../steps';
 import { alwaysAvailable } from '../../steps/core/data';
 import { EditorToolsContext, type EditorTools } from '../../steps/core/fields/editorTools';
 import { EmailToolsContext, type EmailTools } from '../../steps/core/fields/emailTools';
@@ -34,15 +34,16 @@ import { PathStepsContext } from '../../steps/core/fields/paths';
 import { VariableScopeContext, type VariableScope } from '../../steps/core/fields/variableScope';
 import { plainSummary } from '../../steps/core/marks';
 import { StepTile } from '../../steps/core/StepTile';
-import { availableVariables, type Variable } from '../../steps/core/variables';
+import { availableVariables, fieldsAt, type Variable } from '../../steps/core/variables';
 import { StepPicker } from './StepPicker';
 import { useWorkflowFormContext } from './useWorkflowForm';
 
 /** Same keys in the same order: labels and types only change with them. */
+// Type and name too: the rules' fields come with them (`fieldsAt()`).
 const sameVariables = (a: Variable[], b: Variable[]) =>
   sameItems(
-    a.map((variable) => variable.key),
-    b.map((variable) => variable.key),
+    a.map((variable) => `${variable.key} ${variable.type} ${variable.label}`),
+    b.map((variable) => `${variable.key} ${variable.type} ${variable.label}`),
   );
 
 const sameSteps = (a: VariableScope['steps'], b: VariableScope['steps']) => {
@@ -125,7 +126,7 @@ export function StepPanel({
   );
   const variables = useStore(
     form.store,
-    (state) => availableVariables(state.values.graph, nodeId, outputsOf),
+    (state) => availableVariables(state.values.graph, nodeId, outputsOf, loopItemOf),
     sameVariables,
   );
   // Each step's tile and card summary: not positions, so moving cards doesn't rebuild the scope.
@@ -140,7 +141,9 @@ export function StepPanel({
             label: def.label,
             kind: n.kind,
             icon: def.icon,
-            summary: plainSummary(def.summary(n.data.config, triggerStep?.id)),
+            summary: plainSummary(
+              def.summary(n.data.config, fieldsAt(state.values.graph, n.id, outputsOf, loopItemOf)),
+            ),
           };
         }
       }
@@ -156,8 +159,10 @@ export function StepPanel({
       icon: triggerStep.icon,
       provides: triggerStep.provides,
     };
-    return { variables, trigger: trigger ?? null, steps };
-  }, [steps, triggerStep, variables]);
+    // What `variables` reads: rebuilt with it, not on every move of a card.
+    const fields = fieldsAt(form.store.state.values.graph, nodeId, outputsOf, loopItemOf);
+    return { variables, fields, trigger: trigger ?? null, steps };
+  }, [form.store, nodeId, steps, triggerStep, variables]);
   // Posted when clicked: the step's config and the graph as they are now, saved or not.
   const config = node?.data.config;
   const emailTools = useMemo<EmailTools>(() => {
@@ -278,7 +283,7 @@ export function StepPanel({
   // Shown while the form shows its errors. The form shows its own first error itself (under a field,
   // or in a condition's rule); anything else goes under its field, or at the top.
   const shown =
-    feedback !== 'none' && issue && issue.message !== stepDef.firstError(node.data.config, triggerStep?.id)
+    feedback !== 'none' && issue && issue.message !== stepDef.firstError(node.data.config, scope.fields)
       ? issue
       : undefined;
   // A condition draws its own rules: an issue that names its rule goes under that rule.

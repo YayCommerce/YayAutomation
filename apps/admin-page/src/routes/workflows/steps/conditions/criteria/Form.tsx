@@ -8,15 +8,7 @@ import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import {
-  checkedTrigger,
-  fieldByKey,
-  isRelative,
-  needsValue,
-  operatorLabels,
-  operatorsFor,
-  takesList,
-} from '../../core/data';
+import { checkedTrigger, isRelative, needsValue, operatorLabels, operatorsFor, takesList } from '../../core/data';
 import { errorStyles, FieldIssueContext, useShowErrors } from '../../core/fields/feedback';
 import { spotlightTarget, VariablePicker } from '../../core/fields/VariablePicker';
 import { useVariableScope } from '../../core/fields/variableScope';
@@ -75,8 +67,10 @@ export function CriteriaForm({
   };
 
   const showErrors = useShowErrors();
-  const trigger = useVariableScope().trigger?.id ?? null;
-  const errors = withRuleIssue(criteriaErrors(value.rules, checkedTrigger(trigger)), useContext(FieldIssueContext));
+  const { fields } = useVariableScope();
+  // While the trigger's plugin is off its facts aren't known, as PHP skips `context_error()` then.
+  const checked = fields.trigger && !checkedTrigger(fields.trigger) ? undefined : fields;
+  const errors = withRuleIssue(criteriaErrors(value.rules, checked), useContext(FieldIssueContext));
   const errorFor = (index: number) => (showErrors ? errors[index] : null);
 
   return (
@@ -301,8 +295,8 @@ function RuleBox({
   onDismissNew: () => void;
   onRemove: () => void;
 }) {
-  const trigger = useVariableScope().trigger?.id ?? null;
-  const field = fieldByKey(rule.field, trigger);
+  const { fields } = useVariableScope();
+  const field = fields.field(rule.field);
   const tone = error ? errorStyles : null;
 
   const hasValue = needsValue(rule.operator);
@@ -349,7 +343,7 @@ function RuleBox({
           <VariablePicker
             conditionalOnly
             autoOpen={autoOpen}
-            onSelect={(key) => onChange(ruleForField(rule, key, trigger))}
+            onSelect={(key) => onChange(ruleForField(rule, key, fields))}
             onDismiss={autoOpen ? onDismissNew : undefined}
           >
             <DataSelect

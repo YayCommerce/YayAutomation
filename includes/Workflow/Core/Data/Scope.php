@@ -31,6 +31,9 @@ final class Scope implements Values {
     /** @var Trigger|null The run's trigger: it defines the `trigger.<fact>` values. */
     private $trigger = null;
 
+    /** @var FieldSource|null */
+    private $fields = null;
+
     /** @var array `item` (a Ref) and `index` of the innermost loop's item; empty outside loops. */
     private $loop = [];
 
@@ -123,6 +126,20 @@ final class Scope implements Values {
 
     public function trigger(): ?Trigger {
         return $this->trigger;
+    }
+
+    /**
+     * What rules may compare at the step running now.
+     *
+     * @param FieldSource $fields
+     */
+    public function set_fields( FieldSource $fields ): void {
+        $this->fields = $fields;
+    }
+
+    /** The fields of `set_fields()`; outside a run, the data items and the trigger's facts. */
+    public function fields(): FieldSource {
+        return $this->fields ?? new FieldSource( $this->trigger );
     }
 
     /**

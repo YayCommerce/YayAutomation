@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Tests\Unit\Extension;
 
+use YayMatik\Workflow\Core\Data\FieldSource;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeUser;
 use YayMatik\Workflow\Core\Data\GoneEntity;
@@ -239,8 +240,8 @@ final class ExtensionActionTest extends TestCase {
             ]
         );
 
-        $this->assertNull( $action->context_error( [], [ 'order', 'customer' ], null, fn() => [] ) );
-        $error = $action->context_error( [], [ 'customer' ], null, fn() => [] );
+        $this->assertNull( $action->context_error( [], [ 'order', 'customer' ], new FieldSource(), fn() => [] ) );
+        $error = $action->context_error( [], [ 'customer' ], new FieldSource(), fn() => [] );
         $this->assertSame( 'This design needs an order.', $error->get_error_message() );
         $this->assertSame( 'design', $error->get_error_data()['field'] );
     }
@@ -258,8 +259,8 @@ final class ExtensionActionTest extends TestCase {
             ]
         );
 
-        $this->assertSame( '{{ order.total }} isn’t a variable here.', $action->context_error( [], [ 'order' ], null, $paths )->get_error_message() );
-        $this->assertNull( self::action( [ 'handle' => fn( array $config, $step ) => $step->done() ] )->context_error( [], [], null, $paths ) );
+        $this->assertSame( '{{ order.total }} isn’t a variable here.', $action->context_error( [], [ 'order' ], new FieldSource(), $paths )->get_error_message() );
+        $this->assertNull( self::action( [ 'handle' => fn( array $config, $step ) => $step->done() ] )->context_error( [], [], new FieldSource(), $paths ) );
         $this->assertSame( 1, $read, 'read only for a declared validate' );
     }
 
@@ -273,7 +274,7 @@ final class ExtensionActionTest extends TestCase {
             ]
         );
 
-        $this->assertSame( 'This step’s settings couldn’t be checked.', $action->context_error( [], [], null, fn() => [] )->get_error_message() );
+        $this->assertSame( 'This step’s settings couldn’t be checked.', $action->context_error( [], [], new FieldSource(), fn() => [] )->get_error_message() );
         $this->assertSame( 'Boom.', Diagnostics::recent( 24 )[0]['message'] );
     }
 

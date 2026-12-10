@@ -34,6 +34,8 @@ final class Messages {
             'stepGone'           => __( '%s comes from a step that isn’t in this workflow anymore. Add that step above this one, or remove the variable.', 'yaymatik-automation-for-woocommerce' ),
             /* translators: 1: merge tag, e.g. {{ steps.coupon.code }}; 2: step name, e.g. "Generate coupon" */
             'stepNotAbove'       => __( '%1$s needs the %2$s step above this one. Move it above, or remove the variable.', 'yaymatik-automation-for-woocommerce' ),
+            /* translators: %s: merge tag, e.g. {{ loop.item.name }} */
+            'loopOutside'        => __( '%s only works inside a For each.', 'yaymatik-automation-for-woocommerce' ),
             /* translators: %s: a merge tag as written, e.g. {{ order. }}. Keep {{ variable }} and {{ variable | filter }} as they are. */
             'malformedTag'       => __( '%s is written incorrectly. Use {{ variable }} or {{ variable | filter }}.', 'yaymatik-automation-for-woocommerce' ),
             // Step settings.

@@ -1,7 +1,7 @@
 import type { Workflow, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowWarning } from '@yaymatik/types';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { stepOf } from '../steps';
+import { loopItemOf, outputsOf, stepOf } from '../steps';
 import {
   alwaysAvailable,
   fieldByKey,
@@ -10,8 +10,9 @@ import {
   itemLabel,
   pathSegments,
   variableTag,
+  type FieldSource,
 } from '../steps/core/data';
-import { ancestors } from '../steps/core/variables';
+import { fieldsAt, readableInOrder } from '../steps/core/variables';
 import { descendantsOf, triggerOf } from './graph';
 import { messages } from './messages';
 import { needsPro } from './proUsage';
@@ -65,7 +66,7 @@ export function validateWorkflow({ name, graph }: Pick<Workflow, 'name' | 'graph
   for (const node of graph.nodes) {
     // Its settings are YayMatik Pro's to check, or its plugin's.
     if (missing.has(node.id)) continue;
-    const issue = stepIssue(node, availableAt?.(node.id) ?? null, graph, new Set(ancestors(graph, node.id)));
+    const issue = stepIssue(node, availableAt?.(node.id) ?? null, graph);
     if (issue) issues.push({ ...issue, nodeId: node.id });
   }
   return issues;
@@ -188,7 +189,6 @@ function stepIssue(
   node: WorkflowNode,
   available: string[] | null,
   graph: WorkflowGraph,
-  above: Set<string>,
 ): Omit<WorkflowIssue, 'nodeId'> | null {
   const stepDef = stepOf(node.data);
   if (!stepDef) {
@@ -196,14 +196,16 @@ function stepIssue(
   }
   if (stepDef.inactive) return null;
 
+  const fields = fieldsAt(graph, node.id, outputsOf, loopItemOf);
+  const readable = readableInOrder(graph, node.id);
   // Like PHP `context_error()`: only with a trigger whose plugin is active.
-  const error = stepDef.firstIssue(node.data.config, available === null ? undefined : triggerOf(graph));
+  const error = stepDef.firstIssue(node.data.config, available === null ? undefined : fields);
   if (error) return { code: 'invalid_config', ...error };
 
   // Each names the field that holds the tag, like PHP.
   let missing: Omit<WorkflowIssue, 'nodeId'> | null = null;
   for (const { field, path } of stepDef.tags(node.data.config)) {
-    const problem = reachProblem(path, available, graph, above);
+    const problem = reachProblem(path, available, graph, fields, readable);
     if (problem?.code === 'invalid_config') return { ...problem, field };
     if (problem) missing ??= { ...problem, field };
   }
@@ -228,10 +230,19 @@ function reachProblem(
   path: string,
   available: string[] | null,
   graph: WorkflowGraph,
-  above: Set<string>,
+  fields: FieldSource,
+  readable: Map<string, boolean>,
 ): Omit<WorkflowIssue, 'nodeId'> | null {
   const tag = variableTag(path);
   const segments = pathSegments(path);
+  if (segments[0] === 'loop') {
+    // `loop.index` is a field only inside a loop's body.
+    if (!fields.field('loop.index')) return { code: 'missing_data', message: sprintf(messages.loopOutside, tag) };
+    const field = fields.field(path);
+    return field && field.mergeTag !== false
+      ? null
+      : { code: 'invalid_config', message: sprintf(messages.unknownVariable, tag) };
+  }
   if (isStepPath(segments)) {
     const node = graph.nodes.find((n) => n.id === segments[1]);
     if (!node) return { code: 'invalid_config', message: sprintf(messages.stepGone, tag) };
@@ -239,7 +250,7 @@ function reachProblem(
     if (!stepDef?.outputs(node.data.config).some((output) => output.key === segments[2])) {
       return { code: 'invalid_config', message: sprintf(messages.unknownVariable, tag) };
     }
-    return above.has(node.id)
+    return readable.has(node.id)
       ? null
       : { code: 'missing_data', message: sprintf(messages.stepNotAbove, tag, stepDef.label) };
   }

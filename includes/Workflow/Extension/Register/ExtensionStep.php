@@ -1,7 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Extension\Register;
 
-use YayMatik\Workflow\Core\Steps\Trigger;
+use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Extension\Run\Guard;
 
 defined( 'ABSPATH' ) || exit;
@@ -69,12 +69,12 @@ trait ExtensionStep {
     /**
      * The declared `validate( $config, $available, $variables )`: its first `[ field => message ]`.
      *
-     * @param array        $config
-     * @param array        $available
-     * @param Trigger|null $trigger
-     * @param callable     $variables
+     * @param array       $config
+     * @param array       $available
+     * @param FieldSource $fields
+     * @param callable    $variables
      */
-    public function context_error( array $config, array $available, ?Trigger $trigger, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the declared callable gets the public `( $config, $available, $variables )`.
+    public function context_error( array $config, array $available, FieldSource $fields, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the declared callable gets the public `( $config, $available, $variables )`.
         if ( ! isset( $this->args['validate'] ) ) {
             return null;
         }

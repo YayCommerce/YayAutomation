@@ -21,6 +21,13 @@ interface Container {
     public function next( Scope $scope, array $config, ?array $state ): ?array;
 
     /**
+     * The entity type of its items (`order_item`), whose fields `loop.item.*` reads; null when unknown.
+     *
+     * @param array $config
+     */
+    public function item_type( array $config ): ?string;
+
+    /**
      * The item a state stands for, read as `loop.item`; null when it has none.
      *
      * @param array $state

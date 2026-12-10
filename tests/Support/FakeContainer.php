@@ -74,6 +74,10 @@ final class FakeContainer extends Action implements Container {
         return $index < (int) ( $config['items'] ?? 0 ) ? [ 'index' => $index ] : null;
     }
 
+    public function item_type( array $config ): ?string {
+        return null;
+    }
+
     public function item( array $state ): ?Ref {
         return null;
     }

@@ -3,9 +3,12 @@ namespace YayMatik\Workflow\Core\Definition;
 
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
+use YayMatik\Workflow\Core\Data\FieldSource;
+use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Template;
 use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\Core\Steps\Action;
+use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
@@ -228,13 +231,12 @@ final class Validator {
         // Data items the steps can read. Unknown until a trigger is chosen; no_trigger covers that case.
         $available = $trigger_step ? array_merge( $trigger_step->resolved_provides(), DataRegistry::ALWAYS ) : null;
         $by_id     = GraphSchema::by_id( $nodes );
-        $parents   = GraphSchema::parents( $workflow['graph']['edges'] );
         foreach ( $nodes as $node ) {
             // Its settings are YayMatik Pro's to check, or its plugin's.
             if ( isset( $missing[ $node['id'] ] ) ) {
                 continue;
             }
-            $error = self::step_error( $node, $available, $trigger_step instanceof Trigger ? $trigger_step : null, $by_id, self::ancestors( $node['id'], $parents ), self::variable_paths( $workflow['graph'], $node['id'] ) );
+            $error = self::step_error( $node, $available, self::fields( $workflow['graph'], $node['id'], $trigger_step instanceof Trigger ? $trigger_step : null ), $by_id, self::context( $workflow['graph'], $node['id'] ), self::variable_paths( $workflow['graph'], $node['id'] ) );
             if ( $error ) {
                 $errors[] = $error + [ 'nodeId' => $node['id'] ];
             }
@@ -312,6 +314,18 @@ final class Validator {
                 'type'  => $fact['value_type']->to_string(),
             ];
         }
+        $context = self::context( $graph, $node_id );
+        if ( null !== $context['loop'] ) {
+            $list[] = [
+                'key'   => 'loop.index',
+                'label' => __( 'Item number', 'yaymatik-automation-for-woocommerce' ),
+                'type'  => Type::NUMBER,
+            ];
+            $entity = DataRegistry::entities()[ (string) $context['loop']['item'] ] ?? null;
+            if ( $entity ) {
+                $list = array_merge( $list, self::entity_variables( $entity, 'loop.item', [ $entity->id() => true ] ) );
+            }
+        }
         foreach ( $items as $id ) {
             $item = DataRegistry::items()[ $id ] ?? null;
             if ( $item ) {
@@ -319,23 +333,110 @@ final class Validator {
             }
         }
 
-        $by_id   = GraphSchema::by_id( $graph['nodes'] );
-        $parents = GraphSchema::parents( $graph['edges'] );
-        // `ancestors()` walks up from the step, so reverse it to list from the trigger down.
-        foreach ( array_reverse( array_keys( self::ancestors( $node_id, $parents ) ) ) as $id ) {
-            $node = $by_id[ $id ] ?? null;
-            $step = $node && ! empty( $node['data']['block'] ) ? StepRegistry::get( $node['data']['block'] ) : null;
-            foreach ( $step ? $step->outputs( $node['data']['config'] ) : [] as $key => $output ) {
+        $by_id = GraphSchema::by_id( $graph['nodes'] );
+        foreach ( self::readable_in_order( $graph, $node_id ) as $id => $last_item ) {
+            foreach ( self::outputs_of( $by_id[ $id ] ?? null ) as $key => $output ) {
                 /** @var Type $type */
                 $type   = $output['type'];
                 $list[] = [
                     'key'   => "steps.$id.$key",
-                    'label' => $output['label'],
+                    /* translators: %s: a step output's name, e.g. "Coupon code" */
+                    'label' => $last_item ? sprintf( __( '%s (last item)', 'yaymatik-automation-for-woocommerce' ), $output['label'] ) : $output['label'],
                     'type'  => $type->to_string(),
                 ];
             }
         }
         return $list;
+    }
+
+    /**
+     * What a rule may compare at a step: data items, the trigger's facts, the loop's item and the outputs it can read.
+     *
+     * @param array        $graph
+     * @param string       $node_id
+     * @param Trigger|null $trigger
+     */
+    public static function fields( array $graph, string $node_id, ?Trigger $trigger ): FieldSource {
+        $by_id   = GraphSchema::by_id( $graph['nodes'] );
+        $outputs = [];
+        foreach ( array_keys( self::readable_in_order( $graph, $node_id ) ) as $id ) {
+            foreach ( self::outputs_of( $by_id[ $id ] ?? null ) as $key => $output ) {
+                $outputs[ "steps.$id.$key" ] = $output;
+            }
+        }
+        return new FieldSource( $trigger, self::context( $graph, $node_id )['loop'], $outputs );
+    }
+
+    /**
+     * A node's outputs with its settings; none for a step this site doesn't have.
+     *
+     * @param array|null $node
+     */
+    private static function outputs_of( ?array $node ): array {
+        $step = $node && ! empty( $node['data']['block'] ) ? StepRegistry::get( $node['data']['block'] ) : null;
+        return $step ? $step->outputs( (array) $node['data']['config'] ) : [];
+    }
+
+    /**
+     * Ids of the steps whose outputs a step reads, from the trigger down => true for a finished loop's body step.
+     *
+     * @param array  $graph
+     * @param string $node_id
+     * @return bool[]
+     */
+    private static function readable_in_order( array $graph, string $node_id ): array {
+        $by_id     = GraphSchema::by_id( $graph['nodes'] );
+        $enclosing = [];
+        foreach ( array_keys( $by_id ) as $id ) {
+            $enclosing[ $id ] = self::enclosing( $by_id, (string) $id );
+        }
+        $readable = [];
+        // `ancestors()` walks up from the step, so reverse it to list from the trigger down. A loop the step is in has no outputs yet.
+        foreach ( array_reverse( array_keys( self::ancestors( $node_id, GraphSchema::parents( $graph['edges'] ) ) ) ) as $id ) {
+            if ( isset( $enclosing[ $node_id ][ $id ] ) ) {
+                continue;
+            }
+            $readable[ $id ] = false;
+            foreach ( $enclosing as $body_id => $containers ) {
+                if ( isset( $containers[ $id ] ) ) {
+                    $readable[ (string) $body_id ] = true;
+                }
+            }
+        }
+        return $readable;
+    }
+
+    /**
+     * The containers whose body a node is in, innermost first, by id => true.
+     *
+     * @param array[] $by_id
+     * @param string  $node_id
+     */
+    private static function enclosing( array $by_id, string $node_id ): array {
+        $found = [];
+        $id    = $by_id[ $node_id ]['parentId'] ?? null;
+        while ( is_string( $id ) && ! isset( $found[ $id ] ) ) {
+            $found[ $id ] = true;
+            $id           = $by_id[ $id ]['parentId'] ?? null;
+        }
+        return $found;
+    }
+
+    /**
+     * The steps a step can read (`readable`) and the loop it is in (`loop`, null outside one).
+     *
+     * @param array  $graph
+     * @param string $node_id
+     * @return array{readable: array, loop: array|null}
+     */
+    private static function context( array $graph, string $node_id ): array {
+        $by_id  = GraphSchema::by_id( $graph['nodes'] );
+        $parent = $by_id[ $by_id[ $node_id ]['parentId'] ?? '' ] ?? null;
+        $step   = $parent && ! empty( $parent['data']['block'] ) ? StepRegistry::get( $parent['data']['block'] ) : null;
+        return [
+            'readable' => array_fill_keys( array_keys( self::readable_in_order( $graph, $node_id ) ), true ),
+            'loop'     => $parent ? [ 'item' => $step instanceof Container ? $step->item_type( $step->sanitize( $parent['data']['config'] ) ) : null ] : null,
+        ];
     }
 
     /**
@@ -351,10 +452,10 @@ final class Validator {
         $trigger_step = self::trigger_step( $graph['nodes'] );
         $available    = $trigger_step ? array_merge( $trigger_step->resolved_provides(), DataRegistry::ALWAYS ) : null;
         $by_id        = GraphSchema::by_id( $graph['nodes'] );
-        $above        = self::ancestors( $node_id, GraphSchema::parents( $graph['edges'] ) );
+        $context      = self::context( $graph, $node_id );
         $messages     = $template->errors( $text );
         foreach ( $template->paths( $text ) as $path ) {
-            $problem = self::reach( $path, $available, $by_id, $above );
+            $problem = self::reach( $path, $available, $by_id, $context );
             if ( $problem ) {
                 $messages[] = $problem[1];
             }
@@ -489,14 +590,14 @@ final class Validator {
     /**
      * The one issue of a step, or null: its settings first, then its merge tags, then data it needs.
      *
-     * @param array        $node
-     * @param array|null   $available Data item ids; null without a trigger.
-     * @param Trigger|null $trigger
-     * @param array[]      $by_id
-     * @param array        $above     Step ids => true.
-     * @param callable     $variables
+     * @param array       $node
+     * @param array|null  $available Data item ids; null without a trigger.
+     * @param FieldSource $fields
+     * @param array[]     $by_id
+     * @param array       $context   From `context()`.
+     * @param callable    $variables
      */
-    private static function step_error( array $node, ?array $available, ?Trigger $trigger, array $by_id, array $above, callable $variables ): ?array {
+    private static function step_error( array $node, ?array $available, FieldSource $fields, array $by_id, array $context, callable $variables ): ?array {
         $step = $node['data']['block'] ? StepRegistry::get( $node['data']['block'] ) : null;
         if ( ! $step && self::inactive_step( $node ) ) {
             return null;
@@ -513,12 +614,12 @@ final class Validator {
         if ( is_wp_error( $valid ) ) {
             return self::config_issue( $valid );
         }
-        $context = null === $available ? null : $step->context_error( $config, $available, $trigger, $variables );
-        if ( $context ) {
-            return self::config_issue( $context );
+        $settings = null === $available ? null : $step->context_error( $config, $available, $fields, $variables );
+        if ( $settings ) {
+            return self::config_issue( $settings );
         }
 
-        $tags = self::tag_error( $step, $config, $available, $by_id, $above );
+        $tags = self::tag_error( $step, $config, $available, $by_id, $context );
         if ( $tags ) {
             return $tags;
         }
@@ -540,9 +641,9 @@ final class Validator {
      * @param array      $config
      * @param array|null $available Data item ids; null without a trigger.
      * @param array[]    $by_id
-     * @param array      $above     Step ids => true.
+     * @param array      $context   From `context()`.
      */
-    private static function tag_error( Step $step, array $config, ?array $available, array $by_id, array $above ): ?array {
+    private static function tag_error( Step $step, array $config, ?array $available, array $by_id, array $context ): ?array {
         static $template = null;
         $template        = $template ?? new Template();
 
@@ -557,7 +658,7 @@ final class Validator {
                 return self::issue( 'invalid_config', $errors[0], $field->key() );
             }
             foreach ( $template->paths( $text ) as $path ) {
-                $problem = self::reach( $path, $available, $by_id, $above );
+                $problem = self::reach( $path, $available, $by_id, $context );
                 if ( null === $problem ) {
                     continue;
                 }
@@ -577,10 +678,10 @@ final class Validator {
      * @param string     $path
      * @param array|null $available Data item ids; null without a trigger (not reported then).
      * @param array[]    $by_id
-     * @param array      $above     Step ids => true.
+     * @param array      $context   From `context()`.
      * @return array{0: string, 1: string}|null
      */
-    private static function reach( string $path, ?array $available, array $by_id, array $above ) {
+    private static function reach( string $path, ?array $available, array $by_id, array $context ) {
         $segments = explode( '.', $path );
         if ( 'trigger' === $segments[0] ) {
             array_shift( $segments );
@@ -600,6 +701,14 @@ final class Validator {
         $tag     = '{{ ' . $path . ' }}';
         $unknown = [ 'invalid_config', Messages::get( 'unknownVariable', $tag ) ];
 
+        if ( Scope::LOOP === $segments[0] ) {
+            if ( null === $context['loop'] ) {
+                return [ 'missing_data', Messages::get( 'loopOutside', $tag ) ];
+            }
+            $entity = DataRegistry::entities()[ (string) $context['loop']['item'] ] ?? null;
+            $item   = 'item' === ( $segments[1] ?? '' ) && $entity && self::has_field( $entity, array_slice( $segments, 2 ) );
+            return 'loop.index' === $path || $item ? null : $unknown;
+        }
         if ( 'steps' === $segments[0] ) {
             if ( 3 !== count( $segments ) ) {
                 return $unknown;
@@ -611,12 +720,12 @@ final class Validator {
             $step     = $node['data']['block'] ? StepRegistry::get( $node['data']['block'] ) : null;
             $inactive = $step ? null : self::inactive_step( $node );
             if ( $inactive && isset( $inactive['outputs'][ $segments[2] ] ) ) {
-                return isset( $above[ $node['id'] ] ) ? null : [ 'missing_data', Messages::get( 'stepNotAbove', $tag, $inactive['label'] ) ];
+                return isset( $context['readable'][ $node['id'] ] ) ? null : [ 'missing_data', Messages::get( 'stepNotAbove', $tag, $inactive['label'] ) ];
             }
             if ( ! $step || ! isset( $step->outputs( $node['data']['config'] )[ $segments[2] ] ) ) {
                 return $unknown;
             }
-            return isset( $above[ $node['id'] ] ) ? null : [ 'missing_data', Messages::get( 'stepNotAbove', $tag, $step->label() ) ];
+            return isset( $context['readable'][ $node['id'] ] ) ? null : [ 'missing_data', Messages::get( 'stepNotAbove', $tag, $step->label() ) ];
         }
 
         $item = DataRegistry::items()[ $segments[0] ] ?? null;

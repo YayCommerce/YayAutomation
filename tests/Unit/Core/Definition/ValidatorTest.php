@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Tests\Unit\Core\Definition;
 
+use YayMatik\Workflow\Core\Data\FieldSource;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\Edition;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
@@ -861,7 +862,7 @@ final class ValidatorTest extends TestCase {
             fn() => [
                 $criteria->validate( $config ),
                 $criteria->uses( $config ),
-                $criteria->context_error( $config, [], StepRegistry::get( 'acme_points' ), fn() => [] ),
+                $criteria->context_error( $config, [], new FieldSource( StepRegistry::get( 'acme_points' ) ), fn() => [] ),
                 $criteria->evaluate( $scope( 42 ), $config ),
                 $criteria->evaluate( $scope( 5 ), $config ),
             ]

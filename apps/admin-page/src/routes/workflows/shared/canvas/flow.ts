@@ -1,19 +1,27 @@
 import { createContext, useMemo, type CSSProperties } from 'react';
 import type { Edge, Node } from '@xyflow/react';
-import type { StepId, WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
+import type { WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 
-import { triggerOf } from '../../model/graph';
-import { stepOf } from '../../steps';
+import { loopItemOf, outputsOf, stepOf } from '../../steps';
+import { fieldSource, type FieldSource } from '../../steps/core/data';
+import { fieldsAt } from '../../steps/core/variables';
 
-type CanvasGraph = Pick<WorkflowGraph, 'edges'> & { trigger: StepId | null };
+type CanvasGraph = Pick<WorkflowGraph, 'edges'> & { fieldsOf: (nodeId: string) => FieldSource };
 
-/** What the canvas cards read: the trigger for their summaries, the edges for their paths (`handlesOf()`). */
-export const CanvasGraphContext = createContext<CanvasGraph>({ edges: [], trigger: null });
+/** What the canvas cards read: the fields at each for their summaries, the edges for their paths (`handlesOf()`). */
+export const CanvasGraphContext = createContext<CanvasGraph>({ edges: [], fieldsOf: () => fieldSource(null) });
 
 /** Same value while only cards move, so a drag doesn't redraw every card. */
 export function useCanvasGraph(graph: WorkflowGraph): CanvasGraph {
-  const trigger = triggerOf(graph);
-  return useMemo(() => ({ edges: graph.edges, trigger }), [graph.edges, trigger]);
+  // Positions left out: what the fields depend on, compared by value.
+  const shape = JSON.stringify(graph.nodes.map(({ id, kind, parentId, data }) => ({ id, kind, parentId, data })));
+  return useMemo(() => {
+    const nodes = JSON.parse(shape) as WorkflowGraph['nodes'];
+    return {
+      edges: graph.edges,
+      fieldsOf: (nodeId: string) => fieldsAt({ nodes, edges: graph.edges }, nodeId, outputsOf, loopItemOf),
+    };
+  }, [graph.edges, shape]);
 }
 
 /** ReactFlow node typed by our data + kind. `type` picks the component from `nodeTypes`. */
@@ -105,9 +113,9 @@ export function toFlowNodes(graph: WorkflowGraph, heights: Record<string, number
 }
 
 /** Not set up yet: no step chosen, or settings still missing (e.g. a condition with no criteria). */
-function isPending(data: WorkflowNodeData, trigger: string | null) {
+function isPending(graph: WorkflowGraph, nodeId: string, data: WorkflowNodeData) {
   const stepDef = stepOf(data);
-  return !stepDef || stepDef.firstError(data.config, trigger) !== null;
+  return !stepDef || stepDef.firstError(data.config, fieldsAt(graph, nodeId, outputsOf, loopItemOf)) !== null;
 }
 
 /**
@@ -115,8 +123,7 @@ function isPending(data: WorkflowNodeData, trigger: string | null) {
  * editor lines are dashed, and a line into a step that isn't set up yet runs until it is.
  */
 export function toFlowEdges(graph: WorkflowGraph, { editing = false } = {}): Edge[] {
-  const trigger = triggerOf(graph);
-  const pending = new Set(graph.nodes.filter((node) => isPending(node.data, trigger)).map((node) => node.id));
+  const pending = new Set(graph.nodes.filter((node) => isPending(graph, node.id, node.data)).map((node) => node.id));
   return graph.edges.map((edge) => ({
     id: edge.id,
     source: edge.source,

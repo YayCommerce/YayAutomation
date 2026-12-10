@@ -80,25 +80,31 @@ abstract class DataItem {
              * @param DataItem $item        The data item being built.
              */
             $definitions  = (array) apply_filters( "yaymatik_data_item_{$this->id()}_fields", $this->define(), $this );
-            $this->fields = [];
-            foreach ( $definitions as $key => $field ) {
-                $this->fields[ $key ] = $field + [
-                    'options'      => null,
-                    'conditional'  => true,
-                    'block'        => false,
-                    'for_each'     => false,
-                    'display'      => null,
-                    'timestamp'    => null,
-                    'help'         => null,
-                    'search'       => null,
-                    'meta'         => null,
-                    'meta_blocked' => null,
-                    'merge_tag'    => true,
-                    'value_type'   => Type::from_condition_type( $field['type'] ),
-                ];
-            }
+            $this->fields = array_map( [ self::class, 'with_defaults' ], $definitions );
         }
         return $this->fields;
+    }
+
+    /**
+     * A field definition with the keys it leaves out.
+     *
+     * @param array $field
+     */
+    public static function with_defaults( array $field ): array {
+        return $field + [
+            'options'      => null,
+            'conditional'  => true,
+            'block'        => false,
+            'for_each'     => false,
+            'display'      => null,
+            'timestamp'    => null,
+            'help'         => null,
+            'search'       => null,
+            'meta'         => null,
+            'meta_blocked' => null,
+            'merge_tag'    => true,
+            'value_type'   => Type::from_condition_type( $field['type'] ),
+        ];
     }
 
     /**

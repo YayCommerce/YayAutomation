@@ -90,9 +90,8 @@ export function NodeCardView({
 }) {
   const { label: kindLabel, choose } = kindMeta[type];
   const graph = useContext(CanvasGraphContext);
-  const { trigger } = graph;
   const stepDef = stepOf(data);
-  const summary = stepDef?.summary(data.config, trigger);
+  const summary = stepDef?.summary(data.config, graph.fieldsOf(id));
   // Kept as saved while YayMatik Pro isn't here: greyed like a step whose plugin is off.
   const needs = needsPro({ data });
   const handles = handlesOf(graph, { id, kind: type, data });

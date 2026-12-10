@@ -3,6 +3,7 @@ namespace YayMatik\Workflow\Actions;
 
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
+use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\ListSources;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Scope;
@@ -12,7 +13,6 @@ use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
-use YayMatik\Workflow\Core\Steps\Trigger;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -81,12 +81,12 @@ class ForEachItem extends Action implements Container {
     /**
      * The list's data item must be one the trigger gives.
      *
-     * @param array        $config
-     * @param array        $available
-     * @param Trigger|null $trigger
-     * @param callable     $variables
+     * @param array       $config
+     * @param array       $available
+     * @param FieldSource $fields
+     * @param callable    $variables
      */
-    public function context_error( array $config, array $available, ?Trigger $trigger, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the parent's signature.
+    public function context_error( array $config, array $available, FieldSource $fields, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the parent's signature.
         $item = DataRegistry::item_of( $config['source'] );
         if ( '' === $config['source'] || in_array( $item, $available, true ) ) {
             return null;
@@ -133,6 +133,10 @@ class ForEachItem extends Action implements Container {
             'cursor' => $page['cursor'],
             'read'   => null !== $state,
         ];
+    }
+
+    public function item_type( array $config ): ?string {
+        return ListSources::paths()[ $config['source'] ?? '' ]['item'] ?? null;
     }
 
     public function item( array $state ): ?Ref {

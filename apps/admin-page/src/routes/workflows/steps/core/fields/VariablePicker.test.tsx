@@ -4,7 +4,8 @@ import type { StepId, WorkflowGraph } from '@yaymatik/types';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { outputsOf } from '../..';
+import { loopItemOf, outputsOf } from '../..';
+import { fieldSource } from '../data';
 import { availableVariables } from '../variables';
 import { VariablePicker } from './VariablePicker';
 import { VariableScopeContext, type VariableScope } from './variableScope';
@@ -46,7 +47,8 @@ const graph: WorkflowGraph = {
   ],
 };
 const scope: VariableScope = {
-  variables: availableVariables(graph, 'm', outputsOf),
+  variables: availableVariables(graph, 'm', outputsOf, loopItemOf),
+  fields: fieldSource('order_created'),
   trigger: { id: 'order_created', label: 'Order created', kind: 'trigger', provides: ['order', 'customer'] },
   steps: { c: { label: 'Generate coupon', kind: 'action', summary: '10% off' } },
 };

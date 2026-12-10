@@ -80,55 +80,63 @@ final class DataRegistry {
      * Shape must match `DataItemMeta` in apps/admin-page/src/types/localize.d.ts.
      */
     public static function to_client(): array {
-        $items = [];
-        foreach ( self::items() as $item ) {
-            $fields    = [];
-            $relations = [];
-            foreach ( $item->fields() as $key => $field ) {
-                /** @var Type $type */
-                $type = $field['value_type'];
-                // A relation to one entity isn't a field: its fields are the related item's.
-                if ( $type->is( Type::ENTITY ) ) {
-                    $relations[] = [
-                        'key'   => $item->id() . '.' . $key,
-                        'label' => $field['label'],
-                        'item'  => $type->entity_type(),
-                    ];
-                    continue;
-                }
-                $client = [
-                    'key'         => $item->id() . '.' . $key,
-                    'label'       => $field['label'],
-                    'type'        => $field['type'],
-                    'valueType'   => $type->to_string(),
-                    'conditional' => $field['conditional'],
+        return array_values( array_map( [ self::class, 'client' ], self::items() ) );
+    }
+
+    /** The entities a step reads through a list, never on their own (`order_item`); shaped as `to_client()`. */
+    public static function entities_to_client(): array {
+        return array_values( array_map( [ self::class, 'client' ], array_diff_key( self::entities(), self::items() ) ) );
+    }
+
+    /**
+     * @param DataItem $item
+     */
+    private static function client( DataItem $item ): array {
+        $fields    = [];
+        $relations = [];
+        foreach ( $item->fields() as $key => $field ) {
+            /** @var Type $type */
+            $type = $field['value_type'];
+            // A relation to one entity isn't a field: its fields are the related item's.
+            if ( $type->is( Type::ENTITY ) ) {
+                $relations[] = [
+                    'key'   => $item->id() . '.' . $key,
+                    'label' => $field['label'],
+                    'item'  => $type->entity_type(),
                 ];
-                if ( $field['options'] ) {
-                    $client['options'] = Catalog::options( ( $field['options'] )() );
-                }
-                if ( $field['block'] ) {
-                    $client['block'] = true;
-                }
-                if ( $field['help'] ) {
-                    $client['help'] = $field['help'];
-                }
-                if ( $field['search'] ) {
-                    $client['search'] = $field['search'];
-                }
-                if ( ! $field['merge_tag'] ) {
-                    $client['mergeTag'] = false;
-                }
-                $fields[] = $client;
+                continue;
             }
-            $items[] = [
-                'id'          => $item->id(),
-                'label'       => $item->label(),
-                'description' => $item->description(),
-                'icon'        => $item->icon(),
-                'fields'      => $fields,
-                'relations'   => $relations,
+            $client = [
+                'key'         => $item->id() . '.' . $key,
+                'label'       => $field['label'],
+                'type'        => $field['type'],
+                'valueType'   => $type->to_string(),
+                'conditional' => $field['conditional'],
             ];
+            if ( $field['options'] ) {
+                $client['options'] = Catalog::options( ( $field['options'] )() );
+            }
+            if ( $field['block'] ) {
+                $client['block'] = true;
+            }
+            if ( $field['help'] ) {
+                $client['help'] = $field['help'];
+            }
+            if ( $field['search'] ) {
+                $client['search'] = $field['search'];
+            }
+            if ( ! $field['merge_tag'] ) {
+                $client['mergeTag'] = false;
+            }
+            $fields[] = $client;
         }
-        return $items;
+        return [
+            'id'          => $item->id(),
+            'label'       => $item->label(),
+            'description' => $item->description(),
+            'icon'        => $item->icon(),
+            'fields'      => $fields,
+            'relations'   => $relations,
+        ];
     }
 }

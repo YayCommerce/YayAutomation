@@ -11,6 +11,7 @@ import {
   operatorsFor,
   takesList,
   type DataField,
+  type FieldSource,
 } from '../../core/data';
 
 /**
@@ -67,9 +68,9 @@ export function withOperator(rule: Rule, operator: string): Rule {
 }
 
 /** Whether a rule's value still means something on another field of the same type. */
-function valueFits(rule: Rule, from: DataField | undefined, to: DataField, trigger: string | null) {
+function valueFits(rule: Rule, from: DataField | undefined, to: DataField, fields: FieldSource) {
   if (rule.valueType === 'variable') {
-    const other = fieldByKey(String(rule.value), trigger);
+    const other = fields.field(String(rule.value));
     return !!other && comparableWith(to)(other);
   }
   // A product id means nothing as a category.
@@ -80,16 +81,16 @@ function valueFits(rule: Rule, from: DataField | undefined, to: DataField, trigg
 }
 
 /** The rule on another field: the same type keeps the comparison and any value that fits; another type starts over. */
-export function ruleForField(rule: Rule, key: string, trigger: string | null): Rule {
-  const from = fieldByKey(rule.field, trigger);
-  const to = fieldByKey(key, trigger)!;
+export function ruleForField(rule: Rule, key: string, fields: FieldSource): Rule {
+  const from = fields.field(rule.field);
+  const to = fields.field(key)!;
   const same = to.type === from?.type;
   const base: Rule = { field: key, operator: rule.operator, value: rule.value, valueType: rule.valueType };
   if (rule.unit) base.unit = rule.unit;
   // Order and customer custom fields are different stores.
   if (to.type === 'meta') base.key = rule.field === key ? (rule.key ?? '') : '';
   const next = withOperator(base, same ? rule.operator : operatorsFor(to.type)[0]);
-  if (same && valueFits(rule, from, to, trigger)) return next;
+  if (same && valueFits(rule, from, to, fields)) return next;
   return { ...next, value: blankValue(next.operator), valueType: 'value' };
 }
 
@@ -100,16 +101,19 @@ export const VARIABLE_VALUE_TYPES: DataField['type'][] = ['number', 'string', 'd
 export const comparableWith = (field: DataField) => (other: DataField) =>
   other.conditional && other.type === field.type && VARIABLE_VALUE_TYPES.includes(field.type);
 
-/** Whether a rule reads a trigger fact, as its variable or as the one it compares with. Mirrors PHP `Criteria::reads_fact()`. */
-const readsFact = (rule: Rule) =>
-  rule.field.startsWith('trigger.') || (rule.valueType === 'variable' && String(rule.value).startsWith('trigger.'));
+/** A key that isn't a data item's: `trigger.*`, `loop.*`, `steps.*`. Mirrors PHP `Criteria::is_context_key()`. */
+export const isContextKey = (key: string) => /^(trigger|loop|steps)\./.test(key);
+
+/** Whether a rule reads a trigger fact, the loop's item or a step's output. Mirrors PHP `Criteria::reads_context()`. */
+const readsContext = (rule: Rule) => readKeys([rule]).some(isContextKey);
 
 /** Why one criteria can't run, or null. Same checks, order and messages as PHP `Criteria::rule_error()`. */
-function ruleError(rule: Rule, trigger: string | null | undefined): string | null {
-  // No trigger known here (the step schema): a rule on a fact is the workflow's check, `factIssue()`.
-  if (trigger === undefined && readsFact(rule)) return null;
+function ruleError(rule: Rule, fields: FieldSource | undefined): string | null {
+  // Not known here (the step schema): a rule on them is the workflow's check, `contextRulesIssue()`.
+  if (!fields && readsContext(rule)) return null;
+  const lookup = (key: string) => (fields ? fields.field(key) : fieldByKey(key));
   const { field: fieldKey, operator, value, valueType, key } = rule;
-  const field = fieldByKey(fieldKey, trigger);
+  const field = lookup(fieldKey);
   if (!field?.conditional) return messages.ruleVariable;
   if (!operatorsFor(field.type).includes(operator)) return messages.ruleComparison;
   // Which keys are blocked is the server's to say, `ruleMetaKey` after a save: they depend on the store.
@@ -125,7 +129,7 @@ function ruleError(rule: Rule, trigger: string | null | undefined): string | nul
   if (isRelative(operator)) return /^[1-9]\d*$/.test(text.trim()) ? null : messages.ruleAmount;
 
   if (valueType === 'variable') {
-    const other = fieldByKey(text, trigger);
+    const other = lookup(text);
     return other && comparableWith(field)(other) ? null : messages.ruleCompareWith;
   }
 
@@ -152,18 +156,18 @@ function ruleError(rule: Rule, trigger: string | null | undefined): string | nul
 const criteriaRequired = messages.rulesRequired;
 
 /** A group's errors: an empty one needs a rule. */
-const groupErrors = ({ rules }: Group, trigger: string | null | undefined): GroupErrors =>
+const groupErrors = ({ rules }: Group, fields: FieldSource | undefined): GroupErrors =>
   rules.some((rule) => rule.field)
-    ? { own: null, rules: rules.map((rule) => ruleError(rule, trigger)) }
+    ? { own: null, rules: rules.map((rule) => ruleError(rule, fields)) }
     : { own: messages.groupRulesRequired, rules: rules.map(() => null) };
 
 /**
  * The error of each item, in order (null when fine). With no variable chosen anywhere, the first one
  * carries `rulesRequired`. Same order as PHP `Criteria::validate()`.
  */
-export function criteriaErrors(items: CriteriaItem[], trigger?: string | null): (string | GroupErrors | null)[] {
+export function criteriaErrors(items: CriteriaItem[], fields?: FieldSource): (string | GroupErrors | null)[] {
   if (flatRules(items).some((rule) => rule.field)) {
-    return items.map((item) => (isGroup(item) ? groupErrors(item, trigger) : ruleError(item, trigger)));
+    return items.map((item) => (isGroup(item) ? groupErrors(item, fields) : ruleError(item, fields)));
   }
   return items.map((item, i) => {
     const own = i === 0 ? criteriaRequired : null;
@@ -203,11 +207,11 @@ export const schema = v.pipe(
   }),
 );
 
-/** The first broken rule on a trigger fact, against the workflow's trigger. Mirrors PHP `Criteria::context_error()`. */
-export function factIssue({ rules }: CriteriaConfig, trigger: string) {
+/** The first broken rule on a fact, the loop's item or a step's output, against the step's fields. Mirrors PHP `Criteria::context_error()`. */
+export function contextRulesIssue({ rules }: CriteriaConfig, fields: FieldSource) {
   const message = flatRules(rules)
-    .filter(readsFact)
-    .map((rule) => ruleError(rule, trigger))
+    .filter(readsContext)
+    .map((rule) => ruleError(rule, fields))
     .find(Boolean);
   return message ? { message } : null;
 }
@@ -221,7 +225,7 @@ export const readKeys = (rules: CriteriaItem[]) =>
 /** The plugin, off now, whose data a rule reads. Mirrors PHP `Criteria::inactive_plugin()`. */
 export const inactiveRulePlugin = ({ rules }: CriteriaConfig) =>
   readKeys(rules)
-    .filter((key) => !key.startsWith('trigger.'))
+    .filter((key) => !isContextKey(key))
     .map(inactivePlugin)
     .find(Boolean) ?? null;
 

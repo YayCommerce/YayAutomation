@@ -2,7 +2,7 @@ import { criteriaFeatures } from '@edition/criteria';
 import { describe, expect, it } from 'vitest';
 
 import { messages } from '../../../model/messages';
-import { needsValue } from '../../core/data';
+import { fieldSource, needsValue } from '../../core/data';
 import { criteriaErrors, flatRules, normalize, ruleForField, withOperator, type Group, type Rule } from './schema';
 
 // Pro features of the form, the schema and the pickers: groups, comparing with another field, custom field rules.
@@ -113,7 +113,11 @@ describe('changing a comparison', () => {
 
 describe('changing a rule’s field', () => {
   it('keeps value and unit on a field of the same type', () => {
-    const next = ruleForField(rule({ operator: 'in_last', value: '3', unit: 'hours' }), 'order.paid_date', null);
+    const next = ruleForField(
+      rule({ operator: 'in_last', value: '3', unit: 'hours' }),
+      'order.paid_date',
+      fieldSource(null),
+    );
     expect(next).toMatchObject({ field: 'order.paid_date', operator: 'in_last', value: '3', unit: 'hours' });
   });
 
@@ -121,13 +125,13 @@ describe('changing a rule’s field', () => {
     const next = ruleForField(
       rule({ field: 'order.product_ids', operator: 'matches_any', value: ['4'] }),
       'order.category_ids',
-      null,
+      fieldSource(null),
     );
     expect(next).toMatchObject({ operator: 'matches_any', value: [] });
     const same = ruleForField(
       rule({ field: 'order.product_ids', operator: 'matches_any', value: ['4'] }),
       'customer.purchased_product_ids',
-      null,
+      fieldSource(null),
     );
     expect(same.value).toEqual(['4']);
   });
@@ -136,15 +140,21 @@ describe('changing a rule’s field', () => {
     const next = ruleForField(
       rule({ field: 'order.meta', operator: 'equal', value: 'yes', key: '_gift' }),
       'customer.meta',
-      null,
+      fieldSource(null),
     );
     expect(next.key).toBe('');
   });
 
   it.runIf(pro)('starts another type with its first comparison, in its shape', () => {
-    const next = ruleForField(rule({ operator: 'in_last', value: '3', unit: 'hours' }), 'order.product_ids', null);
+    const next = ruleForField(
+      rule({ operator: 'in_last', value: '3', unit: 'hours' }),
+      'order.product_ids',
+      fieldSource(null),
+    );
     expect(next).toEqual({ field: 'order.product_ids', operator: 'matches_any', value: [], valueType: 'value' });
-    expect(ruleForField(rule({ field: 'order.total', operator: 'equal', value: '1' }), 'order.meta', null)).toEqual({
+    expect(
+      ruleForField(rule({ field: 'order.total', operator: 'equal', value: '1' }), 'order.meta', fieldSource(null)),
+    ).toEqual({
       field: 'order.meta',
       operator: 'equal',
       value: '',

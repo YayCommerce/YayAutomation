@@ -2,14 +2,14 @@ import type { StepId } from '@yaymatik/types';
 import { __, sprintf } from '@wordpress/i18n';
 
 import type { StepFieldMeta } from '@/types/localize';
-import { pathLabel } from './data';
+import { pathLabel, type FieldSource } from './data';
 import { PLACEHOLDER, value } from './marks';
 import { fillTemplate, parseTemplate } from './template';
 import type { Config } from './types';
 
 /** Writes one summary placeholder for a step: returns marked text (`value()`, `PLACEHOLDER`); blank → `PLACEHOLDER`. */
 export type SummaryValues<TConfig> = Partial<
-  Record<Extract<keyof TConfig, string>, (config: TConfig, trigger?: string | null) => string>
+  Record<Extract<keyof TConfig, string>, (config: TConfig, fields?: FieldSource) => string>
 >;
 
 /** "A", "A or B", "A, B or C". */
@@ -74,17 +74,17 @@ export function renderSummary<TConfig extends Config>(
   fields: StepFieldMeta[],
   config: TConfig,
   values: SummaryValues<TConfig> = {},
-  trigger?: string | null,
+  at?: FieldSource,
 ) {
   return fillTemplate(template, (name) => {
     if (!name.startsWith('config.')) return undefined;
     const key = name.slice('config.'.length);
     // Own keys only: `{{ config.constructor }}` must not reach Object.prototype.
     const custom = Object.hasOwn(values, key) ? values[key as Extract<keyof TConfig, string>] : undefined;
-    if (custom) return custom(config, trigger) || PLACEHOLDER;
+    if (custom) return custom(config, at) || PLACEHOLDER;
     const field = fields.find((f) => f.key === key);
     if (!field) return undefined;
-    const text = fieldText(field, config[key], trigger);
+    const text = fieldText(field, config[key], at?.trigger);
     return value(text || (field.type === 'multiselect' ? (field.placeholder ?? '') : ''));
   });
 }

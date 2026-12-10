@@ -4693,6 +4693,68 @@
                 "relations": []
             }
         ],
+        "entities": [
+            {
+                "id": "order_item",
+                "label": "Order item",
+                "description": "One line of an order: the product name, quantity and line total.",
+                "icon": "package",
+                "fields": [
+                    {
+                        "key": "order_item.name",
+                        "label": "Item name",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "order_item.quantity",
+                        "label": "Item quantity",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true
+                    },
+                    {
+                        "key": "order_item.total",
+                        "label": "Item total",
+                        "type": "number",
+                        "valueType": "money",
+                        "conditional": true
+                    }
+                ],
+                "relations": []
+            },
+            {
+                "id": "cart_item",
+                "label": "Cart item",
+                "description": "One line of a cart: the product name, quantity and line total.",
+                "icon": "package",
+                "fields": [
+                    {
+                        "key": "cart_item.name",
+                        "label": "Item name",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "cart_item.quantity",
+                        "label": "Item quantity",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true
+                    },
+                    {
+                        "key": "cart_item.total",
+                        "label": "Item total",
+                        "type": "number",
+                        "valueType": "money",
+                        "conditional": true
+                    }
+                ],
+                "relations": []
+            }
+        ],
         "operators": {
             "number": [
                 "equal",
@@ -4795,6 +4857,7 @@
             "unknownFilter": "%1$s isn’t a filter. Available filters: %2$s.",
             "stepGone": "%s comes from a step that isn’t in this workflow anymore. Add that step above this one, or remove the variable.",
             "stepNotAbove": "%1$s needs the %2$s step above this one. Move it above, or remove the variable.",
+            "loopOutside": "%s only works inside a For each.",
             "malformedTag": "%s is written incorrectly. Use {{ variable }} or {{ variable | filter }}.",
             "fieldRequired": "This field is required.",
             "invalidEmail": "%s isn’t a valid email address.",

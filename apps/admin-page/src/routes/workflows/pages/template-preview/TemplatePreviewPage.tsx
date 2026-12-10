@@ -25,10 +25,11 @@ import { CreateWorkflowButton } from '../../shared/create/CreateWorkflowButton';
 import { EditorLayout, EditorPlaceholder } from '../../shared/layout/EditorLayout';
 import { LIBRARY_PATH, readLibraryNavState } from '../../shared/nav/library.nav';
 import { PluginIcon, plugins } from '../../shared/ui/PluginIcon';
-import { stepOf, SummaryText } from '../../steps';
+import { loopItemOf, outputsOf, stepOf, SummaryText } from '../../steps';
 import { generateCouponStep, type GenerateCouponConfig } from '../../steps/actions/generate-coupon';
 import { FreeShippingWarning, needsShippingSetup } from '../../steps/actions/generate-coupon/FreeShippingWarning';
 import { StepTile } from '../../steps/core/StepTile';
+import { fieldsAt } from '../../steps/core/variables';
 import { CartTrackingWarning } from '../../steps/triggers/core/CartTriggerNotes';
 import {
   categoryLabels,
@@ -216,7 +217,12 @@ function TemplateSidePanel({ template, navState }: { template: WorkflowTemplate;
                   </span>
                   {stepDef && (
                     <span className="text-muted-foreground-600 [&_strong]:text-card-foreground block text-[13px]">
-                      <SummaryText text={stepDef.summary(node.data.config, triggerOf(template.graph))} />
+                      <SummaryText
+                        text={stepDef.summary(
+                          node.data.config,
+                          fieldsAt(template.graph, node.id, outputsOf, loopItemOf),
+                        )}
+                      />
                     </span>
                   )}
                 </span>

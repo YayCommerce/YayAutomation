@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Tests\Unit\Extension;
 
+use YayMatik\Workflow\Core\Data\FieldSource;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Core\Data\Scope;
@@ -108,7 +109,7 @@ final class FactsPerTriggerTest extends TestCase {
         $config = self::config( 'greater_than', '10' );
         $scope  = $this->scope( [ 'amount' => '25' ], null );
 
-        $this->assertNull( ( new Criteria() )->context_error( $config, [ 'customer' ], null, fn() => [] ), 'not a settings error' );
+        $this->assertNull( ( new Criteria() )->context_error( $config, [ 'customer' ], new FieldSource(), fn() => [] ), 'not a settings error' );
         $result = ( new Criteria() )->run( $scope, $config );
         $this->assertTrue( $result->is_failed() );
         $this->assertSame( 'This condition reads the trigger’s values, but the trigger’s plugin isn’t active.', $result->message() );

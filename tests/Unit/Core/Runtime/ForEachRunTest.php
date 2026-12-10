@@ -7,6 +7,7 @@ use YayMatik\Tests\Support\LoopRuns;
 use YayMatik\Workflow\Actions\ForEachItem;
 use YayMatik\Workflow\Actions\SetVariable;
 use YayMatik\Workflow\Actions\Stop;
+use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Runtime\Executor;
@@ -222,6 +223,87 @@ final class ForEachRunTest extends TestCase {
         $this->assertSame( 'completed', $this->slice( $id ) );
         $this->assertSame( [ 'any', 'any' ], array_column( array_filter( $this->runs->steps( $id ), fn( $row ) => 'switch' === $row['step_id'] ), 'handle' ) );
         $this->assertSame( [ [ 1, 'Hat', '1' ], [ 2, 'Scarf', '2' ] ], $this->seen );
+    }
+
+    /**
+     * Body: set variable `sv` (the item's quantity) → condition (one rule) → read on its Yes path.
+     *
+     * @param array $rule
+     */
+    private function loop_with_a_rule( array $rule ): void {
+        $this->steps['set_variable'] = new SetVariable();
+        $this->steps['condition']    = new Criteria();
+        $config                      = ( new Criteria() )->sanitize(
+            [
+                'match' => 'all',
+                'rules' => [ $rule ],
+            ]
+        );
+        $this->graph(
+            [
+                'loop' => [ 'for_each', [ 'source' => 'order.items' ] ],
+                'sv'   => [
+                    'set_variable',
+                    ( new SetVariable() )->sanitize(
+                        [
+                            'name'  => 'Qty',
+                            'type'  => 'number',
+                            'value' => '{{ loop.item.quantity }}',
+                        ]
+                    ),
+                    'loop',
+                ],
+                'c'    => [ 'condition', $config, 'loop' ],
+                'read' => [ 'read', [], 'loop' ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'sv', 'body' ], [ 'sv', 'c' ], [ 'c', 'read', 'then' ] ]
+        );
+    }
+
+    /**
+     * Items with these quantities, named A, B, C….
+     *
+     * @param int[] $quantities
+     */
+    private function items_with_quantities( array $quantities ): void {
+        $this->order_items( array_slice( [ 'A', 'B', 'C', 'D' ], 0, count( $quantities ) ) );
+        foreach ( array_values( $quantities ) as $i => $quantity ) {
+            $this->items[ 101 + $i ]->data['quantity'] = $quantity;
+        }
+    }
+
+    /**
+     * @return array[] Rule => the items whose pass takes the Yes path.
+     */
+    public function loop_rules(): array {
+        return [
+            'the item’s quantity'         => [ 'loop.item.quantity', 'greater_than', '1', [ 'A', 'C' ] ],
+            'the item’s number'           => [ 'loop.index', 'equal', '2', [ 'B' ] ],
+            'the item’s name'             => [ 'loop.item.name', 'equal', 'C', [ 'C' ] ],
+            'a body step’s value this pass' => [ 'steps.sv.value', 'less_than', '3', [ 'A', 'B' ] ],
+        ];
+    }
+
+    /**
+     * @dataProvider loop_rules
+     * @param string   $field
+     * @param string   $operator
+     * @param string   $value
+     * @param string[] $yes
+     */
+    public function test_a_rule_in_the_body_reads_the_current_item( string $field, string $operator, string $value, array $yes ): void {
+        $this->items_with_quantities( [ 2, 1, 3 ] );
+        $this->loop_with_a_rule(
+            [
+                'field'    => $field,
+                'operator' => $operator,
+                'value'    => $value,
+            ]
+        );
+        $id = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( $yes, array_column( $this->seen, 1 ) );
     }
 
     /** Body: read → wait (1 hour) → read2, all reading the item. */

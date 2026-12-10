@@ -54,7 +54,14 @@ describe('trigger facts', () => {
   it('come first in Insert variable, pass the tag check and can be compared in a condition', async () => {
     const { availableVariables, tagError, fieldByKey } = await load();
 
-    expect(availableVariables(graph, 'a', () => [])[0]).toEqual({
+    expect(
+      availableVariables(
+        graph,
+        'a',
+        () => [],
+        () => null,
+      )[0],
+    ).toEqual({
       key: 'trigger.points',
       label: 'Points earned',
       type: 'number',

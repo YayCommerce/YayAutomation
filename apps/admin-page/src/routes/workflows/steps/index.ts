@@ -81,3 +81,6 @@ export const outputsOf = (data: WorkflowNodeData) => {
   const stepDef = stepOf(data);
   return stepDef && !stepDef.inactive ? stepDef.outputs(data.config) : [];
 };
+
+/** The item type of a For each's list, for `availableVariables()` and `fieldsAt()`; null for other steps. */
+export const loopItemOf = (data: WorkflowNodeData) => stepOf(data)?.loopItem(data.config) ?? null;

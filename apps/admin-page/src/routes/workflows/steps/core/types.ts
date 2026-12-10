@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import type * as v from 'valibot';
 
 import type { CatalogStepMeta, StepMeta, StepOutputMeta } from '@/types/localize';
+import type { FieldSource } from './data';
 import type { SummaryValues } from './summary';
 
 export type Config = Record<string, unknown>;
@@ -34,8 +35,8 @@ export interface StepSpec<TConfig extends Config> {
   normalize?: (config: Config) => TConfig;
   /** Data items the step reads besides its merge tags. Mirrors the PHP step's `uses()`. */
   uses?: (config: TConfig) => string[];
-  /** Checks that need the workflow's trigger (its step id). Mirrors the PHP step's `context_error()`. */
-  contextIssue?: (config: TConfig, trigger: string) => { message: string; field?: string } | null;
+  /** Checks that need the fields at the step's place in the workflow. Mirrors the PHP step's `context_error()`. */
+  contextIssue?: (config: TConfig, fields: FieldSource) => { message: string; field?: string } | null;
   /** Catalog summary placeholders a field can't write on its own (e.g. a condition's `{{ config.rules }}`). */
   summaryValues?: SummaryValues<TConfig>;
   /** A custom form, for what catalog fields can't draw. */
@@ -52,6 +53,8 @@ export interface StepSpec<TConfig extends Config> {
   outputs?: (config: TConfig) => StepOutputMeta[];
   /** The plugin, off now, whose data the settings read. Mirrors the PHP step's `inactive_plugin()`. */
   inactivePlugin?: (config: TConfig) => string | null;
+  /** A container's item type (`order_item`). Mirrors the PHP step's `item_type()`. */
+  loopItem?: (config: TConfig) => string | null;
 }
 
 export type StepHandleMeta = CatalogStepMeta['handles'][number];
@@ -79,9 +82,9 @@ export interface Step {
   email?: CatalogStepMeta['email'];
   defaults: () => Config;
   normalize: (config: Config) => Config;
-  /** With the workflow's trigger (its step id), also the checks that need it. */
-  firstIssue: (config: Config, trigger?: string | null) => { message: string; field?: string } | null;
-  firstError: (config: Config, trigger?: string | null) => string | null;
+  /** With the fields at the step (`fieldsAt()`), also the checks that need them. */
+  firstIssue: (config: Config, fields?: FieldSource) => { message: string; field?: string } | null;
+  firstError: (config: Config, fields?: FieldSource) => string | null;
   /** Well-formed merge tags in the fields that accept them. */
   tags: (config: Config) => { field: string; path: string }[];
   /** Whether the step's form draws this field, so an issue about it can show under it. */
@@ -89,8 +92,10 @@ export interface Step {
   /** Data items the step reads besides its merge tags, `site` excluded. */
   uses: (config: Config) => string[];
   inactivePlugin: (config: Config) => string | null;
-  /** Card text, with `SummaryText` marks; `trigger` (its step id) names its facts. */
-  summary: (config: Config, trigger?: string | null) => string;
+  /** A container's item type (`order_item`); null for other steps. */
+  loopItem: (config: Config) => string | null;
+  /** Card text, with `SummaryText` marks; `fields` name the trigger's facts, the loop's item and step outputs. */
+  summary: (config: Config, fields?: FieldSource) => string;
   icon?: LucideIcon;
   /** Omitted when the step has nothing to set. */
   Form?: ComponentType<StepFormProps<Config>>;

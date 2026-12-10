@@ -3,13 +3,13 @@ namespace YayMatik\Workflow\Conditions;
 
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
+use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\Operators;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
-use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 
 defined( 'ABSPATH' ) || exit;
@@ -83,35 +83,35 @@ class Criteria extends Condition {
         if ( ! array_filter( array_column( $this->flat_rules( $config['rules'] ), 'field' ) ) ) {
             return $this->invalid( Messages::get( 'rulesRequired' ), 'rules' );
         }
-        return $this->rules_error( $config, false, null ) ?? true;
+        return $this->rules_error( $config, false, new FieldSource() ) ?? true;
     }
 
     /**
-     * Rules on a trigger fact: only the workflow's trigger knows its type.
+     * Rules on a trigger fact, the loop's item or a step's output: only the step's place in the workflow knows their type.
      *
-     * @param array        $config
-     * @param array        $available
-     * @param Trigger|null $trigger
-     * @param callable     $variables
+     * @param array       $config
+     * @param array       $available
+     * @param FieldSource $fields
+     * @param callable    $variables
      */
-    public function context_error( array $config, array $available, ?Trigger $trigger, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the parent's signature.
-        return $this->rules_error( $config, true, $trigger );
+    public function context_error( array $config, array $available, FieldSource $fields, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the parent's signature.
+        return $this->rules_error( $config, true, $fields );
     }
 
     /**
-     * The first broken rule, either those on trigger facts or the others.
+     * The first broken rule, either those `reads_context()` or the others.
      *
-     * @param array        $config
-     * @param bool         $facts
-     * @param Trigger|null $trigger
+     * @param array       $config
+     * @param bool        $facts
+     * @param FieldSource $fields
      */
-    private function rules_error( array $config, bool $facts, ?Trigger $trigger ): ?\WP_Error {
+    private function rules_error( array $config, bool $facts, FieldSource $fields ): ?\WP_Error {
         // A run whose trigger's plugin is off has no trigger: `run()` says so instead of a settings error.
-        if ( $facts && ! $trigger ) {
+        if ( $facts && ! $fields->trigger() ) {
             return null;
         }
         foreach ( $config['rules'] as $index => $item ) {
-            $error = $this->item_error( $index, $item, $facts, $trigger );
+            $error = $this->item_error( $index, $item, $facts, $fields );
             if ( $error ) {
                 return $error;
             }
@@ -122,15 +122,24 @@ class Criteria extends Condition {
     /**
      * The first broken rule of one item of `rules`.
      *
-     * @param int          $index
-     * @param array        $item
-     * @param bool         $facts
-     * @param Trigger|null $trigger
+     * @param int         $index
+     * @param array       $item
+     * @param bool        $facts
+     * @param FieldSource $fields
      */
-    protected function item_error( int $index, array $item, bool $facts, ?Trigger $trigger ): ?\WP_Error {
-        $error = $this->reads_fact( $item ) === $facts ? $this->rule_error( $item, $trigger ) : null;
+    protected function item_error( int $index, array $item, bool $facts, FieldSource $fields ): ?\WP_Error {
+        $error = $this->reads_context( $item ) === $facts ? $this->rule_error( $item, $fields ) : null;
         // Where the form draws it.
         return $error ? $this->invalid( $error, 'rules', [ 'rule' => [ $index ] ] ) : null;
+    }
+
+    /**
+     * Whether a rule reads a trigger fact, the loop's item or a step's output.
+     *
+     * @param array $rule
+     */
+    protected function reads_context( array $rule ): bool {
+        return (bool) array_filter( $this->reads( $rule ), [ self::class, 'is_context_key' ] );
     }
 
     /**
@@ -138,8 +147,17 @@ class Criteria extends Condition {
      *
      * @param array $rule
      */
-    protected function reads_fact( array $rule ): bool {
-        return 0 === strpos( $rule['field'], 'trigger.' );
+    private function reads_fact( array $rule ): bool {
+        return (bool) array_filter( $this->reads( $rule ), fn( string $key ) => 0 === strpos( $key, 'trigger.' ) );
+    }
+
+    /**
+     * A key that isn't a data item's: `trigger.*`, `loop.*`, `steps.*`.
+     *
+     * @param string $key
+     */
+    private static function is_context_key( string $key ): bool {
+        return (bool) preg_match( '/^(trigger|loop|steps)\./', $key );
     }
 
     /**
@@ -157,8 +175,8 @@ class Criteria extends Condition {
         foreach ( $this->flat_rules( $config['rules'] ) as $rule ) {
             $keys = array_merge( $keys, $this->reads( $rule ) );
         }
-        // A fact isn't a data item: `context_error()` checks it against the workflow's trigger.
-        $keys  = array_filter( $keys, fn( string $key ) => '' !== $key && 0 !== strpos( $key, 'trigger.' ) );
+        // `context_error()` checks the others against the step's place in the workflow.
+        $keys  = array_filter( $keys, fn( string $key ) => '' !== $key && ! self::is_context_key( $key ) );
         $items = array_map( [ DataRegistry::class, 'item_of' ], $keys );
         return array_values( array_diff( array_unique( $items ), DataRegistry::ALWAYS ) );
     }
@@ -172,7 +190,7 @@ class Criteria extends Condition {
         foreach ( $this->flat_rules( $config['rules'] ) as $rule ) {
             foreach ( $this->reads( $rule ) as $key ) {
                 // A trigger's facts: `run()` fails the step when the trigger's plugin is off.
-                $plugin = '' === $key || 0 === strpos( $key, 'trigger.' ) ? null : StepIndex::inactive_plugin( $key );
+                $plugin = '' === $key || self::is_context_key( $key ) ? null : StepIndex::inactive_plugin( $key );
                 if ( $plugin ) {
                     return $plugin;
                 }
@@ -182,7 +200,7 @@ class Criteria extends Condition {
     }
 
     public function run( Scope $scope, array $config ): StepResult {
-        if ( ! $scope->trigger() && array_filter( $this->flat_rules( $config['rules'] ), [ $this, 'reads_fact' ] ) ) {
+        if ( ! $scope->trigger() && array_filter( $this->flat_rules( $config['rules'] ), fn( array $rule ) => $this->reads_fact( $rule ) ) ) {
             return StepResult::failed( __( 'This condition reads the trigger’s values, but the trigger’s plugin isn’t active.', 'yaymatik-automation-for-woocommerce' ) );
         }
         return parent::run( $scope, $config );
@@ -245,7 +263,7 @@ class Criteria extends Condition {
      */
     protected function rule_matches( Scope $scope, array $rule ): bool {
         $operator = $rule['operator'];
-        $field    = DataRegistry::field( $rule['field'], $scope->trigger() );
+        $field    = $scope->fields()->field( $rule['field'] );
         if ( ! $field ) {
             return false;
         }
@@ -284,11 +302,11 @@ class Criteria extends Condition {
     /**
      * Why one criteria can't run, or null. Same messages and order as the TS step schema.
      *
-     * @param array        $rule
-     * @param Trigger|null $trigger
+     * @param array       $rule
+     * @param FieldSource $fields
      */
-    protected function rule_error( array $rule, ?Trigger $trigger ): ?string {
-        $field = DataRegistry::field( $rule['field'], $trigger );
+    protected function rule_error( array $rule, FieldSource $fields ): ?string {
+        $field = $fields->field( $rule['field'] );
         if ( ! $field || ! $field['conditional'] ) {
             return Messages::get( 'ruleVariable' );
         }
@@ -333,11 +351,11 @@ class Criteria extends Condition {
     }
 
     /**
-     * A field key as stored: `item.field`, lowercase letters and underscores.
+     * A field key as stored: `item.field`, lowercase letters and underscores; `steps.<id>.<key>` keeps its step id.
      *
      * @param string $key
      */
     protected static function field_key( string $key ): string {
-        return (string) preg_replace( '/[^a-z0-9_.]/', '', $key );
+        return (string) preg_replace( 0 === strpos( $key, 'steps.' ) ? '/[^A-Za-z0-9_.-]/' : '/[^a-z0-9_.]/', '', $key );
     }
 }

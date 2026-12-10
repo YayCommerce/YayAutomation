@@ -3,6 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { shortDayTime } from '@/lib/helpers/date.helper';
 import { plainSummary, steps } from '../../steps';
+import { fieldSource } from '../../steps/core/data';
 import { catalogLabel, optionLabel } from '../../steps/core/summary';
 import { fillTemplate } from '../../steps/core/template';
 import type { RunContext, RunStepRow } from '../../steps/core/types';
@@ -11,7 +12,9 @@ const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 /** The step's card text, from the config it ran with. */
 const summary = (step: RunStepRow, run: RunContext) =>
-  step.stepType && steps[step.stepType] ? plainSummary(steps[step.stepType].summary(step.input, run.triggerId)) : '';
+  step.stepType && steps[step.stepType]
+    ? plainSummary(steps[step.stepType].summary(step.input, fieldSource(run.triggerId)))
+    : '';
 
 type ResultText = (step: RunStepRow, run: RunContext) => string;
 

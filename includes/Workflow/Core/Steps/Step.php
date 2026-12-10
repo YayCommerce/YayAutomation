@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Core\Steps;
 
+use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\Scope;
 
 defined( 'ABSPATH' ) || exit;
@@ -104,12 +105,12 @@ abstract class Step {
     /**
      * Checks that need the data and variables (fn(): string[]) the step can read there; null when fine. Called after `validate()`.
      *
-     * @param array        $config
-     * @param array        $available Data item ids from the trigger, plus the ones always there.
-     * @param Trigger|null $trigger
-     * @param callable     $variables
+     * @param array       $config
+     * @param array       $available Data item ids from the trigger, plus the ones always there.
+     * @param FieldSource $fields
+     * @param callable    $variables
      */
-    public function context_error( array $config, array $available, ?Trigger $trigger, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- for steps whose settings depend on the trigger.
+    public function context_error( array $config, array $available, FieldSource $fields, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- for steps whose settings depend on where they are.
         return null;
     }
 
