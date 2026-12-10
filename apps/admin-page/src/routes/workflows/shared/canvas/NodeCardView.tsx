@@ -11,6 +11,7 @@ import { plainSummary, stepOf, SummaryText } from '../../steps';
 import { kindIcons, StepTile } from '../../steps/core/StepTile';
 import { StepEyebrow } from '../ui/StepTile';
 import { CanvasGraphContext, sourceHandleStyle, targetHandleStyle, type FlowNode } from './flow';
+import { LoopBody } from './LoopBody';
 
 /**
  * How a step card marks an issue: amber "Needs setup" (its panel was left unfinished) or red "Error"
@@ -202,4 +203,5 @@ export const readOnlyNodeTypes = {
   trigger: ReadOnlyNodeCard,
   condition: ReadOnlyNodeCard,
   action: ReadOnlyNodeCard,
-} satisfies Record<WorkflowNodeKind, unknown>;
+  loopBody: LoopBody,
+} satisfies Record<WorkflowNodeKind | 'loopBody', unknown>;

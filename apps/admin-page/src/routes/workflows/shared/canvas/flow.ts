@@ -2,6 +2,7 @@ import { createContext, useMemo, type CSSProperties } from 'react';
 import type { Edge, Node } from '@xyflow/react';
 import type { WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 
+import { containerBounds } from '../../model/graph';
 import { loopItemOf, outputsOf, stepOf } from '../../steps';
 import { fieldSource, type FieldSource } from '../../steps/core/data';
 import { fieldsAt } from '../../steps/core/variables';
@@ -26,6 +27,14 @@ export function useCanvasGraph(graph: WorkflowGraph): CanvasGraph {
 
 /** ReactFlow node typed by our data + kind. `type` picks the component from `nodeTypes`. */
 export type FlowNode = Node<WorkflowNodeData, WorkflowNodeKind>;
+
+/** The box behind a container's body steps (`LoopBody`): drawn only, never stored. */
+export type BodyNode = Node<{ width: number; height: number }, 'loopBody'>;
+
+export type CanvasNode = FlowNode | BodyNode;
+
+/** A card's height before it is measured: its least height. */
+const CARD_HEIGHT = 86;
 
 // ReactFlow ships unlayered CSS, so Tailwind utilities can't override it; its CSS variables and
 // inline styles can.
@@ -99,17 +108,39 @@ export function spacedPositions(graph: WorkflowGraph, heights: Record<string, nu
   return placed;
 }
 
-/** `heights`: measured card heights, to space steps out (see `spacedPositions`). */
-export function toFlowNodes(graph: WorkflowGraph, heights: Record<string, number | undefined> = {}): FlowNode[] {
+/** Canvas nodes: containers' body boxes, then the cards, spaced by measured `heights` (`spacedPositions`). */
+export function toFlowNodes(graph: WorkflowGraph, heights: Record<string, number | undefined> = {}): CanvasNode[] {
   const positions = spacedPositions(graph, heights);
-  return graph.nodes.map((node) => ({
-    id: node.id,
-    type: node.kind,
-    position: positions.get(node.id) ?? node.position,
-    data: node.data,
-    // Blocks keyboard delete (Backspace) for the trigger.
-    deletable: node.kind !== 'trigger',
-  }));
+  const positionOf = (id: string) => positions.get(id) ?? graph.nodes.find((node) => node.id === id)!.position;
+  const bodies = graph.nodes.flatMap((node): BodyNode[] => {
+    const box = containerBounds(graph, node.id, positionOf, (id) => heights[id] ?? CARD_HEIGHT);
+    if (!box) return [];
+    return [
+      {
+        id: `body:${node.id}`,
+        type: 'loopBody',
+        position: { x: box.x, y: box.y },
+        data: { width: box.width, height: box.height },
+        zIndex: -1,
+        selectable: false,
+        draggable: false,
+        deletable: false,
+        focusable: false,
+        style: { pointerEvents: 'none' },
+      },
+    ];
+  });
+  return [
+    ...bodies,
+    ...graph.nodes.map((node) => ({
+      id: node.id,
+      type: node.kind,
+      position: positionOf(node.id),
+      data: node.data,
+      // Blocks keyboard delete (Backspace) for the trigger.
+      deletable: node.kind !== 'trigger',
+    })),
+  ];
 }
 
 /** Not set up yet: no step chosen, or settings still missing (e.g. a condition with no criteria). */

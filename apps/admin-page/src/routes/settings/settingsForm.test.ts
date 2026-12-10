@@ -10,6 +10,7 @@ const saved: SettingsValues = {
   captureGuestEmail: true,
   cartRetentionDays: 60,
   runRetentionDays: 90,
+  loopItemLimit: 500,
   unsubscribeText: '',
 };
 
@@ -39,6 +40,7 @@ describe('the ranges', () => {
       abandonMinutes: [15, 1440],
       cartRetentionDays: [7, 365],
       runRetentionDays: [7, 730],
+      loopItemLimit: [10, 5000],
     });
   });
 

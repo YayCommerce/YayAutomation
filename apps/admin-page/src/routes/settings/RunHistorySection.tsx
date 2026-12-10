@@ -34,6 +34,23 @@ export function RunHistorySection({ form, serverErrors }: { form: SettingsForm; 
             max={settingRanges.runRetentionDays[1]}
             serverErrors={serverErrors}
           />
+          <NumberSetting
+            form={form}
+            name="loopItemLimit"
+            label={__('Items per run in For each', 'yaymatik-automation-for-woocommerce')}
+            description={sprintf(
+              /* translators: 1: smallest number, 2: largest number */
+              __(
+                'A run stops going through items once its For each steps have run this many, together, %1$d to %2$d. The run goes on after the loop, and its history says where it stopped.',
+                'yaymatik-automation-for-woocommerce',
+              ),
+              ...settingRanges.loopItemLimit,
+            )}
+            unit={__('items', 'yaymatik-automation-for-woocommerce')}
+            min={settingRanges.loopItemLimit[0]}
+            max={settingRanges.loopItemLimit[1]}
+            serverErrors={serverErrors}
+          />
         </FieldGroup>
       </CardContent>
     </Card>

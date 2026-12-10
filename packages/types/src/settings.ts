@@ -5,6 +5,8 @@ export interface Settings {
   captureGuestEmail: boolean;
   cartRetentionDays: number;
   runRetentionDays: number;
+  /** Body passes of every For each in one run, together. */
+  loopItemLimit: number;
   unsubscribeText: string;
 }
 

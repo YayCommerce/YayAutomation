@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { loopItemOf, outputsOf } from '../..';
 import { fieldSource } from '../data';
-import { availableVariables } from '../variables';
+import { availableVariables, fieldsAt } from '../variables';
 import { VariablePicker } from './VariablePicker';
 import { VariableScopeContext, type VariableScope } from './variableScope';
 
@@ -91,5 +91,63 @@ describe('VariablePicker blocks', () => {
     root = createRoot(container);
     const plain = open(false);
     expect(rowNamed(plain, 'Blocks')).toBeUndefined();
+  });
+});
+
+describe('VariablePicker in a For each body', () => {
+  /** Trigger → For each (order items) → body: Set variable `sv` → note `n`. */
+  const loop: WorkflowGraph = {
+    nodes: [
+      node('t', 'trigger', 'order_status_changed'),
+      { ...node('fe', 'action', 'for_each'), data: { block: 'for_each', config: { source: 'order.items' } } },
+      {
+        ...node('sv', 'action', 'set_variable'),
+        parentId: 'fe',
+        data: { block: 'set_variable', config: { name: 'Qty', type: 'number', value: '{{ loop.item.quantity }}' } },
+      },
+      { ...node('n', 'action', 'add_order_note'), parentId: 'fe' },
+    ],
+    edges: [
+      { id: 't-fe', source: 't', target: 'fe' },
+      { id: 'fe-sv', source: 'fe', target: 'sv', sourceHandle: 'body' },
+      { id: 'sv-n', source: 'sv', target: 'n' },
+    ],
+  };
+  const inBody: VariableScope = {
+    variables: availableVariables(loop, 'n', outputsOf, loopItemOf),
+    fields: fieldsAt(loop, 'n', outputsOf, loopItemOf),
+    trigger: { id: 'order_status_changed', label: 'Order status changed', kind: 'trigger', provides: ['order'] },
+    steps: { sv: { label: 'Set variable', kind: 'action', summary: 'Qty' } },
+  };
+
+  const openIn = (conditionalOnly: boolean) => {
+    act(() =>
+      root.render(
+        <VariableScopeContext.Provider value={inBody}>
+          <VariablePicker conditionalOnly={conditionalOnly} onSelect={() => {}}>
+            <button type="button">Insert variable</button>
+          </VariablePicker>
+        </VariableScopeContext.Provider>,
+      ),
+    );
+    act(() => container.querySelector('button')!.click());
+    return document.body.querySelector<HTMLElement>('[role="dialog"]')!;
+  };
+  const groupNames = (dialog: HTMLElement) =>
+    [...dialog.querySelectorAll('button .font-medium')].map((label) => label.textContent);
+
+  it('lists the loop item first, with its number and its fields', () => {
+    const dialog = openIn(false);
+    expect(groupNames(dialog)[0]).toBe('Loop item');
+    act(() => rowNamed(dialog, 'Loop item')!.click());
+    expect(dialog.textContent).toContain('loop.index');
+    expect(dialog.textContent).toContain('loop.item.quantity');
+  });
+
+  it('offers a rule the item’s fields and a body step’s value above', () => {
+    const dialog = openIn(true);
+    expect(groupNames(dialog)).toEqual(expect.arrayContaining(['Loop item', 'Set variable']));
+    act(() => rowNamed(dialog, 'Set variable')!.click());
+    expect(dialog.textContent).toContain('steps.sv.value');
   });
 });

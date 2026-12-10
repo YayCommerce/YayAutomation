@@ -28,6 +28,7 @@ const settings: SettingsResponse = {
   captureGuestEmail: true,
   cartRetentionDays: 60,
   runRetentionDays: 90,
+  loopItemLimit: 500,
   unsubscribeText: '',
   unsubscribeDefault: 'You won’t get emails like this one from Shop any more.',
 };
@@ -225,6 +226,20 @@ describe('SettingsPage', () => {
 
     expect(saveSettings).not.toHaveBeenCalled();
     expect(errorOf('runRetentionDays')).toBe('Enter a whole number from 7 to 730.');
+  });
+
+  it('saves the items per run in For each, from 10 to 5,000', async () => {
+    vi.mocked(saveSettings).mockResolvedValue({ ...settings, loopItemLimit: 1000 });
+    await render();
+
+    type(field<HTMLInputElement>('loopItemLimit'), '9');
+    await click(saveButton());
+    expect(saveSettings).not.toHaveBeenCalled();
+    expect(errorOf('loopItemLimit')).toBe('Enter a whole number from 10 to 5000.');
+
+    type(field<HTMLInputElement>('loopItemLimit'), '1000');
+    await click(saveButton());
+    expect(sentBody(0)).toEqual({ loopItemLimit: 1000 });
   });
 
   it('hides the tracking fields while tracking is off; abandon minutes in both editions', async () => {

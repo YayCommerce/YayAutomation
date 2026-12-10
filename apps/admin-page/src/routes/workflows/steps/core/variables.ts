@@ -180,13 +180,13 @@ export function ancestors(graph: WorkflowGraph, nodeId: string): string[] {
 }
 
 /**
- * One row of the first "Insert variable" level: a data item, a step above and its outputs, or the
+ * One row of the first "Insert variable" level: the loop's item, a data item, a step above and its outputs, or the
  * email blocks of the steps above (`blocks`, built by the picker).
  */
 export interface VariableGroup {
-  /** Data item id (`order`) or, for `source: 'step'`, the step's node id. */
+  /** Data item id (`order`), `loop`, or for `source: 'step'` the step's node id. */
   id: string;
-  source: 'data' | 'step' | 'blocks';
+  source: 'loop' | 'data' | 'step' | 'blocks';
   /** The item's own fields (`label` null), then one section per relation path (`order.customer` → "Customer"). */
   sections: { path: string; label: string | null; variables: Variable[] }[];
 }
@@ -197,13 +197,15 @@ export function groupVariables(variables: Variable[]): VariableGroup[] {
   for (const variable of variables) {
     const segments = variable.key.split('.');
     const step = segments[0] === 'steps';
+    const loop = segments[0] === 'loop';
     const groupKey = step ? segments.slice(0, 2).join('.') : segments[0];
     let group = groups.get(groupKey);
     if (!group) {
-      group = { id: step ? segments[1] : segments[0], source: step ? 'step' : 'data', sections: [] };
+      group = { id: step ? segments[1] : segments[0], source: step ? 'step' : loop ? 'loop' : 'data', sections: [] };
       groups.set(groupKey, group);
     }
-    const path = segments.slice(0, -1).join('.');
+    // The item's number and its own fields read as one list.
+    const path = loop && segments.length <= 3 ? 'loop' : segments.slice(0, -1).join('.');
     let section = group.sections.find((s) => s.path === path);
     if (!section) {
       section = { path, label: path === groupKey ? null : relationLabel(path), variables: [] };

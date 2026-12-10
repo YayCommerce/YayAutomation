@@ -5,7 +5,7 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { settingRanges } from './settingRanges';
 
-type NumberKey = 'abandonMinutes' | 'cartRetentionDays' | 'runRetentionDays';
+type NumberKey = 'abandonMinutes' | 'cartRetentionDays' | 'runRetentionDays' | 'loopItemLimit';
 
 /** What the form edits: a number field holds null while it's blank. */
 export type SettingsValues = Omit<Settings, NumberKey> & Record<NumberKey, number | null>;
@@ -35,6 +35,7 @@ export const settingsSchema = (saved: SettingsValues) =>
     captureGuestEmail: v.boolean(),
     cartRetentionDays: wholeNumber(settingRanges.cartRetentionDays, saved.cartRetentionDays),
     runRetentionDays: wholeNumber(settingRanges.runRetentionDays, saved.runRetentionDays),
+    loopItemLimit: wholeNumber(settingRanges.loopItemLimit, saved.loopItemLimit),
     unsubscribeText: v.string(),
   });
 
@@ -45,6 +46,7 @@ export const toValues = (settings: Settings): SettingsValues => ({
   captureGuestEmail: settings.captureGuestEmail,
   cartRetentionDays: settings.cartRetentionDays,
   runRetentionDays: settings.runRetentionDays,
+  loopItemLimit: settings.loopItemLimit,
   unsubscribeText: settings.unsubscribeText,
 });
 
