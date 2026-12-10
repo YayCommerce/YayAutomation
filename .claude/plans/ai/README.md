@@ -200,6 +200,22 @@ From a web scan on 2026-12-10; latency and some model details unverified.
 - **Injection cannot be fully solved.** Every tested defense broke under adaptive attacks ("The Attacker Moves Second", USENIX Security '26); judges can be flipped by hidden instructions. Marking the data block lowers the odds, it does not guarantee. A small guard model (Llama Prompt Guard 2, ~$0.03/M) helps as one more signal. The real protection is limiting harm: enum outcomes only; flagged or low-confidence items go to hold or a human; a model alone never releases a fraud-side item.
 - **Stated confidence is overconfident** across model sizes. Use agreement over repeats or logprobs where offered, and set thresholds from labeled data (the merchant's replay), not from the model's words.
 
+## E1 findings (2026-12-10)
+
+30 made-up requests (3 of them impossible) against today's catalog. Each reply is checked by `Validator` and graded for intent. A draft that fails `Validator` is repaired once. Free tiers only.
+
+| model | done | valid first try | valid after repair | on intent | impossible refused | tokens in / out | sec | $/draft |
+|---|---|---|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite | 30/30 | 93% | 97% | 97% | 3/3 | 6.7K / 0.3K | 4.8 | 0.0028 |
+| OpenRouter Muse Ember (free) | 30/30 | 87% | 97% | 100% | 3/3 | 8.4K (6K cached) / 3.6K | 9.4 | free |
+
+Not finished: Groq gpt-oss-120b and Qwen 3.8 27B hit Groq's free limit of 200K tokens per model per day. A full run needs about 300K tokens, so it needs a paid key or two days. Gemini 3.5 Flash and Nemotron Super ran out of quota (1 and 0 drafts).
+
+- **A cheap model is enough for drafting.** Both finished models made a valid draft for 29 of 30 requests after one repair. Both refused all 3 impossible requests instead of making up a step.
+- **The repair loop is worth keeping.** It took valid drafts from 87–93% to 97%.
+- **Cost:** about $0.003 per draft on Flash-Lite at list price. Most of that is the ~6.7K-token catalog, which prompt caching can cut further.
+- **Groq's own schema check:** Groq rejects a reply that breaks the schema with an HTTP 400, sometimes wrapped in a retry error. The lab counts this as a bad reply, not a failed call.
+
 ## E8 findings (2026-12-10)
 
 Made-up set from `dev/ai-lab/judge.json`: 50 reviews and 50 orders, 10 injection items. Each model made 278 calls, with hard and injection items asked 3 times. Free tiers only.
