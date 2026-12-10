@@ -352,6 +352,30 @@ describe('RunDetailSheet', () => {
       await vi.waitFor(() => expect(itemButtons()).toHaveLength(5));
       expect(next.disabled).toBe(true);
     });
+
+    it.each([
+      ['Next → Previous → Next', ['next', 'previous', 'next'], 'Item 21', 2],
+      ['Previous → Next → Previous after page 2', ['next', 'previous', 'next', 'previous'], 'Item 1', 1],
+    ] as const)('keeps paging after %s', async (_name, clicks, first, page) => {
+      vi.mocked(getRun).mockResolvedValue(loop({ items: items(1, 20, 45), output: { count: 45 } }));
+      vi.mocked(getRunItems).mockReset();
+      vi.mocked(getRunItems).mockImplementation(async (_run, _row, asked) =>
+        asked === 2 ? items(21, 40, 45) : items(41, 45, 45),
+      );
+      await open('31');
+      await vi.waitFor(() => expect(itemButtons()).toHaveLength(20));
+      const button = (which: 'next' | 'previous') =>
+        sheet().querySelector<HTMLButtonElement>(`[aria-label="${which === 'next' ? 'Next' : 'Previous'} page"]`)!;
+
+      for (const click of clicks) {
+        await vi.waitFor(() => expect(button(click).disabled, `${click} enabled`).toBe(false));
+        await act(async () => button(click).click());
+      }
+      await vi.waitFor(() => expect(itemButtons()[0].textContent).toBe(first));
+      expect(sheet().textContent).toContain(`Page ${page} of 3`);
+      await vi.waitFor(() => expect(button('next').disabled, 'Next enabled at the end').toBe(false));
+      expect(button('previous').disabled).toBe(page === 1);
+    });
   });
 
   it('says "Run not found." and closes for a missing run or another workflow’s run', async () => {

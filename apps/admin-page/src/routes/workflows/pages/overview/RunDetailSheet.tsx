@@ -144,10 +144,11 @@ function loopResult(step: RunStepRow, run: RunDetail) {
 function LoopItems({ row, run }: { row: RunStepRow; run: RunDetail }) {
   const [page, setPage] = useState(1);
   const brought = page === 1 ? row.items : null;
-  const { data, isPlaceholderData, error } = useRunItemsQuery(run.workflowId, run.id, row.id, page, !brought);
+  const { data, error } = useRunItemsQuery(run.workflowId, run.id, row.id, page, !brought);
   const items = brought ?? data;
-  // Until the asked page comes, the one shown is another: no paging from it.
-  const busy = !items || isPlaceholderData || items.page !== page;
+  // Until the asked page comes, the one shown is another: no paging from it. Not `isPlaceholderData`: on the
+  // page the run brought, the disabled query still holds the last page it read as a placeholder.
+  const busy = !items || items.page !== page;
   const pages = items?.pages ?? row.items?.pages ?? 1;
   if (items?.count === 0) return null;
   return (
