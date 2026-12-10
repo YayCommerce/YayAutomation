@@ -436,6 +436,95 @@ try {
     ( new RepositoryWorkflows() )->deactivate( $wait_wf );
     $ok( $versions() === $before, 'pause: already off, no new version' );
 
+    // 12b. A run waiting inside a For each body: Deactivate and Apply cancel it, and no row stays open.
+    $loop_order = wc_create_order( [ 'status' => 'pending' ] );
+    foreach ( [ 'Check loop A', 'Check loop B' ] as $name ) {
+        $line = new WC_Order_Item_Product();
+        $line->set_name( $name );
+        $line->set_quantity( 1 );
+        $loop_order->add_item( $line );
+    }
+    $loop_order->save();
+    $loop_graph = function ( string $note ) {
+        $node = fn( string $id, string $kind, string $block, array $config, int $y, ?string $container = null ) => [
+            'id'       => $id,
+            'kind'     => $kind,
+            'position' => [
+                'x' => 0,
+                'y' => $y,
+            ],
+            'data'     => [
+                'block'  => $block,
+                'config' => (object) $config,
+            ],
+        ] + ( $container ? [ 'parentId' => $container ] : [] );
+        return [
+            'nodes' => [
+                $node( 'trigger', 'trigger', 'order_status_changed', [ 'to' => [ 'failed' ] ], 0 ),
+                $node( 'loop', 'action', 'for_each', [ 'source' => 'order.items' ], 170 ),
+                $node(
+                    'wait',
+                    'action',
+                    'wait',
+                    [
+                        'delay' => [
+                            'value' => 1,
+                            'unit'  => 'minutes',
+                        ],
+                    ],
+                    340,
+                    'loop'
+                ),
+                $node( 'note', 'action', 'add_order_note', [ 'note' => $note ], 510, 'loop' ),
+            ],
+            'edges' => [
+                [
+                    'id'     => 'e0',
+                    'source' => 'trigger',
+                    'target' => 'loop',
+                ],
+                [
+                    'id'           => 'e1',
+                    'source'       => 'loop',
+                    'target'       => 'wait',
+                    'sourceHandle' => 'body',
+                ],
+                [
+                    'id'     => 'e2',
+                    'source' => 'wait',
+                    'target' => 'note',
+                ],
+            ],
+        ];
+    };
+    $loop_wf    = $create( 'loop', $loop_graph( 'Check-runs: loop v1' ) );
+    $loop_run   = function () use ( $loop_order, $dispatch, $run_job, &$loop_wf ) {
+        $order = wc_get_order( $loop_order->get_id() );
+        $order->update_status( 'pending' );
+        $order->update_status( 'failed' );
+        $runs = $dispatch( $loop_wf );
+        return $runs ? $run_job( $runs[0] ) : null;
+    };
+    $open_rows  = fn( int $run_id ) => array_values( array_filter( RunStepStore::for_run( $run_id ), fn( array $row ) => in_array( $row['status'], RunStepStore::OPEN, true ) ) );
+    $run        = $loop_run();
+    $rows       = $run ? array_column( RunStepStore::for_run( (int) $run['id'] ), 'status', 'step_id' ) : [];
+    $ok(
+        $run && 'waiting' === $run['status'] && [
+            'loop' => 'running',
+            'wait' => 'waiting',
+        ] === $rows,
+        'loop: the run waits in item 1, its loop row running (' . wp_json_encode( $rows ) . ')'
+    );
+    $call( 'POST', "workflows/{$loop_wf}/deactivate" );
+    $after = $run ? RunStore::find( (int) $run['id'] ) : null;
+    $ok( $after && 'cancelled' === $after['status'] && ! $open_rows( (int) $run['id'] ), 'loop: Deactivate cancels it; no row left running or waiting' );
+    $call( 'POST', "workflows/{$loop_wf}/activate" );
+    $run = $loop_run();
+    $call( 'PUT', "workflows/{$loop_wf}", [ 'graph' => $loop_graph( 'Check-runs: loop v2' ) ] );
+    $call( 'POST', "workflows/{$loop_wf}/apply" );
+    $after = $run ? RunStore::find( (int) $run['id'] ) : null;
+    $ok( $after && 'cancelled' === $after['status'] && 'The workflow was updated.' === $after['error'] && ! $open_rows( (int) $run['id'] ), 'loop: Apply cancels it; no row left running or waiting' );
+
     // 13. Turned off mid-run: the step running finishes, the next one never starts.
     $two_wf   = $create(
         'two notes',
@@ -527,6 +616,9 @@ try {
     $ok( ! yaymatik_check_remove_workflows( 'Check runs:' ), 'cleanup: temporary workflows deleted' );
     if ( isset( $order ) && $order ) {
         $order->delete( true );
+    }
+    if ( isset( $loop_order ) && $loop_order instanceof WC_Order ) {
+        $loop_order->delete( true );
     }
     $left = yaymatik_check_remove_runs( $since );
     $ok( 0 === $left['runs'] && 0 === $left['jobs'], 'cleanup: no runs or jobs left' );

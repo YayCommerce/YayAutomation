@@ -132,11 +132,66 @@ export function descendantsOf(graph: WorkflowGraph, nodeId: string) {
   return found;
 }
 
-export function moveNode(graph: WorkflowGraph, nodeId: string, position: { x: number; y: number }): WorkflowGraph {
+/** Ids of the steps in a container's body, nested bodies too (`parentId` chain). */
+export function containedIn(graph: Pick<WorkflowGraph, 'nodes'>, containerId: string) {
+  const parentOf = new Map(graph.nodes.map((node) => [node.id, node.parentId]));
+  const inside = (id: string) => {
+    const seen = new Set<string>();
+    for (let at = parentOf.get(id); at && !seen.has(at); at = parentOf.get(at)) {
+      if (at === containerId) return true;
+      seen.add(at);
+    }
+    return false;
+  };
+  return new Set(graph.nodes.filter((node) => inside(node.id)).map((node) => node.id));
+}
+
+/** A step to a new place; a container's body steps move by as much as it moved from `from`, where the canvas drew it. */
+export function moveNode(
+  graph: WorkflowGraph,
+  nodeId: string,
+  position: { x: number; y: number },
+  from?: { x: number; y: number },
+): WorkflowGraph {
+  const node = graph.nodes.find((each) => each.id === nodeId);
+  if (!node) return graph;
+  // Not from its stored position: `spacedPositions()` may draw it lower than stored.
+  const dx = position.x - (from ?? node.position).x;
+  const dy = position.y - (from ?? node.position).y;
+  const body = containedIn(graph, nodeId);
   return {
     ...graph,
-    nodes: graph.nodes.map((node) => (node.id === nodeId ? { ...node, position } : node)),
+    nodes: graph.nodes.map((each) => {
+      if (each.id === nodeId) return { ...each, position };
+      return body.has(each.id) ? { ...each, position: { x: each.position.x + dx, y: each.position.y + dy } } : each;
+    }),
   };
+}
+
+/** Room between a container's body box and the steps in it. */
+const BODY_PADDING = 24;
+
+/** The box behind a container's body, around its drawn cards and nested boxes; null for an empty body. */
+export function containerBounds(
+  graph: WorkflowGraph,
+  containerId: string,
+  positionOf: (id: string) => { x: number; y: number },
+  heightOf: (id: string) => number,
+): { x: number; y: number; width: number; height: number } | null {
+  const rects = graph.nodes
+    .filter((node) => node.parentId === containerId)
+    .flatMap((node) => {
+      const { x, y } = positionOf(node.id);
+      const own = { x, y, width: widthOf(graph, node), height: heightOf(node.id) };
+      const inner = node.id === containerId ? null : containerBounds(graph, node.id, positionOf, heightOf);
+      return inner ? [own, inner] : [own];
+    });
+  if (!rects.length) return null;
+  const left = Math.min(...rects.map((rect) => rect.x)) - BODY_PADDING;
+  const top = Math.min(...rects.map((rect) => rect.y)) - BODY_PADDING;
+  const right = Math.max(...rects.map((rect) => rect.x + rect.width)) + BODY_PADDING;
+  const bottom = Math.max(...rects.map((rect) => rect.y + rect.height)) + BODY_PADDING;
+  return { x: left, y: top, width: right - left, height: bottom - top };
 }
 
 /**
@@ -217,9 +272,9 @@ function placeChildren(graph: WorkflowGraph, nodeId: string, oldWidth: number): 
     if (!child || edge.sourceHandle === undefined) continue;
     const centre = left + width / 2 + branchOffset(handles.indexOf(edge.sourceHandle), handles.length);
     const delta = centre - widthOf(graph, child) / 2 - child.position.x;
-    // Steps inside a container are placed relative to it, so they move with it already.
+    // Positions are absolute: a container's body steps, even ones not linked yet, move with it.
     for (const id of [child.id, ...descendantsOf(graph, child.id)]) {
-      if (byId.get(id)?.parentId === parent.parentId) shifts.set(id, delta);
+      for (const each of [id, ...containedIn(graph, id)]) shifts.set(each, delta);
     }
   }
   return {

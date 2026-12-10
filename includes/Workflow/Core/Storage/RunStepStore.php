@@ -38,9 +38,10 @@ final class RunStepStore {
      * @param string $step_id   Node id in the pinned graph.
      * @param int    $iteration
      * @param array  $input     Config, merge tags unrendered.
+     * @param string $path
      * @return int Row id; 0 when the insert failed (logged).
      */
-    public static function start( int $run_id, string $step_id, int $iteration, array $input ): int {
+    public static function start( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
         global $wpdb;
         $json = (string) wp_json_encode( $input );
         $ok   = $wpdb->insert(
@@ -50,10 +51,11 @@ final class RunStepStore {
                 'step_id'    => $step_id,
                 'iteration'  => $iteration,
                 'status'     => self::STATUS_RUNNING,
+                'path'       => '' === $path ? null : $path,
                 'input'      => $json,
                 'started_at' => current_time( 'mysql', true ),
             ],
-            [ '%d', '%s', '%d', '%s', '%s', '%s' ]
+            [ '%d', '%s', '%d', '%s', '%s', '%s', '%s' ]
         );
         if ( ! $ok ) {
             Logger::error( 'Could not save a step: ' . $wpdb->last_error, [ 'run_id' => $run_id ] );
@@ -188,6 +190,69 @@ final class RunStepStore {
         global $wpdb;
         $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE run_id = %d ORDER BY id ASC', self::table(), $run_id ), ARRAY_A );
         return array_map( [ self::class, 'decode' ], (array) $rows );
+    }
+
+    /**
+     * A run's steps outside loops, in the order they ran, decoded.
+     *
+     * @param int $run_id
+     * @return array[]
+     */
+    public static function top_level( int $run_id ): array {
+        global $wpdb;
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE run_id = %d AND path IS NULL ORDER BY id ASC', self::table(), $run_id ), ARRAY_A );
+        return array_map( [ self::class, 'decode' ], (array) $rows );
+    }
+
+    /**
+     * One page of a loop's items: how many it has, their paths in the order they started, and its body steps' rows in them.
+     *
+     * @param int      $run_id
+     * @param string[] $body
+     * @param string   $prefix
+     * @param int      $page
+     * @param int      $per_page
+     * @return array{total: int, paths: string[], rows: array[]}
+     */
+    public static function item_page( int $run_id, array $body, string $prefix, int $page, int $per_page ): array {
+        global $wpdb;
+        $page_of = [
+            'total' => 0,
+            'paths' => [],
+            'rows'  => [],
+        ];
+        if ( ! $body ) {
+            return $page_of;
+        }
+        $steps = Schema::in( count( $body ), '%s' );
+        // The body's own steps sit one level under the loop row's path ('' outside loops): `3` for a top-level loop, `2.3` inside item 2.
+        $where = array_merge( [ self::table(), $run_id ], array_values( $body ), [ '' === $prefix ? '%' : $wpdb->esc_like( $prefix ) . '.%' ] );
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %s per step.
+        $page_of['total'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT path) FROM %i WHERE run_id = %d AND step_id IN ($steps) AND path LIKE %s", $where ) );
+        if ( ! $page_of['total'] ) {
+            return $page_of;
+        }
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %s per step.
+        $page_of['paths'] = array_map( 'strval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT path FROM %i WHERE run_id = %d AND step_id IN ($steps) AND path LIKE %s GROUP BY path ORDER BY MIN(id) LIMIT %d OFFSET %d", array_merge( $where, [ $per_page, ( max( 1, $page ) - 1 ) * $per_page ] ) ) ) );
+        if ( ! $page_of['paths'] ) {
+            return $page_of;
+        }
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %s per step and per path.
+        $rows            = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i WHERE run_id = %d AND step_id IN ($steps) AND path IN (" . Schema::in( count( $page_of['paths'] ), '%s' ) . ') ORDER BY id ASC', array_merge( [ self::table(), $run_id ], array_values( $body ), $page_of['paths'] ) ), ARRAY_A );
+        $page_of['rows'] = array_map( [ self::class, 'decode' ], (array) $rows );
+        return $page_of;
+    }
+
+    /**
+     * One row of a run by its id, decoded.
+     *
+     * @param int $run_id
+     * @param int $id
+     */
+    public static function row( int $run_id, int $id ): ?array {
+        global $wpdb;
+        $row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE run_id = %d AND id = %d', self::table(), $run_id, $id ), ARRAY_A );
+        return is_array( $row ) ? self::decode( $row ) : null;
     }
 
     /**

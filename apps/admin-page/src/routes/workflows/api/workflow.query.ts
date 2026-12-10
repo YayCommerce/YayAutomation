@@ -10,6 +10,7 @@ import {
   deleteWorkflow,
   discardDraft,
   getRun,
+  getRunItems,
   getWorkflow,
   listRuns,
   listVersions,
@@ -26,6 +27,8 @@ export const workflowKeys = {
   runs: (id: string) => [...workflowKeys.all, 'runs', id] as const,
   runsPage: (id: string, page: number, statuses: RunStatus[]) => [...workflowKeys.runs(id), statuses, page] as const,
   run: (workflowId: string, runId: string) => [...workflowKeys.runs(workflowId), 'detail', runId] as const,
+  runItems: (workflowId: string, runId: string, row: string, page: number) =>
+    [...workflowKeys.run(workflowId, runId), 'items', row, page] as const,
 };
 
 // Something missing stays missing, so don't delay the message; retry anything else (blips, timeouts).
@@ -84,6 +87,17 @@ export function useRunQuery(workflowId: string, runId: string | null) {
     queryKey: workflowKeys.run(workflowId, runId ?? ''),
     queryFn: () => getRun(runId ?? ''),
     enabled: runId !== null,
+    retry: retryUnlessNotFound,
+  });
+}
+
+/** A page of a loop's items in a run, when the run didn't bring it. Under the run's key, so they refresh together. */
+export function useRunItemsQuery(workflowId: string, runId: string, row: string, page: number, enabled: boolean) {
+  return useQuery({
+    queryKey: workflowKeys.runItems(workflowId, runId, row, page),
+    queryFn: () => getRunItems(runId, row, page),
+    enabled,
+    placeholderData: keepPreviousData,
     retry: retryUnlessNotFound,
   });
 }

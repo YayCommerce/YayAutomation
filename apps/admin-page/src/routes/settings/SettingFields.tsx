@@ -81,7 +81,7 @@ export function NumberSetting({
   serverErrors,
 }: {
   form: SettingsForm;
-  name: 'abandonMinutes' | 'cartRetentionDays' | 'runRetentionDays';
+  name: 'abandonMinutes' | 'cartRetentionDays' | 'runRetentionDays' | 'loopItemLimit';
   label: string;
   description: string;
   unit: string;

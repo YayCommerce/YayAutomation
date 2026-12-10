@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Extension\Register;
 
 use YayMatik\Workflow\Core\Steps\Condition;
+use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\EndsRun;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
@@ -67,6 +68,9 @@ final class TemplateBuilder {
             }
             if ( Step::KIND_CONDITION === $kind && ! $step instanceof Condition ) {
                 return "Step \"{$id}\": a step with more than Yes / No paths can't be used in a template yet.";
+            }
+            if ( $step instanceof Container ) {
+                return "Step \"{$id}\": a {$step->label()} step can't be used in a template yet.";
             }
             $is_condition = Step::KIND_CONDITION === $kind;
             if ( ! $is_condition && ( isset( $item['then'] ) || isset( $item['otherwise'] ) ) ) {

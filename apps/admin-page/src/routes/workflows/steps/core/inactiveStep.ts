@@ -29,6 +29,7 @@ export function inactiveSteps(): Record<string, Step> {
         drawsField: () => false,
         uses: () => [],
         inactivePlugin: () => null,
+        loopItem: () => null,
         /* translators: %s: plugin name, e.g. "YayMail" */
         summary: () =>
           sprintf(__('Needs %s — the plugin isn’t active.', 'yaymatik-automation-for-woocommerce'), meta.plugin),

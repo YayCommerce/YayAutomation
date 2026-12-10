@@ -95,7 +95,7 @@ class FakeRunRepository implements RunRepository {
         ];
     }
 
-    public function start_step( int $run_id, string $step_id, int $iteration, array $input ): int {
+    public function start_step( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
         $id                 = count( $this->steps ) + 1;
         $this->steps[ $id ] = [
             'id'          => $id,
@@ -104,6 +104,7 @@ class FakeRunRepository implements RunRepository {
             'iteration'   => $iteration,
             'status'      => RunStepStore::STATUS_RUNNING,
             'handle'      => null,
+            'path'        => '' === $path ? null : $path,
             'input'       => json_decode( (string) wp_json_encode( $input ), true ),
             'output'      => [],
             'error'       => null,

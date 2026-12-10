@@ -20,6 +20,7 @@ vi.mock('@/routes/settings/api/settings.api', async (original) => ({
     captureGuestEmail: true,
     cartRetentionDays: 60,
     runRetentionDays: 90,
+    loopItemLimit: 500,
     unsubscribeText: '',
     unsubscribeDefault: '',
   })),

@@ -6,6 +6,9 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Storage\CartStore;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
+use YayMatik\Workflow\Core\Steps\Container;
+use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\RunStore;
@@ -107,48 +110,162 @@ final class RunPresenter {
         ];
     }
 
+    /** Items a loop's line lists at once; the others are asked for by page. */
+    public const ITEMS_PER_PAGE = 20;
+
     /**
-     * A run with its subject and step rows, each with its step type and the label of the path it took.
+     * A run with its subject and its rows outside loops; a loop's row lists its first page of items, a loop in an item none (`items()` reads them).
      *
      * @param array      $run
      * @param array[]    $steps
      * @param array|null $graph
+     * @param callable   $page
      */
-    public static function detail( array $run, array $steps, ?array $graph ): array {
-        $types   = [];
-        $configs = [];
-        foreach ( (array) ( $graph['nodes'] ?? [] ) as $node ) {
-            $block = $node['data']['block'] ?? null;
-            if ( is_string( $block ) && '' !== $block ) {
-                $types[ (string) ( $node['id'] ?? '' ) ]   = $block;
-                $configs[ (string) ( $node['id'] ?? '' ) ] = (array) ( $node['data']['config'] ?? [] );
-            }
-        }
-        $labels = [];
-        $path   = function ( array $step ) use ( $types, $configs, &$labels ): ?string {
-            $handle  = (string) ( $step['handle'] ?? '' );
-            $step_id = (string) $step['step_id'];
-            $type    = $types[ $step_id ] ?? null;
-            if ( '' === $handle || null === $type ) {
-                return null;
-            }
-            if ( ! isset( $labels[ $step_id ] ) ) {
-                $def                = StepRegistry::get( $type );
-                $labels[ $step_id ] = $def ? $def->handles( $def->sanitize( $configs[ $step_id ] ) ) : [];
-            }
-            return $labels[ $step_id ][ $handle ] ?? null;
-        };
+    public static function detail( array $run, array $steps, ?array $graph, callable $page ): array {
         return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ) ) + [
             'facts'             => self::facts( $run ),
             'stoppedByOrderUrl' => self::stopped_by_order_url( $run ),
-            'steps'             => array_map(
-                fn( array $step ) => self::step( $step ) + [
-                    'stepType'    => $types[ (string) $step['step_id'] ] ?? null,
-                    'handleLabel' => $path( $step ),
-                ],
-                $steps
-            ),
+            'graph'             => $graph,
+            'steps'             => self::rows( $steps, self::context( $run, $graph, $page ), true ),
         ];
+    }
+
+    /**
+     * One page of the items of a loop's row.
+     *
+     * @param array      $run
+     * @param array      $row
+     * @param array|null $graph
+     * @param callable   $page
+     * @param int        $number
+     */
+    public static function items( array $run, array $row, ?array $graph, callable $page, int $number ): array {
+        return self::items_of( $row, self::context( $run, $graph, $page ), $number );
+    }
+
+    /**
+     * What shaping rows needs: step types and configs, each container's body steps, the run's loop frames.
+     *
+     * @param array      $run
+     * @param array|null $graph
+     * @param callable   $page
+     */
+    private static function context( array $run, ?array $graph, callable $page ): array {
+        $types   = [];
+        $configs = [];
+        $body    = [];
+        foreach ( (array) ( $graph['nodes'] ?? [] ) as $node ) {
+            $id    = (string) ( $node['id'] ?? '' );
+            $block = $node['data']['block'] ?? null;
+            if ( is_string( $block ) && '' !== $block ) {
+                $types[ $id ]   = $block;
+                $configs[ $id ] = (array) ( $node['data']['config'] ?? [] );
+            }
+            if ( isset( $node['parentId'] ) ) {
+                $body[ (string) $node['parentId'] ][] = $id;
+            }
+        }
+        return [
+            'types'   => $types,
+            'configs' => $configs,
+            'body'    => $body,
+            'frames'  => (array) ( $run['position']['frames'] ?? [] ),
+            'page'    => $page,
+            'labels'  => new \ArrayObject(),
+        ];
+    }
+
+    /**
+     * Rows as the TS `RunDetail['steps']`, a loop's with its items.
+     *
+     * @param array[] $rows
+     * @param array   $context
+     * @param bool    $with_items
+     */
+    private static function rows( array $rows, array $context, bool $with_items ): array {
+        return array_map(
+            function ( array $row ) use ( $context, $with_items ): array {
+                $step_id = (string) $row['step_id'];
+                $type    = $context['types'][ $step_id ] ?? null;
+                $def     = null === $type ? null : StepRegistry::get( $type );
+                $shaped  = self::step( $row ) + [
+                    'stepType'    => $type,
+                    'handleLabel' => self::handle_label( $row, $def, $context ),
+                ];
+                if ( ! $def instanceof Container ) {
+                    return $shaped;
+                }
+                return $shaped + [
+                    'items'       => $with_items ? self::items_of( $row, $context, 1 ) : null,
+                    'currentItem' => self::current_item( $row, $context ),
+                ];
+            },
+            $rows
+        );
+    }
+
+    /**
+     * The name of the path a row took; null without one, or for a step this site can't read.
+     *
+     * @param array     $row
+     * @param Step|null $def
+     * @param array     $context
+     */
+    private static function handle_label( array $row, ?Step $def, array $context ): ?string {
+        $handle  = (string) ( $row['handle'] ?? '' );
+        $step_id = (string) $row['step_id'];
+        if ( '' === $handle || ! $def ) {
+            return null;
+        }
+        if ( ! isset( $context['labels'][ $step_id ] ) ) {
+            $context['labels'][ $step_id ] = $def->handles( $def->sanitize( $context['configs'][ $step_id ] ?? [] ) );
+        }
+        return $context['labels'][ $step_id ][ $handle ] ?? null;
+    }
+
+    /**
+     * One page of a loop row's items: `count`, `page`, `pages`, `list` of { index, path, steps }.
+     *
+     * @param array $row
+     * @param array $context
+     * @param int   $number
+     */
+    private static function items_of( array $row, array $context, int $number ): array {
+        $prefix = (string) ( $row['path'] ?? '' );
+        $page   = ( $context['page'] )( $context['body'][ (string) $row['step_id'] ] ?? [], $prefix, $number );
+        $list   = [];
+        foreach ( $page['paths'] as $path ) {
+            $segments = explode( '.', $path );
+            $list[]   = [
+                'index' => (int) end( $segments ),
+                'path'  => $path,
+                'steps' => self::rows( array_values( array_filter( $page['rows'], fn( array $each ) => (string) $each['path'] === $path ) ), $context, false ),
+            ];
+        }
+        return [
+            'count' => $page['total'],
+            'page'  => $number,
+            'pages' => max( 1, (int) ceil( $page['total'] / self::ITEMS_PER_PAGE ) ),
+            'list'  => $list,
+        ];
+    }
+
+    /**
+     * The item a running loop's row is on, from the run's frames; null when it isn't running.
+     *
+     * @param array $row
+     * @param array $context
+     */
+    private static function current_item( array $row, array $context ): ?int {
+        if ( RunStepStore::STATUS_RUNNING !== $row['status'] ) {
+            return null;
+        }
+        foreach ( array_reverse( $context['frames'] ) as $frame ) {
+            if ( (string) ( $frame['step'] ?? '' ) === (string) $row['step_id'] ) {
+                return (int) ( $frame['index'] ?? 0 );
+            }
+        }
+        return null;
     }
 
     /**

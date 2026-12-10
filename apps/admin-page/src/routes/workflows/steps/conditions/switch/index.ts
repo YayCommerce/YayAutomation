@@ -1,6 +1,6 @@
 import { itemOf } from '../../core/data';
 import { defineStep } from '../../core/defineStep';
-import { factIssue, readKeys } from '../criteria/schema';
+import { contextRulesIssue, isContextKey, readKeys } from '../criteria/schema';
 import { SwitchForm } from './Form';
 import { defaults, handles, inactiveCasePlugin, normalize, schema, type SwitchConfig } from './schema';
 
@@ -15,10 +15,10 @@ export const switchStep = defineStep<SwitchConfig>({
   uses: ({ cases }) =>
     cases.flatMap((item) =>
       readKeys(item.rules)
-        .filter((key) => !key.startsWith('trigger.'))
+        .filter((key) => !isContextKey(key))
         .map(itemOf),
     ),
-  contextIssue: ({ cases }, trigger) => cases.map((item) => factIssue(item, trigger)).find(Boolean) ?? null,
+  contextIssue: ({ cases }, fields) => cases.map((item) => contextRulesIssue(item, fields)).find(Boolean) ?? null,
   inactivePlugin: inactiveCasePlugin,
   summaryValues: {
     cases: (config) =>

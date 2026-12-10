@@ -557,6 +557,32 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **Cost.** Another plugin's template can't use Switch or A/B split yet: `TemplateBuilder` chains only Yes / No paths and refuses a step with others until template-registry.
 
+## FE. For each
+
+**Decision.**
+- Items are grouped by a `run_steps.path` column (DB 10), the item position of the loops the row is in; 1.0 rows keep NULL. DB 10 also drops `KEY run_id`, which `KEY step` covers.
+- A list source pages by size; its cursor is the last item read (position and ref key), the position only when that item is gone. A frame holds one page.
+- The item limit counts every body pass of a run, nested too; default 500, 10–5,000. At the limit the loop completes with a note and the run goes on through `done`.
+- After the loop a step reads `steps.<loop>.count` and the body steps' outputs of the last pass. `loop.item` is the innermost loop's only.
+- Cart items are a `cart_item` entity read live from the saved cart, by WooCommerce's cart item key, in cart order; a gone line skips the step.
+- Rules on `loop.item.*`, `loop.index` and `steps.<id>.<key>` go through one field source; with a fixed value they are Free.
+- The body box in the editor is drawn from its steps' absolute positions; React Flow never gets `parentId`. Dragging a For each moves its body in one edit.
+- A finished loop stores its one exit handle (`done`), at its last item, at the limit and on an empty list alike; a container with several exits stores none.
+
+**Why.**
+- Iteration numbers grow with every pass of the run, so they can't name an item; a column makes run detail one indexed query a page.
+- A position alone skips or repeats items when a line is removed or added during a Wait; the ref key finds the last item read again.
+- A per-run count bounds the whole run, nested loops included, where a per-loop limit multiplies.
+- Clearing the body's outputs at each pass start keeps a step skipped in one item from showing the last item's value.
+
+**Rejected.**
+- Deriving the item from `iteration`: nested loops and Waits break the arithmetic.
+- Keyset paging on position: see the cursor above.
+- Failing the run at the limit: the steps after the loop still have work to do on the items read.
+- Giving React Flow `parentId`: it makes positions relative and fights the tree layout's re-placement.
+
+**Cost.** Another plugin's list field isn't a For each source: only core fields marked `for_each` are.
+
 ## EX. Extension API v1
 
 **Decision.** Other plugins add steps, data, templates and an iframe editor through `yaymatik_register` and a declarative registrar: args arrays and callables, wrapped by core in internal adapters. Contract: [extension-api.md](extension-api.md). Confirmed 2026-11-13.

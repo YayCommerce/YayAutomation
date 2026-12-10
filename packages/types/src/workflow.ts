@@ -29,6 +29,7 @@ export type StepId =
   | 'wait'
   | 'wait_until'
   | 'set_variable'
+  | 'for_each'
   | 'stop'
   | 'change_order_status'
   | 'add_order_note'
@@ -304,10 +305,28 @@ export interface RunDetail extends Run, RunSubject {
   facts: { label: string; value: string }[];
   /** Admin URL of the order that ended a cancelled cart run; null for anything else. */
   stoppedByOrderUrl: string | null;
-  steps: (RunStep & {
-    /** Step type id from the pinned version's graph; null when the node isn't there. */
-    stepType: StepId | null;
-    /** The name of the path it took; null without one, or when this site can't read the step. */
-    handleLabel: string | null;
-  })[];
+  /** The pinned version's graph; null when that version is gone. */
+  graph: WorkflowGraph | null;
+  steps: RunStepRow[];
+}
+
+/** A step's row in run detail. */
+export interface RunStepRow extends RunStep {
+  /** Step type id from the pinned version's graph; null when the node isn't there. */
+  stepType: StepId | null;
+  /** The name of the path it took; null without one, or when this site can't read the step. */
+  handleLabel: string | null;
+  /** A loop's first page of items; null on a loop inside an item, which reads its own by page. */
+  items?: RunItemsPage | null;
+  /** The item a running loop is on; null when it isn't running. */
+  currentItem?: number | null;
+}
+
+/** One page of a loop's items, 20 a page: `GET /runs/{id}/items?row=&page=`. */
+export interface RunItemsPage {
+  count: number;
+  /** 1-based. */
+  page: number;
+  pages: number;
+  list: { index: number; path: string; steps: RunStepRow[] }[];
 }

@@ -1,6 +1,6 @@
 import { __, sprintf } from '@wordpress/i18n';
 
-import type { DataFieldType, DataItemMeta } from '@/types/localize';
+import type { DataFieldType, DataItemMeta, StepOutputMeta } from '@/types/localize';
 import { messages } from '../../model/messages';
 import { templateErrors, templatePaths } from './template';
 
@@ -45,6 +45,76 @@ export function inactivePlugin(key: string): string | null {
 /** A data field, or a fact of the workflow's trigger (its step id). */
 export const fieldByKey = (key: string, trigger?: string | null): DataField | undefined =>
   key.startsWith('trigger.') ? (trigger ? facts.get(trigger)?.get(key) : undefined) : fields.get(key);
+
+/** Every entity a step can read: the data items, then those read only through a list (`order_item`). */
+export const entities = [...dataItems, ...meta.entities];
+
+/** A list's item type: `list<entity<order_item>>` → `order_item`. Mirrors PHP `Type::item_type()`. */
+export const listItemType = (valueType: string) => /^list<entity<([a-z0-9_]+)>>$/.exec(valueType)?.[1] ?? null;
+
+/** What a rule may compare at one step. Mirrors PHP `FieldSource`. */
+export interface FieldSource {
+  /** The workflow's trigger (its step id); null until one is chosen. */
+  trigger: string | null;
+  field: (key: string) => DataField | undefined;
+  /** A merge tag's name at the step, e.g. "Item number"; undefined when nothing there defines it. */
+  label: (path: string) => string | undefined;
+}
+
+/** Condition types of the step outputs a rule can compare. Mirrors PHP `FieldSource::from_output()`. */
+const outputConditionTypes: Record<string, DataFieldType> = {
+  string: 'string',
+  number: 'number',
+  money: 'number',
+  enum: 'enum',
+  boolean: 'boolean',
+};
+
+/** The fields at a step: data items, facts, inside a loop's body `loop.*`, and the outputs it can read. */
+export function fieldSource(
+  trigger: string | null,
+  loop: { item: string | null } | null = null,
+  outputs: Record<string, StepOutputMeta> = {},
+): FieldSource {
+  const field = (key: string): DataField | undefined => {
+    const segments = key.split('.');
+    if (segments[0] === 'steps') {
+      const output = outputs[key];
+      const type = output && outputConditionTypes[output.type];
+      return type
+        ? { key, label: output.label, type, valueType: output.type, conditional: true, options: output.options }
+        : undefined;
+    }
+    if (segments[0] !== 'loop') return fieldByKey(key, trigger);
+    if (!loop) return undefined;
+    if (key === 'loop.index') {
+      return { key, label: loopIndexLabel, type: 'number', valueType: 'number', conditional: true };
+    }
+    if (segments[1] !== 'item' || segments.length < 3) return undefined;
+    // Relations are followed like merge tags: `loop.item.product.name`.
+    let entity = entities.find((each) => each.id === loop.item);
+    for (const [i, segment] of segments.slice(2).entries()) {
+      if (!entity) return undefined;
+      const own = `${entity.id}.${segment}`;
+      if (i === segments.length - 3) {
+        const found = entity.fields.find((each) => each.key === own);
+        return found && { ...found, key };
+      }
+      const relation = entity.relations.find((each) => each.key === own);
+      entity = relation && entities.find((each) => each.id === relation.item);
+    }
+    return undefined;
+  };
+  const label = (path: string) => {
+    const first = path.split('.')[0];
+    if (first === 'steps') return outputs[path]?.label;
+    return first === 'loop' ? field(path)?.label : pathLabel(path, trigger);
+  };
+  return { trigger, field, label };
+}
+
+/** `loop.index`'s name. */
+export const loopIndexLabel = __('Item number', 'yaymatik-automation-for-woocommerce');
 
 /** `trigger.<key>`: a fact, which only the workflow's trigger can define. */
 export const isFactPath = (path: string) => {
@@ -137,6 +207,8 @@ export function tagError(texts: string[]) {
     const unknown = templatePaths(text).find((path) => {
       const segments = pathSegments(path);
       if (isStepPath(segments)) return segments.length !== 3;
+      // What the loop's item has depends on the For each it is in: the workflow's check.
+      if (segments[0] === 'loop') return false;
       return !isFactPath(path) && !resolvePath(path);
     });
     if (unknown) return sprintf(messages.unknownVariable, variableTag(unknown));

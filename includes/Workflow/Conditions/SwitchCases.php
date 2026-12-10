@@ -1,13 +1,13 @@
 <?php
 namespace YayMatik\Workflow\Conditions;
 
+use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\StepResult;
-use YayMatik\Workflow\Core\Steps\Trigger;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -113,14 +113,14 @@ class SwitchCases extends Step {
     }
 
     /**
-     * @param array        $config
-     * @param array        $available
-     * @param Trigger|null $trigger
-     * @param callable     $variables
+     * @param array       $config
+     * @param array       $available
+     * @param FieldSource $fields
+     * @param callable    $variables
      */
-    public function context_error( array $config, array $available, ?Trigger $trigger, callable $variables ): ?\WP_Error {
+    public function context_error( array $config, array $available, FieldSource $fields, callable $variables ): ?\WP_Error {
         foreach ( $config['cases'] as $index => $case ) {
-            $error = self::rules_step()->context_error( self::rules_of( $case ), $available, $trigger, $variables );
+            $error = self::rules_step()->context_error( self::rules_of( $case ), $available, $fields, $variables );
             if ( $error ) {
                 return self::in_case( $error, $index );
             }

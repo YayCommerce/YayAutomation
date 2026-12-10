@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '9';
+    private const DB_VERSION        = '10';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
@@ -79,7 +79,24 @@ final class Schema {
                 return;
             }
         }
+        self::drop_index( self::RUN_STEPS, 'run_id' );
         update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
+    }
+
+    /**
+     * Drops an index the tables no longer list: dbDelta() only adds.
+     *
+     * @param string $name
+     * @param string $index
+     */
+    private static function drop_index( string $name, string $index ): void {
+        global $wpdb;
+        $table = self::table( $name );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install step, runs once per DB version.
+        if ( $wpdb->get_var( $wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $table, $index ) ) ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- install step, runs once per DB version.
+            $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP INDEX %i', $table, $index ) );
+        }
     }
 
     /**
@@ -155,6 +172,7 @@ final class Schema {
                 iteration int(10) unsigned NOT NULL DEFAULT 0,
                 status varchar(20) NOT NULL,
                 handle varchar(100) NULL,
+                path varchar(64) NULL,
                 input longtext NULL,
                 output longtext NULL,
                 error text NULL,
@@ -162,8 +180,8 @@ final class Schema {
                 started_at datetime NULL,
                 finished_at datetime NULL,
                 PRIMARY KEY  (id),
-                KEY run_id (run_id),
-                KEY step (run_id,step_id,iteration)
+                KEY step (run_id,step_id,iteration),
+                KEY item (run_id,path)
             )",
             // Addresses that get no customer emails, lowercased. 190 chars keeps the key within utf8mb4 index limits.
             "CREATE TABLE {$unsubs} (

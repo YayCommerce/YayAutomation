@@ -163,6 +163,7 @@ class OrderData extends DataItem {
                 ),
                 'display'     => [ self::class, 'items' ],
                 'conditional' => false,
+                'for_each'    => true,
             ],
             'has_products_not_reviewed' => [
                 'label' => __( 'Order has products not reviewed', 'yaymatik-automation-for-woocommerce' ),

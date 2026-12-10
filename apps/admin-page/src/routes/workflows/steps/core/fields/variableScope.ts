@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { StepId, WorkflowNodeKind } from '@yaymatik/types';
 import type { LucideIcon } from 'lucide-react';
 
+import { fieldSource, type FieldSource } from '../data';
 import { availableVariables, type Variable } from '../variables';
 
 /** A step as "Insert variable" shows it: on a tile like its card. */
@@ -17,6 +18,8 @@ interface ScopeStep {
 export interface VariableScope {
   /** `availableVariables()` for the step. */
   variables: Variable[];
+  /** `fieldsAt()` for the step: what its rules may compare. */
+  fields: FieldSource;
   /** The workflow's trigger (its step `id` defines `trigger.<fact>`) and the data items it supplies; null until one is chosen. */
   trigger: (Omit<ScopeStep, 'summary'> & { id: StepId; provides: string[] }) | null;
   /** The steps above, by node id: their outputs are grouped under them. */
@@ -24,7 +27,13 @@ export interface VariableScope {
 }
 
 export const VariableScopeContext = createContext<VariableScope>({
-  variables: availableVariables({ nodes: [], edges: [] }, '', () => []),
+  variables: availableVariables(
+    { nodes: [], edges: [] },
+    '',
+    () => [],
+    () => null,
+  ),
+  fields: fieldSource(null),
   trigger: null,
   steps: {},
 });

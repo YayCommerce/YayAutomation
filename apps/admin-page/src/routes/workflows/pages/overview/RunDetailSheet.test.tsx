@@ -1,11 +1,11 @@
 import { act } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import type { RunDetail, StepId } from '@yaymatik/types';
+import type { RunDetail, RunItemsPage, RunStepRow, StepId } from '@yaymatik/types';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toast } from '@/components/ui/sonner';
-import { ApiError, getRun } from '../../api/workflow.api';
+import { ApiError, getRun, getRunItems } from '../../api/workflow.api';
 import { RunDetailSheet } from './RunDetailSheet';
 
 // The registry reads the steps of plugins that are off when it loads.
@@ -28,6 +28,7 @@ vi.mock('@/components/ui/sonner', () => ({ toast: { success: vi.fn(), error: vi.
 vi.mock('../../api/workflow.api', async (original) => ({
   ...(await original<typeof import('../../api/workflow.api')>()),
   getRun: vi.fn(),
+  getRunItems: vi.fn(),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -57,6 +58,7 @@ const run: RunDetail = {
   facts: [],
   subjectUrl: 'https://shop.test/wp-admin/post.php?post=12',
   stoppedByOrderUrl: null,
+  graph: null,
   status: 'completed',
   error: null,
   waitUntil: null,
@@ -219,6 +221,161 @@ describe('RunDetailSheet', () => {
     const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
     await vi.waitFor(() => expect(sheet.querySelector('a')?.textContent).toBe('Order #12'));
     expect(sheet.textContent).not.toContain('View order');
+  });
+
+  describe('a For each', () => {
+    const note = (id: string, path: string): RunStepRow => ({
+      ...run.steps[0],
+      id,
+      stepId: 'note',
+      stepType: 'add_order_note',
+      input: { note: `Note ${path}` },
+      output: {},
+    });
+    const items = (from: number, to: number, count: number): RunItemsPage => ({
+      count,
+      page: Math.ceil(from / 20),
+      pages: Math.ceil(count / 20),
+      list: Array.from({ length: to - from + 1 }, (_, i) => ({
+        index: from + i,
+        path: String(from + i),
+        steps: [note(String(100 + from + i), String(from + i))],
+      })),
+    });
+    const loop = (overrides: Partial<RunStepRow>): RunDetail => ({
+      ...run,
+      steps: [
+        {
+          ...run.steps[0],
+          id: '5',
+          stepId: 'loop',
+          stepType: 'for_each',
+          input: { source: 'order.items' },
+          output: { count: 2 },
+          items: items(1, 2, 2),
+          currentItem: null,
+          ...overrides,
+        },
+      ],
+    });
+    const sheet = () => document.body.querySelector('[data-slot="sheet-content"]')!;
+    const itemButtons = () =>
+      [...sheet().querySelectorAll('button')].filter((b) => /^Item \d+$/.test(b.textContent ?? ''));
+
+    it('says how many items it went through and lists each with its steps, the first open', async () => {
+      vi.mocked(getRun).mockResolvedValue(loop({}));
+      await open('31');
+      await vi.waitFor(() => expect(itemButtons()).toHaveLength(2));
+
+      expect(sheet().textContent).toContain('2 items');
+      expect(itemButtons().map((b) => b.getAttribute('aria-expanded'))).toEqual(['true', 'false']);
+      expect(sheet().textContent).toContain('Note 1');
+      expect(sheet().textContent).not.toContain('Note 2');
+      act(() => itemButtons()[1].click());
+      expect(sheet().textContent).toContain('Note 2');
+      expect(sheet().textContent).not.toContain('Page 1');
+    });
+
+    it('shows why it stopped early as a muted note', async () => {
+      vi.mocked(getRun).mockResolvedValue(loop({ error: 'Stopped after 10 items, the limit per run.' }));
+      await open('31');
+      await vi.waitFor(() => expect(itemButtons()).toHaveLength(2));
+
+      const noteLine = [...sheet().querySelectorAll('p')].find((p) => p.textContent?.startsWith('Stopped after'));
+      expect(noteLine?.className).toContain('text-muted-foreground');
+    });
+
+    it.each([
+      ['running', 'On item 2'],
+      ['waiting', 'Waiting in item 2'],
+    ] as const)('names the item it is on while the run is %s', async (status, text) => {
+      vi.mocked(getRun).mockResolvedValue({
+        ...loop({ status: 'running', currentItem: 2, finishedAt: null }),
+        status,
+        finishedAt: null,
+      });
+      await open('31');
+      await vi.waitFor(() => expect(sheet().textContent).toContain(text));
+    });
+
+    it('says 0 items and lists none when its body ran no step', async () => {
+      vi.mocked(getRun).mockResolvedValue(loop({ output: { count: 3 }, items: items(1, 0, 0) }));
+      await open('31');
+      await vi.waitFor(() => expect(sheet().textContent).toContain('3 items'));
+      expect(itemButtons()).toHaveLength(0);
+    });
+
+    it('reads a loop’s items inside an item when that item is shown', async () => {
+      const inner: RunStepRow = {
+        ...run.steps[0],
+        id: '9',
+        stepId: 'inner',
+        stepType: 'for_each',
+        items: null,
+        output: { count: 2 },
+      };
+      const outer = items(1, 2, 2);
+      outer.list[0].steps = [inner];
+      outer.list[1].steps = [{ ...inner, id: '10' }];
+      vi.mocked(getRun).mockResolvedValue(loop({ items: outer }));
+      vi.mocked(getRunItems).mockClear();
+      vi.mocked(getRunItems).mockResolvedValue({
+        ...items(1, 2, 2),
+        list: items(1, 2, 2).list.map((item) => ({ ...item, path: `1.${item.index}` })),
+      });
+      await open('31');
+
+      await vi.waitFor(() => expect(itemButtons()).toHaveLength(4));
+      expect(getRunItems).toHaveBeenCalledTimes(1);
+      expect(getRunItems).toHaveBeenCalledWith('31', '9', 1);
+    });
+
+    it('pages through 45 items, 20 at a time', async () => {
+      vi.mocked(getRun).mockResolvedValue(loop({ items: items(1, 20, 45), output: { count: 45 } }));
+      let answer: (page: RunItemsPage) => void = () => {};
+      vi.mocked(getRunItems).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+      vi.mocked(getRunItems).mockResolvedValue(items(41, 45, 45));
+      await open('31');
+      await vi.waitFor(() => expect(itemButtons()).toHaveLength(20));
+      expect(sheet().textContent).toContain('Page 1 of 3');
+      const next = sheet().querySelector<HTMLButtonElement>('[aria-label="Next page"]')!;
+
+      await act(async () => next.click());
+      expect(itemButtons(), 'page 1 isn’t shown as page 2').toHaveLength(0);
+      expect(next.disabled).toBe(true);
+      await act(async () => answer(items(21, 40, 45)));
+      await vi.waitFor(() => expect(itemButtons()[0].textContent).toBe('Item 21'));
+      expect(getRunItems).toHaveBeenCalledWith('31', '5', 2);
+      expect(sheet().textContent).toContain('Page 2 of 3');
+
+      await act(async () => next.click());
+      await vi.waitFor(() => expect(itemButtons()).toHaveLength(5));
+      expect(next.disabled).toBe(true);
+    });
+
+    it.each([
+      ['Next → Previous → Next', ['next', 'previous', 'next'], 'Item 21', 2],
+      ['Previous → Next → Previous after page 2', ['next', 'previous', 'next', 'previous'], 'Item 1', 1],
+    ] as const)('keeps paging after %s', async (_name, clicks, first, page) => {
+      vi.mocked(getRun).mockResolvedValue(loop({ items: items(1, 20, 45), output: { count: 45 } }));
+      vi.mocked(getRunItems).mockReset();
+      vi.mocked(getRunItems).mockImplementation(async (_run, _row, asked) =>
+        asked === 2 ? items(21, 40, 45) : items(41, 45, 45),
+      );
+      await open('31');
+      await vi.waitFor(() => expect(itemButtons()).toHaveLength(20));
+      const button = (which: 'next' | 'previous') =>
+        sheet().querySelector<HTMLButtonElement>(`[aria-label="${which === 'next' ? 'Next' : 'Previous'} page"]`)!;
+
+      for (const click of clicks) {
+        await vi.waitFor(() => expect(button(click).disabled, `${click} enabled`).toBe(false));
+        await act(async () => button(click).click());
+      }
+      await vi.waitFor(() => expect(itemButtons()[0].textContent).toBe(first));
+      expect(sheet().textContent).toContain(`Page ${page} of 3`);
+      await vi.waitFor(() => expect(button('next').disabled, 'Next enabled at the end').toBe(false));
+      expect(button('previous').disabled).toBe(page === 1);
+    });
   });
 
   it('says "Run not found." and closes for a missing run or another workflow’s run', async () => {

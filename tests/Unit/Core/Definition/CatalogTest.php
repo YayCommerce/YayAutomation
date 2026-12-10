@@ -47,7 +47,20 @@ final class CatalogTest extends TestCase {
             $steps['condition']['handles']
         );
         $this->assertSame( [], $steps['add_order_note']['handles'] );
-        $this->assertSame( [ false ], array_values( array_unique( array_column( $steps, 'container' ) ) ) );
+        $this->assertSame( [ 'for_each' ], array_keys( array_filter( array_map( fn( array $step ) => $step['container'], $steps ) ) ) );
+        $this->assertSame(
+            [
+                [
+                    'id'    => 'body',
+                    'label' => 'Each item',
+                ],
+                [
+                    'id'    => 'done',
+                    'label' => 'After the last item',
+                ],
+            ],
+            $steps['for_each']['handles']
+        );
     }
 
     public function test_plugins_and_step_identity_match_the_app_fixture(): void {

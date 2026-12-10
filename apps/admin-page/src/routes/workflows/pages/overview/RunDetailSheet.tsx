@@ -1,14 +1,17 @@
-import { useEffect, useState } from 'react';
-import type { RunDetail, StepId, WorkflowNodeKind } from '@yaymatik/types';
-import { __ } from '@wordpress/i18n';
+import { useEffect, useState, type ReactNode } from 'react';
+import type { RunDetail, RunStepRow, StepId, WorkflowNodeKind } from '@yaymatik/types';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { shortDayTime } from '@/lib/helpers/date.helper';
 import { cn } from '@/lib/utils';
+import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/sonner';
 import { ApiError } from '../../api/workflow.api';
-import { useRunQuery } from '../../api/workflow.query';
+import { useRunItemsQuery, useRunQuery } from '../../api/workflow.query';
 import { RunStatusBadge } from '../../shared/ui/RunStatus';
 import { stepOf, type Step } from '../../steps';
 import { StepTile } from '../../steps/core/StepTile';
@@ -97,21 +100,110 @@ function RunSteps({ run }: { run: RunDetail }) {
         result={run.facts.map((fact) => `${fact.label}: ${fact.value}`).join(', ')}
         time={run.startedAt}
       />
-      {run.steps.map((step) => {
-        const stepDef = step.stepType ? stepNamed(step.stepType) : undefined;
-        return (
-          <StepLine
-            key={step.id}
-            kind={stepDef?.kind ?? 'action'}
-            stepDef={stepDef}
-            label={stepDef?.label ?? __('Removed step', 'yaymatik-automation-for-woocommerce')}
-            result={stepResult(step, run)}
-            delivery={shownDelivery(step.output.delivery, step.status)}
-            time={step.finishedAt ?? step.startedAt}
-          />
-        );
-      })}
+      <StepRows rows={run.steps} run={run} />
     </ol>
+  );
+}
+
+function StepRows({ rows, run }: { rows: RunStepRow[]; run: RunDetail }) {
+  return rows.map((step) => {
+    const stepDef = step.stepType ? stepNamed(step.stepType) : undefined;
+    return (
+      <StepLine
+        key={step.id}
+        kind={stepDef?.kind ?? 'action'}
+        stepDef={stepDef}
+        label={stepDef?.label ?? __('Removed step', 'yaymatik-automation-for-woocommerce')}
+        result={step.items !== undefined ? loopResult(step, run) : stepResult(step, run)}
+        note={step.items !== undefined && step.status === 'completed' ? (step.error ?? undefined) : undefined}
+        delivery={shownDelivery(step.output.delivery, step.status)}
+        time={step.finishedAt ?? step.startedAt}
+      >
+        {step.items !== undefined && <LoopItems row={step} run={run} />}
+      </StepLine>
+    );
+  });
+}
+
+/** "3 items", or the item a loop is on while it runs. */
+function loopResult(step: RunStepRow, run: RunDetail) {
+  if (step.status === 'running' && step.currentItem) {
+    return run.status === 'waiting'
+      ? /* translators: %d: item number, e.g. 2 */
+        sprintf(__('Waiting in item %d', 'yaymatik-automation-for-woocommerce'), step.currentItem)
+      : /* translators: %d: item number, e.g. 2 */
+        sprintf(__('On item %d', 'yaymatik-automation-for-woocommerce'), step.currentItem);
+  }
+  if (step.status === 'skipped' || step.status === 'failed' || step.status === 'cancelled') return step.error ?? '';
+  const count = Number(step.output.count ?? 0);
+  /* translators: %d: number of items */
+  return sprintf(_n('%d item', '%d items', count, 'yaymatik-automation-for-woocommerce'), count);
+}
+
+/** A loop's items, a page at a time, each with the steps it ran; the first one open. */
+function LoopItems({ row, run }: { row: RunStepRow; run: RunDetail }) {
+  const [page, setPage] = useState(1);
+  const brought = page === 1 ? row.items : null;
+  const { data, error } = useRunItemsQuery(run.workflowId, run.id, row.id, page, !brought);
+  const items = brought ?? data;
+  // Until the asked page comes, the one shown is another: no paging from it. Not `isPlaceholderData`: on the
+  // page the run brought, the disabled query still holds the last page it read as a placeholder.
+  const busy = !items || items.page !== page;
+  const pages = items?.pages ?? row.items?.pages ?? 1;
+  if (items?.count === 0) return null;
+  return (
+    <div className="mt-2 flex flex-col gap-2">
+      {error ? (
+        <p className="text-muted-foreground m-0 text-xs">{error.message}</p>
+      ) : !items ? (
+        <Skeleton className="h-5 w-24" />
+      ) : (
+        items.list.map((item, i) => (
+          <Collapsible key={item.path} defaultOpen={items.page === 1 && i === 0}>
+            <CollapsibleTrigger className="group text-muted-foreground-600 flex items-center gap-1 text-[13px] font-medium">
+              <ChevronDown className="size-3.5 transition-transform group-data-[state=closed]:-rotate-90" aria-hidden />
+              {/* translators: %d: item number, e.g. 2 */}
+              {sprintf(__('Item %d', 'yaymatik-automation-for-woocommerce'), item.index)}
+            </CollapsibleTrigger>
+            <CollapsibleContent>
+              <ol className="flex flex-col gap-4 pt-3 pb-1">
+                <StepRows rows={item.steps} run={run} />
+              </ol>
+            </CollapsibleContent>
+          </Collapsible>
+        ))
+      )}
+      {pages > 1 && (
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={__('Previous page', 'yaymatik-automation-for-woocommerce')}
+            disabled={page === 1 || (busy && !error)}
+            onClick={() => setPage(page - 1)}
+          >
+            <ChevronLeft />
+          </Button>
+          <span className="text-muted-foreground text-xs">
+            {/* translators: 1: page number, 2: number of pages */}
+            {sprintf(
+              __('Page %1$d of %2$d', 'yaymatik-automation-for-woocommerce'),
+              error || !items ? page : items.page,
+              pages,
+            )}
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={__('Next page', 'yaymatik-automation-for-woocommerce')}
+            disabled={page >= pages || busy}
+            onClick={() => setPage(page + 1)}
+          >
+            <ChevronRight />
+          </Button>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -123,15 +215,21 @@ function StepLine({
   stepDef,
   label,
   result,
+  note,
   delivery,
   time,
+  children,
 }: {
   kind: WorkflowNodeKind;
   stepDef: Step | undefined;
   label: string;
   result?: string;
+  /** A muted line under the result, e.g. why a loop stopped early. */
+  note?: string;
   delivery?: EmailDelivery;
   time: string | null;
+  /** A loop's items. */
+  children?: ReactNode;
 }) {
   return (
     // A row with no detail line centres its title on the tile; with one, both lines start at its top.
@@ -148,7 +246,9 @@ function StepLine({
           {time && <span className="text-muted-foreground shrink-0 text-xs">{shortDayTime(time)}</span>}
         </div>
         {result && <p className="text-muted-foreground-600 m-0 text-[13px] wrap-break-word">{result}</p>}
+        {note && <p className="text-muted-foreground m-0 text-xs wrap-break-word">{note}</p>}
         {delivery && <DeliveryStatus delivery={delivery} />}
+        {children}
       </div>
     </li>
   );

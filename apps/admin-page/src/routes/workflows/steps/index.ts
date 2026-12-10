@@ -3,6 +3,7 @@ import type { StepId, WorkflowNodeData } from '@yaymatik/types';
 
 import { addOrderNoteStep } from './actions/add-order-note';
 import { changeOrderStatusStep } from './actions/change-order-status';
+import { forEachStep } from './actions/for-each';
 import { generateCouponStep } from './actions/generate-coupon';
 import { sendEmailStep } from './actions/send-email';
 import { EmailActions } from './actions/send-email/EmailActions';
@@ -48,6 +49,7 @@ const coreSteps = [
   waitStep,
   setVariableStep,
   stopStep,
+  forEachStep,
   ...editionSteps,
 ];
 
@@ -79,3 +81,6 @@ export const outputsOf = (data: WorkflowNodeData) => {
   const stepDef = stepOf(data);
   return stepDef && !stepDef.inactive ? stepDef.outputs(data.config) : [];
 };
+
+/** The item type of a For each's list, for `availableVariables()` and `fieldsAt()`; null for other steps. */
+export const loopItemOf = (data: WorkflowNodeData) => stepOf(data)?.loopItem(data.config) ?? null;

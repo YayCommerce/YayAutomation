@@ -649,6 +649,41 @@ final class ExecutorTest extends TestCase {
         $this->assertSame( $keys, array_unique( $keys ), 'one step key per row' );
     }
 
+    public function test_a_container_that_ends_after_its_last_item_stores_its_one_exit_or_none_when_it_has_several(): void {
+        $this->steps['loop'] = new FakeContainer();
+        $this->graph(
+            [
+                'loop' => [ 'loop', [ 'items' => 2 ] ],
+                'a'    => [ 'act', [] ],
+                'c'    => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'a', 'body' ], [ 'loop', 'c', 'done' ] ]
+        );
+        $one = $this->new_run();
+        $this->assertSame( 'completed', $this->slice( $one ) );
+        $this->assertSame( 'done', $this->runs->steps( $one )[0]['handle'], 'its one way on, as an empty list stores it' );
+
+        $this->graph(
+            [
+                'loop' => [
+                    'loop',
+                    [
+                        'items' => 2,
+                        'exits' => [ 'done', 'also' ],
+                    ],
+                ],
+                'a'    => [ 'act', [] ],
+                'c'    => [ 'act', [] ],
+                'd'    => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'a', 'body' ], [ 'loop', 'c', 'done' ], [ 'loop', 'd', 'also' ] ]
+        );
+        $several = $this->new_run();
+        $this->assertSame( 'completed', $this->slice( $several ) );
+        $this->assertNull( $this->runs->steps( $several )[0]['handle'], 'no one path to name' );
+        $this->assertSame( [ 'c@0', 'd@0' ], array_slice( array_keys( $this->rows( $several ) ), -2 ), 'both exits go on' );
+    }
+
     public function test_a_container_without_items_goes_straight_on(): void {
         $this->steps['loop'] = new FakeContainer();
         $this->graph(
@@ -1465,7 +1500,7 @@ final class ExecutorTest extends TestCase {
         $this->setUp();
         $this->graph( [ 'a' => [ 'act', [] ] ], [ [ 't', 'a' ] ] );
         $this->runs = new class() extends \YayMatik\Tests\Support\FakeRunRepository {
-            public function start_step( int $run_id, string $step_id, int $iteration, array $input ): int {
+            public function start_step( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
                 return 0;
             }
         };

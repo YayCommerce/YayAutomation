@@ -1,17 +1,38 @@
-import type { StepId } from '@yaymatik/types';
+import type { RunStepRow, StepId, WorkflowGraph } from '@yaymatik/types';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { shortDayTime } from '@/lib/helpers/date.helper';
-import { plainSummary, steps } from '../../steps';
+import { loopItemOf, outputsOf, plainSummary, steps } from '../../steps';
+import { fieldSource, type FieldSource } from '../../steps/core/data';
 import { catalogLabel, optionLabel } from '../../steps/core/summary';
 import { fillTemplate } from '../../steps/core/template';
-import type { RunContext, RunStepRow } from '../../steps/core/types';
+import type { RunContext } from '../../steps/core/types';
+import { fieldsAt } from '../../steps/core/variables';
 
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
+// A run's rows share its graph: each step's fields are walked once.
+const fieldsByGraph = new WeakMap<WorkflowGraph, Map<string, FieldSource>>();
+
+const fieldsOfRow = (step: RunStepRow, run: RunContext): FieldSource => {
+  if (!run.graph) return fieldSource(run.triggerId);
+  const known = fieldsByGraph.get(run.graph) ?? new Map<string, FieldSource>();
+  fieldsByGraph.set(run.graph, known);
+  let fields = known.get(step.stepId);
+  if (!fields) {
+    fields = run.graph.nodes.some((node) => node.id === step.stepId)
+      ? fieldsAt(run.graph, step.stepId, outputsOf, loopItemOf)
+      : fieldSource(run.triggerId);
+    known.set(step.stepId, fields);
+  }
+  return fields;
+};
+
 /** The step's card text, from the config it ran with. */
 const summary = (step: RunStepRow, run: RunContext) =>
-  step.stepType && steps[step.stepType] ? plainSummary(steps[step.stepType].summary(step.input, run.triggerId)) : '';
+  step.stepType && steps[step.stepType]
+    ? plainSummary(steps[step.stepType].summary(step.input, fieldsOfRow(step, run)))
+    : '';
 
 type ResultText = (step: RunStepRow, run: RunContext) => string;
 

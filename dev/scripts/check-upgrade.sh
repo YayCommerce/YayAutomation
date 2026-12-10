@@ -101,6 +101,12 @@ report "$(phase started "$before")"
 # The control steps on the updated site, in their own calls: runs start at the end of the process that saw the orders.
 report "$(phase controls "$edition")"
 report "$(phase controls-check "$edition")"
+# A loop on the updated site: it waits in item 2, then finishes; then the item limit.
+report "$(phase loop "$edition")"
+report "$(phase loop-wait)"
+report "$(phase loop-finish "$edition")"
+report "$(phase limit)"
+report "$(phase limit-check)"
 
 new=$(comm -13 <(echo "$baseline") <(logged))
 [[ -z $baseline ]] || echo "Logged before the replace too (not counted): $(echo "$baseline" | cut -c1-160 | paste -sd'|' -)"

@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { edgeTypes } from './CurvedEdge';
 import { EdgeArrowDefs } from './EdgeArrow';
-import { CanvasGraphContext, canvasStyle, spacedPositions, toFlowEdges, toFlowNodes, useCanvasGraph } from './flow';
+import { CanvasGraphContext, canvasStyle, toFlowEdges, toFlowNodes, useCanvasGraph } from './flow';
 import { readOnlyNodeTypes } from './NodeCardView';
 
 // Zoom out as far as needed so the whole graph fits on narrow screens. By default never zoom small
@@ -99,8 +99,14 @@ function SpaceOutOnMeasure({ graph, fitViewOptions }: { graph: WorkflowGraph; fi
   useEffect(() => {
     if (!initialized) return;
     const heights = Object.fromEntries(getNodes().map((node) => [node.id, node.measured?.height]));
-    const positions = spacedPositions(graph, heights);
-    setNodes((nodes) => nodes.map((node) => ({ ...node, position: positions.get(node.id) ?? node.position })));
+    // Body boxes are drawn around the spaced cards too.
+    const drawn = new Map(toFlowNodes(graph, heights).map((node) => [node.id, node]));
+    setNodes((nodes) =>
+      nodes.map((node) => {
+        const next = drawn.get(node.id);
+        return next ? ({ ...node, position: next.position, data: next.data } as typeof node) : node;
+      }),
+    );
     // Next frame: after React Flow has applied the new positions.
     const frame = requestAnimationFrame(() => void fitView(fitViewOptions));
     return () => cancelAnimationFrame(frame);

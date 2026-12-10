@@ -4,10 +4,10 @@ namespace YayMatik\Pro\Workflow\Conditions;
 use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
+use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\Operators;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Definition\Messages;
-use YayMatik\Workflow\Core\Steps\Trigger;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -44,35 +44,26 @@ class CriteriaPro extends Criteria {
     /**
      * An empty group counts with the rules not on facts.
      *
-     * @param int          $index
-     * @param array        $item
-     * @param bool         $facts
-     * @param Trigger|null $trigger
+     * @param int         $index
+     * @param array       $item
+     * @param bool        $facts
+     * @param FieldSource $fields
      */
-    protected function item_error( int $index, array $item, bool $facts, ?Trigger $trigger ): ?\WP_Error {
+    protected function item_error( int $index, array $item, bool $facts, FieldSource $fields ): ?\WP_Error {
         if ( ! self::is_group( $item ) ) {
-            return parent::item_error( $index, $item, $facts, $trigger );
+            return parent::item_error( $index, $item, $facts, $fields );
         }
         if ( ! $facts && ! array_filter( array_column( $item['rules'], 'field' ) ) ) {
             return $this->invalid( Messages::get( 'groupRulesRequired' ), 'rules', [ 'rule' => [ $index ] ] );
         }
         foreach ( $item['rules'] as $inner => $rule ) {
-            $error = $this->reads_fact( $rule ) === $facts ? $this->rule_error( $rule, $trigger ) : null;
+            $error = $this->reads_context( $rule ) === $facts ? $this->rule_error( $rule, $fields ) : null;
             if ( $error ) {
                 // Where the form draws it: [ group, rule ].
                 return $this->invalid( $error, 'rules', [ 'rule' => [ $index, $inner ] ] );
             }
         }
         return null;
-    }
-
-    /**
-     * As its variable or as the one it compares with.
-     *
-     * @param array $rule
-     */
-    protected function reads_fact( array $rule ): bool {
-        return parent::reads_fact( $rule ) || ( 'variable' === $rule['valueType'] && 0 === strpos( (string) $rule['value'], 'trigger.' ) );
     }
 
     /**
@@ -125,7 +116,7 @@ class CriteriaPro extends Criteria {
      */
     protected function rule_matches( Scope $scope, array $rule ): bool {
         $operator = $rule['operator'];
-        $field    = DataRegistry::field( $rule['field'], $scope->trigger() );
+        $field    = $scope->fields()->field( $rule['field'] );
         if ( $field && DataItem::TYPE_META === $field['type'] ) {
             return Operators::compare( DataItem::TYPE_META, $operator, $scope->meta( $rule['field'], $rule['key'] ), $rule['value'] );
         }
@@ -168,13 +159,13 @@ class CriteriaPro extends Criteria {
     /**
      * Custom field and compare-with checks, in the TS step schema's order.
      *
-     * @param array        $rule
-     * @param Trigger|null $trigger
+     * @param array       $rule
+     * @param FieldSource $fields
      */
-    protected function rule_error( array $rule, ?Trigger $trigger ): ?string {
-        $field = DataRegistry::field( $rule['field'], $trigger );
+    protected function rule_error( array $rule, FieldSource $fields ): ?string {
+        $field = $fields->field( $rule['field'] );
         if ( ! $field || ! $field['conditional'] || ! Operators::supports( $field['type'], $rule['operator'] ) ) {
-            return parent::rule_error( $rule, $trigger );
+            return parent::rule_error( $rule, $fields );
         }
         if ( DataItem::TYPE_META === $field['type'] ) {
             if ( '' === $rule['key'] ) {
@@ -187,9 +178,9 @@ class CriteriaPro extends Criteria {
         $compares = 'variable' === $rule['valueType'] && Operators::needs_value( $rule['operator'] )
             && ! Operators::takes_list( $rule['operator'] ) && ! Operators::is_relative( $rule['operator'] );
         if ( ! $compares ) {
-            return parent::rule_error( $rule, $trigger );
+            return parent::rule_error( $rule, $fields );
         }
-        $other = DataRegistry::field( $rule['value'], $trigger );
+        $other = $fields->field( $rule['value'] );
         $fits  = $other && $other['conditional'] && $other['type'] === $field['type']
             && in_array( $field['type'], self::VARIABLE_VALUE_TYPES, true );
         return $fits ? null : Messages::get( 'ruleCompareWith' );

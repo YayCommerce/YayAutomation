@@ -261,6 +261,56 @@
                 ],
                 "outputs": []
             },
+            "for_each": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "For each",
+                "description": "Run the steps inside once for each item of a list.",
+                "icon": "repeat",
+                "summary": "{{ config.source }}",
+                "onError": "stop",
+                "handles": [
+                    {
+                        "id": "body",
+                        "label": "Each item"
+                    },
+                    {
+                        "id": "done",
+                        "label": "After the last item"
+                    }
+                ],
+                "container": true,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "source",
+                        "type": "select",
+                        "label": "List",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a list.",
+                        "options": [
+                            {
+                                "value": "order.items",
+                                "label": "Order items"
+                            },
+                            {
+                                "value": "cart.line_items",
+                                "label": "Cart items"
+                            }
+                        ],
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "count",
+                        "label": "Items done",
+                        "type": "number"
+                    }
+                ]
+            },
             "order_created": {
                 "kind": "trigger",
                 "plugin": "woocommerce",
@@ -1003,7 +1053,6 @@
             "customer": "Customers",
             "review": "Reviews"
         },
-        "inactivePlugins": {},
         "inactiveSteps": {
             "customer_inactive": {
                 "module": "woocommerce",
@@ -1131,6 +1180,7 @@
                 "facts": []
             }
         },
+        "inactivePlugins": {},
         "data": [
             {
                 "id": "site",
@@ -3483,6 +3533,14 @@
                         "block": true
                     },
                     {
+                        "key": "cart.line_items",
+                        "label": "Cart items",
+                        "type": "string",
+                        "valueType": "list<entity<cart_item>>",
+                        "conditional": false,
+                        "mergeTag": false
+                    },
+                    {
                         "key": "cart.restore_button",
                         "label": "Restore my cart button",
                         "type": "string",
@@ -4635,6 +4693,68 @@
                 "relations": []
             }
         ],
+        "entities": [
+            {
+                "id": "order_item",
+                "label": "Order item",
+                "description": "One line of an order: the product name, quantity and line total.",
+                "icon": "package",
+                "fields": [
+                    {
+                        "key": "order_item.name",
+                        "label": "Item name",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "order_item.quantity",
+                        "label": "Item quantity",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true
+                    },
+                    {
+                        "key": "order_item.total",
+                        "label": "Item total",
+                        "type": "number",
+                        "valueType": "money",
+                        "conditional": true
+                    }
+                ],
+                "relations": []
+            },
+            {
+                "id": "cart_item",
+                "label": "Cart item",
+                "description": "One line of a cart: the product name, quantity and line total.",
+                "icon": "package",
+                "fields": [
+                    {
+                        "key": "cart_item.name",
+                        "label": "Item name",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "cart_item.quantity",
+                        "label": "Item quantity",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true
+                    },
+                    {
+                        "key": "cart_item.total",
+                        "label": "Item total",
+                        "type": "number",
+                        "valueType": "money",
+                        "conditional": true
+                    }
+                ],
+                "relations": []
+            }
+        ],
         "operators": {
             "number": [
                 "equal",
@@ -4737,6 +4857,7 @@
             "unknownFilter": "%1$s isn’t a filter. Available filters: %2$s.",
             "stepGone": "%s comes from a step that isn’t in this workflow anymore. Add that step above this one, or remove the variable.",
             "stepNotAbove": "%1$s needs the %2$s step above this one. Move it above, or remove the variable.",
+            "loopOutside": "%s only works inside a For each.",
             "malformedTag": "%s is written incorrectly. Use {{ variable }} or {{ variable | filter }}.",
             "fieldRequired": "This field is required.",
             "invalidEmail": "%s isn’t a valid email address.",

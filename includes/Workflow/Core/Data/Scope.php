@@ -7,11 +7,14 @@ use YayMatik\Workflow\DataItems\SiteData;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * What a run's steps read, by path: `trigger.*` (Refs or plain values), `steps.<id>.*`, `run.*`, `site.*`.
+ * What a run's steps read, by path: `trigger.*` (Refs or plain values), `steps.<id>.*`, `run.*`, `site.*`, and inside a loop `loop.item` / `loop.index`.
  */
 final class Scope implements Values {
 
     public const SECTIONS = [ 'trigger', 'steps', 'run' ];
+
+    /** Set from the innermost loop before each step, never stored. */
+    public const LOOP = 'loop';
 
     /** @var array[] */
     private $data = [];
@@ -27,6 +30,12 @@ final class Scope implements Values {
 
     /** @var Trigger|null The run's trigger: it defines the `trigger.<fact>` values. */
     private $trigger = null;
+
+    /** @var FieldSource|null */
+    private $fields = null;
+
+    /** @var array `item` (a Ref) and `index` of the innermost loop's item; empty outside loops. */
+    private $loop = [];
 
     /** @var string The key of the step running now (`StepKey`); not stored. */
     private $key = '';
@@ -76,6 +85,28 @@ final class Scope implements Values {
     }
 
     /**
+     * Forgets steps' outputs, so a loop's next item doesn't read the last item's.
+     *
+     * @param string[] $step_ids
+     */
+    public function forget_step_outputs( array $step_ids ): void {
+        $this->data['steps'] = array_diff_key( $this->data['steps'], array_flip( $step_ids ) );
+    }
+
+    /**
+     * The innermost loop's item, or none outside loops.
+     *
+     * @param Ref|null $item
+     * @param int      $index
+     */
+    public function set_loop( ?Ref $item, int $index ): void {
+        $this->loop = $index > 0 ? [
+            'item'  => $item,
+            'index' => $index,
+        ] : [];
+    }
+
+    /**
      * Display text of step outputs that have their own (a coupon box), built when read, never stored.
      *
      * @param callable $display fn( string $step_id, string $key, array $outputs, bool $html ): ?string; null = none of its own.
@@ -95,6 +126,20 @@ final class Scope implements Values {
 
     public function trigger(): ?Trigger {
         return $this->trigger;
+    }
+
+    /**
+     * What rules may compare at the step running now.
+     *
+     * @param FieldSource $fields
+     */
+    public function set_fields( FieldSource $fields ): void {
+        $this->fields = $fields;
+    }
+
+    /** The fields of `set_fields()`; outside a run, the data items and the trigger's facts. */
+    public function fields(): FieldSource {
+        return $this->fields ?? new FieldSource( $this->trigger );
     }
 
     /**
@@ -279,7 +324,7 @@ final class Scope implements Values {
         $segments = explode( '.', $path );
         $root     = $segments[0];
         // Anything the trigger supplied reads without `trigger.`: `order.total` is `trigger.order.total`.
-        if ( SiteData::ID !== $root && ! in_array( $root, self::SECTIONS, true ) && array_key_exists( $root, $this->data['trigger'] ) ) {
+        if ( SiteData::ID !== $root && self::LOOP !== $root && ! in_array( $root, self::SECTIONS, true ) && array_key_exists( $root, $this->data['trigger'] ) ) {
             array_unshift( $segments, 'trigger' );
         }
         $root = array_shift( $segments );
@@ -289,6 +334,8 @@ final class Scope implements Values {
         $object = null;
         if ( SiteData::ID === $root ) {
             $entity = $this->entities[ SiteData::ID ] ?? null;
+        } elseif ( self::LOOP === $root ) {
+            $value = $this->loop ? $this->loop : null;
         } elseif ( in_array( $root, self::SECTIONS, true ) ) {
             $value = $this->data[ $root ];
         }

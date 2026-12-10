@@ -6,7 +6,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
-import { alwaysAvailable, dataItems, fieldByKey, itemLabel, type DataField } from '../data';
+import { alwaysAvailable, dataItems, itemLabel, type DataField } from '../data';
 import { stepIcons } from '../icons';
 import { StepTile } from '../StepTile';
 import { groupVariables, ruleOnlyVariables, type Variable, type VariableGroup } from '../variables';
@@ -42,6 +42,16 @@ function describe(group: VariableGroup, { trigger, steps }: VariableScope) {
       tile: <StepTile kind="neutral" icon={Blocks} />,
     };
   }
+  if (group.source === 'loop') {
+    return {
+      label: __('Loop item', 'yaymatik-automation-for-woocommerce'),
+      description: __(
+        'The item this pass of the For each runs for, and its number',
+        'yaymatik-automation-for-woocommerce',
+      ),
+      tile: <StepTile kind="action" icon={stepIcons.repeat} />,
+    };
+  }
   if (group.source === 'step') {
     const step = steps[group.id];
     return {
@@ -67,7 +77,7 @@ function describe(group: VariableGroup, { trigger, steps }: VariableScope) {
 /**
  * "Insert variable": a modal beside the step panel, level with the element being edited (the
  * nearest `data-spotlight` around `children`). `conditionalOnly` / `filter` are for condition rules,
- * which compare data fields only (no step outputs, no related items' fields).
+ * which compare own fields only: an item's, the loop item's and its number, and comparable step outputs.
  */
 export function VariablePicker({
   conditionalOnly = false,
@@ -112,8 +122,11 @@ export function VariablePicker({
   const accepts = (variable: Variable) => {
     if (variable.block) return blocks && !forConditions;
     if (!forConditions) return true;
-    // An item's own field only: `order.total`, not `order.customer.email` or `steps.<id>.<key>`.
-    const field = variable.key.split('.').length === 2 ? fieldByKey(variable.key, scope.trigger?.id) : undefined;
+    // An own field only: `order.total`, `loop.item.quantity`, `steps.<id>.value`, not `order.customer.email`.
+    const segments = variable.key.split('.');
+    const own =
+      segments.length === (segments[0] === 'loop' && variable.key !== 'loop.index' ? 3 : 2) || segments[0] === 'steps';
+    const field = own ? scope.fields.field(variable.key) : undefined;
     return !!field && (!conditionalOnly || field.conditional) && (!filter || filter(field));
   };
   // Built only while open: a criteria box holds several closed pickers.
@@ -191,6 +204,7 @@ export function VariablePicker({
   }, []);
 
   const opened = group && describe(group, scope);
+  const loopGroups = groups.filter((g) => g.source === 'loop');
   const dataGroups = groups.filter((g) => g.source === 'data');
   const stepGroups = groups.filter((g) => g.source === 'step');
 
@@ -246,6 +260,7 @@ export function VariablePicker({
     );
     list = (
       <>
+        {loopGroups.map(row)}
         {dataGroups.map(row)}
         {blockGroup && row(blockGroup)}
         {stepGroups.length > 0 && (

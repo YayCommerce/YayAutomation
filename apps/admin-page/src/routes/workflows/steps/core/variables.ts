@@ -1,7 +1,8 @@
 import type { StepId, WorkflowGraph, WorkflowNodeData } from '@yaymatik/types';
+import { __, sprintf } from '@wordpress/i18n';
 
 import type { DataItemMeta, StepOutputMeta } from '@/types/localize';
-import { alwaysAvailable, dataItems, pathLabel } from './data';
+import { alwaysAvailable, dataItems, entities, fieldSource, loopIndexLabel, pathLabel, type FieldSource } from './data';
 
 /** One merge tag a step can insert. */
 export interface Variable {
@@ -14,18 +15,24 @@ export interface Variable {
   block: boolean;
 }
 
+/** A step's outputs for its settings. Passed in: the registry's steps import this file. */
+type OutputsOf = (data: WorkflowNodeData) => StepOutputMeta[];
+/** The item type of a container's list (`order_item`), null for other steps. */
+type LoopItemOf = (data: WorkflowNodeData) => string | null;
+
 /**
- * Variables one step can use, in the order "Insert variable" lists them: the trigger's data items and
- * the always-available ones, each item's fields then those of its relations (`order.customer.first_name`),
- * then the outputs of the steps above it, top to bottom (`steps.<id>.<key>`). Without a trigger only
- * the always-available items. Mirrors PHP `Validator::variables()`; shared cases in
+ * Variables one step can use, in the order "Insert variable" lists them: the trigger's facts, inside a
+ * loop's body `loop.index` and the item's fields, the trigger's data items and the always-available ones,
+ * each item's fields then those of its relations (`order.customer.first_name`), then the outputs it can
+ * read, top to bottom (`steps.<id>.<key>`; a finished loop's body steps as "(last item)"). Without a
+ * trigger only the always-available items. Mirrors PHP `Validator::variables()`; shared cases in
  * tests/fixtures/variables.json.
  */
 export function availableVariables(
   graph: WorkflowGraph,
   nodeId: string,
-  // Passed in: the registry's steps import this file.
-  outputsOf: (data: WorkflowNodeData) => StepOutputMeta[],
+  outputsOf: OutputsOf,
+  loopItemOf: LoopItemOf,
 ): Variable[] {
   const block = (id: string) => graph.nodes.find((node) => node.id === id)?.data.block ?? null;
   const trigger = graph.nodes.find((node) => node.kind === 'trigger');
@@ -45,27 +52,91 @@ export function availableVariables(
     type: fact.valueType,
     block: false,
   }));
+  const loop = loopOf(graph, nodeId, loopItemOf);
+  const loopEntity = loop && entities.find((entity) => entity.id === loop.item);
   const list = [
     ...facts,
+    ...(loop
+      ? [
+          { key: 'loop.index', label: loopIndexLabel, type: 'number', block: false },
+          ...(loopEntity ? itemVariables(loopEntity, 'loop.item', new Set([loopEntity.id])) : []),
+        ]
+      : []),
     ...items.flatMap((id) => {
       const item = dataItems.find((i) => i.id === id);
       return item ? itemVariables(item, id, new Set([id])) : [];
     }),
   ];
 
-  for (const id of above) {
+  for (const [id, lastItem] of readableInOrder(graph, nodeId)) {
     const node = graph.nodes.find((each) => each.id === id);
     const outputs = node ? outputsOf(node.data) : [];
     for (const output of outputs) {
       list.push({
         key: `steps.${id}.${output.key}`,
-        label: output.label,
+        label: lastItem ? lastItemLabel(output.label) : output.label,
         type: output.type,
         block: !!output.block,
       });
     }
   }
   return list;
+}
+
+/** A body step's output read after its loop: "Line total (last item)". */
+const lastItemLabel = (label: string) =>
+  /* translators: %s: a step output's name, e.g. "Coupon code" */
+  sprintf(__('%s (last item)', 'yaymatik-automation-for-woocommerce'), label);
+
+/** What a rule may compare at a step. Mirrors PHP `Validator::fields()`. */
+export function fieldsAt(
+  graph: WorkflowGraph,
+  nodeId: string,
+  outputsOf: OutputsOf,
+  loopItemOf: LoopItemOf,
+): FieldSource {
+  const outputs: Record<string, StepOutputMeta> = {};
+  for (const [id, lastItem] of readableInOrder(graph, nodeId)) {
+    const node = graph.nodes.find((each) => each.id === id);
+    for (const output of node ? outputsOf(node.data) : []) {
+      outputs[`steps.${id}.${output.key}`] = {
+        ...output,
+        label: lastItem ? lastItemLabel(output.label) : output.label,
+      };
+    }
+  }
+  const trigger = graph.nodes.find((node) => node.kind === 'trigger')?.data.block ?? null;
+  return fieldSource(trigger, loopOf(graph, nodeId, loopItemOf), outputs);
+}
+
+/** The loop a step is in (its container's item type), or null outside a body. */
+function loopOf(graph: WorkflowGraph, nodeId: string, loopItemOf: LoopItemOf) {
+  const parentId = graph.nodes.find((node) => node.id === nodeId)?.parentId;
+  const parent = parentId ? graph.nodes.find((node) => node.id === parentId) : undefined;
+  return parent ? { item: loopItemOf(parent.data) } : null;
+}
+
+/** Ids of the steps whose outputs a step reads, from the trigger down => true for a finished loop's body step. Mirrors PHP. */
+export function readableInOrder(graph: WorkflowGraph, nodeId: string): Map<string, boolean> {
+  const parentOf = new Map(graph.nodes.map((node) => [node.id, node.parentId]));
+  // The containers whose body each step is in.
+  const enclosing = new Map(
+    graph.nodes.map((node) => {
+      const found: string[] = [];
+      for (let id = parentOf.get(node.id); id && !found.includes(id); id = parentOf.get(id)) found.push(id);
+      return [node.id, found] as const;
+    }),
+  );
+  const readable = new Map<string, boolean>();
+  for (const id of ancestors(graph, nodeId).reverse()) {
+    // A loop the step is in has no outputs yet.
+    if (enclosing.get(nodeId)?.includes(id)) continue;
+    readable.set(id, false);
+    for (const [bodyId, containers] of enclosing) {
+      if (containers.includes(id)) readable.set(bodyId, true);
+    }
+  }
+  return readable;
 }
 
 /** Fields a rule can compare but a merge tag can't read (custom fields), of the items in `variables`. */
@@ -95,7 +166,7 @@ function itemVariables(item: DataItemMeta, prefix: string, seen: Set<string>): V
       block: !!field.block,
     }));
   const related = item.relations.flatMap((relation) => {
-    const target = dataItems.find((i) => i.id === relation.item);
+    const target = entities.find((i) => i.id === relation.item);
     if (!target || seen.has(target.id)) return [];
     const key = `${prefix}.${relation.key.slice(item.id.length + 1)}`;
     return itemVariables(target, key, new Set([...seen, target.id]));
@@ -116,13 +187,13 @@ export function ancestors(graph: WorkflowGraph, nodeId: string): string[] {
 }
 
 /**
- * One row of the first "Insert variable" level: a data item, a step above and its outputs, or the
+ * One row of the first "Insert variable" level: the loop's item, a data item, a step above and its outputs, or the
  * email blocks of the steps above (`blocks`, built by the picker).
  */
 export interface VariableGroup {
-  /** Data item id (`order`) or, for `source: 'step'`, the step's node id. */
+  /** Data item id (`order`), `loop`, or for `source: 'step'` the step's node id. */
   id: string;
-  source: 'data' | 'step' | 'blocks';
+  source: 'loop' | 'data' | 'step' | 'blocks';
   /** The item's own fields (`label` null), then one section per relation path (`order.customer` → "Customer"). */
   sections: { path: string; label: string | null; variables: Variable[] }[];
 }
@@ -133,13 +204,15 @@ export function groupVariables(variables: Variable[]): VariableGroup[] {
   for (const variable of variables) {
     const segments = variable.key.split('.');
     const step = segments[0] === 'steps';
+    const loop = segments[0] === 'loop';
     const groupKey = step ? segments.slice(0, 2).join('.') : segments[0];
     let group = groups.get(groupKey);
     if (!group) {
-      group = { id: step ? segments[1] : segments[0], source: step ? 'step' : 'data', sections: [] };
+      group = { id: step ? segments[1] : segments[0], source: step ? 'step' : loop ? 'loop' : 'data', sections: [] };
       groups.set(groupKey, group);
     }
-    const path = segments.slice(0, -1).join('.');
+    // The item's number and its own fields read as one list.
+    const path = loop && segments.length <= 3 ? 'loop' : segments.slice(0, -1).join('.');
     let section = group.sections.find((s) => s.path === path);
     if (!section) {
       section = { path, label: path === groupKey ? null : relationLabel(path), variables: [] };

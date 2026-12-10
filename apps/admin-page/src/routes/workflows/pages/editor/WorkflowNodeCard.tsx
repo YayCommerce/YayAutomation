@@ -17,6 +17,7 @@ import { addNode, handlesOf, hasChild } from '../../model/graph';
 import { createId } from '../../model/ids';
 import { canAddUnder } from '../../model/structure';
 import { CanvasGraphContext, type FlowNode } from '../../shared/canvas/flow';
+import { LoopBody } from '../../shared/canvas/LoopBody';
 import { handleLeft, kindMeta, NodeCardView } from '../../shared/canvas/NodeCardView';
 import { conditionSteps } from '../../steps';
 import { useEditorContext } from './editor.context';
@@ -171,4 +172,5 @@ export const nodeTypes = {
   trigger: WorkflowNodeCard,
   condition: WorkflowNodeCard,
   action: WorkflowNodeCard,
-} satisfies Record<WorkflowNodeKind, unknown>;
+  loopBody: LoopBody,
+} satisfies Record<WorkflowNodeKind | 'loopBody', unknown>;

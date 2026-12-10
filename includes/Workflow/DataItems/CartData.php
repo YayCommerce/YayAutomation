@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\DataItems;
 
+use YayMatik\Workflow\Core\Cart\CartLine;
 use YayMatik\Workflow\Core\Cart\SavedCart;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\Type;
@@ -79,6 +80,15 @@ final class CartData extends DataItem {
                 'display'     => [ CartItems::class, 'render' ],
                 'conditional' => false,
                 'block'       => true,
+            ],
+            'line_items'     => [
+                'label'       => __( 'Cart items', 'yaymatik-automation-for-woocommerce' ),
+                'type'        => self::TYPE_STRING,
+                'value_type'  => Type::list_of( Type::entity( CartItemData::ID ) ),
+                'value'       => fn( SavedCart $cart ) => CartLine::refs( $cart ),
+                'conditional' => false,
+                'merge_tag'   => false,
+                'for_each'    => true,
             ],
             'restore_button' => [
                 'label'       => __( 'Restore my cart button', 'yaymatik-automation-for-woocommerce' ),
@@ -176,6 +186,7 @@ final class CartData extends DataItem {
             ],
             'restore_url'    => '#',
             'items'          => $block( [ CartItems::class, 'render' ] ),
+            'line_items'     => [],
             'restore_button' => $block( [ CartItems::class, 'button' ] ),
         ];
         return $sample;

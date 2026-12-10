@@ -2,14 +2,14 @@ import type { StepId } from '@yaymatik/types';
 import { __, sprintf } from '@wordpress/i18n';
 
 import type { StepFieldMeta } from '@/types/localize';
-import { pathLabel } from './data';
+import { pathLabel, type FieldSource } from './data';
 import { PLACEHOLDER, value } from './marks';
 import { fillTemplate, parseTemplate } from './template';
 import type { Config } from './types';
 
 /** Writes one summary placeholder for a step: returns marked text (`value()`, `PLACEHOLDER`); blank → `PLACEHOLDER`. */
 export type SummaryValues<TConfig> = Partial<
-  Record<Extract<keyof TConfig, string>, (config: TConfig, trigger?: string | null) => string>
+  Record<Extract<keyof TConfig, string>, (config: TConfig, fields?: FieldSource) => string>
 >;
 
 /** "A", "A or B", "A, B or C". */
@@ -26,14 +26,14 @@ function orList(values: string[]) {
 }
 
 /**
- * Text with each merge tag as the name of what it reads: "Order {{ order.number }}" → "Order Order
- * number". A malformed tag, a step output or a path nothing defines stays as typed.
+ * Text with each merge tag as the name of what it reads at the step: "Order {{ order.number }}" → "Order
+ * Order number". A malformed tag or a path nothing there defines stays as typed.
  */
-export const variableNames = (text: string, trigger?: string | null) =>
+export const variableNames = (text: string, at?: FieldSource) =>
   parseTemplate(text)
     .map((token) => {
       if (token.type === 'text') return token.text;
-      return (token.error === null && pathLabel(token.path, trigger)) || token.raw;
+      return (token.error === null && (at ? at.label(token.path) : pathLabel(token.path))) || token.raw;
     })
     .join('');
 
@@ -42,8 +42,8 @@ export const optionLabel = (field: Pick<StepFieldMeta, 'options'>, raw: unknown)
   field.options?.find((option) => option.value === raw)?.label ?? String(raw);
 
 /** A field's value as plain card text: option labels, lists joined, whitespace collapsed, merge tags by name. */
-function fieldText(field: StepFieldMeta, raw: unknown, trigger?: string | null): string {
-  const names = (text: string) => (field.variables ? variableNames(text, trigger) : text);
+function fieldText(field: StepFieldMeta, raw: unknown, at?: FieldSource): string {
+  const names = (text: string) => (field.variables ? variableNames(text, at) : text);
   if (raw === undefined || raw === null) return '';
   switch (field.type) {
     case 'select':
@@ -74,17 +74,17 @@ export function renderSummary<TConfig extends Config>(
   fields: StepFieldMeta[],
   config: TConfig,
   values: SummaryValues<TConfig> = {},
-  trigger?: string | null,
+  at?: FieldSource,
 ) {
   return fillTemplate(template, (name) => {
     if (!name.startsWith('config.')) return undefined;
     const key = name.slice('config.'.length);
     // Own keys only: `{{ config.constructor }}` must not reach Object.prototype.
     const custom = Object.hasOwn(values, key) ? values[key as Extract<keyof TConfig, string>] : undefined;
-    if (custom) return custom(config, trigger) || PLACEHOLDER;
+    if (custom) return custom(config, at) || PLACEHOLDER;
     const field = fields.find((f) => f.key === key);
     if (!field) return undefined;
-    const text = fieldText(field, config[key], trigger);
+    const text = fieldText(field, config[key], at);
     return value(text || (field.type === 'multiselect' ? (field.placeholder ?? '') : ''));
   });
 }

@@ -11,6 +11,7 @@ import { plainSummary, stepOf, SummaryText } from '../../steps';
 import { kindIcons, StepTile } from '../../steps/core/StepTile';
 import { StepEyebrow } from '../ui/StepTile';
 import { CanvasGraphContext, sourceHandleStyle, targetHandleStyle, type FlowNode } from './flow';
+import { LoopBody } from './LoopBody';
 
 /**
  * How a step card marks an issue: amber "Needs setup" (its panel was left unfinished) or red "Error"
@@ -90,9 +91,8 @@ export function NodeCardView({
 }) {
   const { label: kindLabel, choose } = kindMeta[type];
   const graph = useContext(CanvasGraphContext);
-  const { trigger } = graph;
   const stepDef = stepOf(data);
-  const summary = stepDef?.summary(data.config, trigger);
+  const summary = stepDef?.summary(data.config, graph.fieldsOf(id));
   // Kept as saved while YayMatik Pro isn't here: greyed like a step whose plugin is off.
   const needs = needsPro({ data });
   const handles = handlesOf(graph, { id, kind: type, data });
@@ -203,4 +203,5 @@ export const readOnlyNodeTypes = {
   trigger: ReadOnlyNodeCard,
   condition: ReadOnlyNodeCard,
   action: ReadOnlyNodeCard,
-} satisfies Record<WorkflowNodeKind, unknown>;
+  loopBody: LoopBody,
+} satisfies Record<WorkflowNodeKind | 'loopBody', unknown>;

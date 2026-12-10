@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import * as v from 'valibot';
 
 import type { CatalogStepMeta } from '@/types/localize';
-import { alwaysAvailable, checkedTrigger } from './data';
+import { alwaysAvailable, checkedTrigger, type FieldSource } from './data';
 import { defaultsFromFields, schemaFromFields } from './fields/catalogSchema';
 import { StepForm } from './fields/StepForm';
 import { stepIcons } from './icons';
@@ -51,6 +51,7 @@ export function defineStep<TConfig extends Config>({
   handles,
   outputs,
   inactivePlugin,
+  loopItem,
   ...spec
 }: StepSpec<TConfig>): Step {
   const catalog: CatalogStepMeta | undefined = window.yayMatikMeta.automation.steps[spec.id];
@@ -73,15 +74,14 @@ export function defineStep<TConfig extends Config>({
         : [],
     );
 
-  const firstIssue = (config: Config, trigger?: string | null) => {
+  const firstIssue = (config: Config, fields?: FieldSource) => {
     const result = v.safeParse(schema, normalize(config));
     if (!result.success) {
       const [{ message, path }] = result.issues;
       const field = path?.[0]?.key;
       return typeof field === 'string' ? { message, field } : { message };
     }
-    const checked = checkedTrigger(trigger);
-    return checked && contextIssue ? contextIssue(normalize(config), checked) : null;
+    return fields && checkedTrigger(fields.trigger) && contextIssue ? contextIssue(normalize(config), fields) : null;
   };
 
   // Its own form, else one drawn from the fields. Nothing when there's nothing to set.
@@ -127,7 +127,7 @@ export function defineStep<TConfig extends Config>({
     defaults,
     normalize,
     firstIssue,
-    firstError: (config, trigger) => firstIssue(config, trigger)?.message ?? null,
+    firstError: (config, fields) => firstIssue(config, fields)?.message ?? null,
     tags: (config) => tags(normalize(config)),
     // An issue about one of these shows under it; a custom form draws its own fields.
     drawsField: (key) =>
@@ -138,7 +138,8 @@ export function defineStep<TConfig extends Config>({
       return [...new Set(items)].filter((item) => !alwaysAvailable.includes(item));
     },
     inactivePlugin: (config) => (inactivePlugin ? inactivePlugin(normalize(config)) : null),
-    summary: (config, trigger) => renderSummary(catalog.summary, fields, normalize(config), summaryValues, trigger),
+    loopItem: (config) => (loopItem ? loopItem(normalize(config)) : null),
+    summary: (config, at) => renderSummary(catalog.summary, fields, normalize(config), summaryValues, at),
     Form: hasForm ? StepConfigForm : undefined,
   };
 }

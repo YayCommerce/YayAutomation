@@ -15,6 +15,7 @@ final class Settings {
         'abandon_minutes'     => [ 15, 1440 ],
         'cart_retention_days' => [ 7, 365 ],
         'run_retention_days'  => [ 7, 730 ],
+        'loop_item_limit'     => [ 10, 5000 ],
     ];
 
     public static function defaults(): array {
@@ -24,6 +25,7 @@ final class Settings {
             'capture_guest_email' => true,
             'cart_retention_days' => 60,
             'run_retention_days'  => 90,
+            'loop_item_limit'     => 500,
             'unsubscribe_text'    => '',
         ];
     }

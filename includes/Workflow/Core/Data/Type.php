@@ -77,6 +77,11 @@ final class Type {
         return $this->entity;
     }
 
+    /** Item type of a `list` type, else null. */
+    public function item_type(): ?Type {
+        return $this->item;
+    }
+
     public function is( string $name ): bool {
         return $this->name === $name;
     }

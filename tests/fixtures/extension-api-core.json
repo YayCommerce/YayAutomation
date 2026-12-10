@@ -116,6 +116,17 @@
             "outputs": [],
             "tier": "pro"
         },
+        "for_each": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "source"
+            ],
+            "outputs": [
+                "count"
+            ],
+            "tier": "lite"
+        },
         "generate_coupon": {
             "kind": "action",
             "category": "coupon",
@@ -382,6 +393,7 @@
             "cart.last_activity": "lite",
             "cart.restore_url": "lite",
             "cart.items": "lite",
+            "cart.line_items": "lite",
             "cart.restore_button": "lite"
         },
         "customer": {

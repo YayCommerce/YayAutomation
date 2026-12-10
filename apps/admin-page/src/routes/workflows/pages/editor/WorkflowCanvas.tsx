@@ -10,9 +10,10 @@ import {
   useReactFlow,
   type FitViewOptions,
   type NodeChange,
+  type XYPosition,
 } from '@xyflow/react';
 
-import { moveNode } from '../../model/graph';
+import { containedIn, moveNode } from '../../model/graph';
 import { edgeTypes } from '../../shared/canvas/CurvedEdge';
 import { EdgeArrowDefs } from '../../shared/canvas/EdgeArrow';
 import {
@@ -21,7 +22,7 @@ import {
   toFlowEdges,
   toFlowNodes,
   useCanvasGraph,
-  type FlowNode,
+  type CanvasNode,
 } from '../../shared/canvas/flow';
 import { useEditorContext } from './editor.context';
 import { revealViewport } from './revealViewport';
@@ -29,7 +30,7 @@ import { useWorkflowFormContext } from './useWorkflowForm';
 import { nodeTypes } from './WorkflowNodeCard';
 
 /** Canvas-only node state. Kept out of the form so selecting a node doesn't make the workflow dirty. */
-type NodeViewState = Pick<FlowNode, 'measured' | 'selected' | 'dragging'>;
+type NodeViewState = Pick<CanvasNode, 'measured' | 'selected' | 'dragging'>;
 
 /**
  * Fits the graph into the canvas area the step panel leaves free (`inset` px on the left). Never
@@ -60,7 +61,9 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
   const canvasGraph = useCanvasGraph(graph);
   const edges = useMemo(() => toFlowEdges(graph, { editing: true }), [graph]);
 
-  const onNodesChange = (changes: NodeChange<FlowNode>[]) => {
+  const drawnAt = useRef(new Map<string, XYPosition>());
+
+  const onNodesChange = (changes: NodeChange<CanvasNode>[]) => {
     // Canvas-only changes → local state. Functional update so back-to-back batches don't overwrite each other.
     setViewState((prev) => {
       const next = { ...prev };
@@ -78,14 +81,23 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
 
     // Moves → form. Skipped otherwise, so selecting doesn't make the form dirty. Deletes go through
     // `onBeforeDelete` instead, so they follow the same rules as the card's delete button.
-    if (changes.some((change) => change.type === 'position' && change.position)) {
-      form.setFieldValue('graph', (graph) =>
-        changes.reduce(
-          (next, change) =>
-            change.type === 'position' && change.position ? moveNode(next, change.id, change.position) : next,
+    // Two moves may come before the next render, so each starts where the last one left the step, not at `nodes`.
+    const moves = changes.flatMap((change) => {
+      if (change.type !== 'position') return [];
+      const from = drawnAt.current.get(change.id) ?? nodes.find((node) => node.id === change.id)?.position;
+      if (change.dragging && change.position) drawnAt.current.set(change.id, change.position);
+      else drawnAt.current.delete(change.id);
+      return change.position ? [{ id: change.id, position: change.position, from }] : [];
+    });
+    if (moves.length) {
+      form.setFieldValue('graph', (graph) => {
+        // A body step dragged along with its For each already moves with it.
+        const carried = new Set(moves.flatMap((move) => [...containedIn(graph, move.id)]));
+        return moves.reduce(
+          (next, move) => (carried.has(move.id) ? next : moveNode(next, move.id, move.position, move.from)),
           graph,
-        ),
-      );
+        );
+      });
     }
   };
 
@@ -97,7 +109,7 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
         onNodesChange={onNodesChange}
-        onNodeClick={(_, node) => openPanel(node.id)}
+        onNodeClick={(_, node) => node.type !== 'loopBody' && openPanel(node.id)}
         onPaneClick={onPaneClick}
         // Backspace: same delete as the card's button (edges out of the form too), not ReactFlow's own.
         onBeforeDelete={async ({ nodes }) => {

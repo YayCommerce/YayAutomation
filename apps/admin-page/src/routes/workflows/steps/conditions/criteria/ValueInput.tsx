@@ -10,7 +10,7 @@ import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { focusVariants } from '@/components/ui/variants/focus.variants';
 import { inputVariants } from '@/components/ui/variants/input.variants';
-import { fieldByKey, isRelative, itemLabel, itemOf, takesList, type DataField } from '../../core/data';
+import { isRelative, itemLabel, itemOf, takesList, type DataField } from '../../core/data';
 import { KeySuggestInput } from '../../core/fields/KeySuggestInput';
 import { MultiSelect } from '../../core/fields/MultiSelect';
 import { SearchSelect } from '../../core/fields/SearchSelect';
@@ -83,7 +83,7 @@ export function ValueInput({
   rule: Rule;
   onChange: (rule: Rule) => void;
 }) {
-  const trigger = useVariableScope().trigger?.id;
+  const { fields } = useVariableScope();
   const setValue = (value: string) => onChange({ ...rule, value, valueType: 'value' });
   const setVariable = (key: string) => onChange({ ...rule, value: key, valueType: 'variable' });
   const text = typeof rule.value === 'string' ? rule.value : '';
@@ -159,7 +159,7 @@ export function ValueInput({
         <VariablePicker {...variables} onSelect={setVariable}>
           <DataSelect
             id={id}
-            field={fieldByKey(text, trigger)}
+            field={fields.field(text)}
             placeholder={__('Choose data', 'yaymatik-automation-for-woocommerce')}
             invalid={invalid}
           />

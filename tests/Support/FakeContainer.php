@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Tests\Support;
 
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Container;
@@ -48,11 +49,14 @@ final class FakeContainer extends Action implements Container {
         return self::ON_ERROR_CONTINUE;
     }
 
+    /**
+     * The body, then `done`, or the exits `$config['exits']` names.
+     *
+     * @param array $config
+     */
     public function handles( array $config ): array {
-        return [
-            Container::BODY => 'Each item',
-            'done'          => 'Done',
-        ];
+        $exits = (array) ( $config['exits'] ?? [ 'done' ] );
+        return [ Container::BODY => 'Each item' ] + array_combine( $exits, $exits );
     }
 
     /** @param mixed $config */
@@ -71,6 +75,18 @@ final class FakeContainer extends Action implements Container {
         }
         $index = null === $state ? 0 : $state['index'] + 1;
         return $index < (int) ( $config['items'] ?? 0 ) ? [ 'index' => $index ] : null;
+    }
+
+    public function item_type( array $config ): ?string {
+        return null;
+    }
+
+    public function item( array $state ): ?Ref {
+        return null;
+    }
+
+    public function batch_read( array $state ): bool {
+        return false;
     }
 
     public function run( Scope $scope, array $config ): StepResult {

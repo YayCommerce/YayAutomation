@@ -202,6 +202,8 @@ declare global {
         /** PHP `ProCatalog::missing()`: what a workflow may use that this site has without YayMatik Pro; all empty with it. */
         proMissing: { steps: string[]; fields: string[]; features: string[] };
         data: DataItemMeta[];
+        /** PHP `DataRegistry::entities_to_client()`: entities read only through a list, e.g. `order_item`. */
+        entities: DataItemMeta[];
         /** Operator ids per field type. */
         operators: Record<DataFieldType, string[]>;
         /** PHP `Operators::labels()`: how each operator reads ("is greater than"), by id. */
