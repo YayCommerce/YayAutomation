@@ -13,6 +13,11 @@
  *   controls <edition>     a new workflow: Set variable, then a Switch on the total (big: emails, with an A/B split on Pro;
  *                          else Stop "Low total"), active; three paid orders, one to the unsubscribed address
  *   controls-check <edition> after the queue: each run took its path, Stop ended its run, the unsubscribe still blocks
+ *   loop <edition>         a new workflow: For each order item → Set variable, Switch on the item's quantity (≥ 2: [Pro: A/B
+ *                          split →] order note; else Wait 1 minute), then the count and a staff email; an order of 3 items
+ *   loop-wait              after the queue: the run waits in item 2, with items 1 and 2 stored under their paths
+ *   loop-finish <edition>  the wait is up: the run completes through item 3, notes for items 1 and 3, the count is 3
+ *   limit / limit-check    item limit 10 and an order of 12 items: the loop stops at 10 with its note, the run completes
  * Prints PASS / FAIL lines. Run through check-upgrade.sh.
  *
  * @package YayMatik
@@ -43,7 +48,7 @@ $expected = [
     'yaymatik_cart_tracking_resumed_at',
     'yaymatik_cart_tracking_licensed',
     'yaymatik_cart_tracking_paused',
-    // dbDelta adds `run_steps.handle` and an index; the rows are checked below.
+    // dbDelta adds `run_steps.handle`, `path` and their indexes, and DB 10 drops `KEY run_id`; the rows are checked below.
     'yaymatik_db_version',
     $wpdb->prefix . 'yaymatik_run_steps',
 ];
@@ -271,11 +276,203 @@ $controls_graph = function ( string $edition ): array {
     ];
 };
 
+/**
+ * Order created → For each order item → body: Set variable (the item's total) → Switch: quantity ≥ 2 → [Pro: A/B split, each
+ * path →] note "{{ loop.index }}: {{ loop.item.name }}"; Otherwise → Wait 1 minute. After the last item: Set variable (the
+ * loop's count) → staff email with it.
+ *
+ * @param string $edition
+ */
+$loop_graph = function ( string $edition ): array {
+    $node  = fn( string $id, string $kind, string $block, array $config, ?string $container = null ) => [
+        'id'       => $id,
+        'kind'     => $kind,
+        'type'     => $kind,
+        'position' => [
+            'x' => 0,
+            'y' => 0,
+        ],
+        'data'     => [
+            'block'  => $block,
+            'config' => $config,
+        ],
+    ] + ( $container ? [ 'parentId' => $container ] : [] );
+    $edge  = fn( string $source, string $target, ?string $handle = null ) => [
+        'id'     => "{$source}-{$target}",
+        'source' => $source,
+        'target' => $target,
+    ] + ( $handle ? [ 'sourceHandle' => $handle ] : [] );
+    $note  = fn( string $id ) => $node( $id, 'action', 'add_order_note', [ 'note' => '{{ loop.index }}: {{ loop.item.name }}' ], 'loop' );
+    $nodes = [
+        $node( 'trigger', 'trigger', 'order_created', [] ),
+        $node( 'loop', 'action', 'for_each', [ 'source' => 'order.items' ] ),
+        $node(
+            'line',
+            'action',
+            'set_variable',
+            [
+                'name'  => 'Line total',
+                'type'  => 'money',
+                'value' => '{{ loop.item.total }}',
+            ],
+            'loop'
+        ),
+        $node(
+            'size',
+            'condition',
+            'switch',
+            [
+                'cases' => [
+                    [
+                        'id'    => 'many',
+                        'label' => 'Many',
+                        'match' => 'all',
+                        'rules' => [
+                            [
+                                'field'    => 'loop.item.quantity',
+                                'operator' => 'greater_or_equal',
+                                'value'    => '2',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+            'loop'
+        ),
+        $node(
+            'wait',
+            'action',
+            'wait',
+            [
+                'delay' => [
+                    'value' => 1,
+                    'unit'  => 'minutes',
+                ],
+            ],
+            'loop'
+        ),
+        $node(
+            'count',
+            'action',
+            'set_variable',
+            [
+                'name'  => 'Items',
+                'type'  => 'number',
+                'value' => '{{ steps.loop.count }}',
+            ]
+        ),
+        $node(
+            'mail',
+            'action',
+            'send_internal_email',
+            [
+                'subject' => 'Loop done',
+                'message' => 'Items {{ steps.count.value }}',
+            ]
+        ),
+    ];
+    $edges = [
+        $edge( 'trigger', 'loop' ),
+        $edge( 'loop', 'line', 'body' ),
+        $edge( 'line', 'size' ),
+        $edge( 'size', 'wait', 'default' ),
+        $edge( 'loop', 'count', 'done' ),
+        $edge( 'count', 'mail' ),
+    ];
+    if ( 'pro' === $edition ) {
+        $nodes[] = $node(
+            'split',
+            'condition',
+            'ab_split',
+            [
+                'variants' => [
+                    [
+                        'id'     => 'a',
+                        'label'  => 'A',
+                        'weight' => 50,
+                    ],
+                    [
+                        'id'     => 'b',
+                        'label'  => 'B',
+                        'weight' => 50,
+                    ],
+                ],
+            ],
+            'loop'
+        );
+        $nodes[] = $note( 'note-a' );
+        $nodes[] = $note( 'note-b' );
+        $edges[] = $edge( 'size', 'split', 'many' );
+        $edges[] = $edge( 'split', 'note-a', 'a' );
+        $edges[] = $edge( 'split', 'note-b', 'b' );
+    } else {
+        $nodes[] = $note( 'note' );
+        $edges[] = $edge( 'size', 'note', 'many' );
+    }
+    return [
+        'nodes' => $nodes,
+        'edges' => $edges,
+    ];
+};
+
+/**
+ * A pending order of one line per quantity, products "Loop 1", "Loop 2", … at 10 each.
+ *
+ * @param int[] $quantities
+ */
+$items_order = function ( array $quantities ): int {
+    $order = new WC_Order();
+    $order->set_billing_email( 'loop@upgrade.test' );
+    foreach ( array_values( $quantities ) as $i => $quantity ) {
+        $product = new WC_Product_Simple();
+        $product->set_name( 'Loop ' . ( $i + 1 ) );
+        $product->set_regular_price( '10' );
+        $product->set_status( 'publish' );
+        $product->save();
+        $order->add_product( $product, $quantity );
+    }
+    $order->calculate_totals();
+    return $order->save();
+};
+
+/**
+ * A run's step rows as `step@path:status[:handle]`, in the order they ran.
+ *
+ * @param int $run_id
+ */
+$rows_of = function ( int $run_id ) use ( $wpdb ): string {
+    $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT step_id, path, status, handle FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d ORDER BY id', $run_id ), ARRAY_A );
+    return implode( ' ', array_map( fn( $row ) => "{$row['step_id']}@" . ( $row['path'] ?? '-' ) . ":{$row['status']}" . ( $row['handle'] ? ":{$row['handle']}" : '' ), $rows ) );
+};
+
+/**
+ * Output of a run's row for a step in one item ('' outside loops).
+ *
+ * @param int    $run_id
+ * @param string $step_id
+ * @param string $path
+ */
+$output_of = function ( int $run_id, string $step_id, string $path ) use ( $wpdb ): array {
+    $where = '' === $path ? 'path IS NULL' : $wpdb->prepare( 'path = %s', $path );
+    $json  = $wpdb->get_var( $wpdb->prepare( 'SELECT output FROM ' . Schema::table( Schema::RUN_STEPS ) . " WHERE run_id = %d AND step_id = %s AND {$where} ORDER BY id DESC LIMIT 1", $run_id, $step_id ) );
+    return (array) json_decode( (string) $json, true );
+};
+
 $run_queue = function () {
     WP_CLI::runcommand( 'action-scheduler run --hooks=' . ActionSchedulerQueue::HOOK . ' --force --quiet', [ 'return' => true ] );
 };
 
 $runs_of = fn( int $workflow_id ) => array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id = %d ORDER BY id', $workflow_id ) ) );
+
+$run_of_order = function ( int $workflow_id, int $order_id ) use ( $runs_of ): ?array {
+    foreach ( $runs_of( $workflow_id ) as $run_id ) {
+        $run = RunStore::find( $run_id );
+        if ( "order:{$order_id}" === $run['subject'] ) {
+            return $run;
+        }
+    }
+    return null;
+};
 
 $snapshot = function () use ( $wpdb, $tables ): array {
     $options = [];
@@ -406,11 +603,13 @@ switch ( $phase ) {
         $unexpected = array_values( array_filter( $changed, fn( string $key ) => ! in_array( substr( $key, strpos( $key, ':' ) + 1 ), $expected, true ) ) );
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
-        $ok( '9' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 9 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $ok( '10' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 10 (' . get_option( 'yaymatik_db_version' ) . ')' );
         $steps = Schema::table( Schema::RUN_STEPS );
         $ok( $before['tables'][ $steps ]['count'] === $after['tables'][ $steps ]['count'], 'run_steps: no row added or lost' );
-        $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$steps} WHERE handle IS NOT NULL OR iteration <> 0" ), 'run_steps: 1.0 rows have no handle and iteration 0' );
+        $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$steps} WHERE handle IS NOT NULL OR iteration <> 0 OR path IS NOT NULL" ), 'run_steps: 1.0 rows have no handle, iteration 0 and no path' );
         $ok( 3 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$steps} WHERE Key_name = 'step'" ) ), 'run_steps: index on run, step and iteration' );
+        $ok( 2 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$steps} WHERE Key_name = 'item'" ) ) && null !== $wpdb->get_row( "SHOW COLUMNS FROM {$steps} LIKE 'path'" ), 'run_steps: the path column and its index on run and path' );
+        $ok( ! $wpdb->get_results( "SHOW INDEX FROM {$steps} WHERE Key_name = 'run_id'" ), 'run_steps: KEY run_id is gone' );
         $waiting = RunStore::find( $runs_of( (int) get_option( 'yaymatik_upgrade_check' )['paid'] )[0] );
         $ok( [ 'queue' => [ 'wait' ] ] === $waiting['position'], 'The waiting run keeps its 1.0 position (' . wp_json_encode( $waiting['position'] ) . ')' );
 
@@ -540,6 +739,78 @@ switch ( $phase ) {
                 : "total:completed size:completed:big staff:completed customer:{$customer}";
             $ok( $expected === $seen, "Controls {$key}: the Big case" . ( 'pro' === $edition ? ", the hashed A/B path {$taken}" : '' ) . ", the customer email {$customer} ({$seen})" );
         }
+        break;
+
+    case 'loop':
+        $created = WorkflowStore::create( 'upgrade loop', $loop_graph( $args[1] ?? 'lite' ) );
+        $done    = is_array( $created ) ? WorkflowStore::activate( (int) $created['id'] ) : $created;
+        $ok( true === $done, 'Loop: For each with Set variable, Switch, note and Wait in its body validates and activates' . ( is_wp_error( $done ) ? ': ' . $done->get_error_message() . ' ' . wp_json_encode( $done->get_error_data() ) : '' ) );
+        update_option(
+            'yaymatik_upgrade_loop',
+            [
+                'workflow' => is_array( $created ) ? (int) $created['id'] : 0,
+                'order'    => $items_order( [ 2, 1, 3 ] ),
+            ],
+            false
+        );
+        break;
+
+    case 'loop-wait':
+        $run_queue();
+        $loop = get_option( 'yaymatik_upgrade_loop' );
+        $run  = $run_of_order( (int) $loop['workflow'], (int) $loop['order'] );
+        $ok( $run && RunStore::STATUS_WAITING === $run['status'], 'Loop: the run waits (' . ( $run['status'] ?? 'no run' ) . ')' );
+        $frames = (array) ( $run['position']['frames'] ?? [] );
+        $ok( 1 === count( $frames ) && 'loop' === ( $frames[0]['step'] ?? '' ) && 2 === (int) ( $frames[0]['index'] ?? 0 ), 'Loop: … in item 2 (' . wp_json_encode( $frames ) . ')' );
+        $seen = $run ? $rows_of( (int) $run['id'] ) : '';
+        $ok( (bool) preg_match( '/^loop@-:running line@1:completed size@1:completed:many( split@1:completed:[ab])? note(-[ab])?@1:completed line@2:completed size@2:completed:default wait@2:waiting$/', $seen ), "Loop: items 1 and 2 under their paths ({$seen})" );
+        break;
+
+    case 'loop-finish':
+        $loop = get_option( 'yaymatik_upgrade_loop' );
+        $past = gmdate( 'Y-m-d H:i:s', time() - MINUTE_IN_SECONDS );
+        $wpdb->query( $wpdb->prepare( 'UPDATE ' . RunStore::table() . ' SET wait_until = %s WHERE workflow_id = %d AND wait_until IS NOT NULL', $past, $loop['workflow'] ) );
+        $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}actionscheduler_actions SET scheduled_date_gmt = %s, scheduled_date_local = %s WHERE hook = %s AND status = 'pending'", $past, $past, ActionSchedulerQueue::HOOK ) );
+        $run_queue();
+        $run = $run_of_order( (int) $loop['workflow'], (int) $loop['order'] );
+        $ok( $run && RunStore::STATUS_COMPLETED === $run['status'], 'Loop: the run completes after the wait (' . ( $run['status'] ?? 'no run' ) . ')' );
+        $run_id = $run ? (int) $run['id'] : 0;
+        $seen   = $rows_of( $run_id );
+        $ok( (bool) preg_match( '/^loop@-:completed line@1:completed size@1:completed:many( split@1:completed:[ab])? note(-[ab])?@1:completed line@2:completed size@2:completed:default wait@2:completed line@3:completed size@3:completed:many( split@3:completed:[ab])? note(-[ab])?@3:completed count@-:completed mail@-:completed$/', $seen ), "Loop: item 2 resumes in item 2, then item 3, then the steps after the loop ({$seen})" );
+        $line_totals = array_map( fn( string $item ) => $output_of( $run_id, 'line', $item )['value'] ?? null, [ '1', '2', '3' ] );
+        $ok( [ 20, 10, 30 ] === array_map( 'intval', $line_totals ), 'Loop: Set variable keeps each item\'s total (' . wp_json_encode( $line_totals ) . ')' );
+        $ok( 3 === (int) ( $output_of( $run_id, 'loop', '' )['count'] ?? 0 ) && 3 === (int) ( $output_of( $run_id, 'count', '' )['value'] ?? 0 ), 'Loop: the count after the loop is 3' );
+        $notes = array_map( fn( $note ) => $note->content, wc_get_order_notes( [ 'order_id' => (int) $loop['order'] ] ) );
+        $ours  = array_values( array_filter( $notes, fn( string $note ) => (bool) preg_match( '/^\d: Loop \d$/', $note ) ) );
+        sort( $ours );
+        $ok( [ '1: Loop 1', '3: Loop 3' ] === $ours, 'Loop: notes for items 1 and 3 (' . wp_json_encode( $ours ) . ')' );
+        if ( 'pro' === ( $args[1] ?? 'lite' ) ) {
+            $variants = $loop_graph( 'pro' )['nodes'][7]['data']['config']['variants'];
+            foreach ( [ '1', '3' ] as $item ) {
+                $handle = $wpdb->get_var( $wpdb->prepare( 'SELECT handle FROM ' . Schema::table( Schema::RUN_STEPS ) . " WHERE run_id = %d AND step_id = 'split' AND path = %s", $run_id, $item ) );
+                $picked = \YayMatik\Pro\Workflow\Conditions\AbSplit::pick( $variants, (string) $run_id, 'split', $item );
+                $ok( $picked === $handle, "Loop: the A/B split in item {$item} takes the path hashed with it ({$handle}, expected {$picked})" );
+            }
+        }
+        break;
+
+    case 'limit':
+        $saved = Settings::update( [ 'loop_item_limit' => 10 ] );
+        $ok( ! is_wp_error( $saved ), 'Limit: item limit set to 10' );
+        $loop          = get_option( 'yaymatik_upgrade_loop' );
+        $loop['limit'] = $items_order( array_fill( 0, 12, 2 ) );
+        update_option( 'yaymatik_upgrade_loop', $loop, false );
+        break;
+
+    case 'limit-check':
+        $run_queue();
+        $loop = get_option( 'yaymatik_upgrade_loop' );
+        $run  = $run_of_order( (int) $loop['workflow'], (int) $loop['limit'] );
+        $ok( $run && RunStore::STATUS_COMPLETED === $run['status'], 'Limit: the run of a 12-item order completes (' . ( $run['status'] ?? 'no run' ) . ')' );
+        $row = $run ? $wpdb->get_row( $wpdb->prepare( 'SELECT status, handle, error, output FROM ' . Schema::table( Schema::RUN_STEPS ) . " WHERE run_id = %d AND step_id = 'loop'", $run['id'] ), ARRAY_A ) : null;
+        $ok( $row && 10 === (int) ( json_decode( (string) $row['output'], true )['count'] ?? 0 ), 'Limit: the loop stops at 10 items (' . ( $row['output'] ?? '' ) . ')' );
+        $ok( $row && false !== strpos( (string) $row['error'], '10 items' ), 'Limit: the loop row has the note (' . wp_json_encode( $row['error'] ?? null ) . ')' );
+        $ok( 10 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT path) FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d AND path IS NOT NULL', $run['id'] ?? 0 ) ), 'Limit: 10 items have rows' );
         break;
 
     default:

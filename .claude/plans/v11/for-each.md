@@ -126,6 +126,10 @@ A free For each step that runs its body once per item of a list (order items, ca
 - CP4: `GET /runs/{id}` lists rows outside loops (`path IS NULL`) and sends the pinned `graph`; a loop's row brings its first page of items (`items`, 20 a page) and `currentItem`, a loop inside an item brings `items: null` and reads its own from `GET /runs/{id}/items?row=&page=` when the item is shown. Run history summaries name `loop.*` / `steps.*` rules from that graph (closes CP2's open point).
 - CP4: the loop line's count is its `count` output, not its item rows: a body that ran no step still says "3 items" (review fix). The item limit note is the row's `error` on a completed loop, shown muted.
 - CP4 review fixes: a run whose version graph is gone lists every row flat, as before; the pager shows a loading state and its error, and pages in SQL (`LIMIT` / `OFFSET`, `COUNT(DISTINCT path)`); a loop in an item reads its items lazily; a 404 isn't retried; run history walks each step's fields once per graph.
+- CP5: the loop check's order has lines "Loop 1…3" at 10 each (quantities 2, 1, 3). After the loop a Set variable reads `{{ steps.loop.count }}` and the staff email says `{{ steps.count.value }}`: the check reads the Set variable's value, as the email is sent in another process. On Pro the A/B split sits under the Switch's "Many" case (items 1 and 3).
+- CP5: the limit order has 12 lines of quantity 2, all on the note path, so no item waits.
+- CP5, open: a loop row that ended after its last item stores no handle; the Executor ends a container through every non-body exit and has no single handle to store. Only an empty list stores `done` (the step's own result). Nothing reads it; check-upgrade doesn't ask for it.
+- CP5 review fixes (ce31d69): the TS For each `uses` its list's data item, so the editor shows PHP's missing-data issue for a list the trigger doesn't give; a canvas drag measures each move from the last drawn position, so two moves before a render don't move the body twice; docblocks.
 
 ## Meta
 - Dev: Jack
