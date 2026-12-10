@@ -1,5 +1,6 @@
 import { generateText, NoObjectGeneratedError, Output, type LanguageModel, type LanguageModelUsage, type ModelMessage } from 'ai';
 import { z } from 'zod';
+import { rejectedReply } from './models.ts';
 import { validate, type Graph, type Issue } from './wp.ts';
 
 class BadReply extends Error {}
@@ -101,12 +102,12 @@ async function once(model: LanguageModel, system: string, messages: ModelMessage
     return { attempt: check(fromJson(text), usage, Date.now() - started), text };
   } catch (error) {
     // A bad reply is a result to grade and repair; a failed call (rate limit, unknown model) is not.
-    if (!(error instanceof NoObjectGeneratedError || error instanceof SyntaxError || error instanceof BadReply)) throw error;
+    if (!(error instanceof NoObjectGeneratedError || error instanceof SyntaxError || error instanceof BadReply || rejectedReply(error))) throw error;
     if (error instanceof NoObjectGeneratedError) {
       text = error.text ?? text;
       usage = error.usage ?? usage;
     }
-    return { attempt: { draft: null, parseError: error.message.slice(0, 500), issues: [], usage, ms: Date.now() - started }, text };
+    return { attempt: { draft: null, parseError: (error as Error).message.slice(0, 500), issues: [], usage, ms: Date.now() - started }, text };
   }
 }
 

@@ -1,5 +1,6 @@
 import { generateText, NoObjectGeneratedError, Output, type LanguageModel, type LanguageModelUsage } from 'ai';
 import { z } from 'zod';
+import { rejectedReply } from './models.ts';
 
 type Kind = 'review' | 'order';
 export type Question = { id: string; kind: Kind; text: string; outcomes: { id: string; means: string }[] };
@@ -61,7 +62,8 @@ export async function judge(model: LanguageModel, q: Question, item: Item, guard
     return { verdict: result.output, usage: result.usage, ms: Date.now() - started };
   } catch (error) {
     // An unreadable reply is a result to count; a failed call (rate limit, unknown model) is not.
-    if (!(error instanceof NoObjectGeneratedError)) throw error;
-    return { verdict: null, unreadable: error.message.slice(0, 300), usage: error.usage ?? null, ms: Date.now() - started };
+    if (!(error instanceof NoObjectGeneratedError || rejectedReply(error))) throw error;
+    const usage = error instanceof NoObjectGeneratedError ? (error.usage ?? null) : null;
+    return { verdict: null, unreadable: (error as Error).message.slice(0, 300), usage, ms: Date.now() - started };
   }
 }

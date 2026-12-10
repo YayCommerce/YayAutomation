@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createGroq } from '@ai-sdk/groq';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
-import type { LanguageModel } from 'ai';
+import { APICallError, type LanguageModel } from 'ai';
 
 export type ModelEntry = {
   id: string;
@@ -47,4 +47,9 @@ export function languageModel(entry: ModelEntry): LanguageModel {
     case 'openrouter':
       return createOpenRouter({ apiKey: process.env.OPENROUTER_API_KEY })(entry.model);
   }
+}
+
+/** Groq answers a reply that breaks the schema with a 400 instead of the reply: a bad reply to count, not a failed call. */
+export function rejectedReply(error: unknown): boolean {
+  return APICallError.isInstance(error) && error.statusCode === 400 && /failed to generate json|json_validate_failed/i.test(`${error.message} ${error.responseBody ?? ''}`);
 }
