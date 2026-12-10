@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { createGoogleGenerativeAI } from '@ai-sdk/google';
 import { createGroq } from '@ai-sdk/groq';
 import { createOpenRouter } from '@openrouter/ai-sdk-provider';
-import { APICallError, type LanguageModel } from 'ai';
+import { APICallError, RetryError, type LanguageModel } from 'ai';
 
 export type ModelEntry = {
   id: string;
@@ -49,7 +49,8 @@ export function languageModel(entry: ModelEntry): LanguageModel {
   }
 }
 
-/** Groq answers a reply that breaks the schema with a 400 instead of the reply: a bad reply to count, not a failed call. */
+/** Groq answers a reply that breaks the schema with a 400 instead of the reply (the SDK may wrap it in a RetryError): a bad reply to count, not a failed call. */
 export function rejectedReply(error: unknown): boolean {
-  return APICallError.isInstance(error) && error.statusCode === 400 && /failed to generate json|json_validate_failed/i.test(`${error.message} ${error.responseBody ?? ''}`);
+  const cause = RetryError.isInstance(error) ? error.lastError : error;
+  return APICallError.isInstance(cause) && cause.statusCode === 400 && /failed to generate json|json_validate_failed|does not match the expected schema/i.test(`${cause.message} ${cause.responseBody ?? ''}`);
 }

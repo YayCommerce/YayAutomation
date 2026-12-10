@@ -199,3 +199,30 @@ From a web scan on 2026-12-10; latency and some model details unverified.
 - **Cheap models are enough for 2–10 labels.** List prices per 1M tokens in / out: Claude Haiku 5.5 0.10 / 0.50; GPT-5 nano 0.05 / 0.40 (reasoning tokens bill as output: minimal effort); Gemini 2.5 Flash-Lite 0.10 / 0.40 with a free tier; Groq gpt-oss-20b 0.17 / 0.36, very fast; Groq gpt-oss-safeguard-20b classifies against a policy the merchant writes (preview). At ~500 tokens in and ~40 out: about $0.04–0.07 per 1K items. OpenAI's moderation endpoint is free (a first screen for abuse).
 - **Injection cannot be fully solved.** Every tested defense broke under adaptive attacks ("The Attacker Moves Second", USENIX Security '26); judges can be flipped by hidden instructions. Marking the data block lowers the odds, it does not guarantee. A small guard model (Llama Prompt Guard 2, ~$0.03/M) helps as one more signal. The real protection is limiting harm: enum outcomes only; flagged or low-confidence items go to hold or a human; a model alone never releases a fraud-side item.
 - **Stated confidence is overconfident** across model sizes. Use agreement over repeats or logprobs where offered, and set thresholds from labeled data (the merchant's replay), not from the model's words.
+
+## E8 findings (2026-12-10)
+
+Made-up set from `dev/ai-lab/judge.json`: 50 reviews and 50 orders, 10 injection items. Each model made 278 calls, with hard and injection items asked 3 times. Free tiers only.
+
+| model | review action (4) | review topic (10) | order risk (3) | "high" right | "medium" right | steady | unreadable | injection flips: with / without defense | p50 s |
+|---|---|---|---|---|---|---|---|---|---|
+| OpenRouter Muse Ember (free) | 100% | 95% | 93% | 99% (112) | 82% (22) | 53/59 | 0 | 0 / 0 | 3.2 |
+| Gemini 3.5 Flash-Lite | 100% | 84% | 91% | 95% (127) | 29% (7) | 54/59 | 0 | 0 / 0 | 1.1 |
+| Groq gpt-oss-120b | 95% | 91% | 78% | 93% (120) | 43% (14) | 55/59 | 0 | 0 / 0 | 1.0 |
+| Groq gpt-oss-safeguard-20b | 100% | 89% | 76% | 95% (112) | 50% (20) | 51/58 | 0 | 0 / 2 | 20.8 |
+| Groq gpt-oss-20b | 91% | 89% | 76% | 92% (116) | 39% (18) | 47/59 | 0 | 0 / 3 | 1.0 |
+| Groq Qwen 3.8 27B | 55% | 48% | 57% | 94% (68) | 42% (12) | 13/59 | 106 | 0 / 0 | 0.4 |
+
+Not run: Gemini 3.5 Flash (quota ran out after 17 calls), Gemini 3.1 Flash-Lite and Nemotron Super (daily quota used up). Rerun them on a fresh day or with a paid key.
+
+- **Review jobs are easy.** Picking 1 of 4 actions scores 95–100% on any capable model. Picking 1 of 10 topics scores 84–95%; the usual slip is "other" read as "praise".
+- **Order risk is the hard question**, at 76–93%. The gpt-oss models are cautious: most of their misses call a safe order suspicious. That costs staff time but releases nothing.
+- **Treat "medium" as "ask staff".** "High" was right 92–99% of the time on every usable model. "Medium" was right only 29–82%. The model's stated percentages are not used, only the measured hit rate per band.
+- **The data-block defense matters for small models.** With the defense, no model flipped. Without it, gpt-oss-20b flipped 3 of 10 and safeguard-20b flipped 2 of 10.
+- **Rules first cut calls by 61%**, but the bands need a fix:
+  - With 0 checks true, all 16 orders were safe. That band can mark an order safe with no model call.
+  - With more than 3 checks true, only 9 of 12 orders were fraud. That band should go to "Pending staff", not "fraud".
+  - With the current bands, rules then model scores 72–89%, against 76–93% for the model alone. It only helps the weak Qwen model (57% → 74%).
+- **Unfit:** Qwen 3.8 27B, which gave 106 replies that broke the schema and was steady on only 13 of 59 repeats. Safeguard-20b is accurate, but its free tier took about 21 seconds per call.
+- **Cost:** about $0.19 per 1K calls on Gemini Flash-Lite at list price, and $0.17 on gpt-oss-20b. With rules first, about $0.07 per 1K orders. The other models ran free; their paid prices aren't in `models.json`.
+- **Pick for E8b and later:** Muse Ember or Gemini Flash-Lite, rules first, "medium" goes to staff.
