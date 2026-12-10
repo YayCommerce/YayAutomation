@@ -74,7 +74,7 @@ final class CartLineTest extends TestCase {
         ];
         try {
             $wpdb->results = [ $row, $row, null ];
-            $line           = CartLine::find( '4:zz9' );
+            $line          = CartLine::find( '4:zz9' );
             $this->assertSame( [ 'Mug & spoon', 2.0, 18.5 ], [ $line->name(), $line->quantity(), $line->total() ] );
             $this->assertNull( CartLine::find( '4:aa1' ), 'the line was removed' );
             $this->assertNull( CartLine::find( '4:zz9' ), 'the cart is gone' );

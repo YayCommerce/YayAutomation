@@ -446,7 +446,7 @@ try {
     }
     $loop_order->save();
     $loop_graph = function ( string $note ) {
-        $node = fn( string $id, string $kind, string $block, array $config, int $y, ?string $parent = null ) => [
+        $node = fn( string $id, string $kind, string $block, array $config, int $y, ?string $container = null ) => [
             'id'       => $id,
             'kind'     => $kind,
             'position' => [
@@ -457,7 +457,7 @@ try {
                 'block'  => $block,
                 'config' => (object) $config,
             ],
-        ] + ( $parent ? [ 'parentId' => $parent ] : [] );
+        ] + ( $container ? [ 'parentId' => $container ] : [] );
         return [
             'nodes' => [
                 $node( 'trigger', 'trigger', 'order_status_changed', [ 'to' => [ 'failed' ] ], 0 ),
@@ -497,17 +497,17 @@ try {
             ],
         ];
     };
-    $loop_wf   = $create( 'loop', $loop_graph( 'Check-runs: loop v1' ) );
-    $loop_run  = function () use ( $loop_order, $dispatch, $run_job, &$loop_wf ) {
+    $loop_wf    = $create( 'loop', $loop_graph( 'Check-runs: loop v1' ) );
+    $loop_run   = function () use ( $loop_order, $dispatch, $run_job, &$loop_wf ) {
         $order = wc_get_order( $loop_order->get_id() );
         $order->update_status( 'pending' );
         $order->update_status( 'failed' );
         $runs = $dispatch( $loop_wf );
         return $runs ? $run_job( $runs[0] ) : null;
     };
-    $open_rows = fn( int $run_id ) => array_values( array_filter( RunStepStore::for_run( $run_id ), fn( array $row ) => in_array( $row['status'], RunStepStore::OPEN, true ) ) );
-    $run       = $loop_run();
-    $rows      = $run ? array_column( RunStepStore::for_run( (int) $run['id'] ), 'status', 'step_id' ) : [];
+    $open_rows  = fn( int $run_id ) => array_values( array_filter( RunStepStore::for_run( $run_id ), fn( array $row ) => in_array( $row['status'], RunStepStore::OPEN, true ) ) );
+    $run        = $loop_run();
+    $rows       = $run ? array_column( RunStepStore::for_run( (int) $run['id'] ), 'status', 'step_id' ) : [];
     $ok(
         $run && 'waiting' === $run['status'] && [
             'loop' => 'running',

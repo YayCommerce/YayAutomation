@@ -85,9 +85,9 @@ final class LoopFieldsTest extends TestCase {
      * @param string      $kind
      * @param string      $block
      * @param array       $config
-     * @param string|null $parent
+     * @param string|null $container
      */
-    private static function node( string $id, string $kind, string $block, array $config, ?string $parent = null ): array {
+    private static function node( string $id, string $kind, string $block, array $config, ?string $container = null ): array {
         return [
             'id'       => $id,
             'kind'     => $kind,
@@ -99,7 +99,7 @@ final class LoopFieldsTest extends TestCase {
                 'block'  => $block,
                 'config' => $config,
             ],
-        ] + ( $parent ? [ 'parentId' => $parent ] : [] );
+        ] + ( $container ? [ 'parentId' => $container ] : [] );
     }
 
     /**

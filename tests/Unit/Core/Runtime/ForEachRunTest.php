@@ -140,7 +140,7 @@ final class ForEachRunTest extends TestCase {
                 return StepResult::ok();
             }
         );
-        $config = ( new SetVariable() )->sanitize(
+        $config                      = ( new SetVariable() )->sanitize(
             [
                 'name'  => 'Item',
                 'value' => '{{ loop.index }}: {{ loop.item.name }}',
@@ -277,9 +277,9 @@ final class ForEachRunTest extends TestCase {
      */
     public function loop_rules(): array {
         return [
-            'the item’s quantity'         => [ 'loop.item.quantity', 'greater_than', '1', [ 'A', 'C' ] ],
-            'the item’s number'           => [ 'loop.index', 'equal', '2', [ 'B' ] ],
-            'the item’s name'             => [ 'loop.item.name', 'equal', 'C', [ 'C' ] ],
+            'the item’s quantity'           => [ 'loop.item.quantity', 'greater_than', '1', [ 'A', 'C' ] ],
+            'the item’s number'             => [ 'loop.index', 'equal', '2', [ 'B' ] ],
+            'the item’s name'               => [ 'loop.item.name', 'equal', 'C', [ 'C' ] ],
             'a body step’s value this pass' => [ 'steps.sv.value', 'less_than', '3', [ 'A', 'B' ] ],
         ];
     }
@@ -429,7 +429,8 @@ final class ForEachRunTest extends TestCase {
         $this->assertSame( 'waiting', $this->slice( $id ) );
         $change();
         $this->wake( $id );
-        for ( $slices = 0; 'completed' !== $this->slice( $id ) && $slices < 5; $slices++ ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedFor -- runs slices until the run ends.
+        $slices = 0;
+        while ( $slices++ < 5 && 'completed' !== $this->slice( $id ) ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedWhile -- runs slices until the run ends.
         }
         $this->assertSame( 'completed', $this->runs->find_run( $id )['status'] );
         return array_values( array_filter( array_column( $this->seen, 1 ) ) );
@@ -453,7 +454,11 @@ final class ForEachRunTest extends TestCase {
     }
 
     public function test_an_item_removed_from_page_1_during_a_wait_skips_none_on_page_2(): void {
-        $names = $this->names_read_with_a_change_during_a_wait( fn() => $this->items = array_diff_key( $this->items, [ 103 => true ] ) );
+        $names = $this->names_read_with_a_change_during_a_wait(
+            function () {
+                $this->items = array_diff_key( $this->items, [ 103 => true ] );
+            }
+        );
 
         $this->assertSame( array_map( fn( int $n ) => "Item {$n}", range( 1, ForEachItem::PAGE_SIZE + 2 ) ), $names );
     }
@@ -465,7 +470,11 @@ final class ForEachRunTest extends TestCase {
     }
 
     public function test_the_last_item_of_page_1_removed_during_a_wait_reads_page_2_from_its_position(): void {
-        $names = $this->names_read_with_a_change_during_a_wait( fn() => $this->items = array_diff_key( $this->items, [ 100 + ForEachItem::PAGE_SIZE => true ] ) );
+        $names = $this->names_read_with_a_change_during_a_wait(
+            function () {
+                $this->items = array_diff_key( $this->items, [ 100 + ForEachItem::PAGE_SIZE => true ] );
+            }
+        );
 
         // Item 50 is still in the saved page, so its pass runs and finds it gone; page 2 starts at item 51.
         $this->assertSame( array_values( array_map( fn( int $n ) => "Item {$n}", array_diff( range( 1, ForEachItem::PAGE_SIZE + 2 ), [ ForEachItem::PAGE_SIZE ] ) ) ), $names );

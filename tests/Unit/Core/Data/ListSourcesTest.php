@@ -97,7 +97,7 @@ final class ListSourcesTest extends TestCase {
         );
         $scope = new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', 5 ) ] ], new RefResolver( [ 'order' => fn() => $order ] ) );
 
-        $page = ListSources::from( $scope, 'order.items' )->page( null, 50 );
+        $page  = ListSources::from( $scope, 'order.items' )->page( null, 50 );
         $this->assertSame( [ 'order_item:7', 'order_item:3' ], array_map( fn( Ref $ref ) => $ref->key(), $page['items'] ) );
         $this->assertNull( ListSources::from( $scope, 'order.total' ) );
         $this->assertNull( ListSources::from( $scope, 'cart.line_items' ), 'no cart in this run' );
