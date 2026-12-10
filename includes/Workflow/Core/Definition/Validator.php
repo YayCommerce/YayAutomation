@@ -594,7 +594,7 @@ final class Validator {
      * @param array|null  $available Data item ids; null without a trigger.
      * @param FieldSource $fields
      * @param array[]     $by_id
-     * @param array       $context   From `context()`.
+     * @param array       $context
      * @param callable    $variables
      */
     private static function step_error( array $node, ?array $available, FieldSource $fields, array $by_id, array $context, callable $variables ): ?array {
@@ -641,7 +641,7 @@ final class Validator {
      * @param array      $config
      * @param array|null $available Data item ids; null without a trigger.
      * @param array[]    $by_id
-     * @param array      $context   From `context()`.
+     * @param array      $context
      */
     private static function tag_error( Step $step, array $config, ?array $available, array $by_id, array $context ): ?array {
         static $template = null;
@@ -678,7 +678,7 @@ final class Validator {
      * @param string     $path
      * @param array|null $available Data item ids; null without a trigger (not reported then).
      * @param array[]    $by_id
-     * @param array      $context   From `context()`.
+     * @param array      $context
      * @return array{0: string, 1: string}|null
      */
     private static function reach( string $path, ?array $available, array $by_id, array $context ) {

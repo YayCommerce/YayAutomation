@@ -10,6 +10,7 @@ import {
   useReactFlow,
   type FitViewOptions,
   type NodeChange,
+  type XYPosition,
 } from '@xyflow/react';
 
 import { containedIn, moveNode } from '../../model/graph';
@@ -60,6 +61,8 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
   const canvasGraph = useCanvasGraph(graph);
   const edges = useMemo(() => toFlowEdges(graph, { editing: true }), [graph]);
 
+  const drawnAt = useRef(new Map<string, XYPosition>());
+
   const onNodesChange = (changes: NodeChange<CanvasNode>[]) => {
     // Canvas-only changes → local state. Functional update so back-to-back batches don't overwrite each other.
     setViewState((prev) => {
@@ -78,18 +81,20 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
 
     // Moves → form. Skipped otherwise, so selecting doesn't make the form dirty. Deletes go through
     // `onBeforeDelete` instead, so they follow the same rules as the card's delete button.
-    const moves = changes.flatMap((change) =>
-      change.type === 'position' && change.position ? [{ id: change.id, position: change.position }] : [],
-    );
+    // Two moves may come before the next render, so each starts where the last one left the step, not at `nodes`.
+    const moves = changes.flatMap((change) => {
+      if (change.type !== 'position') return [];
+      const from = drawnAt.current.get(change.id) ?? nodes.find((node) => node.id === change.id)?.position;
+      if (change.dragging && change.position) drawnAt.current.set(change.id, change.position);
+      else drawnAt.current.delete(change.id);
+      return change.position ? [{ id: change.id, position: change.position, from }] : [];
+    });
     if (moves.length) {
       form.setFieldValue('graph', (graph) => {
         // A body step dragged along with its For each already moves with it.
         const carried = new Set(moves.flatMap((move) => [...containedIn(graph, move.id)]));
         return moves.reduce(
-          (next, move) =>
-            carried.has(move.id)
-              ? next
-              : moveNode(next, move.id, move.position, nodes.find((node) => node.id === move.id)?.position),
+          (next, move) => (carried.has(move.id) ? next : moveNode(next, move.id, move.position, move.from)),
           graph,
         );
       });

@@ -77,6 +77,19 @@ describe('rules in a For each', () => {
     expect(issue(rule('steps.fe.count', 'greater_than', '1'))).toBe(messages.ruleVariable);
   });
 
+  it('a list the trigger doesn’t give is missing data on the For each, as PHP says', () => {
+    const graph = loopGraph(rule('loop.index', 'equal', '2'));
+    const loop = graph.nodes.find((node) => node.id === 'fe')!;
+    loop.data.config = { source: 'cart.line_items' };
+    const issue = validateWorkflow({ name: 'Loop', graph }).find((each) => each.nodeId === 'fe');
+    expect(issue?.code).toBe('missing_data');
+    expect(
+      validateWorkflow({ name: 'Loop', graph: loopGraph(rule('loop.index', 'equal', '2')) }).some(
+        (each) => each.nodeId === 'fe',
+      ),
+    ).toBe(false);
+  });
+
   it('an unknown item field is an unknown variable', () => {
     expect(issue(rule('loop.item.nope', 'equal', '1'))).toBe(messages.ruleVariable);
   });

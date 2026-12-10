@@ -146,10 +146,7 @@ export function containedIn(graph: Pick<WorkflowGraph, 'nodes'>, containerId: st
   return new Set(graph.nodes.filter((node) => inside(node.id)).map((node) => node.id));
 }
 
-/**
- * A step to a new place; a container's body steps move with it by as much as it moved from `from`, where the canvas
- * drew it (`spacedPositions()` may draw it lower than stored).
- */
+/** A step to a new place; a container's body steps move by as much as it moved from `from`, where the canvas drew it. */
 export function moveNode(
   graph: WorkflowGraph,
   nodeId: string,
@@ -158,6 +155,7 @@ export function moveNode(
 ): WorkflowGraph {
   const node = graph.nodes.find((each) => each.id === nodeId);
   if (!node) return graph;
+  // Not from its stored position: `spacedPositions()` may draw it lower than stored.
   const dx = position.x - (from ?? node.position).x;
   const dy = position.y - (from ?? node.position).y;
   const body = containedIn(graph, nodeId);

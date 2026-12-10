@@ -38,7 +38,7 @@ final class RunStepStore {
      * @param string $step_id   Node id in the pinned graph.
      * @param int    $iteration
      * @param array  $input     Config, merge tags unrendered.
-     * @param string $path      Item positions of the loops the step is in, e.g. `3.1`; '' outside loops.
+     * @param string $path
      * @return int Row id; 0 when the insert failed (logged).
      */
     public static function start( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
@@ -207,8 +207,6 @@ final class RunStepStore {
     /**
      * One page of a loop's items: how many it has, their paths in the order they started, and its body steps' rows in them.
      *
-     * The body's own steps sit one level under the loop row's path ('' outside loops): `3` for a top-level loop, `2.3` inside item 2.
-     *
      * @param int      $run_id
      * @param string[] $body
      * @param string   $prefix
@@ -227,6 +225,7 @@ final class RunStepStore {
             return $page_of;
         }
         $steps = Schema::in( count( $body ), '%s' );
+        // The body's own steps sit one level under the loop row's path ('' outside loops): `3` for a top-level loop, `2.3` inside item 2.
         $where = array_merge( [ self::table(), $run_id ], array_values( $body ), [ '' === $prefix ? '%' : $wpdb->esc_like( $prefix ) . '.%' ] );
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %s per step.
         $page_of['total'] = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(DISTINCT path) FROM %i WHERE run_id = %d AND step_id IN ($steps) AND path LIKE %s", $where ) );

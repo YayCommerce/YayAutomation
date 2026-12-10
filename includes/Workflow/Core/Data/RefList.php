@@ -4,9 +4,7 @@ namespace YayMatik\Workflow\Core\Data;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Refs already in hand, in their own order (an order's lines, a cart's). The cursor is the last item read and its
- * position: a list read again after a Wait may have lost or gained items, so the next page starts after that item,
- * and at its position only when the item itself is gone.
+ * Refs already in hand, in their own order (an order's lines, a cart's), paged by a cursor on the last item read.
  */
 final class RefList implements ListSource {
 
@@ -31,11 +29,13 @@ final class RefList implements ListSource {
     }
 
     /**
-     * Where the page after a cursor starts.
+     * Where the page after a cursor (`<position>|<ref key>` of the last item read) starts.
      *
-     * @param string $cursor `<position>|<ref key>` of the last item read.
+     * @param string $cursor
      */
     private function after( string $cursor ): int {
+        // A list read again after a Wait may have lost or gained items: the page starts after the last item read, and at
+        // its position only when that item itself is gone.
         list( $at, $key ) = array_pad( explode( '|', $cursor, 2 ), 2, '' );
         foreach ( $this->refs as $i => $ref ) {
             if ( $ref->key() === $key ) {

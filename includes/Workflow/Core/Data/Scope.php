@@ -97,7 +97,7 @@ final class Scope implements Values {
      * The innermost loop's item, or none outside loops.
      *
      * @param Ref|null $item
-     * @param int      $index From 1; 0 outside loops.
+     * @param int      $index
      */
     public function set_loop( ?Ref $item, int $index ): void {
         $this->loop = $index > 0 ? [

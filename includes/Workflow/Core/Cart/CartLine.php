@@ -52,13 +52,13 @@ final class CartLine {
     }
 
     /**
-     * WooCommerce's cart item key. A line saved before keys were kept gets one from its product, variation, attributes and
-     * place: two lines of one product with different add-ons look the same without their cart item data.
+     * WooCommerce's cart item key, or one made from the line and its place for a line saved without it.
      *
      * @param array $line
-     * @param int   $at   The line's place in the cart.
+     * @param int   $at
      */
     public static function key( array $line, int $at ): string {
+        // From its place too: two lines of one product with different add-ons look the same without their cart item data.
         return isset( $line['key'] ) && '' !== $line['key'] ? (string) $line['key'] : md5( CartSnapshot::line_key( $line ) ) . '-' . $at;
     }
 
