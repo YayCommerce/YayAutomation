@@ -100,6 +100,45 @@ final class RunStepStoreTest extends TestCase {
         $this->assertSame( [], $rows[0]['output'] );
     }
 
+    public function test_top_level_reads_only_rows_outside_loops(): void {
+        RunStepStore::top_level( 7 );
+
+        $this->assertSame( 'SELECT * FROM `wp_yaymatik_run_steps` WHERE run_id = 7 AND path IS NULL ORDER BY id ASC', $this->db->last_sql() );
+    }
+
+    public function test_item_page_counts_the_items_then_reads_one_page_of_paths_in_start_order_and_their_body_rows(): void {
+        $this->db->results = [ '3', [ '3' ], [ self::db_row( 'n', null ) ] ];
+
+        $page = RunStepStore::item_page( 7, [ 'n', 'w' ], '2', 2, 2 );
+
+        $this->assertSame( 3, $page['total'] );
+        $this->assertSame( [ '3' ], $page['paths'] );
+        $this->assertSame( 'n', $page['rows'][0]['step_id'] );
+        $where = "FROM `wp_yaymatik_run_steps` WHERE run_id = 7 AND step_id IN ('n','w') AND path LIKE '2.%'";
+        $this->assertSame( "SELECT COUNT(DISTINCT path) $where", $this->db->calls[0][1] );
+        $this->assertSame( "SELECT path $where GROUP BY path ORDER BY MIN(id) LIMIT 2 OFFSET 2", $this->db->calls[1][1] );
+        $this->assertSame( "SELECT * FROM `wp_yaymatik_run_steps` WHERE run_id = 7 AND step_id IN ('n','w') AND path IN ('3') ORDER BY id ASC", $this->db->calls[2][1] );
+    }
+
+    public function test_item_page_of_a_top_level_loop_matches_any_path_and_reads_no_more_once_empty(): void {
+        $this->db->results = [ '0' ];
+
+        $page = RunStepStore::item_page( 7, [ 'n' ], '', 1, 20 );
+
+        $this->assertSame( [ 0, [], [] ], [ $page['total'], $page['paths'], $page['rows'] ] );
+        $this->assertCount( 1, $this->db->calls );
+        $this->assertStringEndsWith( "path LIKE '%'", $this->db->last_sql() );
+    }
+
+    public function test_row_reads_one_row_of_the_run(): void {
+        $this->db->result = self::db_row( 'loop', null );
+
+        $this->assertSame( 'loop', RunStepStore::row( 7, 4 )['step_id'] );
+        $this->assertSame( 'SELECT * FROM `wp_yaymatik_run_steps` WHERE run_id = 7 AND id = 4', $this->db->last_sql() );
+        $this->db->result = null;
+        $this->assertNull( RunStepStore::row( 7, 5 ) );
+    }
+
     public function test_recent_counts_counts_a_workflows_runs_and_its_chained_ones_on_a_subject_since_the_cutoff(): void {
         $this->db->result = [
             'total'   => '150',

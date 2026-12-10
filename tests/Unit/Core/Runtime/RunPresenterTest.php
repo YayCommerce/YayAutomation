@@ -48,6 +48,15 @@ final class RunPresenterTest extends TestCase {
         ];
     }
 
+    /** A page loader for runs without loops. */
+    private static function no_items(): callable {
+        return fn() => [
+            'total' => 0,
+            'paths' => [],
+            'rows'  => [],
+        ];
+    }
+
     public function test_item_has_camel_case_keys_subject_and_steps_run_and_no_scope_or_position(): void {
         $item = RunPresenter::item( self::run_row(), 3 );
 
@@ -90,7 +99,7 @@ final class RunPresenterTest extends TestCase {
             'scope'   => $scope( 'guest@x.test' ),
         ] + self::run_row();
 
-        foreach ( [ RunPresenter::item( $guest, 0 ), RunPresenter::detail( $guest, [], null ) ] as $shown ) {
+        foreach ( [ RunPresenter::item( $guest, 0 ), RunPresenter::detail( $guest, [], null, self::no_items() ) ] as $shown ) {
             $this->assertSame( [ 'guest@x.test', null ], [ $shown['subjectLabel'], $shown['subjectUrl'] ] );
         }
         $erased = [ 'scope' => $scope( '[deleted]' ) ] + $guest;
@@ -100,7 +109,7 @@ final class RunPresenterTest extends TestCase {
     }
 
     public function test_dates_are_iso_utc_and_missing_dates_null(): void {
-        $run = RunPresenter::detail( self::run_row(), [], null );
+        $run = RunPresenter::detail( self::run_row(), [], null, self::no_items() );
 
         $this->assertSame( '2026-10-12T08:03:04+00:00', $run['startedAt'] );
         $this->assertSame( '2026-10-13T08:00:00+00:00', $run['waitUntil'] );
@@ -176,7 +185,7 @@ final class RunPresenterTest extends TestCase {
             'status'   => 'ordered',
             'order_id' => 40,
         ];
-        $url                  = fn( array $run ) => RunPresenter::detail( $run, [], null )['stoppedByOrderUrl'];
+        $url                  = fn( array $run ) => RunPresenter::detail( $run, [], null, self::no_items() )['stoppedByOrderUrl'];
 
         $this->with_cart( $ordered );
         $this->assertSame( $order->get_edit_order_url(), $url( $cancelled ) );
@@ -212,7 +221,7 @@ final class RunPresenterTest extends TestCase {
                 ],
             ],
         ];
-        $detail               = RunPresenter::detail( $row, [ self::step_row(), $gone, $unset ], $graph );
+        $detail               = RunPresenter::detail( $row, [ self::step_row(), $gone, $unset ], $graph, self::no_items() );
 
         $this->assertSame( '7', $detail['parentRunId'] );
         $this->assertSame( 'Order #1693', $detail['subjectLabel'] );
@@ -229,7 +238,7 @@ final class RunPresenterTest extends TestCase {
         $this->assertSame( 'send_email', $step['stepType'] );
         $this->assertNull( $detail['steps'][1]['stepType'] );
         $this->assertNull( $detail['steps'][2]['stepType'] );
-        $this->assertNull( RunPresenter::detail( $row, [ self::step_row() ], null )['steps'][0]['stepType'] );
+        $this->assertNull( RunPresenter::detail( $row, [ self::step_row() ], null, self::no_items() )['steps'][0]['stepType'] );
         $this->assertSame( '2026-10-12T08:03:05+00:00', $step['finishedAt'] );
         // Objects, so an empty output is `{}` in JSON, not `[]`.
         $this->assertSame( '{}', wp_json_encode( $step['output'] ) );
@@ -269,7 +278,8 @@ final class RunPresenterTest extends TestCase {
                     'handle'  => $handle,
                 ] + self::step_row(),
             ],
-            $graph
+            $graph,
+            self::no_items()
         )['steps'][0];
 
         $this->assertSame( [ 'case-vip', 'VIP' ], [ $taken( 'case-vip' )['handle'], $taken( 'case-vip' )['handleLabel'] ] );
@@ -360,7 +370,7 @@ final class RunPresenterTest extends TestCase {
             ],
         ] + self::run_row();
         try {
-            $facts = RunPresenter::detail( $row, [], null )['facts'];
+            $facts = RunPresenter::detail( $row, [], null, self::no_items() )['facts'];
         } finally {
             $steps->setValue( null, $before );
         }
@@ -382,6 +392,6 @@ final class RunPresenterTest extends TestCase {
             ],
             $facts
         );
-        $this->assertSame( [], RunPresenter::detail( self::run_row(), [], null )['facts'] );
+        $this->assertSame( [], RunPresenter::detail( self::run_row(), [], null, self::no_items() )['facts'] );
     }
 }

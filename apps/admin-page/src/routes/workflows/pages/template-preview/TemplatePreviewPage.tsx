@@ -17,7 +17,7 @@ import {
 } from '@/components/ui/breadcrumb';
 import { LoadingButton } from '@/components/ui/button';
 import { useHeaderSlot } from '@/routes/layout/useHeaderSlot';
-import { handlesOf, stepsInOrder, triggerOf } from '../../model/graph';
+import { handlesOf, stepsInOrder } from '../../model/graph';
 import { validateWorkflow } from '../../model/validation';
 import { kindMeta } from '../../shared/canvas/NodeCardView';
 import { ReadOnlyCanvas } from '../../shared/canvas/ReadOnlyCanvas';

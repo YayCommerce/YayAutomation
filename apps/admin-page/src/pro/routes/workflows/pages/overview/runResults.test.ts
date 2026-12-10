@@ -23,7 +23,7 @@ const row = (over: Partial<Row>): Row => ({
   ...over,
 });
 
-const run = { waitUntil: null, triggerId: 'order_created' };
+const run = { waitUntil: null, triggerId: 'order_created', graph: null };
 
 describe('stepResult of Pro steps', () => {
   it('says whether a custom field changed, without its value', () => {

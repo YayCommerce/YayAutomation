@@ -1,4 +1,4 @@
-import type { RunDetail } from '@yaymatik/types';
+import type { RunDetail, WorkflowGraph } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 
 import { stepResult } from './runResults';
@@ -23,7 +23,7 @@ const row = (over: Partial<Row>): Row => ({
   ...over,
 });
 
-const run = { waitUntil: null, triggerId: 'order_created' };
+const run = { waitUntil: null, triggerId: 'order_created', graph: null };
 
 describe('stepResult', () => {
   it('reads a condition as Yes / No', () => {
@@ -141,5 +141,43 @@ describe('stepResult', () => {
       '',
     );
     expect(stepResult(row({ stepType: null }), run)).toBe('');
+  });
+
+  it('names a rule on the loop item with the item’s field, from the run’s graph', () => {
+    const graph = {
+      nodes: [
+        { id: 't', kind: 'trigger', position: { x: 0, y: 0 }, data: { block: 'order_created', config: {} } },
+        {
+          id: 'fe',
+          kind: 'action',
+          position: { x: 0, y: 0 },
+          data: { block: 'for_each', config: { source: 'order.items' } },
+        },
+        {
+          id: 'c',
+          kind: 'condition',
+          parentId: 'fe',
+          position: { x: 0, y: 0 },
+          data: { block: 'condition', config: {} },
+        },
+      ],
+      edges: [
+        { id: 't-fe', source: 't', target: 'fe' },
+        { id: 'fe-c', source: 'fe', target: 'c', sourceHandle: 'body' },
+      ],
+    } as WorkflowGraph;
+    const condition = row({
+      stepId: 'c',
+      stepType: 'condition',
+      status: 'running',
+      finishedAt: null,
+      input: {
+        match: 'all',
+        rules: [{ field: 'loop.item.quantity', operator: 'greater_than', value: '1', valueType: 'value' }],
+      },
+    });
+
+    expect(stepResult(condition, { ...run, graph })).toBe('Item quantity is greater than 1');
+    expect(stepResult(condition, run)).not.toContain('Item quantity');
   });
 });

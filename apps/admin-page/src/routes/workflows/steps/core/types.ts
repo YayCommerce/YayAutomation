@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import type { Run, RunDetail, StepId, WorkflowNodeKind, WorkflowPlugin } from '@yaymatik/types';
+import type { Run, RunDetail, RunStepRow, StepId, WorkflowNodeKind, WorkflowPlugin } from '@yaymatik/types';
 import type { LucideIcon } from 'lucide-react';
 import type * as v from 'valibot';
 
@@ -9,10 +9,7 @@ import type { SummaryValues } from './summary';
 
 export type Config = Record<string, unknown>;
 
-/** A step of a run, as run history shows it. */
-export type RunStepRow = RunDetail['steps'][number];
-
-export type RunContext = Pick<Run, 'waitUntil' | 'triggerId'>;
+export type RunContext = Pick<Run, 'waitUntil' | 'triggerId'> & Pick<RunDetail, 'graph'>;
 
 /** What the step did, for run history ("Sent Completed order"); `summary` is its card text. */
 export type StepResultText = (step: RunStepRow, run: RunContext, summary: string) => string;

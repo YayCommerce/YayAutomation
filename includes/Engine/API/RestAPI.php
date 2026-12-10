@@ -190,6 +190,27 @@ class RestAPI {
                 'permission_callback' => [ $this, 'can_manage' ],
             ]
         );
+
+        register_rest_route(
+            self::REST_NAMESPACE,
+            '/runs/(?P<id>\d+)/items',
+            [
+                'methods'             => \WP_REST_Server::READABLE,
+                'callback'            => [ $this, 'get_run_items' ],
+                'permission_callback' => [ $this, 'can_manage' ],
+                'args'                => [
+                    'row'  => [
+                        'type'     => 'integer',
+                        'required' => true,
+                    ],
+                    'page' => [
+                        'type'    => 'integer',
+                        'minimum' => 1,
+                        'default' => 1,
+                    ],
+                ],
+            ]
+        );
     }
 
     public function can_manage() {
@@ -571,7 +592,34 @@ class RestAPI {
             return new \WP_Error( 'yaymatik_not_found', __( 'Run not found.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
         }
         $graph = ( new VersionGraphSource() )->graph( (int) $run['version_id'] );
-        return rest_ensure_response( RunPresenter::detail( $run, RunStepStore::for_run( (int) $run['id'] ), $graph ) );
+        // Without the graph no row is known as a loop, so loop items are listed among the other rows.
+        $steps = $graph ? RunStepStore::top_level( (int) $run['id'] ) : RunStepStore::for_run( (int) $run['id'] );
+        return rest_ensure_response( RunPresenter::detail( $run, $steps, $graph, self::item_pages( (int) $run['id'] ) ) );
+    }
+
+    /**
+     * One page of the items of a loop's row in a run (`RunPresenter::items()`).
+     *
+     * @param \WP_REST_Request $request
+     * @return \WP_REST_Response|\WP_Error
+     */
+    public function get_run_items( \WP_REST_Request $request ) {
+        $run = RunStore::find( (int) $request['id'] );
+        $row = $run ? RunStepStore::row( (int) $run['id'], (int) $request['row'] ) : null;
+        if ( ! $run || ! $row ) {
+            return new \WP_Error( 'yaymatik_not_found', __( 'Run not found.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
+        }
+        $graph = ( new VersionGraphSource() )->graph( (int) $run['version_id'] );
+        return rest_ensure_response( RunPresenter::items( $run, $row, $graph, self::item_pages( (int) $run['id'] ), (int) $request['page'] ) );
+    }
+
+    /**
+     * Reads a page of a loop's items of one run.
+     *
+     * @param int $run_id
+     */
+    private static function item_pages( int $run_id ): callable {
+        return fn( array $body, string $prefix, int $page ) => RunStepStore::item_page( $run_id, $body, $prefix, $page, RunPresenter::ITEMS_PER_PAGE );
     }
 
     /**

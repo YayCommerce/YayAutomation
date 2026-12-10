@@ -2,6 +2,7 @@ import type {
   EmailPreview,
   EmailTestResult,
   RunDetail,
+  RunItemsPage,
   RunStatus,
   Workflow,
   WorkflowGraph,
@@ -112,6 +113,10 @@ export const getRun = (id: string) =>
   /^\d+$/.test(id)
     ? request<RunDetail>(api.get(`runs/${id}`))
     : Promise.reject(new ApiError(__('Run not found.', 'yaymatik-automation-for-woocommerce'), 404));
+
+/** One page of a loop's items in a run; `row` is the loop's row id, `page` 1-based. */
+export const getRunItems = (runId: string, row: string, page: number) =>
+  request<RunItemsPage>(api.get(`runs/${runId}/items`, { searchParams: { row, page } }));
 
 /** `POST /workflows/{id}/editor`. */
 export interface StepEditorTarget {

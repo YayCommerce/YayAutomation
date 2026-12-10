@@ -1670,10 +1670,10 @@ $a_run     = RunStore::find( $cart_runs( (int) $label_row['id'] )[0] );
 $ok( RunPresenter::item( $a_run, 0 )['subjectLabel'] === $label_row['email'], 'run subject: the shopper\'s email' );
 $ok( 'Cart #987654' === RunPresenter::item( [ 'subject' => 'cart:987654' ] + $a_run, 0 )['subjectLabel'], 'run subject, gone cart: Cart #id' );
 $stopped = RunStore::find( $by_email );
-$ok( RunPresenter::detail( $stopped, [], null )['stoppedByOrderUrl'] === $stop_order->get_edit_order_url(), 'run detail: the order link when stopped by an order' );
-$ok( null === RunPresenter::detail( $run_row( $gone_run ), [], null )['stoppedByOrderUrl'], 'run detail: no order link when the cart was emptied' );
+$ok( RunPresenter::detail( $stopped, [], null, fn() => [] )['stoppedByOrderUrl'] === $stop_order->get_edit_order_url(), 'run detail: the order link when stopped by an order' );
+$ok( null === RunPresenter::detail( $run_row( $gone_run ), [], null, fn() => [] )['stoppedByOrderUrl'], 'run detail: no order link when the cart was emptied' );
 $late_order = RunStore::find( $by_email );
-$ok( null === RunPresenter::detail( [ 'finished_at' => '2001-01-01 00:00:00' ] + $late_order, [], null )['stoppedByOrderUrl'], 'run detail: no order link for an order placed after the run stopped' );
+$ok( null === RunPresenter::detail( [ 'finished_at' => '2001-01-01 00:00:00' ] + $late_order, [], null, fn() => [] )['stoppedByOrderUrl'], 'run detail: no order link for an order placed after the run stopped' );
 $ok( ! array_key_exists( 'stoppedByOrderUrl', RunPresenter::item( $stopped, 0 ) ), 'runs list: no order link' );
 
 // Activate with tracking off: REST, as the editor calls it.
