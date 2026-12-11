@@ -209,7 +209,7 @@ From a web scan on 2026-12-10; latency and some model details unverified.
 | Gemini 3.5 Flash-Lite | 30/30 | 93% | 97% | 97% | 3/3 | 6.7K / 0.3K | 4.8 | 0.0028 |
 | OpenRouter Muse Ember (free) | 30/30 | 87% | 97% | 100% | 3/3 | 8.4K (6K cached) / 3.6K | 9.4 | free |
 
-Not finished: Groq gpt-oss-120b and Qwen 3.8 27B hit Groq's free limit of 200K tokens per model per day. A full run needs about 300K tokens, so it needs a paid key or two days. Gemini 3.5 Flash and Nemotron Super ran out of quota (1 and 0 drafts).
+Groq gpt-oss-120b, rerun on 2026-12-11, got through 19 of 30 drafts before Groq's free limit of 200K tokens a day stopped it. On those 19: 26% valid first try, 74% after repair, 74% on intent, which is clearly behind the two models above. Qwen 3.8 27B was dropped after E8. Gemini 3.5 Flash and Nemotron Super ran out of quota (1 and 0 drafts).
 
 - **A cheap model is enough for drafting.** Both finished models made a valid draft for 29 of 30 requests after one repair. Both refused all 3 impossible requests instead of making up a step.
 - **The repair loop is worth keeping.** It took valid drafts from 87–93% to 97%.
@@ -242,3 +242,24 @@ Not run: Gemini 3.5 Flash (quota ran out after 17 calls), Gemini 3.1 Flash-Lite 
 - **Unfit:** Qwen 3.8 27B, which gave 106 replies that broke the schema and was steady on only 13 of 59 repeats. Safeguard-20b is accurate, but its free tier took about 21 seconds per call.
 - **Cost:** about $0.19 per 1K calls on Gemini Flash-Lite at list price, and $0.17 on gpt-oss-20b. With rules first, about $0.07 per 1K orders. The other models ran free; their paid prices aren't in `models.json`.
 - **Pick for E8b and later:** Muse Ember or Gemini Flash-Lite, rules first, "medium" goes to staff.
+
+## E2 findings (2026-12-11)
+
+The test knowledge base is today's catalog padded to the size we expect later: 25 plugins, 65 steps, 84 fields and 84 templates (258 entries, about 18K tokens). The questions come in two sets. I wrote the first 32. A fresh agent wrote the 20 blind ones without seeing the related words. Free tiers only.
+
+Setups: **A** puts everything in the prompt. **B** sends a small index, and the model can call search and get. **C** gives the model only search and get. "Right" counts answered questions only; "answered" shows how many of the set got an answer.
+
+| model | set | A right | B right (answered) | C right (answered) | tokens in A / B / C | tool calls B / C | $/question A / B / C |
+|---|---|---|---|---|---|---|---|
+| Gemini 3.5 Flash-Lite | mine | 94% | 91% (32/32) | 97% (29/32) | 17.7K / 8.1K / 2.0K | 0.6 / 2.2 | 0.0056 / 0.0027 / 0.0010 |
+| Gemini 3.5 Flash-Lite | blind | 95% | 95% (19/20) | 93% (14/20) | 17.7K / 6.9K / 2.1K | 0.4 / 2.3 | 0.0056 / 0.0024 / 0.0010 |
+| Muse Ember (free) | mine | 100% | 100% (32/32) | 100% (29/32) | 16.6K / 19.1K / 8.1K | 4.8 / 6.2 | free |
+| Muse Ember (free) | blind | 100% | 95% (19/20) | 100% (17/20) | 16.6K / 25.3K / 12.7K | 8.1 / 10.6 | free |
+
+- **At this size, sending everything works best.** A was right 94–100% of the time and never missed an answer. 18K tokens is small enough to send on every question, and prompt caching makes it cheaper still. B and C start to pay off only if the knowledge base grows several times larger.
+- **Lookups cost reliability.** In B and C, 1–6 questions per run came back with no answer ("No output generated"). It may be the cap of 8 tool steps; I haven't checked. A tool setup needs a way to recover, such as falling back to A or asking the user.
+- **Lookups don't always save tokens.** Muse Ember searched 5–11 times per question. Every step sends the conversation again, so B cost more tokens than A. Gemini searched less and saved about half.
+- **Pro tags were right on every answer**, in every setup. The model made up an id only once in all runs: a template, by Gemini in setup A.
+- **The model searches better than search alone.** Search alone found the item in the top 5 for only 10 of 15 blind questions. With the model writing its own searches, B and C were right 93–100% of the time. The one question it still missed was "my emails keep landing in spam", which should lead to YaySMTP; no related word links spam to SMTP. Related words help, but they need to cover how merchants actually describe a problem.
+- **"Install" errors in B:** B lists installed plugins once, at the top of the prompt. Gemini twice told the user to install YayLoyalty, which is already installed, and once left out YayWholesale, which is missing. Marking each index row as installed or not may fix this; it hasn't been tested.
+- **Pick:** setup A with prompt caching, on Gemini Flash-Lite or Muse Ember. Keep search and get for later, when the knowledge base gets much bigger, with a fallback when a lookup returns no answer.
