@@ -1,0 +1,17 @@
+{
+  "name": "@yaymatik/ai-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "e1": "node --env-file-if-exists=../.env.local src/e1.ts",
+    "e8": "node --env-file-if-exists=../.env.local src/e8.ts",
+    "e2": "node --env-file-if-exists=../.env.local src/e2.ts"
+  },
+  "dependencies": {
+    "@ai-sdk/google": "^4.0.136",
+    "@ai-sdk/groq": "^4.0.93",
+    "@openrouter/ai-sdk-provider": "^3.1.0",
+    "ai": "^7.1.3",
+    "zod": "^4.6.5"
+  }
+}
