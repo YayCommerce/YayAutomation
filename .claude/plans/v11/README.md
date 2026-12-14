@@ -24,7 +24,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 1 | [runtime-core](runtime-core.md) | Step handles, graph schema v2, run position with loop frames, step rows per iteration, editor handles. No behaviour change | Free | 0 | Jack | ✅ 7a9f5a1 |
 | 2 | [control-steps](control-steps.md) | V11.6 Switch, Set variable, Stop, A/B split (covers Random split) | Free; A/B Pro | 1 | Jack | ✅ 6918613 |
 | 3 | [for-each](for-each.md) | V11.1 For each over paged list sources, Wait inside a loop | Free | 2 | Jack | ✅ 971e1c2 |
-| 4 | query-get-data | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | — |
+| 4 | [query-get-data](query-get-data.md) | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | — |
 | 5 | interval-trigger | V11.3 Interval trigger | Free | 4 | Jack | — |
 | 6 | retries-replay | V11.7 retries, replay, run limit per workflow, Workflow run failed trigger | Free | 2 | Jack | — |
 | 7 | call-workflow | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | — |
