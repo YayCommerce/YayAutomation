@@ -147,6 +147,62 @@
             ],
             "tier": "lite"
         },
+        "get_coupons": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "match",
+                "rules",
+                "sort"
+            ],
+            "outputs": [
+                "count",
+                "coupons"
+            ],
+            "tier": "lite"
+        },
+        "get_customers": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "match",
+                "rules",
+                "sort"
+            ],
+            "outputs": [
+                "count",
+                "customers"
+            ],
+            "tier": "lite"
+        },
+        "get_orders": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "match",
+                "rules",
+                "sort"
+            ],
+            "outputs": [
+                "count",
+                "orders"
+            ],
+            "tier": "lite"
+        },
+        "get_products": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "match",
+                "rules",
+                "sort"
+            ],
+            "outputs": [
+                "count",
+                "products"
+            ],
+            "tier": "lite"
+        },
         "order_created": {
             "kind": "trigger",
             "category": "order",

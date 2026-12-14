@@ -38,6 +38,10 @@ final class ModuleRegistryTest extends TestCase {
         'change_order_status',
         'add_order_note',
         'generate_coupon',
+        'get_coupons',
+        'get_customers',
+        'get_orders',
+        'get_products',
         'condition',
         'wait',
         'set_variable',
@@ -66,7 +70,7 @@ final class ModuleRegistryTest extends TestCase {
         $this->assertSame(
             [
                 'yaymatik'    => 6,
-                'woocommerce' => 14,
+                'woocommerce' => 18,
             ],
             array_count_values( $plugins )
         );

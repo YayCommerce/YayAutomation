@@ -57,6 +57,33 @@ final class RunPresenterTest extends TestCase {
         ];
     }
 
+    public function test_the_list_a_get_data_step_hands_on_is_not_shown_in_its_output(): void {
+        $graph = [
+            'nodes' => [
+                [
+                    'id'   => 'get',
+                    'data' => [
+                        'block'  => 'get_orders',
+                        'config' => [],
+                    ],
+                ],
+            ],
+        ];
+        $row   = [
+            'step_id' => 'get',
+            'output'  => [
+                'count'  => 3,
+                'orders' => [
+                    'match'  => 'all',
+                    'rules'  => [],
+                    'max_id' => 30,
+                ],
+            ],
+        ] + self::step_row();
+
+        $this->assertSame( [ 'count' => 3 ], (array) RunPresenter::detail( self::run_row(), [ $row ], $graph, self::no_items() )['steps'][0]['output'] );
+    }
+
     public function test_item_has_camel_case_keys_subject_and_steps_run_and_no_scope_or_position(): void {
         $item = RunPresenter::item( self::run_row(), 3 );
 

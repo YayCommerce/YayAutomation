@@ -4,6 +4,10 @@ namespace YayMatik\Workflow\Modules;
 use YayMatik\Workflow\Actions\AddOrderNote;
 use YayMatik\Workflow\Actions\ChangeOrderStatus;
 use YayMatik\Workflow\Actions\GenerateCoupon;
+use YayMatik\Workflow\Actions\GetCoupons;
+use YayMatik\Workflow\Actions\GetCustomers;
+use YayMatik\Workflow\Actions\GetOrders;
+use YayMatik\Workflow\Actions\GetProducts;
 use YayMatik\Workflow\Actions\SendEmail;
 use YayMatik\Workflow\Actions\SendInternalEmail;
 use YayMatik\Workflow\DataItems\CartData;
@@ -76,6 +80,10 @@ class WoocommerceModule extends Module {
             ChangeOrderStatus::class,
             AddOrderNote::class,
             GenerateCoupon::class,
+            GetOrders::class,
+            GetCustomers::class,
+            GetProducts::class,
+            GetCoupons::class,
         ];
     }
 

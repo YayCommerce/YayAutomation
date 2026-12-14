@@ -66,6 +66,7 @@ final class Messages {
             'ruleKeyRequired'    => __( 'Enter the custom field name.', 'yaymatik-automation-for-woocommerce' ),
             'ruleMetaKey'        => __( 'This custom field is protected. Choose another one.', 'yaymatik-automation-for-woocommerce' ),
             // Get data filters.
+            'forEachList'        => __( 'Choose a list from a Get data step above this one.', 'yaymatik-automation-for-woocommerce' ),
             'queryField'         => __( 'This data can’t filter the list. Choose other data.', 'yaymatik-automation-for-woocommerce' ),
             'queryValue'         => __( 'A filter compares with a fixed value.', 'yaymatik-automation-for-woocommerce' ),
             'queryRules'         => __( 'Use 10 rules or fewer, and groups one level deep.', 'yaymatik-automation-for-woocommerce' ),

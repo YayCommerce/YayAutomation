@@ -336,6 +336,10 @@ final class Validator {
         $by_id = GraphSchema::by_id( $graph['nodes'] );
         foreach ( self::readable_in_order( $graph, $node_id ) as $id => $last_item ) {
             foreach ( self::outputs_of( $by_id[ $id ] ?? null ) as $key => $output ) {
+                // A list a step hands on stays for For each: it has no text to insert.
+                if ( ! empty( $output['list'] ) ) {
+                    continue;
+                }
                 /** @var Type $type */
                 $type   = $output['type'];
                 $list[] = [

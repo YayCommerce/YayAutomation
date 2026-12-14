@@ -17,6 +17,9 @@ final class FieldSource {
     /** @var array[] `steps.<id>.<key>` => field definition. */
     private $outputs;
 
+    /** @var string[] `steps.<id>.<key>` of the list outputs of Get data steps, for For each. */
+    private $lists = [];
+
     /** @var string|null The one entity whose fields this source reads, for the filters of a query. */
     private $only = null;
 
@@ -30,6 +33,9 @@ final class FieldSource {
         $this->loop    = $loop;
         $this->outputs = [];
         foreach ( $outputs as $key => $output ) {
+            if ( ! empty( $output['list'] ) ) {
+                $this->lists[] = (string) $key;
+            }
             $field = self::from_output( $output );
             if ( $field ) {
                 $this->outputs[ $key ] = $field;
@@ -46,6 +52,15 @@ final class FieldSource {
         $source       = new self();
         $source->only = $type;
         return $source;
+    }
+
+    /**
+     * The lists For each can run over that come from a step: their paths.
+     *
+     * @return string[]
+     */
+    public function lists(): array {
+        return $this->lists;
     }
 
     public function trigger(): ?Trigger {
