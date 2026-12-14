@@ -98,17 +98,4 @@ class WaitUntil extends Action {
         $until                 = TimeOfDay::next( time(), $hour, $minute, array_map( 'intval', $config['weekdays'] ), $zone );
         return StepResult::wait( $until, [ 'until' => ( new \DateTimeImmutable( '@' . $until ) )->setTimezone( $zone )->format( 'Y-m-d H:i' ) ] );
     }
-
-    /**
-     * Kept until CP1's last commit moves the tests.
-     *
-     * @param int           $now
-     * @param int           $hour
-     * @param int           $minute
-     * @param int[]         $days
-     * @param \DateTimeZone $zone
-     */
-    public static function next_time( int $now, int $hour, int $minute, array $days, \DateTimeZone $zone ): int {
-        return TimeOfDay::next( $now, $hour, $minute, $days, $zone );
-    }
 }
