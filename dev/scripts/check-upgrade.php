@@ -23,6 +23,8 @@
  *   query-pro <edition>    a group and a customer custom-field filter are valid in Pro and refused in Lite
  *   legacy / legacy-check  1.0-shaped workflows: Condition rules on order fields that now declare a query, and Generate coupon
  *   limit / limit-check    item limit 10 and an order of 12 items: the loop stops at 10 with its note, the run completes
+ *   interval / interval-check  an active Interval workflow has exactly one pending tick action; after the plugin was deactivated and
+ *                          activated again, still exactly one; the workflow is deleted at the end of the check
  * Prints PASS / FAIL lines. Run through check-upgrade.sh.
  *
  * @package YayMatik
@@ -467,6 +469,18 @@ $run_queue = function () {
     WP_CLI::runcommand( 'action-scheduler run --hooks=' . ActionSchedulerQueue::HOOK . ' --force --quiet', [ 'return' => true ] );
 };
 
+$interval_pending = fn() => count(
+    as_get_scheduled_actions(
+        [
+            'hook'     => 'yaymatik_interval_tick',
+            'group'    => 'yaymatik',
+            'status'   => 'pending',
+            'per_page' => -1,
+        ],
+        'ids'
+    )
+);
+
 $runs_of = fn( int $workflow_id ) => array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id = %d ORDER BY id', $workflow_id ) ) );
 
 $run_of_order = function ( int $workflow_id, int $order_id ) use ( $runs_of ): ?array {
@@ -738,6 +752,25 @@ switch ( $phase ) {
             $ok( is_array( $created ) && true === $done, "Seed: workflow {$key}" . ( is_wp_error( $done ) ? ': ' . $done->get_error_message() : '' ) );
             $flows[ $key ] = is_array( $created ) ? (int) $created['id'] : 0;
         }
+        // Pro 1.0's Wait until: the paid order of `events order` starts a run that waits for it.
+        if ( \YayMatik\Workflow\Core\Steps\StepRegistry::get( 'wait_until' ) ) {
+            $until = $graph( 'order_paid', 2 );
+            foreach ( $until['nodes'] as $i => $step ) {
+                if ( 'wait' === $step['id'] ) {
+                    $until['nodes'][ $i ]['data'] = [
+                        'block'  => 'wait_until',
+                        'config' => [
+                            'time'     => '09:00',
+                            'weekdays' => [],
+                        ],
+                    ];
+                }
+            }
+            $created = WorkflowStore::create( 'upgrade until', $until );
+            $done    = is_array( $created ) ? WorkflowStore::activate( (int) $created['id'] ) : null;
+            $ok( true === $done, 'Seed: workflow until (Wait until)' . ( is_wp_error( $done ) ? ': ' . $done->get_error_message() : '' ) );
+            $flows['until'] = is_array( $created ) ? (int) $created['id'] : 0;
+        }
         update_option( 'yaymatik_upgrade_check', $flows, false );
         // What 1.0 itself says about them: activating through the store skips the REST checks (the review flow reads order data).
         $issues_at_seed = [];
@@ -864,6 +897,13 @@ switch ( $phase ) {
         $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT step_id, iteration, status, handle FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d ORDER BY id', $first['id'] ), ARRAY_A );
         $seen = implode( ' ', array_map( fn( $row ) => "{$row['step_id']}@{$row['iteration']}:{$row['status']}:" . ( $row['handle'] ?? '-' ), $rows ) );
         $ok( 'before@0:completed:- wait@0:completed:- after@0:completed:then email@0:completed:-' === $seen, "… one row per step, its condition after the wait on Yes ({$seen})" );
+        if ( ! empty( $flows['until'] ) ) {
+            $wpdb->query( $wpdb->prepare( 'UPDATE ' . RunStore::table() . ' SET wait_until = %s WHERE workflow_id = %d AND wait_until IS NOT NULL', $past, $flows['until'] ) );
+            $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}actionscheduler_actions SET scheduled_date_gmt = %s, scheduled_date_local = %s WHERE hook = %s AND status = 'pending'", $past, $past, ActionSchedulerQueue::HOOK ) );
+            $run_queue();
+            $until_run = RunStore::find( $runs_of( (int) $flows['until'] )[0] ?? 0 );
+            $ok( $until_run && RunStore::STATUS_COMPLETED === $until_run['status'], 'The 1.0 Wait until run finishes after its time is up (' . ( $until_run['status'] ?? 'no run' ) . ')' );
+        }
         break;
 
     case 'starts':
@@ -1210,6 +1250,69 @@ switch ( $phase ) {
         $ok( $row && 10 === (int) ( json_decode( (string) $row['output'], true )['count'] ?? 0 ), 'Limit: the loop stops at 10 items (' . ( $row['output'] ?? '' ) . ')' );
         $ok( $row && false !== strpos( (string) $row['error'], '10 items' ) && 'done' === $row['handle'], 'Limit: the loop row has the note and goes on by done (' . wp_json_encode( [ $row['error'] ?? null, $row['handle'] ?? null ] ) . ')' );
         $ok( 10 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT path) FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d AND path IS NOT NULL', $run['id'] ?? 0 ) ), 'Limit: 10 items have rows' );
+        break;
+
+    case 'interval':
+        $created = WorkflowStore::create(
+            'upgrade interval',
+            [
+                'nodes' => [
+                    [
+                        'id'       => 'trigger',
+                        'kind'     => 'trigger',
+                        'type'     => 'trigger',
+                        'position' => [
+                            'x' => 0,
+                            'y' => 0,
+                        ],
+                        'data'     => [
+                            'block'  => 'interval',
+                            'config' => ( new \YayMatik\Workflow\Triggers\Interval() )->sanitize( [ 'time' => '09:00' ] ),
+                        ],
+                    ],
+                    [
+                        'id'       => 'wait',
+                        'kind'     => 'action',
+                        'type'     => 'action',
+                        'position' => [
+                            'x' => 0,
+                            'y' => 100,
+                        ],
+                        'data'     => [
+                            'block'  => 'wait',
+                            'config' => [
+                                'delay' => [
+                                    'value' => 1,
+                                    'unit'  => 'days',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'edges' => [
+                    [
+                        'id'           => 'e1',
+                        'source'       => 'trigger',
+                        'target'       => 'wait',
+                        'sourceHandle' => null,
+                    ],
+                ],
+            ]
+        );
+        $done    = is_array( $created ) ? WorkflowStore::activate( (int) $created['id'] ) : null;
+        $ok( true === $done, 'Interval: a workflow activates' . ( is_wp_error( $done ) ? ': ' . $done->get_error_message() : '' ) );
+        update_option( 'yaymatik_upgrade_interval', is_array( $created ) ? (int) $created['id'] : 0, false );
+        $ok( 1 === $interval_pending(), 'Interval: activating it schedules exactly one tick action (' . $interval_pending() . ')' );
+        break;
+
+    case 'interval-check':
+        $flow_id = (int) get_option( 'yaymatik_upgrade_interval' );
+        $ok( 1 === $interval_pending(), 'Interval: after the plugin was deactivated and activated again, exactly one tick action (' . $interval_pending() . ')' );
+        if ( $flow_id ) {
+            WorkflowStore::deactivate( $flow_id );
+            WorkflowStore::delete( $flow_id );
+        }
+        $ok( 0 === $interval_pending(), 'Interval: deleting it leaves none (' . $interval_pending() . ')' );
         break;
 
     default:

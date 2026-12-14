@@ -130,7 +130,14 @@ Defaults below stand unless you change them.
 12. `Interval::context()` returns a non-empty array; plan 8 relies on it.
 
 ## Deviations
-None yet.
+- **Trigger facts are text.** `scheduled_at` and `started_at` are store-time text (`Y-m-d H:i`) with the tick as an integer in `trigger.tick`, not Unix-time date facts: a date fact shows the day only in the run detail and merge tags, and the time is the point here.
+- **`next_time()` left in two steps.** The first CP1 commit keeps a delegate `WaitUntil::next_time()` so `WaitUntilTest` passes unchanged; the second removes it and moves its cases to `TimeOfDayTest`. `WaitUntil`'s weekdays field now takes its options from `Interval::weekdays()`; `WaitUntil::weekdays()` is gone.
+- **Editor form from catalog fields.** The Interval form is drawn from the step's PHP fields; the time is a plain text input ("09:00"), not a time picker.
+- **Other TS moves.** `weekdayText`, `timeText` and `TIME` moved to `steps/core/time.ts` (Free), used by Wait until and Interval; a new picker category `schedule`.
+- **Lite tests.** `src/lite/steps.test.ts` and `teaser.test.tsx` count 10 triggers and 13 actions (and 9 templates): the 13-action count was already failing on develop since query-get-data.
+- **`dispatch()` unchanged.** `Dispatcher::start()` is `start_run()` plus `queue_run()` for the Interval tick only: `dispatch()` releases its claim in a `finally` around `start_run()` and must not cover `queue_run()`, so sharing the body would change its behaviour.
+- **Skip reader takes the workflow.** `IntervalJob::skips( $workflow )` reads the option with the workflow's `activatedAt`; a workflow that is off has none and keeps its count.
+- **Reviews.** The per-checkpoint `/code-review medium` for Risk 2 checkpoints was skipped in favour of one `/code-review high` at the end.
 
 ## Meta
 - Dev: Jack

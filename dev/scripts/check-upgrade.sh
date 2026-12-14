@@ -118,6 +118,15 @@ report "$(phase loop-wait)"
 report "$(phase loop-finish "$edition")"
 report "$(phase limit)"
 report "$(phase limit-check)"
+# An Interval workflow on the updated site: one tick action; after the plugin is deactivated and activated, still one.
+report "$(phase interval)"
+step wpenv run cli wp plugin deactivate "$to_folder"
+left=$(wp eval "echo 'LEFT ', count( as_get_scheduled_actions( [ 'hook' => 'yaymatik_interval_tick', 'status' => 'pending', 'per_page' => -1 ], 'ids' ) ), PHP_EOL;" | sed -n 's/^LEFT //p' | tr -d '\r')
+[[ $left == 0 ]] && echo "PASS Interval: deactivating the plugin leaves no tick action" || { echo "FAIL Interval: deactivating the plugin left '$left' tick action(s)"; fails=$((fails + 1)); }
+step wpenv run cli wp plugin activate "$to_folder"
+# The next request repairs the action in Cleanup::ensure(), then the check reads it.
+wp eval 'echo 1;' >/dev/null
+report "$(phase interval-check)"
 
 new=$(comm -13 <(echo "$baseline") <(logged))
 [[ -z $baseline ]] || echo "Logged before the replace too (not counted): $(echo "$baseline" | cut -c1-160 | paste -sd'|' -)"
