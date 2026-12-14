@@ -335,7 +335,7 @@ final class RunPresenterTest extends TestCase {
                 'skippedTicks'  => 0,
                 'lastSkippedAt' => null,
             ],
-            RunPresenter::stats( null )
+            RunPresenter::stats( null, null )
         );
     }
 

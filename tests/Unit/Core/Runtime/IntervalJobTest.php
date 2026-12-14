@@ -417,4 +417,13 @@ final class IntervalJobTest extends TestCase {
         $this->assertSame( [], $this->runs->runs );
         $this->assertCount( 1, self::pending() );
     }
+
+    public function test_a_save_keeps_an_overdue_action_as_the_catch_up_tick(): void {
+        $this->add( 4 );
+        as_schedule_single_action( self::TODAY_9 - 3600, IntervalJob::HOOK, [ 4 ], 'yaymatik' );
+
+        $this->job->sync( 4 );
+
+        $this->assertSame( [ [ [ 4 ], self::TODAY_9 - 3600 ] ], self::pending() );
+    }
 }

@@ -349,7 +349,15 @@ function LateJobsRow({ check }: { check: HealthCheck }) {
           ? __(
               'Workflows that start on a schedule run only when your server calls wp-cron.php or runs “wp action-scheduler run” on a schedule.',
               'yaymatik-automation-for-woocommerce',
-            )
+            ) +
+            (check.count
+              ? ' ' +
+                sprintf(
+                  /* translators: %d: number of jobs */
+                  _n('%d background job is late.', '%d background jobs are late.', check.count, 'yaymatik-automation-for-woocommerce'),
+                  check.count,
+                )
+              : '')
           : __(
               'They were due more than 15 minutes ago. WP-Cron only runs when someone visits the site, so a quiet store runs jobs late.',
               'yaymatik-automation-for-woocommerce',

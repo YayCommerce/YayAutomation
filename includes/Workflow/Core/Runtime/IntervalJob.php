@@ -106,8 +106,12 @@ final class IntervalJob {
      * @return int[]|null `count`, `last` (Unix time).
      */
     public static function skips( array $workflow ): ?array {
+        // Not autoloaded: a workflow list reads it for Interval workflows only.
+        if ( Interval::ID !== ( GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] )['data']['block'] ?? '' ) ) {
+            return null;
+        }
         $skips = get_option( self::SKIPS . (int) $workflow['id'] );
-        if ( ! is_array( $skips ) || (int) ( $skips['count'] ?? 0 ) < 1 || Interval::ID !== ( GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] )['data']['block'] ?? '' ) ) {
+        if ( ! is_array( $skips ) || (int) ( $skips['count'] ?? 0 ) < 1 ) {
             return null;
         }
         // A workflow that is off has no activation time: it keeps the count it had.
@@ -185,6 +189,11 @@ final class IntervalJob {
         try {
             $next = $this->next_tick( $id );
             if ( null === $next && ! $this->pending( $id ) ) {
+                return;
+            }
+            // An overdue action is the catch-up tick: a save must not drop it.
+            $due = as_next_scheduled_action( self::HOOK, [ $id ], ActionSchedulerQueue::GROUP );
+            if ( null !== $next && is_int( $due ) && $due <= $this->clock->now() ) {
                 return;
             }
             $this->cancel( $id );

@@ -321,7 +321,7 @@ final class RunPresenter {
      * @param array|null $stats From `RunStore::stats()`.
      * @param array|null $skips From `IntervalJob::skips()`.
      */
-    public static function stats( ?array $stats, ?array $skips = null ): array {
+    public static function stats( ?array $stats, ?array $skips ): array {
         return [
             'runs30d'       => (int) ( $stats['recent'] ?? 0 ),
             'lastRunAt'     => self::iso( $stats['last_run'] ?? null ),
