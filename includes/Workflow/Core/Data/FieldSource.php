@@ -17,6 +17,9 @@ final class FieldSource {
     /** @var array[] `steps.<id>.<key>` => field definition. */
     private $outputs;
 
+    /** @var string|null The one entity whose fields this source reads, for the filters of a query. */
+    private $only = null;
+
     /**
      * @param Trigger|null $trigger
      * @param array|null   $loop
@@ -34,6 +37,17 @@ final class FieldSource {
         }
     }
 
+    /**
+     * The fields of one entity only (`order.total`), whatever the workflow's trigger gives.
+     *
+     * @param string $type An entity type id.
+     */
+    public static function entity( string $type ): self {
+        $source       = new self();
+        $source->only = $type;
+        return $source;
+    }
+
     public function trigger(): ?Trigger {
         return $this->trigger;
     }
@@ -45,6 +59,10 @@ final class FieldSource {
      */
     public function field( string $key ): ?array {
         $segments = explode( '.', $key );
+        if ( null !== $this->only ) {
+            $entity = DataRegistry::entities()[ $this->only ] ?? null;
+            return $entity && 2 === count( $segments ) && $segments[0] === $this->only ? ( $entity->fields()[ $segments[1] ] ?? null ) : null;
+        }
         if ( 'steps' === $segments[0] ) {
             return $this->outputs[ $key ] ?? null;
         }

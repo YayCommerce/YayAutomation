@@ -1,7 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Core\Data;
 
-use Automattic\WooCommerce\Utilities\OrderUtil;
+use YayMatik\Workflow\Core\Query\OrderTables;
 use YayMatik\Workflow\Core\Storage\Schema;
 
 defined( 'ABSPATH' ) || exit;
@@ -85,7 +85,7 @@ final class CustomerStats {
         if ( ! $statuses ) {
             return [ '', [] ];
         }
-        $hpos   = OrderUtil::custom_orders_table_usage_is_enabled();
+        $hpos   = OrderTables::hpos();
         $person = [];
         $values = [];
         if ( $user_id > 0 ) {
@@ -101,7 +101,7 @@ final class CustomerStats {
         if ( $hpos ) {
             return [
                 "SELECT o.id AS id, o.total_amount AS total, o.date_created_gmt AS created FROM %i o WHERE o.type = 'shop_order' AND o.status IN ({$in}) AND ({$person})",
-                array_merge( [ $wpdb->prefix . 'wc_orders' ], $statuses, $values ),
+                array_merge( [ OrderTables::names()['orders'] ], $statuses, $values ),
             ];
         }
         return [
@@ -123,10 +123,10 @@ final class CustomerStats {
      */
     private static function refunds_sql( string $set, array $params ): array {
         global $wpdb;
-        if ( OrderUtil::custom_orders_table_usage_is_enabled() ) {
+        if ( OrderTables::hpos() ) {
             return [
                 "SELECT COALESCE(SUM(r.total_amount), 0) FROM %i r WHERE r.type = 'shop_order_refund' AND r.parent_order_id IN (SELECT s.id FROM ({$set}) s)",
-                array_merge( [ $wpdb->prefix . 'wc_orders' ], $params ),
+                array_merge( [ OrderTables::names()['orders'] ], $params ),
             ];
         }
         return [

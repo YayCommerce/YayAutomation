@@ -49,6 +49,10 @@ final class ExtensionDataItem extends DataItem {
         return $this->args['icon'] ?? parent::icon();
     }
 
+    public function declares_query(): bool {
+        return false;
+    }
+
     protected function define(): array {
         return $this->args['fields'];
     }

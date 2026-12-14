@@ -4878,7 +4878,11 @@
             "ruleListRequired": "Choose at least one value.",
             "ruleAmount": "Enter a whole number of 1 or more.",
             "ruleKeyRequired": "Enter the custom field name.",
-            "ruleMetaKey": "This custom field is protected. Choose another one."
+            "ruleMetaKey": "This custom field is protected. Choose another one.",
+            "queryField": "This data can’t filter the list. Choose other data.",
+            "queryValue": "A filter compares with a fixed value.",
+            "queryRules": "Use 10 rules or fewer, and groups one level deep.",
+            "queryList": "Choose between 1 and 50 values."
         },
         "proMissing": {
             "steps": [
