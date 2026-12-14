@@ -202,6 +202,9 @@ final class Catalog {
             if ( ! empty( $output['block'] ) ) {
                 $entry['block'] = true;
             }
+            if ( ! empty( $output['list'] ) ) {
+                $entry['list'] = true;
+            }
             if ( isset( $output['options'] ) ) {
                 $options          = is_callable( $output['options'] ) ? ( $output['options'] )() : $output['options'];
                 $entry['options'] = self::options( (array) $options );

@@ -103,6 +103,17 @@ function describeItem(item: CriteriaItem, fields: FieldSource | undefined) {
   return inner.length > 1 ? `(${joined(inner, item.match)})` : inner[0];
 }
 
+/** The rules on one line, joined by "and" / "or"; blank until a rule has its variable. */
+export function rulesSummary({ match, rules }: CriteriaConfig, fields: FieldSource | undefined) {
+  if (rules.some((item) => isGroup(item) && !item.rules.some((rule) => rule.field))) {
+    return missing(__('A group has no rules yet', 'yaymatik-automation-for-woocommerce'));
+  }
+  return joined(
+    rules.filter((item) => isGroup(item) || item.field).map((item) => describeItem(item, fields)),
+    match,
+  );
+}
+
 export const criteriaStep = defineStep<CriteriaConfig>({
   id: 'condition',
   kind: 'condition',
@@ -117,17 +128,8 @@ export const criteriaStep = defineStep<CriteriaConfig>({
       .map(itemOf),
   contextIssue: contextRulesIssue,
   inactivePlugin: inactiveRulePlugin,
-  // The rules on one line, joined by "and" / "or"; blank until a rule has its variable.
   summaryValues: {
-    rules: ({ match, rules }, fields) => {
-      if (rules.some((item) => isGroup(item) && !item.rules.some((rule) => rule.field))) {
-        return missing(__('A group has no rules yet', 'yaymatik-automation-for-woocommerce'));
-      }
-      return joined(
-        rules.filter((item) => isGroup(item) || item.field).map((item) => describeItem(item, fields)),
-        match,
-      );
-    },
+    rules: rulesSummary,
   },
   Form: CriteriaForm,
 });

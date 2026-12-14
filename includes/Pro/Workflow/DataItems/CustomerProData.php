@@ -83,6 +83,7 @@ final class CustomerProData extends CustomerData {
             'registered_date'       => [
                 'label'     => __( 'Registered date', 'yaymatik-automation-for-woocommerce' ),
                 'type'      => self::TYPE_DATE,
+                'query'     => [ 'column' => 'registered' ],
                 'value'     => fn( $customer ) => self::day( self::registered_at( $customer ) ),
                 'timestamp' => [ self::class, 'registered_at' ],
                 'display'   => fn( $customer, bool $html ) => self::date_text( self::registered_at( $customer ), $html ),
@@ -107,6 +108,7 @@ final class CustomerProData extends CustomerData {
             'meta'                  => [
                 'label'        => __( 'Custom field', 'yaymatik-automation-for-woocommerce' ),
                 'type'         => self::TYPE_META,
+                'query'        => [ 'meta' => true ],
                 'value'        => fn() => '',
                 'merge_tag'    => false,
                 'meta'         => [ self::class, 'custom_field' ],

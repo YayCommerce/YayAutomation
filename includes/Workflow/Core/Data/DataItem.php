@@ -23,6 +23,7 @@ defined( 'ABSPATH' ) || exit;
  * - `conditional` bool, default true; false = display only
  * - `block`       bool, default false; a ready-made email block (HTML display), inserted on its own line
  * - `for_each`    bool, default false; a `list<entity>` field For each may run over (core's own; other plugins' lists are not sources)
+ * - `query`       array, only in core's and Pro's own `define()`: how a filter reads it in SQL. `[ 'column' => name in the entity ]`, `[ 'meta' => '<custom field key>' ]`, or `[ 'meta' => true ]` (the key comes from the rule); optional `kind` (`unix`, `bool`), `default` (a number for a missing one), `fallback` (a declaration used when this one is blank). The SQL must equal `value()`; a field without it can't filter a Get data step
  *
  * @internal Experimental: may change before Extension API v1.
  */
@@ -54,6 +55,11 @@ abstract class DataItem {
     /** @return array[] Field definitions keyed by field key. */
     abstract protected function define(): array;
 
+    /** Whether this item's fields may declare `query`: core's and Pro's, not another plugin's. */
+    public function declares_query(): bool {
+        return true;
+    }
+
     /** False for an entity reached only through a relation (`order.items`): no trigger supplies it. */
     public function standalone(): bool {
         return true;
@@ -79,8 +85,14 @@ abstract class DataItem {
              * @param array[]  $definitions Field definitions keyed by field key.
              * @param DataItem $item        The data item being built.
              */
-            $definitions  = (array) apply_filters( "yaymatik_data_item_{$this->id()}_fields", $this->define(), $this );
-            $this->fields = array_map( [ self::class, 'with_defaults' ], $definitions );
+            $defined      = $this->define();
+            $definitions  = (array) apply_filters( "yaymatik_data_item_{$this->id()}_fields", $defined, $this );
+            $this->fields = [];
+            foreach ( $definitions as $key => $definition ) {
+                // Read from `define()` only: a filter or another plugin's declaration never says how a field maps to SQL.
+                $definition['query']  = $this->declares_query() ? ( $defined[ $key ]['query'] ?? null ) : null;
+                $this->fields[ $key ] = self::with_defaults( $definition );
+            }
         }
         return $this->fields;
     }
@@ -96,6 +108,7 @@ abstract class DataItem {
             'conditional'  => true,
             'block'        => false,
             'for_each'     => false,
+            'query'        => null,
             'display'      => null,
             'timestamp'    => null,
             'help'         => null,

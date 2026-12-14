@@ -188,7 +188,7 @@ final class RunPresenter {
                 $step_id = (string) $row['step_id'];
                 $type    = $context['types'][ $step_id ] ?? null;
                 $def     = null === $type ? null : StepRegistry::get( $type );
-                $shaped  = self::step( $row ) + [
+                $shaped  = self::step( $row, $def, $context['configs'][ $step_id ] ?? [] ) + [
                     'stepType'    => $type,
                     'handleLabel' => self::handle_label( $row, $def, $context ),
                 ];
@@ -323,7 +323,15 @@ final class RunPresenter {
         ];
     }
 
-    private static function step( array $step ): array {
+    /**
+     * A stored row as the app reads it; the lists a step hands on are data for the run, not for the screen.
+     *
+     * @param array     $step
+     * @param Step|null $def
+     * @param array     $config
+     */
+    private static function step( array $step, ?Step $def = null, array $config = [] ): array {
+        $lists = $def ? array_keys( array_filter( $def->outputs( $def->sanitize( $config ) ), fn( array $output ) => ! empty( $output['list'] ) ) ) : [];
         return [
             'id'         => (string) $step['id'],
             'runId'      => (string) $step['run_id'],
@@ -331,7 +339,7 @@ final class RunPresenter {
             'iteration'  => (int) $step['iteration'],
             'status'     => (string) $step['status'],
             'input'      => (object) $step['input'],
-            'output'     => (object) $step['output'],
+            'output'     => (object) array_diff_key( (array) $step['output'], array_flip( $lists ) ),
             'error'      => null === $step['error'] ? null : (string) $step['error'],
             'handle'     => isset( $step['handle'] ) && '' !== $step['handle'] ? (string) $step['handle'] : null,
             'attempt'    => (int) $step['attempt'],

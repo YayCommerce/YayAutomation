@@ -35,6 +35,7 @@ final class OrderProData extends OrderData {
             'meta'                => [
                 'label'        => __( 'Custom field', 'yaymatik-automation-for-woocommerce' ),
                 'type'         => self::TYPE_META,
+                'query'        => [ 'meta' => true ],
                 'value'        => fn() => '',
                 'merge_tag'    => false,
                 'meta'         => [ self::class, 'custom_field' ],

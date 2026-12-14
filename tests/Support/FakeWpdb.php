@@ -23,6 +23,9 @@ final class FakeWpdb {
     /** @var string */
     public $postmeta = 'wp_postmeta';
 
+    /** @var string */
+    public $posts = 'wp_posts';
+
     /** @var int */
     public $insert_id = 0;
 

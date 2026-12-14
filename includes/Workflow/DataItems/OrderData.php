@@ -62,6 +62,7 @@ class OrderData extends DataItem {
             'total'                     => [
                 'label'      => __( 'Order total', 'yaymatik-automation-for-woocommerce' ),
                 'type'       => self::TYPE_NUMBER,
+                'query'      => [ 'column' => 'total' ],
                 'value_type' => Type::money(),
                 'value'      => fn( \WC_Order $order ) => (float) $order->get_total(),
                 'display'    => fn( \WC_Order $order, bool $html ) => self::price( $order, (float) $order->get_total(), $html ),
@@ -76,12 +77,14 @@ class OrderData extends DataItem {
             'status'                    => [
                 'label'   => __( 'Order status', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_ENUM,
+                'query'   => [ 'column' => 'status' ],
                 'value'   => fn( \WC_Order $order ) => $order->get_status(),
                 'options' => [ self::class, 'statuses' ],
             ],
             'payment_method'            => [
                 'label'   => __( 'Payment method', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_ENUM,
+                'query'   => [ 'column' => 'payment_method' ],
                 'value'   => fn( \WC_Order $order ) => $order->get_payment_method(),
                 'display' => fn( \WC_Order $order, bool $html ) => self::text( $order->get_payment_method_title(), $html ),
                 'options' => [ self::class, 'payment_methods' ],
@@ -99,13 +102,14 @@ class OrderData extends DataItem {
             'created_date'              => [
                 'label'     => __( 'Order date', 'yaymatik-automation-for-woocommerce' ),
                 'type'      => self::TYPE_DATE,
+                'query'     => [ 'column' => 'created_date' ],
                 // WC_DateTime is in the site's timezone, so this is the date the store sees.
                 'value'     => fn( \WC_Order $order ) => $order->get_date_created() ? $order->get_date_created()->date( 'Y-m-d' ) : '',
                 'timestamp' => fn( \WC_Order $order ) => $order->get_date_created() ? $order->get_date_created()->getTimestamp() : null,
                 'display'   => fn( \WC_Order $order, bool $html ) => self::text( wc_format_datetime( $order->get_date_created() ), $html ),
             ],
-            'paid_date'                 => self::date_field( __( 'Paid date', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_date_paid() ),
-            'completed_date'            => self::date_field( __( 'Completed date', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_date_completed() ),
+            'paid_date'                 => self::date_field( __( 'Paid date', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_date_paid(), 'paid_date' ),
+            'completed_date'            => self::date_field( __( 'Completed date', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_date_completed(), 'completed_date' ),
             'product_ids'               => [
                 'label'   => __( 'Products in order', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_LIST,
@@ -128,16 +132,18 @@ class OrderData extends DataItem {
                 'value'   => fn( \WC_Order $order ) => array_values( $order->get_coupon_codes() ),
                 'display' => fn( \WC_Order $order, bool $html ) => self::text( implode( ', ', $order->get_coupon_codes() ), $html ),
             ],
-            'billing_country'           => self::country_field( __( 'Billing country', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_billing_country() ),
-            'shipping_country'          => self::country_field( __( 'Shipping country', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_shipping_country() ),
+            'billing_country'           => self::country_field( __( 'Billing country', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_billing_country(), 'billing_country' ),
+            'shipping_country'          => self::country_field( __( 'Shipping country', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_shipping_country(), 'shipping_country' ),
             'customer_note'             => [
                 'label' => __( 'Customer note', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
+                'query' => [ 'column' => 'customer_note' ],
                 'value' => fn( \WC_Order $order ) => $order->get_customer_note(),
             ],
             'is_guest'                  => [
                 'label' => __( 'Is guest', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_BOOLEAN,
+                'query' => [ 'column' => 'is_guest' ],
                 'value' => fn( \WC_Order $order ) => 0 === (int) $order->get_customer_id(),
             ],
             'customer'                  => [
@@ -186,9 +192,11 @@ class OrderData extends DataItem {
      *
      * @param string   $label
      * @param callable $date
+     * @param string   $column The date's column in a query.
      */
-    private static function date_field( string $label, callable $date ): array {
+    private static function date_field( string $label, callable $date, string $column ): array {
         return [
+            'query'     => [ 'column' => $column ],
             'label'     => $label,
             'type'      => self::TYPE_DATE,
             'value'     => fn( \WC_Order $order ) => $date( $order ) ? $date( $order )->date( 'Y-m-d' ) : '',
@@ -200,9 +208,11 @@ class OrderData extends DataItem {
     /**
      * @param string   $label
      * @param callable $code
+     * @param string   $column The country's column in a query.
      */
-    private static function country_field( string $label, callable $code ): array {
+    private static function country_field( string $label, callable $code, string $column ): array {
         return [
+            'query'   => [ 'column' => $column ],
             'label'   => $label,
             'type'    => self::TYPE_ENUM,
             'value'   => $code,

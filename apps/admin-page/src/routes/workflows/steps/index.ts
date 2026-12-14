@@ -5,6 +5,7 @@ import { addOrderNoteStep } from './actions/add-order-note';
 import { changeOrderStatusStep } from './actions/change-order-status';
 import { forEachStep } from './actions/for-each';
 import { generateCouponStep } from './actions/generate-coupon';
+import { getCouponsStep, getCustomersStep, getOrdersStep, getProductsStep } from './actions/get-data';
 import { sendEmailStep } from './actions/send-email';
 import { EmailActions } from './actions/send-email/EmailActions';
 import { sendInternalEmailStep } from './actions/send-internal-email';
@@ -46,6 +47,10 @@ const coreSteps = [
   changeOrderStatusStep,
   addOrderNoteStep,
   generateCouponStep,
+  getOrdersStep,
+  getCustomersStep,
+  getProductsStep,
+  getCouponsStep,
   waitStep,
   setVariableStep,
   stopStep,

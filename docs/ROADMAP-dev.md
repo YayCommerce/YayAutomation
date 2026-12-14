@@ -297,7 +297,7 @@ Twelve plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)),
 
 - **Runtime** *(runtime-core)* — step handles, graph schema v2, run position with loop frames, step rows per iteration (D28), handles in the editor. No behaviour change. *(§3, §7)*
 - ✅ **V11.1 For each** *(for-each)* — body / done handles, saved cursor per item, a limit per run, a Wait inside the body; container card in the editor. *(§3, §7)*
-- **V11.2 Get data** *(query-get-data)* — Get orders / customers (accounts) / products / coupons with filters, returning lists; coupon becomes an entity (D33). Extension fields that declare their meta key are filterable (D10 in [extensions-roadmap.md](extensions-roadmap.md)).
+- ✅ **V11.2 Get data** *(query-get-data)* — Get orders / customers (accounts) / products / coupons with filters, returning lists; coupon becomes an entity (D33). Extension fields that declare their meta key are filterable (D10 in [extensions-roadmap.md](extensions-roadmap.md)).
 - **V11.3 Interval trigger** *(interval-trigger)* — every N minutes / hours / days, at a time, on weekdays; reuses M6.1; schedule UI.
 - **V11.4 Call workflow** *(call-workflow)* — action + "Called by workflow" trigger with typed inputs; async, no return value; depth limit. *(§3)*
 - **V11.5 Manual runs** *(manual-runs)* — Manual trigger, Run now, Test run on a picked order or customer; dry run with `is_test()` true (D27).

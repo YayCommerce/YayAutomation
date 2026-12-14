@@ -1,5 +1,5 @@
 import type { RunStepRow, StepId, WorkflowGraph } from '@yaymatik/types';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { shortDayTime } from '@/lib/helpers/date.helper';
 import { loopItemOf, outputsOf, plainSummary, steps } from '../../steps';
@@ -44,6 +44,22 @@ const cut = (value: string) => {
   return chars.length > VALUE_MAX ? `${chars.slice(0, VALUE_MAX - 1).join('')}…` : chars.join('');
 };
 
+/** "Found 4 orders · total $90.00"; the list itself is never read. */
+const found =
+  (line: (count: number) => string, withTotal = false): ResultText =>
+  (step) => {
+    const count = Number(step.output.count);
+    if (!Number.isFinite(count)) return '';
+    const total = Number(step.output.total);
+    if (!withTotal || step.output.total == null || !Number.isFinite(total)) return line(count);
+    return sprintf(
+      /* translators: 1: "Found 4 orders", 2: the orders' total as money, e.g. "$90.00" */
+      __('%1$s · total %2$s', 'yaymatik-automation-for-woocommerce'),
+      line(count),
+      `${window.yayMatikMeta.wc.currencySymbol}${total.toFixed(2)}`,
+    );
+  };
+
 /** Core's steps; another one may bring its own `result`. */
 const results: Partial<Record<StepId, ResultText>> = {
   condition: (step) =>
@@ -86,6 +102,44 @@ const results: Partial<Record<StepId, ResultText>> = {
       Array.isArray(step.output.to) ? step.output.to.join(', ') : '',
     ),
   generate_coupon: (step) => text(step.output.code),
+  get_orders: found(
+    (count) =>
+      count === 0
+        ? __('Found no orders', 'yaymatik-automation-for-woocommerce')
+        : sprintf(
+            /* translators: %d: number of orders found */
+            _n('Found %d order', 'Found %d orders', count, 'yaymatik-automation-for-woocommerce'),
+            count,
+          ),
+    true,
+  ),
+  get_customers: found((count) =>
+    count === 0
+      ? __('Found no customers', 'yaymatik-automation-for-woocommerce')
+      : sprintf(
+          /* translators: %d: number of customers found */
+          _n('Found %d customer', 'Found %d customers', count, 'yaymatik-automation-for-woocommerce'),
+          count,
+        ),
+  ),
+  get_products: found((count) =>
+    count === 0
+      ? __('Found no products', 'yaymatik-automation-for-woocommerce')
+      : sprintf(
+          /* translators: %d: number of products found */
+          _n('Found %d product', 'Found %d products', count, 'yaymatik-automation-for-woocommerce'),
+          count,
+        ),
+  ),
+  get_coupons: found((count) =>
+    count === 0
+      ? __('Found no coupons', 'yaymatik-automation-for-woocommerce')
+      : sprintf(
+          /* translators: %d: number of coupons found */
+          _n('Found %d coupon', 'Found %d coupons', count, 'yaymatik-automation-for-woocommerce'),
+          count,
+        ),
+  ),
   set_variable: (step, run) => {
     const { value } = step.output;
     if (typeof value !== 'string' && typeof value !== 'number') return summary(step, run);

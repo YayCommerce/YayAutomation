@@ -22,6 +22,10 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `customer_total_spend_reaches` | trigger | `customer` | `amount` | — | pro |
 | `for_each` | action | `flow` | `source` | `count` | lite |
 | `generate_coupon` | action | `coupon` | `discount_type`, `amount`, `expiry_days`, `minimum_spend`, `individual_use`, `limit_to_customer`, `code_prefix` | `code`, `amount`, `expires_at`, `box` | lite |
+| `get_coupons` | action | `flow` | `match`, `rules`, `sort` | `count`, `coupons` | lite |
+| `get_customers` | action | `flow` | `match`, `rules`, `sort` | `count`, `customers` | lite |
+| `get_orders` | action | `flow` | `match`, `rules`, `sort` | `count`, `total`, `orders` | lite |
+| `get_products` | action | `flow` | `match`, `rules`, `sort` | `count`, `products` | lite |
 | `order_created` | trigger | `order` | — | — | lite |
 | `order_note_added` | trigger | `order` | `note_type`, `contains`, `skip_yaymatik` | — | lite |
 | `order_paid` | trigger | `order` | — | — | lite |

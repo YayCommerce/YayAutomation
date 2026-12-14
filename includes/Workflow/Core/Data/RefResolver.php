@@ -6,9 +6,11 @@ use YayMatik\Workflow\Core\Cart\CartLine;
 use YayMatik\Workflow\Core\Cart\SavedCart;
 use YayMatik\Workflow\DataItems\CartData;
 use YayMatik\Workflow\DataItems\CartItemData;
+use YayMatik\Workflow\DataItems\CouponData;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\DataItems\OrderItemData;
+use YayMatik\Workflow\DataItems\ProductData;
 use YayMatik\Workflow\DataItems\RefundData;
 use YayMatik\Workflow\DataItems\ReviewData;
 use YayMatik\Workflow\Extension\Register\ExtensionDataItem;
@@ -71,6 +73,14 @@ final class RefResolver {
                 return $refund instanceof \WC_Order_Refund ? $refund : null;
             },
             ReviewData::ID    => fn( string $id ) => ReviewData::find( (int) $id ),
+            ProductData::ID   => function ( string $id ) {
+                $product = function_exists( 'wc_get_product' ) ? wc_get_product( (int) $id ) : false;
+                return $product instanceof \WC_Product ? $product : null;
+            },
+            CouponData::ID    => function ( string $id ) {
+                $coupon = class_exists( 'WC_Coupon' ) ? new \WC_Coupon( (int) $id ) : null;
+                return $coupon && $coupon->get_id() > 0 ? $coupon : null;
+            },
             // `order:34` reads the order's billing details (guests too); `cart:5` the cart's shopper; `user:12` an account; `review:8` the reviewer;
             // a bare email a guest known only by it (an erased one is `[deleted]`, gone).
             CustomerData::ID  => function ( string $id ) {

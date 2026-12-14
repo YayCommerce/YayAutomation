@@ -186,7 +186,7 @@ function criteriaError(items: CriteriaItem[]) {
   return null;
 }
 
-const ruleSchema = v.object({
+export const ruleSchema = v.object({
   field: v.string(),
   operator: v.string(),
   value: v.union([v.string(), v.array(v.string())]),
@@ -195,10 +195,15 @@ const ruleSchema = v.object({
   key: v.optional(v.string()),
 });
 
+export const itemSchema = v.union([
+  ruleSchema,
+  v.object({ match: v.picklist(['all', 'any']), rules: v.array(ruleSchema) }),
+]);
+
 export const schema = v.pipe(
   v.object({
     match: v.picklist(['all', 'any']),
-    rules: v.array(v.union([ruleSchema, v.object({ match: v.picklist(['all', 'any']), rules: v.array(ruleSchema) })])),
+    rules: v.array(itemSchema),
   }),
   v.rawCheck(({ dataset, addIssue }) => {
     if (!dataset.typed) return;

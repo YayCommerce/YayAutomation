@@ -99,6 +99,16 @@ class Criteria extends Condition {
     }
 
     /**
+     * The first broken rule against these fields, whatever data it reads: for a step that filters a list with rules.
+     *
+     * @param array       $config
+     * @param FieldSource $fields
+     */
+    public function rules_problem( array $config, FieldSource $fields ): ?\WP_Error {
+        return $this->rules_error( $config, false, $fields );
+    }
+
+    /**
      * The first broken rule, either those `reads_context()` or the others.
      *
      * @param array       $config

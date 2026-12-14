@@ -119,6 +119,9 @@ final class DataRegistry {
             if ( $field['block'] ) {
                 $client['block'] = true;
             }
+            if ( ! empty( $field['query'] ) ) {
+                $client['queryable'] = true;
+            }
             if ( $field['help'] ) {
                 $client['help'] = $field['help'];
             }

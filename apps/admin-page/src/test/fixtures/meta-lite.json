@@ -1042,6 +1042,279 @@
                         "block": true
                     }
                 ]
+            },
+            "get_orders": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "flow",
+                "requires": [],
+                "label": "Get orders",
+                "description": "Find the orders that match filters, to count them or go through them.",
+                "icon": "shopping-bag",
+                "summary": "{{ config.rules }}",
+                "onError": "stop",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "match",
+                        "type": "select",
+                        "label": "Match",
+                        "options": [
+                            {
+                                "value": "all",
+                                "label": "All"
+                            },
+                            {
+                                "value": "any",
+                                "label": "Any"
+                            }
+                        ],
+                        "default": "all"
+                    },
+                    {
+                        "key": "rules",
+                        "type": "rules",
+                        "label": "Filters",
+                        "default": []
+                    },
+                    {
+                        "key": "sort",
+                        "type": "select",
+                        "label": "Order",
+                        "options": [
+                            {
+                                "value": "desc",
+                                "label": "Newest first"
+                            },
+                            {
+                                "value": "asc",
+                                "label": "Oldest first"
+                            }
+                        ],
+                        "default": "desc"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "count",
+                        "label": "Count",
+                        "type": "number"
+                    },
+                    {
+                        "key": "total",
+                        "label": "Total",
+                        "type": "money"
+                    },
+                    {
+                        "key": "orders",
+                        "label": "Orders",
+                        "type": "list<entity<order>>",
+                        "list": true
+                    }
+                ]
+            },
+            "get_customers": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "flow",
+                "requires": [],
+                "label": "Get customers",
+                "description": "Find the customer accounts that match filters, to count them or go through them.",
+                "icon": "users",
+                "summary": "{{ config.rules }}",
+                "onError": "stop",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "match",
+                        "type": "select",
+                        "label": "Match",
+                        "options": [
+                            {
+                                "value": "all",
+                                "label": "All"
+                            },
+                            {
+                                "value": "any",
+                                "label": "Any"
+                            }
+                        ],
+                        "default": "all"
+                    },
+                    {
+                        "key": "rules",
+                        "type": "rules",
+                        "label": "Filters",
+                        "default": []
+                    },
+                    {
+                        "key": "sort",
+                        "type": "select",
+                        "label": "Order",
+                        "options": [
+                            {
+                                "value": "desc",
+                                "label": "Newest first"
+                            },
+                            {
+                                "value": "asc",
+                                "label": "Oldest first"
+                            }
+                        ],
+                        "default": "desc"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "count",
+                        "label": "Count",
+                        "type": "number"
+                    },
+                    {
+                        "key": "customers",
+                        "label": "Customers",
+                        "type": "list<entity<customer>>",
+                        "list": true
+                    }
+                ]
+            },
+            "get_products": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "flow",
+                "requires": [],
+                "label": "Get products",
+                "description": "Find the products that match filters, to count them or go through them.",
+                "icon": "package",
+                "summary": "{{ config.rules }}",
+                "onError": "stop",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "match",
+                        "type": "select",
+                        "label": "Match",
+                        "options": [
+                            {
+                                "value": "all",
+                                "label": "All"
+                            },
+                            {
+                                "value": "any",
+                                "label": "Any"
+                            }
+                        ],
+                        "default": "all"
+                    },
+                    {
+                        "key": "rules",
+                        "type": "rules",
+                        "label": "Filters",
+                        "default": []
+                    },
+                    {
+                        "key": "sort",
+                        "type": "select",
+                        "label": "Order",
+                        "options": [
+                            {
+                                "value": "desc",
+                                "label": "Newest first"
+                            },
+                            {
+                                "value": "asc",
+                                "label": "Oldest first"
+                            }
+                        ],
+                        "default": "desc"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "count",
+                        "label": "Count",
+                        "type": "number"
+                    },
+                    {
+                        "key": "products",
+                        "label": "Products",
+                        "type": "list<entity<product>>",
+                        "list": true
+                    }
+                ]
+            },
+            "get_coupons": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "flow",
+                "requires": [],
+                "label": "Get coupons",
+                "description": "Find the coupons that match filters, to count them or go through them.",
+                "icon": "ticket",
+                "summary": "{{ config.rules }}",
+                "onError": "stop",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "match",
+                        "type": "select",
+                        "label": "Match",
+                        "options": [
+                            {
+                                "value": "all",
+                                "label": "All"
+                            },
+                            {
+                                "value": "any",
+                                "label": "Any"
+                            }
+                        ],
+                        "default": "all"
+                    },
+                    {
+                        "key": "rules",
+                        "type": "rules",
+                        "label": "Filters",
+                        "default": []
+                    },
+                    {
+                        "key": "sort",
+                        "type": "select",
+                        "label": "Order",
+                        "options": [
+                            {
+                                "value": "desc",
+                                "label": "Newest first"
+                            },
+                            {
+                                "value": "asc",
+                                "label": "Oldest first"
+                            }
+                        ],
+                        "default": "desc"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "count",
+                        "label": "Count",
+                        "type": "number"
+                    },
+                    {
+                        "key": "coupons",
+                        "label": "Coupons",
+                        "type": "list<entity<coupon>>",
+                        "list": true
+                    }
+                ]
             }
         },
         "categories": {
@@ -1269,7 +1542,8 @@
                         "label": "Order total",
                         "type": "number",
                         "valueType": "money",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "order.subtotal",
@@ -1317,7 +1591,8 @@
                                 "value": "checkout-draft",
                                 "label": "Draft"
                             }
-                        ]
+                        ],
+                        "queryable": true
                     },
                     {
                         "key": "order.payment_method",
@@ -1338,7 +1613,8 @@
                                 "value": "cod",
                                 "label": "Cash on delivery"
                             }
-                        ]
+                        ],
+                        "queryable": true
                     },
                     {
                         "key": "order.shipping_method",
@@ -1359,21 +1635,24 @@
                         "label": "Order date",
                         "type": "date",
                         "valueType": "date",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "order.paid_date",
                         "label": "Paid date",
                         "type": "date",
                         "valueType": "date",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "order.completed_date",
                         "label": "Completed date",
                         "type": "date",
                         "valueType": "date",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "order.product_ids",
@@ -2406,7 +2685,8 @@
                                 "value": "ZW",
                                 "label": "Zimbabwe"
                             }
-                        ]
+                        ],
+                        "queryable": true
                     },
                     {
                         "key": "order.shipping_country",
@@ -3415,21 +3695,24 @@
                                 "value": "ZW",
                                 "label": "Zimbabwe"
                             }
-                        ]
+                        ],
+                        "queryable": true
                     },
                     {
                         "key": "order.customer_note",
                         "label": "Customer note",
                         "type": "string",
                         "valueType": "string",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "order.is_guest",
                         "label": "Is guest",
                         "type": "boolean",
                         "valueType": "boolean",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "order.admin_url",
@@ -3562,21 +3845,24 @@
                         "label": "Customer email",
                         "type": "string",
                         "valueType": "string",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "customer.first_name",
                         "label": "Customer first name",
                         "type": "string",
                         "valueType": "string",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "customer.last_name",
                         "label": "Customer last name",
                         "type": "string",
                         "valueType": "string",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "customer.full_name",
@@ -3590,7 +3876,8 @@
                         "label": "Customer phone",
                         "type": "string",
                         "valueType": "string",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "customer.billing_country",
@@ -4599,7 +4886,8 @@
                                 "value": "ZW",
                                 "label": "Zimbabwe"
                             }
-                        ]
+                        ],
+                        "queryable": true
                     },
                     {
                         "key": "customer.is_first_order",
@@ -4753,6 +5041,183 @@
                     }
                 ],
                 "relations": []
+            },
+            {
+                "id": "product",
+                "label": "Product",
+                "description": "One product of the store: its name, SKU, price and stock.",
+                "icon": "package",
+                "fields": [
+                    {
+                        "key": "product.name",
+                        "label": "Product name",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "product.sku",
+                        "label": "SKU",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "product.price",
+                        "label": "Product price",
+                        "type": "number",
+                        "valueType": "money",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "product.status",
+                        "label": "Product status",
+                        "type": "enum",
+                        "valueType": "enum",
+                        "conditional": true,
+                        "options": [
+                            {
+                                "value": "publish",
+                                "label": "Published"
+                            },
+                            {
+                                "value": "draft",
+                                "label": "Draft"
+                            },
+                            {
+                                "value": "pending",
+                                "label": "Pending review"
+                            },
+                            {
+                                "value": "private",
+                                "label": "Private"
+                            }
+                        ],
+                        "queryable": true
+                    },
+                    {
+                        "key": "product.stock_status",
+                        "label": "Stock status",
+                        "type": "enum",
+                        "valueType": "enum",
+                        "conditional": true,
+                        "options": [
+                            {
+                                "value": "instock",
+                                "label": "In stock"
+                            },
+                            {
+                                "value": "outofstock",
+                                "label": "Out of stock"
+                            },
+                            {
+                                "value": "onbackorder",
+                                "label": "On backorder"
+                            }
+                        ],
+                        "queryable": true
+                    },
+                    {
+                        "key": "product.stock_quantity",
+                        "label": "Stock quantity",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "product.created_date",
+                        "label": "Product created date",
+                        "type": "date",
+                        "valueType": "date",
+                        "conditional": true,
+                        "queryable": true
+                    }
+                ],
+                "relations": []
+            },
+            {
+                "id": "coupon",
+                "label": "Coupon",
+                "description": "One coupon of the store: its code, discount, expiry and use.",
+                "icon": "ticket",
+                "fields": [
+                    {
+                        "key": "coupon.code",
+                        "label": "Coupon code",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "coupon.discount_type",
+                        "label": "Discount type",
+                        "type": "enum",
+                        "valueType": "enum",
+                        "conditional": true,
+                        "options": [
+                            {
+                                "value": "percent",
+                                "label": "Percentage discount"
+                            },
+                            {
+                                "value": "fixed_cart",
+                                "label": "Fixed cart discount"
+                            },
+                            {
+                                "value": "fixed_product",
+                                "label": "Fixed product discount"
+                            }
+                        ],
+                        "queryable": true
+                    },
+                    {
+                        "key": "coupon.amount",
+                        "label": "Coupon amount",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "coupon.expiry_date",
+                        "label": "Coupon expiry date",
+                        "type": "date",
+                        "valueType": "date",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "coupon.usage_count",
+                        "label": "Times used",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "coupon.usage_limit",
+                        "label": "Usage limit",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true,
+                        "queryable": true,
+                        "help": "0 means no limit."
+                    },
+                    {
+                        "key": "coupon.free_shipping",
+                        "label": "Coupon gives free shipping",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true,
+                        "queryable": true
+                    }
+                ],
+                "relations": []
             }
         ],
         "operators": {
@@ -4878,7 +5343,12 @@
             "ruleListRequired": "Choose at least one value.",
             "ruleAmount": "Enter a whole number of 1 or more.",
             "ruleKeyRequired": "Enter the custom field name.",
-            "ruleMetaKey": "This custom field is protected. Choose another one."
+            "ruleMetaKey": "This custom field is protected. Choose another one.",
+            "forEachList": "Choose a list from a Get data step above this one.",
+            "queryField": "This data can’t filter the list. Choose other data.",
+            "queryValue": "A filter compares with a fixed value.",
+            "queryRules": "Use 10 rules or fewer, and groups one level deep.",
+            "queryList": "Choose between 1 and 50 values."
         },
         "proMissing": {
             "steps": [

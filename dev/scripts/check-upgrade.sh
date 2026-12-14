@@ -101,6 +101,17 @@ report "$(phase started "$before")"
 # The control steps on the updated site, in their own calls: runs start at the end of the process that saw the orders.
 report "$(phase controls "$edition")"
 report "$(phase controls-check "$edition")"
+# 1.0 workflows with rules on order fields that now declare a query, and with Generate coupon: the same paths and outputs.
+report "$(phase legacy)"
+report "$(phase legacy-check)"
+# Get data on the updated site: 120 orders first, then one more starts one run, which waits in item 2 through a second update of the
+# same zip (the upgrade path runs again) and then finishes.
+report "$(phase query)"
+report "$(phase query-wait)"
+step wpenv run cli wp plugin install wp-content/yaymatik-upgrade/to.zip --force
+[[ $(wp plugin list --status=active --field=name | grep -cxE "$to_folder") == 1 ]] && echo "PASS Active after the second update: $to_folder" || { echo "FAIL Active after the second update"; fails=$((fails + 1)); }
+report "$(phase query-finish)"
+report "$(phase query-pro "$edition")"
 # A loop on the updated site: it waits in item 2, then finishes; then the item limit.
 report "$(phase loop "$edition")"
 report "$(phase loop-wait)"

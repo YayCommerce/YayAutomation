@@ -583,6 +583,30 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **Cost.** Another plugin's list field isn't a For each source: only core fields marked `for_each` are.
 
+## QG. Get data
+
+**Decision.**
+- A Get data step stores a descriptor, not rows; For each reads it through `ListSources::from()` and the compiler re-validates it on each read. `ForEachItem` accepts `steps.<id>.<list>` only for lists in `FieldSource::lists()`; `Executor` is unchanged.
+- Filters use the same rules as Condition and Switch, on fields that declare `query` (column or meta key, D10 of the extensions roadmap). Others are refused; extension fields never declare it.
+- Filter values are fixed values only, so the preview equals the run.
+- The cursor keysets by id. `max_id` bounds new rows; filters are re-evaluated per page.
+- The preview count is capped at 1,001; the run's `count` stays exact.
+- Coupon is an entity (`CouponData`), reached only through a list. Generate coupon is untouched.
+- Store-currency totals use the WOOCS and YayCurrency order rates, both divided; CURCY is not read, and one SQL expression serves the filter and `total`.
+- No schema change: `db_version` stays 10.
+
+**Why.**
+- A step's output is plain data and can't hold Refs; a descriptor is small and the list can be millions of rows.
+- Re-validating on read means a tampered run row can't inject SQL.
+- Per-page filters mean no row snapshot to store or clean up; the cost is a count that can drift.
+
+**Rejected.**
+- Storing ids: size, and a stale list after a long Wait.
+- Offset paging: skips and repeats rows when the set changes.
+- Reading CURCY: its order meta direction could not be confirmed from its code.
+
+**Cost.** Order count, total spent, taxonomy and item-based fields are not filterable in 1.1. Privacy erase does not reach filter values saved in a descriptor (plan 9).
+
 ## EX. Extension API v1
 
 **Decision.** Other plugins add steps, data, templates and an iframe editor through `yaymatik_register` and a declarative registrar: args arrays and callables, wrapped by core in internal adapters. Contract: [extension-api.md](extension-api.md). Confirmed 2026-11-13.

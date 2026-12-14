@@ -336,6 +336,10 @@ final class Validator {
         $by_id = GraphSchema::by_id( $graph['nodes'] );
         foreach ( self::readable_in_order( $graph, $node_id ) as $id => $last_item ) {
             foreach ( self::outputs_of( $by_id[ $id ] ?? null ) as $key => $output ) {
+                // A list a step hands on stays for For each: it has no text to insert.
+                if ( ! empty( $output['list'] ) ) {
+                    continue;
+                }
                 /** @var Type $type */
                 $type   = $output['type'];
                 $list[] = [
@@ -359,8 +363,12 @@ final class Validator {
     public static function fields( array $graph, string $node_id, ?Trigger $trigger ): FieldSource {
         $by_id   = GraphSchema::by_id( $graph['nodes'] );
         $outputs = [];
-        foreach ( array_keys( self::readable_in_order( $graph, $node_id ) ) as $id ) {
+        foreach ( self::readable_in_order( $graph, $node_id ) as $id => $last_item ) {
             foreach ( self::outputs_of( $by_id[ $id ] ?? null ) as $key => $output ) {
+                // A list made inside a finished loop is the last pass's.
+                if ( $last_item && ! empty( $output['list'] ) ) {
+                    continue;
+                }
                 $outputs[ "steps.$id.$key" ] = $output;
             }
         }

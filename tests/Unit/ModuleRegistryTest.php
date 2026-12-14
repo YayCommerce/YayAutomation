@@ -38,6 +38,10 @@ final class ModuleRegistryTest extends TestCase {
         'change_order_status',
         'add_order_note',
         'generate_coupon',
+        'get_coupons',
+        'get_customers',
+        'get_orders',
+        'get_products',
         'condition',
         'wait',
         'set_variable',
@@ -60,13 +64,13 @@ final class ModuleRegistryTest extends TestCase {
 
         $this->assertSame( [ 'yaymatik', 'woocommerce' ], array_keys( $modules ) );
         $this->assertEqualsCanonicalizing( self::STEPS, array_keys( ModuleRegistry::steps( $modules ) ) );
-        $this->assertSame( [ 'site', 'order', 'cart', 'customer', 'refund', 'review', 'order_item', 'cart_item' ], array_keys( ModuleRegistry::data( $modules ) ) );
+        $this->assertSame( [ 'site', 'order', 'cart', 'customer', 'refund', 'review', 'order_item', 'cart_item', 'product', 'coupon' ], array_keys( ModuleRegistry::data( $modules ) ) );
         $plugins = ModuleRegistry::plugins( $modules );
         $this->assertSame( 'yaymatik', $plugins['condition'] );
         $this->assertSame(
             [
                 'yaymatik'    => 6,
-                'woocommerce' => 14,
+                'woocommerce' => 18,
             ],
             array_count_values( $plugins )
         );

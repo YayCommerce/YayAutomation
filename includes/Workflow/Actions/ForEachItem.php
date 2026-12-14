@@ -8,6 +8,7 @@ use YayMatik\Workflow\Core\Data\ListSources;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Type;
+use YayMatik\Workflow\Core\Query\Lists;
 use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Container;
@@ -58,6 +59,15 @@ class ForEachItem extends Action implements Container {
         ];
     }
 
+    /**
+     * A Get data step's list isn't one of the select's fixed options.
+     *
+     * @param array $config
+     */
+    public function validate( array $config ) {
+        return null !== Lists::parse( $config['source'] ) ? true : parent::validate( $config );
+    }
+
     public function summary(): string {
         return '{{ config.source }}';
     }
@@ -79,7 +89,7 @@ class ForEachItem extends Action implements Container {
     }
 
     /**
-     * The list's data item must be one the trigger gives.
+     * The list's data item must be one the trigger gives; a Get data list must come from a step above.
      *
      * @param array       $config
      * @param array       $available
@@ -87,6 +97,9 @@ class ForEachItem extends Action implements Container {
      * @param callable    $variables
      */
     public function context_error( array $config, array $available, FieldSource $fields, callable $variables ): ?\WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the parent's signature.
+        if ( null !== Lists::parse( $config['source'] ) ) {
+            return in_array( $config['source'], $fields->lists(), true ) ? null : $this->invalid( Messages::get( 'forEachList' ), 'source' );
+        }
         $item = DataRegistry::item_of( $config['source'] );
         if ( '' === $config['source'] || in_array( $item, $available, true ) ) {
             return null;
@@ -136,7 +149,7 @@ class ForEachItem extends Action implements Container {
     }
 
     public function item_type( array $config ): ?string {
-        return ListSources::paths()[ $config['source'] ?? '' ]['item'] ?? null;
+        return ListSources::item_of( (string) ( $config['source'] ?? '' ) );
     }
 
     public function item( array $state ): ?Ref {
