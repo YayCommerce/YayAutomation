@@ -212,4 +212,34 @@ describe('stepResult', () => {
 
     expect(stepResult(note, { ...run, graph })).toBe('Private note: Item number: Item name');
   });
+
+  describe('Get data', () => {
+    const get = (stepType: string, output: Record<string, unknown>) =>
+      stepResult(row({ stepType: stepType as Row['stepType'], input: { match: 'all', rules: [] }, output }), run);
+
+    it('counts orders with their total as money; no total, no total part', () => {
+      expect(get('get_orders', { count: 4, total: 90 })).toBe('Found 4 orders · total $90.00');
+      expect(get('get_orders', { count: 1, total: 12.5 })).toBe('Found 1 order · total $12.50');
+      expect(get('get_orders', { count: 0, total: 0 })).toBe('Found no orders · total $0.00');
+      expect(get('get_orders', { count: 4 })).toBe('Found 4 orders');
+      expect(get('get_orders', { count: 0 })).toBe('Found no orders');
+    });
+
+    it.each([
+      ['get_customers', 'customer'],
+      ['get_products', 'product'],
+      ['get_coupons', 'coupon'],
+    ])('counts %s', (type, noun) => {
+      expect(get(type, { count: 0 })).toBe(`Found no ${noun}s`);
+      expect(get(type, { count: 1 })).toBe(`Found 1 ${noun}`);
+      expect(get(type, { count: 7 })).toBe(`Found 7 ${noun}s`);
+      expect(get(type, { count: 7, total: 90 })).toBe(`Found 7 ${noun}s`);
+    });
+
+    it('never shows the list output', () => {
+      const orders = [{ id: 1, total: 5 }];
+      expect(get('get_orders', { count: 1, orders })).toBe('Found 1 order');
+      expect(get('get_customers', { count: 1, customers: orders })).not.toMatch(/total|\[object/);
+    });
+  });
 });
