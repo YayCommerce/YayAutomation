@@ -26,7 +26,7 @@ use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 use YayMatik\Workflow\Triggers\Interval;
 
-// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped -- a dev check on a wp-env site.
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.Security.EscapeOutput.OutputNotEscaped -- a dev check on a wp-env site.
 
 global $wpdb;
 $fails = 0;
@@ -34,9 +34,9 @@ $ok    = function ( $pass, $what ) use ( &$fails ) {
     echo ( $pass ? 'PASS ' : 'FAIL ' ), $what, "\n";
     $fails += $pass ? 0 : 1;
 };
-$node  = function ( string $id, string $kind, string $block, array $config, int $y ) {
+$node  = function ( string $flow_id, string $kind, string $block, array $config, int $y ) {
     return [
-        'id'       => $id,
+        'id'       => $flow_id,
         'kind'     => $kind,
         'type'     => $kind,
         'position' => [
@@ -50,11 +50,11 @@ $node  = function ( string $id, string $kind, string $block, array $config, int 
     ];
 };
 
-$runs  = function ( int $id ) use ( $wpdb ) {
-    return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE workflow_id = %d AND subject LIKE %s', RunStore::table(), $id, 'interval:%' ) );
+$runs  = function ( int $flow_id ) use ( $wpdb ) {
+    return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE workflow_id = %d AND subject LIKE %s', RunStore::table(), $flow_id, 'interval:%' ) );
 };
-$clear = function ( int $id ) use ( $wpdb ) {
-    $ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d', RunStore::table(), $id ) ) );
+$clear = function ( int $flow_id ) use ( $wpdb ) {
+    $ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d', RunStore::table(), $flow_id ) ) );
     foreach ( $ids as $run_id ) {
         as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
     }
@@ -113,18 +113,18 @@ switch ( $args[0] ?? '' ) {
         exit( 0 );
 
     case 'pending':
-        $id    = (int) $args[1];
-        $found = as_get_scheduled_actions(
+        $flow_id = (int) $args[1];
+        $found   = as_get_scheduled_actions(
             [
                 'hook'     => IntervalJob::HOOK,
-                'args'     => [ $id ],
+                'args'     => [ $flow_id ],
                 'group'    => 'yaymatik',
                 'status'   => 'pending',
                 'per_page' => -1,
             ],
             'ids'
         );
-        $ok( count( $found ) === (int) $args[2], "{$args[2]} pending tick action(s) for workflow {$id} (found " . count( $found ) . ')' );
+        $ok( count( $found ) === (int) $args[2], "{$args[2]} pending tick action(s) for workflow {$flow_id} (found " . count( $found ) . ')' );
         break;
 
     case 'deactivate':
@@ -164,54 +164,54 @@ switch ( $args[0] ?? '' ) {
         break;
 
     case 'lock':
-        $id = (int) $args[1];
-        $clear( $id );
-        delete_option( 'yaymatik_interval_skips_' . $id );
+        $flow_id = (int) $args[1];
+        $clear( $flow_id );
+        delete_option( 'yaymatik_interval_skips_' . $flow_id );
         // A second connection: a lock belongs to its connection, so this one can't take it.
         $other = new mysqli( DB_HOST, DB_USER, DB_PASSWORD, DB_NAME ); // phpcs:ignore WordPress.DB.RestrictedClasses.mysql__mysqli -- a second connection is the point.
-        $name  = $wpdb->prefix . 'yaymatik_interval_' . $id;
+        $name  = $wpdb->prefix . 'yaymatik_interval_' . $flow_id;
         $other->query( "SELECT GET_LOCK( '{$name}', 0 )" );
-        do_action( IntervalJob::HOOK, $id );
-        $ok( 0 === $runs( $id ), 'a tick with the lock held elsewhere starts no run' );
-        $ok( null === IntervalJob::skips( WorkflowStore::find( $id ) ), 'and counts no skip' );
+        do_action( IntervalJob::HOOK, $flow_id );
+        $ok( 0 === $runs( $flow_id ), 'a tick with the lock held elsewhere starts no run' );
+        $ok( null === IntervalJob::skips( WorkflowStore::find( $flow_id ) ), 'and counts no skip' );
         $other->query( "SELECT RELEASE_LOCK( '{$name}' )" );
         $other->close();
-        do_action( IntervalJob::HOOK, $id );
-        $ok( 1 === $runs( $id ), 'with the lock free it starts one run' );
+        do_action( IntervalJob::HOOK, $flow_id );
+        $ok( 1 === $runs( $flow_id ), 'with the lock free it starts one run' );
         break;
 
     case 'busy':
-        $id = (int) $args[1];
-        $clear( $id );
-        delete_option( 'yaymatik_interval_skips_' . $id );
-        $flow = WorkflowStore::find( $id );
+        $flow_id = (int) $args[1];
+        $clear( $flow_id );
+        delete_option( 'yaymatik_interval_skips_' . $flow_id );
+        $flow = WorkflowStore::find( $flow_id );
         $busy = RunStore::create(
             [
-                'workflow_id' => $id,
-                'version_id'  => WorkflowStore::live_version_id( $id ),
+                'workflow_id' => $flow_id,
+                'version_id'  => WorkflowStore::live_version_id( $flow_id ),
                 'subject'     => 'order:1',
             ]
         );
         RunStore::save( $busy, [ 'status' => RunStore::STATUS_WAITING ] );
-        do_action( IntervalJob::HOOK, $id );
-        $ok( 0 === $runs( $id ), 'a tick while a run waits starts no run' );
+        do_action( IntervalJob::HOOK, $flow_id );
+        $ok( 0 === $runs( $flow_id ), 'a tick while a run waits starts no run' );
         $ok( 1 === ( IntervalJob::skips( $flow )['count'] ?? 0 ), 'and counts one skip' );
-        $clear( $id );
+        $clear( $flow_id );
         break;
 
     case 'explain':
-        $id = (int) $args[1];
+        $flow_id = (int) $args[1];
         $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE trigger_id = %s', RunStore::table(), 'check-interval-explain' ) );
         for ( $batch = 0; $batch < 20; $batch++ ) {
             $values = [];
             for ( $n = 0; $n < 1000; $n++ ) {
-                $values[] = $wpdb->prepare( "(%d, 1, 'check-interval-explain', %s, 'completed', '2026-01-01 00:00:00')", $id, 'interval:' . ( $batch * 1000 + $n ) );
+                $values[] = $wpdb->prepare( "(%d, 1, 'check-interval-explain', %s, 'completed', '2026-01-01 00:00:00')", $flow_id, 'interval:' . ( $batch * 1000 + $n ) );
             }
             $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (workflow_id, version_id, trigger_id, subject, status, started_at) VALUES ', RunStore::table() ) . implode( ',', $values ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- values prepared above.
         }
         $queries = [
-            'the busy query' => $wpdb->prepare( "EXPLAIN SELECT id FROM %i WHERE workflow_id = %d AND status IN ('queued', 'running', 'waiting') LIMIT 1", RunStore::table(), $id ),
-            'the tick query' => $wpdb->prepare( 'EXPLAIN SELECT id FROM %i WHERE subject = %s AND workflow_id = %d LIMIT 1', RunStore::table(), 'interval:5', $id ),
+            'the busy query' => $wpdb->prepare( "EXPLAIN SELECT id FROM %i WHERE workflow_id = %d AND status IN ('queued', 'running', 'waiting') LIMIT 1", RunStore::table(), $flow_id ),
+            'the tick query' => $wpdb->prepare( 'EXPLAIN SELECT id FROM %i WHERE subject = %s AND workflow_id = %d LIMIT 1', RunStore::table(), 'interval:5', $flow_id ),
         ];
         foreach ( $queries as $what => $sql ) {
             $plan = $wpdb->get_row( $sql, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
@@ -292,11 +292,11 @@ switch ( $args[0] ?? '' ) {
         if ( true !== $done ) {
             break;
         }
-        $id = (int) $flow['id'];
-        $wpdb->query( $wpdb->prepare( 'UPDATE %i SET activated_at = activated_at - INTERVAL 2 DAY WHERE id = %d', $wpdb->prefix . 'yaymatik_workflows', $id ) );
-        do_action( IntervalJob::HOOK, $id );
-        $ok( 1 === $runs( $id ), 'its tick starts one run' );
-        $run = $wpdb->get_row( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d', RunStore::table(), $id ), ARRAY_A );
+        $flow_id = (int) $flow['id'];
+        $wpdb->query( $wpdb->prepare( 'UPDATE %i SET activated_at = activated_at - INTERVAL 2 DAY WHERE id = %d', $wpdb->prefix . 'yaymatik_workflows', $flow_id ) );
+        do_action( IntervalJob::HOOK, $flow_id );
+        $ok( 1 === $runs( $flow_id ), 'its tick starts one run' );
+        $run = $wpdb->get_row( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d', RunStore::table(), $flow_id ), ARRAY_A );
         \YayMatik\Workflow\Core\Runtime\Runtime::worker()->run( (int) $run['id'] );
         $steps = array_column( \YayMatik\Workflow\Core\Storage\RunStepStore::for_run( (int) $run['id'] ), null, 'step_id' );
         $ok( 'completed' === ( $steps['orders']['status'] ?? '' ) && isset( $steps['orders']['output']['count'] ), 'Get orders read the orders of the last 24 hours (count ' . ( $steps['orders']['output']['count'] ?? '?' ) . ')' );
