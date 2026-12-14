@@ -3,6 +3,7 @@ namespace YayMatik\Pro\Workflow\Actions;
 
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Type;
+use YayMatik\Workflow\Core\Runtime\TimeOfDay;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
@@ -94,13 +95,12 @@ class WaitUntil extends Action {
     public function run( Scope $scope, array $config ): StepResult {
         $zone                  = wp_timezone();
         list( $hour, $minute ) = array_map( 'intval', explode( ':', $config['time'] ) );
-        $until                 = self::next_time( time(), $hour, $minute, array_map( 'intval', $config['weekdays'] ), $zone );
+        $until                 = TimeOfDay::next( time(), $hour, $minute, array_map( 'intval', $config['weekdays'] ), $zone );
         return StepResult::wait( $until, [ 'until' => ( new \DateTimeImmutable( '@' . $until ) )->setTimezone( $zone )->format( 'Y-m-d H:i' ) ] );
     }
 
     /**
-     * The first `hour:minute` later than `$now` on a chosen ISO weekday (any day when none), in `$zone`.
-     * Stepped by calendar day, so a DST change keeps the wall-clock time; a time in a DST gap moves forward, a time that occurs twice takes the first.
+     * Kept until CP1's last commit moves the tests.
      *
      * @param int           $now
      * @param int           $hour
@@ -109,15 +109,6 @@ class WaitUntil extends Action {
      * @param \DateTimeZone $zone
      */
     public static function next_time( int $now, int $hour, int $minute, array $days, \DateTimeZone $zone ): int {
-        $today = ( new \DateTimeImmutable( '@' . $now ) )->setTimezone( $zone );
-        // Today and the next 7 days hold every weekday, today's time included.
-        for ( $offset = 0; $offset <= 7; $offset++ ) {
-            // Parsed from the date, not setTime(): setTime() keeps the day's offset, so a repeated time would read as the second one.
-            $at = new \DateTimeImmutable( $today->modify( "+{$offset} days" )->format( 'Y-m-d' ) . sprintf( ' %02d:%02d', $hour, $minute ), $zone );
-            if ( $at->getTimestamp() > $now && ( ! $days || in_array( (int) $at->format( 'N' ), $days, true ) ) ) {
-                return $at->getTimestamp();
-            }
-        }
-        return $now;
+        return TimeOfDay::next( $now, $hour, $minute, $days, $zone );
     }
 }
