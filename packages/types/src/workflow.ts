@@ -109,6 +109,10 @@ export interface Workflow {
   /** Null when it never ran. */
   lastRunId: string | null;
   waitingRuns: number;
+  /** Interval workflows: ticks skipped because a run was still going, since it was last turned on. */
+  skippedTicks: number;
+  /** ISO date of the last skipped tick; null when none. */
+  lastSkippedAt: string | null;
   /** Deactivate and Update only: how many waiting runs they cancelled. */
   cancelledRuns?: number;
 }

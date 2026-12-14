@@ -84,6 +84,15 @@ abstract class Trigger extends Step {
     }
 
     /**
+     * The time a relative date filter counts back from; null for now.
+     *
+     * @param array $refs The run's stored trigger section.
+     */
+    public function as_of( array $refs ): ?int {
+        return null;
+    }
+
+    /**
      * What the event is about, e.g. `order:12`.
      *
      * @param array $args

@@ -127,6 +127,14 @@ describe('HealthPanel', () => {
     expect(button('Schedule again')).toBeDefined();
   });
 
+  it('says WP-Cron is off when a scheduled workflow is active, even with no late job', async () => {
+    await render([{ ...late(0), cronOff: true }]);
+
+    expect(titles()).toEqual(['WP-Cron is turned off']);
+    expect(container.textContent).toContain('run only when your server calls wp-cron.php');
+    expect(container.querySelector(`a[href="${GUIDE}"]`)).not.toBeNull();
+  });
+
   it('uses the plural and "N+" when the scan was capped', async () => {
     await render([queued(3), running(2), late(12)]);
     expect(titles()).toEqual([

@@ -52,7 +52,10 @@ final class Cleanup {
                 ( $job['schedule'] )();
             }
         }
-        ( new IntervalJob( new RepositoryWorkflows(), new SystemClock() ) )->reconcile();
+        $interval = IntervalJob::make();
+        if ( $interval ) {
+            $interval->reconcile();
+        }
         update_option( self::CHECKED_OPTION, time(), true );
         update_option( self::JOBS_OPTION, $jobs, true );
     }

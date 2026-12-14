@@ -204,6 +204,42 @@ final class RunStore {
     }
 
     /**
+     * @param int    $workflow_id
+     * @param string $subject
+     * @throws \RuntimeException When the query fails.
+     */
+    public static function has_subject( int $workflow_id, string $subject ): bool {
+        global $wpdb;
+        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE subject = %s AND workflow_id = %d LIMIT 1', self::table(), $subject, $workflow_id ) );
+        self::fail_on_error( $found );
+        return null !== $found;
+    }
+
+    /**
+     * Whether the workflow has a run queued, running or waiting.
+     *
+     * @param int $workflow_id
+     * @throws \RuntimeException When the query fails.
+     */
+    public static function has_unfinished( int $workflow_id ): bool {
+        global $wpdb;
+        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d AND status IN (%s, %s, %s) LIMIT 1', self::table(), $workflow_id, self::STATUS_QUEUED, self::STATUS_RUNNING, self::STATUS_WAITING ) );
+        self::fail_on_error( $found );
+        return null !== $found;
+    }
+
+    /**
+     * @param string|null $result A `get_var()` result.
+     * @throws \RuntimeException When it is null because the query failed.
+     */
+    private static function fail_on_error( $result ): void {
+        global $wpdb;
+        if ( null === $result && '' !== $wpdb->last_error ) {
+            throw new \RuntimeException( esc_html( 'Could not read the runs: ' . $wpdb->last_error ) );
+        }
+    }
+
+    /**
      * Moves a run to `running` if it is still in one of `$from`; the single UPDATE is the row lock.
      *
      * @param int      $id

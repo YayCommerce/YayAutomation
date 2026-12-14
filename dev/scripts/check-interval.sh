@@ -7,7 +7,15 @@ cd "$(dirname "$0")/../.." || exit 1
 
 phase() { "${WP[@]}" eval-file dev/scripts/check-interval.php "$@" 2>&1; }
 fails=0
-report() { grep -E '^(PASS|FAIL) ' <<<"$1"; fails=$((fails + $(grep -c '^FAIL ' <<<"$1"))); }
+# A phase that printed no PASS / FAIL line crashed.
+report() {
+  if grep -qE '^(PASS|FAIL) ' <<<"$1"; then
+    grep -E '^(PASS|FAIL) ' <<<"$1"
+    fails=$((fails + $(grep -c '^FAIL ' <<<"$1")))
+  else
+    echo "FAIL a phase printed no result:"; echo "$1"; fails=$((fails + 1))
+  fi
+}
 cleanup() {
   "${WP[@]}" plugin activate "$PLUGIN_FOLDER" >/dev/null 2>&1
   phase cleanup >/dev/null
@@ -26,6 +34,19 @@ report "$(phase activate "$flow")"
 report "$(phase pending "$flow" 1)"
 report "$(phase activate "$flow")"
 report "$(phase pending "$flow" 1)"
+
+echo '--- a tick on the real Action Scheduler'
+report "$(phase backdate "$flow")"
+action=$(phase action "$flow" | sed -n 's/^ACTION //p' | tr -d '\r')
+"${WP[@]}" action-scheduler action run "$action" >/dev/null 2>&1
+report "$(phase runs "$flow" 1)"
+report "$(phase pending "$flow" 1)"
+report "$(phase twice "$flow")"
+
+echo '--- the lock, a busy workflow, the indexes'
+report "$(phase lock "$flow")"
+report "$(phase busy "$flow")"
+report "$(phase explain "$flow")"
 
 echo '--- plugin deactivate and activate'
 "${WP[@]}" plugin deactivate "$PLUGIN_FOLDER" >/dev/null 2>&1

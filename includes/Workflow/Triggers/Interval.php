@@ -213,6 +213,14 @@ class Interval extends Trigger {
     }
 
     /**
+     * @param array $refs
+     */
+    public function as_of( array $refs ): ?int {
+        $tick = (int) ( $refs['tick'] ?? 0 );
+        return $tick > 0 ? $tick : null;
+    }
+
+    /**
      * @param array $args
      */
     public function subject( array $args ): string {

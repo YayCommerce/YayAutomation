@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Core\Runtime;
 
+use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Storage\RunStore;
@@ -10,6 +11,7 @@ use YayMatik\Workflow\Extension\Register\ExtensionModule;
 use YayMatik\Workflow\ModuleRegistry;
 use YayMatik\Workflow\Modules\WoocommerceModule;
 use YayMatik\Workflow\Modules\YayMatikModule;
+use YayMatik\Workflow\Triggers\Interval;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -50,7 +52,7 @@ final class HealthCheck {
             [
                 self::result( 'runs_queued', $runs['runs_queued'] ),
                 self::result( 'runs_running', $runs['runs_running'] ),
-                self::jobs_late( $now ),
+                self::jobs_late( $now, $workflows ),
                 self::result( 'cleanup_job', self::job( Cleanup::HOOK, self::CLEANUP_LATE, $now ) ),
             ],
             $daily,
@@ -245,10 +247,27 @@ final class HealthCheck {
     }
 
     /**
-     * @param int $now
+     * Whether an active workflow starts on a timer.
+     *
+     * @param array[] $workflows `WorkflowStore::all()`.
      */
-    private static function jobs_late( int $now ): array {
-        $count = (int) \ActionScheduler::store()->query_actions(
+    public static function uses_interval( array $workflows ): bool {
+        foreach ( $workflows as $workflow ) {
+            if ( 'active' === $workflow['status'] && Interval::ID === ( GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] )['data']['block'] ?? '' ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * `cronOff`: WP-Cron is turned off while a workflow runs on a timer; a real server cron can't be detected, so it's a notice.
+     *
+     * @param int     $now
+     * @param array[] $workflows
+     */
+    private static function jobs_late( int $now, array $workflows ): array {
+        $count    = (int) \ActionScheduler::store()->query_actions(
             [
                 'group'        => ActionSchedulerQueue::GROUP,
                 'status'       => \ActionScheduler_Store::STATUS_PENDING,
@@ -257,13 +276,15 @@ final class HealthCheck {
             ],
             'count'
         );
+        $cron_off = defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON && self::uses_interval( $workflows );
         return [
-            'id'     => 'jobs_late',
-            'status' => $count ? 'info' : 'ok',
-            'count'  => $count,
-            'runIds' => [],
-            'fix'    => null,
-            'guide'  => self::CRON_GUIDE,
+            'id'      => 'jobs_late',
+            'status'  => $count || $cron_off ? 'info' : 'ok',
+            'count'   => $count,
+            'runIds'  => [],
+            'fix'     => null,
+            'guide'   => self::CRON_GUIDE,
+            'cronOff' => $cron_off,
         ];
     }
 

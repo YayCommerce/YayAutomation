@@ -24,6 +24,7 @@ import { workflowState, WorkflowStatusBadge } from '../../shared/ui/WorkflowStat
 import { plainSummary, stepOf, SummaryText } from '../../steps';
 import { StepTile } from '../../steps/core/StepTile';
 import { RunDetailSheet } from './RunDetailSheet';
+import { SkippedTicks } from './SkippedTicks';
 import { VersionHistory } from './VersionHistory';
 import { WorkflowRuns } from './WorkflowRuns';
 
@@ -299,30 +300,33 @@ function SummaryRow({ workflow }: { workflow: Workflow }) {
   const none = <span className="text-muted-foreground font-normal">—</span>;
 
   return (
-    <div className="bg-card grid grid-cols-2 rounded-lg border md:grid-cols-4 md:divide-x max-md:[&>*:nth-child(even)]:border-l max-md:[&>*:nth-child(n+3)]:border-t">
-      <SummaryCell label={__('Status', 'yaymatik-automation-for-woocommerce')}>{status}</SummaryCell>
-      <SummaryCell label={__('Trigger', 'yaymatik-automation-for-woocommerce')}>
-        {triggerStep ? (
-          <>
-            <StepTile kind="trigger" icon={triggerStep.icon} size="sm" />
-            <span className="min-w-0" title={plainSummary(summary)}>
-              <span className="block truncate">{triggerStep.label}</span>
-              <span className="text-muted-foreground-600 [&_strong]:text-card-foreground block truncate text-xs font-normal">
-                <SummaryText text={summary} />
+    <>
+      <div className="bg-card grid grid-cols-2 rounded-lg border md:grid-cols-4 md:divide-x max-md:[&>*:nth-child(even)]:border-l max-md:[&>*:nth-child(n+3)]:border-t">
+        <SummaryCell label={__('Status', 'yaymatik-automation-for-woocommerce')}>{status}</SummaryCell>
+        <SummaryCell label={__('Trigger', 'yaymatik-automation-for-woocommerce')}>
+          {triggerStep ? (
+            <>
+              <StepTile kind="trigger" icon={triggerStep.icon} size="sm" />
+              <span className="min-w-0" title={plainSummary(summary)}>
+                <span className="block truncate">{triggerStep.label}</span>
+                <span className="text-muted-foreground-600 [&_strong]:text-card-foreground block truncate text-xs font-normal">
+                  <SummaryText text={summary} />
+                </span>
               </span>
-            </span>
-          </>
-        ) : (
-          none
-        )}
-      </SummaryCell>
-      <SummaryCell label={__('Runs (30 days)', 'yaymatik-automation-for-woocommerce')}>
-        {workflow.lastRunAt ? workflow.runs30d : none}
-      </SummaryCell>
-      <SummaryCell label={__('Last run', 'yaymatik-automation-for-woocommerce')}>
-        {workflow.lastRunAt ? <LastRun workflow={workflow} className="min-w-0" /> : none}
-      </SummaryCell>
-    </div>
+            </>
+          ) : (
+            none
+          )}
+        </SummaryCell>
+        <SummaryCell label={__('Runs (30 days)', 'yaymatik-automation-for-woocommerce')}>
+          {workflow.lastRunAt ? workflow.runs30d : none}
+        </SummaryCell>
+        <SummaryCell label={__('Last run', 'yaymatik-automation-for-woocommerce')}>
+          {workflow.lastRunAt ? <LastRun workflow={workflow} className="min-w-0" /> : none}
+        </SummaryCell>
+      </div>
+      <SkippedTicks workflow={workflow} />
+    </>
   );
 }
 

@@ -332,6 +332,8 @@ final class RunPresenterTest extends TestCase {
                 'lastRunStatus' => null,
                 'lastRunId'     => null,
                 'waitingRuns'   => 0,
+                'skippedTicks'  => 0,
+                'lastSkippedAt' => null,
             ],
             RunPresenter::stats( null )
         );
@@ -345,6 +347,8 @@ final class RunPresenterTest extends TestCase {
                 'lastRunStatus' => 'failed',
                 'lastRunId'     => '31',
                 'waitingRuns'   => 1,
+                'skippedTicks'  => 3,
+                'lastSkippedAt' => '2026-10-12T09:00:00+00:00',
             ],
             RunPresenter::stats(
                 [
@@ -353,6 +357,10 @@ final class RunPresenterTest extends TestCase {
                     'last_id'     => 31,
                     'last_run'    => '2026-10-12 08:03:04',
                     'last_status' => 'failed',
+                ],
+                [
+                    'count' => 3,
+                    'last'  => 1791795600,
                 ]
             )
         );

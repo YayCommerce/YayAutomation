@@ -319,14 +319,17 @@ final class RunPresenter {
      * A workflow's run stats, zero when it never ran.
      *
      * @param array|null $stats From `RunStore::stats()`.
+     * @param array|null $skips From `IntervalJob::skips()`.
      */
-    public static function stats( ?array $stats ): array {
+    public static function stats( ?array $stats, ?array $skips = null ): array {
         return [
             'runs30d'       => (int) ( $stats['recent'] ?? 0 ),
             'lastRunAt'     => self::iso( $stats['last_run'] ?? null ),
             'lastRunStatus' => $stats['last_status'] ?? null,
             'lastRunId'     => $stats ? (string) $stats['last_id'] : null,
             'waitingRuns'   => (int) ( $stats['waiting'] ?? 0 ),
+            'skippedTicks'  => (int) ( $skips['count'] ?? 0 ),
+            'lastSkippedAt' => $skips ? gmdate( 'c', $skips['last'] ) : null,
         ];
     }
 
