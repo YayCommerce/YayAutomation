@@ -215,6 +215,62 @@ sort( $mine );
 $ok( array_map( 'intval', $processing ) === $mine, 'Processing: the same orders as wc_get_orders (' . count( $mine ) . ')' );
 
 
+// Orders in another currency: the total is read in the store's currency by the filter and by `sum` alike.
+$store_cur = get_woocommerce_currency();
+$other     = 'EUR' === $store_cur ? 'GBP' : 'EUR';
+$currency  = [
+    'woocs rate 0.5'                    => [ $other, [ '_woocs_order_rate' => '0.5', '_woocs_order_base_currency' => $store_cur ], 200.0 ],
+    'yaycurrency rate 0.8'              => [ $other, [ 'yay_currency_order_rate' => '0.8' ], 125.0 ],
+    'a rate of 0'                       => [ $other, [ 'yay_currency_order_rate' => '0' ], 100.0 ],
+    'a rate that is no number'          => [ $other, [ '_woocs_order_rate' => 'abc', '_woocs_order_base_currency' => $store_cur ], 100.0 ],
+    'a store-currency order with a rate' => [ $store_cur, [ 'yay_currency_order_rate' => '2' ], 100.0 ],
+    'woocs order in its own base'       => [ $store_cur, [ '_woocs_order_rate' => '0.5', '_woocs_order_base_currency' => $store_cur ], 100.0 ],
+    'no rate'                           => [ $other, [], 100.0 ],
+    'a curcy order (serialized rate)'   => [ $other, [ 'wmc_order_info' => [ $other => [ 'rate' => '0.5' ] ] ], 100.0 ],
+];
+$cur_ids  = [];
+$expected = [];
+foreach ( $currency as $name => $row ) {
+    $order = wc_create_order();
+    $order->set_currency( $row[0] );
+    $order->set_total( 100 );
+    $order->set_customer_note( 'currency-fixture' );
+    foreach ( $row[1] as $key => $value ) {
+        $order->update_meta_data( $key, $value );
+    }
+    $order->set_status( 'processing' );
+    $order->save();
+    $made_orders[]               = $order->get_id();
+    $cur_ids[ $name ]            = $order->get_id();
+    $expected[ $order->get_id() ] = $row[2];
+}
+$only      = $rule( 'customer_note', 'contains', 'currency-fixture' );
+$cur_query = [
+    'rules'  => [ $only ],
+    'as_of'  => $now,
+    'max_id' => (int) $runner->value( ...$compiler->max_id() ),
+];
+$ok( (float) $runner->value( ...$compiler->sum( $cur_query, 'total' ) ) === array_sum( $expected ), 'Currency: the total of the fixture orders is ' . array_sum( $expected ) . ' in ' . $store_cur . ' (read ' . $runner->value( ...$compiler->sum( $cur_query, 'total' ) ) . ')' );
+foreach ( $expected as $order_id => $amount ) {
+    $name = (string) array_search( $order_id, $cur_ids, true );
+    foreach ( [ 'greater_or_equal' => $amount - 0.5, 'less_or_equal' => $amount + 0.5 ] as $operator => $bound ) {
+        $one = [
+            'rules'  => [ $only, $rule( 'total', $operator, (string) $bound ) ],
+            'as_of'  => $now,
+            'max_id' => $cur_query['max_id'],
+        ];
+        $hit = in_array( $order_id, array_map( 'intval', $runner->col( ...$compiler->ids( $one, null, 100 ) ) ), true );
+        $ok( $hit, "Currency ({$name}): the filter reads the order as {$amount} ({$operator} {$bound})" );
+    }
+    $between = [
+        'rules'  => [ $only, $rule( 'total', 'greater_than', (string) ( $amount + 0.5 ) ) ],
+        'as_of'  => $now,
+        'max_id' => $cur_query['max_id'],
+    ];
+    $miss = in_array( $order_id, array_map( 'intval', $runner->col( ...$compiler->ids( $between, null, 100 ) ) ), true );
+    $ok( ! $miss, "Currency ({$name}): the filter does not read it above {$amount}" );
+}
+
 // Accounts, products and coupons do not depend on the order store: read once.
 if ( 'posts' === $mode ) {
     $others = function ( string $label, $entity, string $item, array $cases, array $spec, array $noise_ids, callable $all_ids ) use ( $ok, $runner, $now ) {

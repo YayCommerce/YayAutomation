@@ -185,6 +185,7 @@
             ],
             "outputs": [
                 "count",
+                "total",
                 "orders"
             ],
             "tier": "lite"

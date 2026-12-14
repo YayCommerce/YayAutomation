@@ -1103,6 +1103,11 @@
                         "type": "number"
                     },
                     {
+                        "key": "total",
+                        "label": "Total",
+                        "type": "money"
+                    },
+                    {
                         "key": "orders",
                         "label": "Orders",
                         "type": "list<entity<order>>",

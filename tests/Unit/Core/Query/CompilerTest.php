@@ -21,7 +21,7 @@ final class CompilerTest extends TestCase {
     ];
 
     private function compiler( bool $hpos, string $zone = 'UTC', ?callable $blocked = null ): Compiler {
-        $entity = new OrderEntity( $hpos, self::TABLES, [ 'wc-processing', 'wc-completed' ], $blocked ?? fn( string $key ) => 0 === strpos( $key, '_yaymatik_' ) );
+        $entity = new OrderEntity( $hpos, self::TABLES, [ 'wc-processing', 'wc-completed' ], 'USD', $blocked ?? fn( string $key ) => 0 === strpos( $key, '_yaymatik_' ) );
         $fields = (array) ( new OrderData() )->fields();
         return new Compiler(
             $entity,
@@ -178,11 +178,11 @@ final class CompilerTest extends TestCase {
     public function test_a_group_nests_one_level(): void {
         $group                = [
             'match' => 'any',
-            'rules' => [ $this->rule( 'order.total', 'greater_than', '5' ), $this->rule( 'order.is_guest', 'is_true' ) ],
+            'rules' => [ $this->rule( 'order.payment_method', 'is', 'cod' ), $this->rule( 'order.is_guest', 'is_true' ) ],
         ];
         list( $sql, $params ) = $this->compiler( true )->count( [ 'rules' => [ $group, $this->rule( 'order.status', 'is', 'completed' ) ] ] );
-        $this->assertStringContainsString( '( ( b.total_amount > CAST(%s AS DECIMAL(26,8)) OR COALESCE((b.customer_id = 0), 0) ) AND b.status = %s )', $sql );
-        $this->assertSame( [ 'wp_wc_orders', 'wc-processing', 'wc-completed', '5', 'wc-completed' ], $params );
+        $this->assertStringContainsString( '( ( b.payment_method = %s OR COALESCE((b.customer_id = 0), 0) ) AND b.status = %s )', $sql );
+        $this->assertSame( [ 'wp_wc_orders', 'wc-processing', 'wc-completed', 'cod', 'wc-completed' ], $params );
 
         $this->expectException( InvalidQuery::class );
         $this->compiler( true )->validate( [ 'rules' => [ [ 'match' => 'all', 'rules' => [ $group ] ] ] ] );
@@ -251,7 +251,7 @@ final class CompilerTest extends TestCase {
             'query'       => [ 'meta' => true ],
         ];
         $compiler = new Compiler(
-            new OrderEntity( false, self::TABLES, [ 'wc-processing' ], fn( string $key ) => 0 === strpos( $key, '_yaymatik_' ) ),
+            new OrderEntity( false, self::TABLES, [ 'wc-processing' ], 'USD', fn( string $key ) => 0 === strpos( $key, '_yaymatik_' ) ),
             fn( string $key ) => 0 === strpos( $key, 'order.' ) ? ( $fields[ substr( $key, 6 ) ] ?? null ) : null,
             new \DateTimeZone( 'UTC' )
         );

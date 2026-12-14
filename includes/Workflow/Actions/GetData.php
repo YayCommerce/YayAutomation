@@ -5,8 +5,10 @@ use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Type;
+use YayMatik\Workflow\Core\Query\Compiler;
 use YayMatik\Workflow\Core\Query\InvalidQuery;
 use YayMatik\Workflow\Core\Query\Lists;
+use YayMatik\Workflow\Core\Query\Runner;
 use YayMatik\Workflow\Core\Query\WpdbRunner;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
@@ -26,6 +28,22 @@ abstract class GetData extends Action {
 
     /** The list output's label. */
     abstract protected function list_label(): string;
+
+    /** Outputs that add up a column over the list, besides `count`. */
+    protected function totals(): array {
+        return [];
+    }
+
+    /**
+     * What the totals add up to.
+     *
+     * @param Compiler $compiler
+     * @param Runner   $runner
+     * @param array    $query
+     */
+    protected function sums( Compiler $compiler, Runner $runner, array $query ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the base adds nothing.
+        return [];
+    }
 
     public function category(): string {
         return self::CATEGORY_FLOW;
@@ -68,10 +86,11 @@ abstract class GetData extends Action {
      */
     public function outputs( array $config ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the same outputs for any settings.
         return [
-            'count'           => [
+            'count' => [
                 'label' => __( 'Count', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => Type::from_condition_type( 'number' ),
             ],
+        ] + $this->totals() + [
             $this->list_key() => [
                 'label'   => $this->list_label(),
                 'type'    => Type::list_of( Type::entity( (string) Lists::entity_type( $this->list_key() ) ) ),
@@ -115,6 +134,7 @@ abstract class GetData extends Action {
             ];
             list( $sql, $params ) = $compiler->count( $query );
             $count                = (int) $runner->value( $sql, $params );
+            $sums                 = $this->sums( $compiler, $runner, $query );
         } catch ( InvalidQuery $e ) {
             return StepResult::failed( $e->getMessage() );
         }

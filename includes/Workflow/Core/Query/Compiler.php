@@ -80,6 +80,27 @@ final class Compiler {
     }
 
     /**
+     * The sum of a number column over the rows that match: the same expression a filter on that column reads.
+     *
+     * @param array  $query
+     * @param string $column A number column of the entity.
+     * @return array [ string $sql, array $params ]
+     * @throws InvalidQuery When the query breaks a rule of the whitelist.
+     */
+    public function sum( array $query, string $column ): array {
+        $q    = $this->filtered( $query );
+        $expr = $this->entity->column( $column, $q );
+        if ( ! $expr || 'number' !== $expr['kind'] ) {
+            throw new InvalidQuery( 'queryField' );
+        }
+        $id = "b.{$this->entity->id_column()}";
+        return [
+            "SELECT COALESCE(SUM(t.v), 0) FROM ( SELECT DISTINCT {$id} AS id, {$expr['expr']} AS v FROM %i b" . $q->joins_sql() . $q->where_sql() . ' ) t',
+            array_merge( [ $this->entity->table() ], $q->params() ),
+        ];
+    }
+
+    /**
      * How many rows match, up to `$cap`: the preview's count, which doesn't read past it.
      *
      * @param array $query

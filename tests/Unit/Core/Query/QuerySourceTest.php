@@ -39,7 +39,7 @@ final class QuerySourceTest extends TestCase {
             }
         };
         $fields = ( new OrderData() )->fields();
-        $entity = new OrderEntity( true, [ 'orders' => 'o' ] + array_fill_keys( [ 'addresses', 'operational', 'meta', 'posts', 'postmeta' ], 'x' ), [ 'wc-processing' ], fn() => false );
+        $entity = new OrderEntity( true, [ 'orders' => 'o' ] + array_fill_keys( [ 'addresses', 'operational', 'meta', 'posts', 'postmeta' ], 'x' ), [ 'wc-processing' ], 'USD', fn() => false );
         return new QuerySource( $entity, new Compiler( $entity, fn( string $key ) => $fields[ substr( $key, 6 ) ] ?? null, new \DateTimeZone( 'UTC' ) ), $runner, [ 'sort' => 'desc' ] );
     }
 

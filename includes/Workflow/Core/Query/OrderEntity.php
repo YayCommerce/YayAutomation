@@ -19,6 +19,9 @@ final class OrderEntity implements Entity {
     /** @var string[] Statuses with their `wc-` prefix. */
     private $statuses;
 
+    /** @var string The store's currency: the one an order's total is read in. */
+    private $currency;
+
     /** @var callable fn( string $key ): bool */
     private $blocked;
 
@@ -26,12 +29,14 @@ final class OrderEntity implements Entity {
      * @param bool     $hpos
      * @param array    $tables
      * @param string[] $statuses
+     * @param string   $currency
      * @param callable $blocked
      */
-    public function __construct( bool $hpos, array $tables, array $statuses, callable $blocked ) {
+    public function __construct( bool $hpos, array $tables, array $statuses, string $currency, callable $blocked ) {
         $this->hpos     = $hpos;
         $this->tables   = $tables;
         $this->statuses = $statuses;
+        $this->currency = $currency;
         $this->blocked  = $blocked;
     }
 
@@ -42,6 +47,7 @@ final class OrderEntity implements Entity {
             OrderTables::names(),
             // The status list holds the draft a block checkout keeps while it is filled in.
             array_values( array_diff( array_keys( wc_get_order_statuses() ), [ 'wc-checkout-draft' ] ) ),
+            get_woocommerce_currency(),
             fn( string $key ) => MetaKeys::order_blocked( new \WC_Order(), $key )
         );
     }
@@ -102,7 +108,7 @@ final class OrderEntity implements Entity {
     private function hpos_column( string $name, Sql $q ): ?array {
         switch ( $name ) {
             case 'total':
-                return $this->col( 'b.total_amount', 'number' );
+                return $this->col( $this->total( 'b.total_amount', 'b.currency', $q ), 'number' );
             case 'status':
                 return $this->col( 'b.status', 'string', self::status_value() );
             case 'payment_method':
@@ -135,7 +141,7 @@ final class OrderEntity implements Entity {
         $meta = fn( string $key ) => $q->meta( $this, $key ) . '.meta_value';
         switch ( $name ) {
             case 'total':
-                return $this->col( 'CAST(' . $meta( '_order_total' ) . ' AS DECIMAL(26,8))', 'number' );
+                return $this->col( $this->total( 'CAST(' . $meta( '_order_total' ) . ' AS DECIMAL(26,8))', $meta( '_order_currency' ), $q ), 'number' );
             case 'status':
                 return $this->col( 'b.post_status', 'string', self::status_value() );
             case 'payment_method':
@@ -156,6 +162,30 @@ final class OrderEntity implements Entity {
                 return $this->col( "(COALESCE(NULLIF({$meta( '_customer_user' )}, ''), '0') = '0')", 'bool' );
         }
         return null;
+    }
+
+    /**
+     * An order's total in the store's currency: the figure as stored, divided by the rate a currency plugin saved on
+     * the order when the order is in another currency. Both rates convert the store's currency into the order's, so
+     * the store's amount is the total over the rate: WOOCS `back_convert()` (classes/woocs.php, `(1 / rate) * amount`,
+     * used by classes/reports.php for orders not in its base currency) and YayCurrency
+     * (`Helper::revert_*_to_default()`, `amount / order_rate`, not for orders in its default currency). A rate that
+     * is missing, 0 or not a number leaves the total as stored. CURCY keeps a serialized rate and is not read.
+     *
+     * @param string $stored   SQL of the total as stored.
+     * @param string $currency SQL of the order's currency.
+     * @param Sql    $q
+     */
+    private function total( string $stored, string $currency, Sql $q ): string {
+        $rate = fn( string $key ) => 'CAST(NULLIF(' . $q->meta( $this, $key ) . ".meta_value, '') AS DECIMAL(26,8))";
+        $base = $q->meta( $this, '_woocs_order_base_currency' ) . '.meta_value';
+        // The store's currency is a value: it joins as a one-row table, so it goes through prepare().
+        $q->join( 'sc', 'JOIN (SELECT %s AS code) sc', [ $this->currency ] );
+        $wc  = $rate( '_woocs_order_rate' );
+        $yay = $rate( 'yay_currency_order_rate' );
+        return "(CASE WHEN {$wc} > 0 AND COALESCE({$base}, '') <> '' AND {$currency} <> {$base} THEN {$stored} / {$wc}"
+            . " WHEN {$yay} > 0 AND COALESCE({$currency}, '') <> '' AND {$currency} <> sc.code THEN {$stored} / {$yay}"
+            . " ELSE {$stored} END)";
     }
 
     /** A status slug as the table stores it. */

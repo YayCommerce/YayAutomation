@@ -50,7 +50,7 @@ final class QueryFieldsProTest extends TestCase {
         $this->assertSame( [ 'meta' => true ], ( new OrderProData() )->fields()['meta']['query'] );
         $fields   = ( new OrderProData() )->fields();
         $compiler = new Compiler(
-            new OrderEntity( true, [ 'orders' => 'o', 'meta' => 'om' ] + array_fill_keys( [ 'addresses', 'operational', 'posts', 'postmeta' ], 'x' ), [ 'wc-processing' ], fn() => false ),
+            new OrderEntity( true, [ 'orders' => 'o', 'meta' => 'om' ] + array_fill_keys( [ 'addresses', 'operational', 'posts', 'postmeta' ], 'x' ), [ 'wc-processing' ], 'USD', fn() => false ),
             fn( string $key ) => $fields[ substr( $key, 6 ) ] ?? null,
             new \DateTimeZone( 'UTC' )
         );
