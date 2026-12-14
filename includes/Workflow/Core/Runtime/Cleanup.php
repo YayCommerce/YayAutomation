@@ -31,7 +31,7 @@ final class Cleanup {
         add_action( self::HOOK, [ self::class, 'run' ] );
     }
 
-    /** Schedules this job, the cart sweep and the added daily jobs when missing, checked at most hourly or when the daily jobs change. */
+    /** Schedules this job, the cart sweep, the added daily jobs and the Interval actions when missing, checked at most hourly or when the daily jobs change. */
     public static function ensure(): void {
         if ( ! function_exists( 'as_has_scheduled_action' ) ) {
             return;
@@ -52,6 +52,7 @@ final class Cleanup {
                 ( $job['schedule'] )();
             }
         }
+        ( new IntervalJob( new RepositoryWorkflows(), new SystemClock() ) )->reconcile();
         update_option( self::CHECKED_OPTION, time(), true );
         update_option( self::JOBS_OPTION, $jobs, true );
     }
