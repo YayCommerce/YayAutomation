@@ -41,6 +41,307 @@
             }
         ],
         "steps": {
+            "interval": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "schedule",
+                "facts": [
+                    {
+                        "key": "trigger.scheduled_at",
+                        "label": "Scheduled for",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.started_at",
+                        "label": "Started at",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    }
+                ],
+                "label": "Interval",
+                "description": "Run on a schedule: every few minutes, hours or days",
+                "icon": "timer",
+                "summary": "{{ config.unit }} · {{ config.weekdays }}",
+                "onError": "stop",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "unit",
+                        "type": "select",
+                        "label": "Repeat every",
+                        "required": true,
+                        "help": "Runs at fixed times in your store time zone, e.g. every 6 hours is 12 am, 6 am, 12 pm and 6 pm. A time that doesn’t exist on a daylight saving change is skipped. A new run starts only when the previous one has finished: a Wait step makes the next ticks skip until the run ends.",
+                        "options": [
+                            {
+                                "value": "minutes",
+                                "label": "Minutes"
+                            },
+                            {
+                                "value": "hours",
+                                "label": "Hours"
+                            },
+                            {
+                                "value": "days",
+                                "label": "Days"
+                            }
+                        ],
+                        "default": "days"
+                    },
+                    {
+                        "key": "every_minutes",
+                        "type": "select",
+                        "label": "Minutes",
+                        "showIf": {
+                            "field": "unit",
+                            "value": "minutes"
+                        },
+                        "options": [
+                            {
+                                "value": "15",
+                                "label": "15 minutes"
+                            },
+                            {
+                                "value": "20",
+                                "label": "20 minutes"
+                            },
+                            {
+                                "value": "30",
+                                "label": "30 minutes"
+                            }
+                        ],
+                        "default": "15"
+                    },
+                    {
+                        "key": "every_hours",
+                        "type": "select",
+                        "label": "Hours",
+                        "showIf": {
+                            "field": "unit",
+                            "value": "hours"
+                        },
+                        "options": [
+                            {
+                                "value": "1",
+                                "label": "1 hour"
+                            },
+                            {
+                                "value": "2",
+                                "label": "2 hours"
+                            },
+                            {
+                                "value": "3",
+                                "label": "3 hours"
+                            },
+                            {
+                                "value": "4",
+                                "label": "4 hours"
+                            },
+                            {
+                                "value": "6",
+                                "label": "6 hours"
+                            },
+                            {
+                                "value": "8",
+                                "label": "8 hours"
+                            },
+                            {
+                                "value": "12",
+                                "label": "12 hours"
+                            }
+                        ],
+                        "default": "1"
+                    },
+                    {
+                        "key": "every_days",
+                        "type": "select",
+                        "label": "Days",
+                        "showIf": {
+                            "field": "unit",
+                            "value": "days"
+                        },
+                        "options": [
+                            {
+                                "value": "1",
+                                "label": "1 day"
+                            },
+                            {
+                                "value": "2",
+                                "label": "2 days"
+                            },
+                            {
+                                "value": "3",
+                                "label": "3 days"
+                            },
+                            {
+                                "value": "4",
+                                "label": "4 days"
+                            },
+                            {
+                                "value": "5",
+                                "label": "5 days"
+                            },
+                            {
+                                "value": "6",
+                                "label": "6 days"
+                            },
+                            {
+                                "value": "7",
+                                "label": "7 days"
+                            },
+                            {
+                                "value": "8",
+                                "label": "8 days"
+                            },
+                            {
+                                "value": "9",
+                                "label": "9 days"
+                            },
+                            {
+                                "value": "10",
+                                "label": "10 days"
+                            },
+                            {
+                                "value": "11",
+                                "label": "11 days"
+                            },
+                            {
+                                "value": "12",
+                                "label": "12 days"
+                            },
+                            {
+                                "value": "13",
+                                "label": "13 days"
+                            },
+                            {
+                                "value": "14",
+                                "label": "14 days"
+                            },
+                            {
+                                "value": "15",
+                                "label": "15 days"
+                            },
+                            {
+                                "value": "16",
+                                "label": "16 days"
+                            },
+                            {
+                                "value": "17",
+                                "label": "17 days"
+                            },
+                            {
+                                "value": "18",
+                                "label": "18 days"
+                            },
+                            {
+                                "value": "19",
+                                "label": "19 days"
+                            },
+                            {
+                                "value": "20",
+                                "label": "20 days"
+                            },
+                            {
+                                "value": "21",
+                                "label": "21 days"
+                            },
+                            {
+                                "value": "22",
+                                "label": "22 days"
+                            },
+                            {
+                                "value": "23",
+                                "label": "23 days"
+                            },
+                            {
+                                "value": "24",
+                                "label": "24 days"
+                            },
+                            {
+                                "value": "25",
+                                "label": "25 days"
+                            },
+                            {
+                                "value": "26",
+                                "label": "26 days"
+                            },
+                            {
+                                "value": "27",
+                                "label": "27 days"
+                            },
+                            {
+                                "value": "28",
+                                "label": "28 days"
+                            },
+                            {
+                                "value": "29",
+                                "label": "29 days"
+                            },
+                            {
+                                "value": "30",
+                                "label": "30 days"
+                            }
+                        ],
+                        "default": "1"
+                    },
+                    {
+                        "key": "time",
+                        "type": "text",
+                        "label": "At",
+                        "placeholder": "09:00",
+                        "help": "24-hour time in your store time zone, e.g. 09:00.",
+                        "showIf": {
+                            "field": "unit",
+                            "value": "days"
+                        },
+                        "default": ""
+                    },
+                    {
+                        "key": "weekdays",
+                        "type": "multiselect",
+                        "label": "Days",
+                        "placeholder": "Any day",
+                        "help": "Leave empty for any day. With every 2 days or more, any day is the only choice.",
+                        "options": [
+                            {
+                                "value": "1",
+                                "label": "Mon"
+                            },
+                            {
+                                "value": "2",
+                                "label": "Tue"
+                            },
+                            {
+                                "value": "3",
+                                "label": "Wed"
+                            },
+                            {
+                                "value": "4",
+                                "label": "Thu"
+                            },
+                            {
+                                "value": "5",
+                                "label": "Fri"
+                            },
+                            {
+                                "value": "6",
+                                "label": "Sat"
+                            },
+                            {
+                                "value": "7",
+                                "label": "Sun"
+                            }
+                        ],
+                        "default": []
+                    }
+                ],
+                "outputs": []
+            },
             "condition": {
                 "kind": "condition",
                 "plugin": "yaymatik",
@@ -2106,7 +2407,8 @@
             "flow": "Flow",
             "cart": "Carts",
             "customer": "Customers",
-            "review": "Reviews"
+            "review": "Reviews",
+            "schedule": "Schedule"
         },
         "inactiveSteps": [],
         "inactivePlugins": {},

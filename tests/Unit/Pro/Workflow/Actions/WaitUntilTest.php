@@ -4,6 +4,7 @@ namespace YayMatik\Tests\Unit\Pro\Workflow\Actions;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Pro\Workflow\Actions\WaitUntil;
 use YayMatik\Workflow\Core\Data\Scope;
+use YayMatik\Workflow\Triggers\Interval;
 
 /** Wait until: the next chosen time on a chosen day, in the store's time zone. */
 final class WaitUntilTest extends TestCase {
@@ -26,7 +27,7 @@ final class WaitUntilTest extends TestCase {
     }
 
     public function test_the_weekdays(): void {
-        $this->assertSame( [ '1', '2', '3', '4', '5', '6', '7' ], array_map( 'strval', array_keys( WaitUntil::weekdays() ) ) );
+        $this->assertSame( [ '1', '2', '3', '4', '5', '6', '7' ], array_map( 'strval', array_keys( Interval::weekdays() ) ) );
     }
 
     /**

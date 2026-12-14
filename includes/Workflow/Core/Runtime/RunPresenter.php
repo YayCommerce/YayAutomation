@@ -96,6 +96,13 @@ final class RunPresenter {
                 'subjectUrl'   => $review ? admin_url( 'comment.php?action=editcomment&c=' . (int) $id ) : null,
             ];
         }
+        if ( 'interval' === $type && (int) $id > 0 ) {
+            return [
+                /* translators: %s: date and time of a scheduled run, e.g. "Dec 14, 9:00 AM" */
+                'subjectLabel' => sprintf( __( 'Scheduled %s', 'yaymatik-automation-for-woocommerce' ), wp_date( 'M j, ' . get_option( 'time_format', 'g:i A' ), (int) $id ) ),
+                'subjectUrl'   => null,
+            ];
+        }
         if ( 'order' !== $type || (int) $id <= 0 ) {
             return [
                 'subjectLabel' => $subject,

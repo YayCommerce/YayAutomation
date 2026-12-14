@@ -7,6 +7,7 @@ use YayMatik\Workflow\Core\Runtime\TimeOfDay;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
+use YayMatik\Workflow\Triggers\Interval;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -47,7 +48,7 @@ class WaitUntil extends Action {
             // Blank by default: a config without a valid time stays an issue to fix, never 09:00. The editor starts new steps at 09:00.
             Field::text( 'time', __( 'Time', 'yaymatik-automation-for-woocommerce' ) )
                 ->help( __( 'Runs resume when WordPress next runs its scheduled tasks, so it can be a few minutes later on a quiet store.', 'yaymatik-automation-for-woocommerce' ) ),
-            Field::multiselect( 'weekdays', __( 'Days', 'yaymatik-automation-for-woocommerce' ), [ self::class, 'weekdays' ] )
+            Field::multiselect( 'weekdays', __( 'Days', 'yaymatik-automation-for-woocommerce' ), [ Interval::class, 'weekdays' ] )
                 ->placeholder( __( 'Any day', 'yaymatik-automation-for-woocommerce' ) )
                 ->help( __( 'Leave empty for any day.', 'yaymatik-automation-for-woocommerce' ) ),
         ];
@@ -64,19 +65,6 @@ class WaitUntil extends Action {
                 'label' => __( 'Waited until', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => Type::date(),
             ],
-        ];
-    }
-
-    /** ISO day number '1' (Monday) – '7' => its short name. */
-    public static function weekdays(): array {
-        return [
-            '1' => __( 'Mon', 'yaymatik-automation-for-woocommerce' ),
-            '2' => __( 'Tue', 'yaymatik-automation-for-woocommerce' ),
-            '3' => __( 'Wed', 'yaymatik-automation-for-woocommerce' ),
-            '4' => __( 'Thu', 'yaymatik-automation-for-woocommerce' ),
-            '5' => __( 'Fri', 'yaymatik-automation-for-woocommerce' ),
-            '6' => __( 'Sat', 'yaymatik-automation-for-woocommerce' ),
-            '7' => __( 'Sun', 'yaymatik-automation-for-woocommerce' ),
         ];
     }
 

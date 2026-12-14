@@ -106,6 +106,14 @@ final class RunPresenterTest extends TestCase {
         $this->assertNull( $item['subjectUrl'] );
     }
 
+    public function test_a_scheduled_run_is_named_by_its_tick_with_no_link(): void {
+        $item = RunPresenter::item( [ 'subject' => 'interval:1700000000' ] + self::run_row(), 0 );
+
+        $this->assertSame( 'Scheduled Nov 14, 10:13 PM', $item['subjectLabel'] );
+        $this->assertNull( $item['subjectUrl'] );
+        $this->assertSame( 'interval:0', RunPresenter::item( [ 'subject' => 'interval:0' ] + self::run_row(), 0 )['subjectLabel'] );
+    }
+
     public function test_a_review_run_links_the_review_until_it_is_gone(): void {
         $GLOBALS['yaymatik_test_comment_rows'][8] = new \WP_Comment( [ 'comment_ID' => '8' ] );
         $found                                    = RunPresenter::item( [ 'subject' => 'review:8' ] + self::run_row(), 0 );

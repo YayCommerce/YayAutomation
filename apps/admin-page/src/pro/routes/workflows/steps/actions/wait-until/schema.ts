@@ -1,19 +1,12 @@
 import * as v from 'valibot';
-import { getSettings, gmdateI18n } from '@wordpress/date';
 import { __ } from '@wordpress/i18n';
 
 import { schemaFromFields } from '@/routes/workflows/steps/core/fields/catalogSchema';
-
-/** 'HH:MM', 00:00–23:59. */
-const TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+import { TIME } from '@/routes/workflows/steps/core/time';
 
 export type WaitUntilConfig = { time: string; weekdays: string[] };
 
 const catalog = window.yayMatikMeta.automation.steps.wait_until;
-
-/** A stored 'HH:MM' in the site's time format, e.g. "9:15 am"; anything else as it is. */
-export const timeText = (time: unknown) =>
-  TIME.test(String(time)) ? gmdateI18n(getSettings().formats.time, `1970-01-01T${time}:00Z`) : String(time ?? '');
 
 /** PHP `sanitize()`: a missing time stays blank, an issue, never the 09:00 a new step starts at. */
 export const normalize = (config: Record<string, unknown>): WaitUntilConfig => ({

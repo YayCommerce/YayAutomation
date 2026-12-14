@@ -3,29 +3,11 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { shortDayTime } from '@/lib/helpers/date.helper';
 import { defineStep, value } from '@/routes/workflows/steps/core/defineStep';
+import { timeText, weekdayText } from '@/routes/workflows/steps/core/time';
 import type { Step } from '@/routes/workflows/steps/core/types';
 import { Hints } from '@/routes/workflows/steps/triggers/core/NoSettings';
 import { WaitUntilForm } from './Form';
-import { normalize, schema, timeText, type WaitUntilConfig } from './schema';
-
-const label = (raw: unknown) =>
-  window.yayMatikMeta.automation.steps.wait_until?.fields
-    .find((f) => f.key === 'weekdays')
-    ?.options?.find((option) => option.value === String(raw))?.label ?? String(raw);
-
-/** "Mon–Fri", "Mon, Wed, Sat–Sun"; three or more days in a row read as a range. */
-export function weekdayText(days: unknown): string {
-  const sorted = [...new Set(Array.isArray(days) ? days.map(Number) : [])].filter((d) => d >= 1 && d <= 7).sort();
-  const parts: string[] = [];
-  for (let i = 0; i < sorted.length;) {
-    let end = i;
-    while (end + 1 < sorted.length && sorted[end + 1] === sorted[end] + 1) end++;
-    const run = sorted.slice(i, end + 1).map(label);
-    parts.push(...(run.length >= 3 ? [`${run[0]}–${run[run.length - 1]}`] : run));
-    i = end + 1;
-  }
-  return parts.join(', ');
-}
+import { normalize, schema, type WaitUntilConfig } from './schema';
 
 /** The store's time zone as WordPress names it, else its UTC offset. */
 function storeZone(): string {

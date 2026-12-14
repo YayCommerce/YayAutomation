@@ -8,6 +8,7 @@ use YayMatik\Workflow\Actions\Wait;
 use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\DataItems\SiteData;
+use YayMatik\Workflow\Triggers\Interval;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,6 +34,10 @@ class YayMatikModule extends Module {
 
     public function logo(): string {
         return 'data:image/svg+xml,' . rawurlencode( self::LOGO );
+    }
+
+    public function triggers(): array {
+        return [ Interval::class ];
     }
 
     public function conditions(): array {

@@ -204,6 +204,20 @@
             ],
             "tier": "lite"
         },
+        "interval": {
+            "kind": "trigger",
+            "category": "schedule",
+            "config": [
+                "unit",
+                "every_minutes",
+                "every_hours",
+                "every_days",
+                "time",
+                "weekdays"
+            ],
+            "outputs": [],
+            "tier": "lite"
+        },
         "order_created": {
             "kind": "trigger",
             "category": "order",
@@ -536,6 +550,7 @@
         "flow",
         "cart",
         "customer",
-        "review"
+        "review",
+        "schedule"
     ]
 }
