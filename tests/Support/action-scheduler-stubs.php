@@ -5,7 +5,7 @@
  * @package YayMatik
  */
 
-// phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed
+// phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed, Generic.CodeAnalysis.UnusedFunctionParameter, PHPCompatibility.Variables.ForbiddenThisUseContexts
 
 if ( ! function_exists( 'as_enqueue_async_action' ) ) {
     function as_enqueue_async_action( $hook, $args = [], $group = '' ) {

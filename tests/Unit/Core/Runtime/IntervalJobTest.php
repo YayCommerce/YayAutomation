@@ -15,6 +15,8 @@ use YayMatik\Workflow\Triggers\Interval;
 require_once dirname( __DIR__, 3 ) . '/Support/action-scheduler-stubs.php';
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 
+// phpcs:disable WordPress.PHP.IniSet.Risky, WordPress.PHP.DiscouragedPHPFunctions -- a failing scheduler logs, and the log goes nowhere.
+
 /** The one pending action per active Interval workflow, kept right by changes and by the hourly repair. */
 final class IntervalJobTest extends TestCase {
 
@@ -41,15 +43,15 @@ final class IntervalJobTest extends TestCase {
     private $lock;
 
     protected function setUp(): void {
-        $GLOBALS['yay_test_as']        = [];
-        $GLOBALS['yay_test_as_throws'] = false;
+        $GLOBALS['yay_test_as']           = [];
+        $GLOBALS['yay_test_as_throws']    = false;
         $GLOBALS['yaymatik_test_options'] = [];
-        $this->workflows               = new FakeWorkflows();
-        $this->clock                   = new FakeClock();
-        $this->runs                    = new FakeRunRepository();
-        $this->queue                   = new FakeQueue();
-        $this->lock                    = new FakeLock();
-        $this->job                     = $this->job_over( $this->runs );
+        $this->workflows                  = new FakeWorkflows();
+        $this->clock                      = new FakeClock();
+        $this->runs                       = new FakeRunRepository();
+        $this->queue                      = new FakeQueue();
+        $this->lock                       = new FakeLock();
+        $this->job                        = $this->job_over( $this->runs );
     }
 
     private function job_over( FakeRunRepository $runs ): IntervalJob {
@@ -58,7 +60,7 @@ final class IntervalJobTest extends TestCase {
     }
 
     private function add( int $id, string $status = 'active', string $block = Interval::ID, array $config = [] ): void {
-        $config = ( new Interval() )->sanitize( $config + [ 'time' => '09:00' ] );
+        $config                            = ( new Interval() )->sanitize( $config + [ 'time' => '09:00' ] );
         $this->workflows->versions[ $id ]  = 10 + $id;
         $this->workflows->workflows[ $id ] = [
             'id'          => (string) $id,
@@ -179,7 +181,7 @@ final class IntervalJobTest extends TestCase {
     public function test_an_action_in_progress_is_not_cancelled(): void {
         $this->add( 4 );
         as_schedule_single_action( self::TODAY_9, IntervalJob::HOOK, [ 4 ], 'yaymatik' );
-        $GLOBALS['yay_test_as'][0]['status'] = 'in-progress';
+        $GLOBALS['yay_test_as'][0]['status']     = 'in-progress';
         $this->workflows->workflows[4]['status'] = 'inactive';
 
         $this->job->sync( 4 );
@@ -218,7 +220,8 @@ final class IntervalJobTest extends TestCase {
     }
 
     private function log_off(): ?string {
-        return ini_set( 'error_log', '/dev/null' ) ?: null;
+        $previous = ini_set( 'error_log', '/dev/null' );
+        return false === $previous ? null : $previous;
     }
 
     public function test_a_tick_starts_one_run_for_its_tick_and_schedules_the_next(): void {
@@ -260,7 +263,10 @@ final class IntervalJobTest extends TestCase {
         $this->assertSame( [ [ [ 4 ], self::TOMORROW ] ], self::pending() );
     }
 
-    /** @dataProvider unfinished_statuses */
+    /**
+     * @dataProvider unfinished_statuses
+     * @param string $status
+     */
     public function test_a_tick_while_a_run_is_unfinished_counts_a_skip_and_creates_no_run( string $status ): void {
         $this->add( 4 );
         $this->runs->create_run(

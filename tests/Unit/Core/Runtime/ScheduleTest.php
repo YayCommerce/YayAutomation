@@ -22,12 +22,12 @@ final class ScheduleTest extends TestCase {
     }
 
     /**
-     * @param string   $unit
-     * @param int      $every
-     * @param string   $zone
-     * @param string   $since   Local time.
-     * @param string   $time    'H:i' for days.
-     * @param int[]    $weekdays
+     * @param string $unit
+     * @param int    $every
+     * @param string $zone
+     * @param string $since   Local time.
+     * @param string $time    'H:i' for days.
+     * @param int[]  $weekdays
      */
     private static function schedule( string $unit, int $every, string $zone = 'UTC', string $since = self::OLD, string $time = '09:00', array $weekdays = [] ): Schedule {
         list( $hour, $minute ) = array_map( 'intval', explode( ':', $time ) );
@@ -45,7 +45,8 @@ final class ScheduleTest extends TestCase {
     private static function day( Schedule $schedule, string $date, string $zone ): array {
         $ticks = [];
         $time  = self::ts( $date . ' 00:00', $zone ) - 2 * 86400;
-        while ( null !== ( $time = $schedule->next( $time ) ) ) {
+        $time  = $schedule->next( $time );
+        while ( null !== $time ) {
             $local = ( new \DateTimeImmutable( '@' . $time ) )->setTimezone( self::zone( $zone ) );
             if ( $local->format( 'Y-m-d' ) > $date ) {
                 break;
@@ -53,6 +54,7 @@ final class ScheduleTest extends TestCase {
             if ( $local->format( 'Y-m-d' ) === $date ) {
                 $ticks[] = $local->format( 'H:i' );
             }
+            $time = $schedule->next( $time );
         }
         return $ticks;
     }
@@ -61,13 +63,15 @@ final class ScheduleTest extends TestCase {
      * The local dates of a zone's DST changes in a year, read from the zone's own transitions.
      *
      * @param string $zone
+     * @param int    $year
      * @return array `spring` and `fall`: `date` (the day holding the change), `before` (the wall-clock time the change happens at, in the old offset).
      */
     private static function changes( string $zone, int $year = 2026 ): array {
         $transitions = self::zone( $zone )->getTransitions( self::ts( "{$year}-01-01 00:00", 'UTC' ), self::ts( "{$year}-12-31 23:59", 'UTC' ) );
         $found       = [];
-        for ( $i = 1; $i < count( $transitions ); $i++ ) {
-            $change = $transitions[ $i ]['offset'] > $transitions[ $i - 1 ]['offset'] ? 'spring' : 'fall';
+        $count       = count( $transitions );
+        for ( $i = 1; $i < $count; $i++ ) {
+            $change           = $transitions[ $i ]['offset'] > $transitions[ $i - 1 ]['offset'] ? 'spring' : 'fall';
             $found[ $change ] = [
                 'date'   => gmdate( 'Y-m-d', $transitions[ $i ]['ts'] + $transitions[ $i ]['offset'] ),
                 'before' => gmdate( 'H:i', $transitions[ $i ]['ts'] + $transitions[ $i - 1 ]['offset'] ),
@@ -88,7 +92,15 @@ final class ScheduleTest extends TestCase {
     public function test_20_and_30_minutes_and_the_hours_divide_the_day(): void {
         $this->assertCount( 72, self::day( self::schedule( Schedule::MINUTES, 20 ), '2026-11-09', 'UTC' ) );
         $this->assertCount( 48, self::day( self::schedule( Schedule::MINUTES, 30 ), '2026-11-09', 'UTC' ) );
-        foreach ( [ 1 => 24, 2 => 12, 3 => 8, 4 => 6, 6 => 4, 8 => 3, 12 => 2 ] as $every => $count ) {
+        foreach ( [
+            1  => 24,
+            2  => 12,
+            3  => 8,
+            4  => 6,
+            6  => 4,
+            8  => 3,
+            12 => 2,
+        ] as $every => $count ) {
             $this->assertCount( $count, self::day( self::schedule( Schedule::HOURS, $every ), '2026-11-09', 'UTC' ), "every {$every} hours" );
         }
         $this->assertSame( [ '00:00', '06:00', '12:00', '18:00' ], self::day( self::schedule( Schedule::HOURS, 6 ), '2026-11-09', 'UTC' ) );
@@ -197,8 +209,9 @@ final class ScheduleTest extends TestCase {
             [ 'America/New_York', Schedule::DAYS, 2 ],
         ];
         foreach ( $cases as list( $zone, $unit, $every ) ) {
-            $s = self::schedule( $unit, $every, $zone, '2026-01-01 00:00', '02:30' );
-            for ( $time = self::ts( '2026-03-06 00:00', $zone ); $time < self::ts( '2026-03-12 00:00', $zone ); $time += 1741 ) {
+            $s   = self::schedule( $unit, $every, $zone, '2026-01-01 00:00', '02:30' );
+            $end = self::ts( '2026-03-12 00:00', $zone );
+            for ( $time = self::ts( '2026-03-06 00:00', $zone ); $time < $end; $time += 1741 ) {
                 $next = $s->next( $time );
                 $this->assertGreaterThan( $time, $next, "{$zone} {$unit} {$every}" );
                 $this->assertSame( $next, $s->next( $next - 1 ) );
