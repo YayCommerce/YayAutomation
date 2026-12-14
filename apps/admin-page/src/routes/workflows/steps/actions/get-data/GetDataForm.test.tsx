@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api } from '@/lib/api/api';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { getCustomersStep, getOrdersStep } from '.';
+import { getCouponsStep, getCustomersStep, getOrdersStep, getProductsStep } from '.';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -73,6 +73,20 @@ describe('the Get orders form', () => {
         },
       },
     });
+  });
+
+  it.each([
+    [getProductsStep, 'get_products', 'product.price'],
+    [getCouponsStep, 'get_coupons', 'coupon.amount'],
+  ])('asks for a rule on a list-only entity (%#)', async (step, id, field) => {
+    answer({ count: 2, rows: [] });
+    await mount(step, { rules: [{ field, operator: 'greater_than', value: '10', valueType: 'value' }] });
+
+    expect(container.textContent).toContain('Found 2');
+    expect(api.post).toHaveBeenCalledWith(
+      'query/preview',
+      expect.objectContaining({ json: expect.objectContaining({ step: id }) }),
+    );
   });
 
   it('says 1,000+ past the cap', async () => {

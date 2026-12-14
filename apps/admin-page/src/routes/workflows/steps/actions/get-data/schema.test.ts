@@ -2,11 +2,14 @@ import * as v from 'valibot';
 import { describe, expect, it } from 'vitest';
 
 import { getCouponsStep, getCustomersStep, getOrdersStep, getProductsStep } from '.';
+import { plainSummary } from '../..';
 import { messages } from '../../../model/messages';
-import { defaults, normalize, schema } from './schema';
+import { fieldSource } from '../../core/data';
+import { defaults, normalize, schemaFor } from './schema';
 
 const rule = (over: Record<string, unknown>) => ({ field: '', operator: '', value: '', valueType: 'value', ...over });
-const issue = (config: Record<string, unknown>) => v.safeParse(schema, normalize(config)).issues?.[0]?.message ?? null;
+const issue = (config: Record<string, unknown>, item = 'order') =>
+  v.safeParse(schemaFor(item), normalize(config)).issues?.[0]?.message ?? null;
 
 describe('a Get data step’s settings', () => {
   it('may have no filter at all', () => {
@@ -55,6 +58,36 @@ describe('a Get data step’s settings', () => {
       ['get_products', false, 'action'],
       ['get_coupons', false, 'action'],
     ]);
+  });
+});
+
+describe('filters on a product or a coupon, which only a list reads', () => {
+  const price = rule({ field: 'product.price', operator: 'greater_than', value: '10' });
+  const amount = rule({ field: 'coupon.amount', operator: 'greater_than', value: '10' });
+
+  it('pass the schema of their own step', () => {
+    expect(issue({ rules: [price] }, 'product')).toBeNull();
+    expect(issue({ rules: [amount] }, 'coupon')).toBeNull();
+  });
+
+  it('still fail on a field of another entity, or an unknown one', () => {
+    expect(issue({ rules: [amount] }, 'product')).toBe(messages.queryField);
+    expect(issue({ rules: [rule({ field: 'product.nope', operator: 'is', value: 'x' })] }, 'product')).toBe(
+      messages.queryField,
+    );
+    expect(issue({ rules: [price] }, 'order')).toBe(messages.queryField);
+  });
+
+  it('name the field on the card', () => {
+    const card = (step: typeof getProductsStep, rules: unknown[]) =>
+      plainSummary(step.summary(step.normalize({ rules }), fieldSource(null)));
+    expect(card(getProductsStep, [price])).toBe('Product price is greater than 10');
+    expect(card(getCouponsStep, [amount])).toBe('Coupon amount is greater than 10');
+    expect(card(getProductsStep, [])).toBe('All products');
+  });
+
+  it('are not offered to a Condition, which keeps refusing what the trigger does not give', () => {
+    expect(fieldSource('order_created').field('product.price')).toBeUndefined();
   });
 });
 

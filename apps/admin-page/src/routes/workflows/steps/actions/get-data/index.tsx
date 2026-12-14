@@ -4,7 +4,7 @@ import { __ } from '@wordpress/i18n';
 import { rulesSummary } from '../../conditions/criteria';
 import { defineStep } from '../../core/defineStep';
 import { GetDataForm } from './GetDataForm';
-import { defaults, normalize, schema, type GetDataConfig } from './schema';
+import { defaults, entityFields, normalize, schemaFor, type GetDataConfig } from './schema';
 
 /** The entity a Get data step finds, and what the preview calls it. Mirrors PHP `Lists::ENTITIES`. */
 const lists = {
@@ -37,13 +37,13 @@ const getDataStep = (id: keyof typeof lists) => {
   return defineStep<GetDataConfig>({
     id: id as StepId,
     kind: 'action',
-    schema,
+    schema: schemaFor(item),
     defaults,
     normalize,
     // Filters read the store's own data, never the trigger's.
     uses: () => [],
     summaryValues: {
-      rules: (config, fields) => (config.rules.length ? rulesSummary(config, fields) : all),
+      rules: (config) => (config.rules.length ? rulesSummary(config, entityFields(item)) : all),
     },
     Form: (props) => <GetDataForm {...props} stepId={id} item={item} noun={noun} sort={sort} />,
   });
