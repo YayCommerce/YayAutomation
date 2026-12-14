@@ -20,7 +20,17 @@ final class EntitiesTest extends TestCase {
     }
 
     private function products(): PostEntity {
-        return new PostEntity( 'product', 'product', 'wp_posts', 'wp_postmeta', [ 'name' => [ 'b.post_title', 'string' ], 'status' => [ 'b.post_status', 'string' ], 'created' => [ 'b.post_date_gmt', 'datetime' ] ] );
+        return new PostEntity(
+            'product',
+            'product',
+            'wp_posts',
+            'wp_postmeta',
+            [
+                'name'    => [ 'b.post_title', 'string' ],
+                'status'  => [ 'b.post_status', 'string' ],
+                'created' => [ 'b.post_date_gmt', 'datetime' ],
+            ]
+        );
     }
 
     private function coupons(): PostEntity {
@@ -40,7 +50,12 @@ final class EntitiesTest extends TestCase {
         ];
     }
 
-    /** @dataProvider items */
+    /**
+     * @dataProvider items
+     *
+     * @param string   $entity
+     * @param DataItem $item
+     */
     public function test_every_declared_field_compiles_for_each_operator( string $entity, DataItem $item ): void {
         $compiler = $this->compiler( $this->$entity(), $item );
         $count    = 0;
@@ -56,8 +71,8 @@ final class EntitiesTest extends TestCase {
                 DataItem::TYPE_BOOLEAN => [ 'is_true', 'is_false' ],
             ][ $field['type'] ];
             foreach ( $operators as $operator ) {
-                $value = DataItem::TYPE_NUMBER === $field['type'] ? '5' : ( DataItem::TYPE_DATE === $field['type'] ? ( 'in_last' === $operator ? '2' : '2026-01-02' ) : 'v' );
-                $rule  = [
+                $value                = DataItem::TYPE_NUMBER === $field['type'] ? '5' : ( DataItem::TYPE_DATE === $field['type'] ? ( 'in_last' === $operator ? '2' : '2026-01-02' ) : 'v' );
+                $rule                 = [
                     'field'     => "{$item->id()}.{$key}",
                     'operator'  => $operator,
                     'value'     => 'is_any_of' === $operator ? [ 'v' ] : $value,
@@ -82,7 +97,13 @@ final class EntitiesTest extends TestCase {
         ];
     }
 
-    /** @dataProvider undeclared */
+    /**
+     * @dataProvider undeclared
+     *
+     * @param string   $entity
+     * @param DataItem $item
+     * @param string   $field
+     */
     public function test_a_field_with_no_declaration_is_refused( string $entity, DataItem $item, string $field ): void {
         $this->expectException( InvalidQuery::class );
         $this->compiler( $this->$entity(), $item )->validate(
@@ -107,7 +128,7 @@ final class EntitiesTest extends TestCase {
     }
 
     public function test_the_email_falls_back_to_the_account_as_the_run_reads_it(): void {
-        $rule = [
+        $rule                 = [
             'field'     => 'customer.email',
             'operator'  => 'ends_with',
             'value'     => '@shop.test',
@@ -118,7 +139,7 @@ final class EntitiesTest extends TestCase {
         $this->assertContains( 'billing_email', $params );
         $this->assertSame( '%@shop.test', end( $params ) );
 
-        $rule['field'] = 'customer.first_name';
+        $rule['field']        = 'customer.first_name';
         list( $sql, $params ) = $this->compiler( $this->customers(), new CustomerData() )->count( [ 'rules' => [ $rule ] ] );
         $this->assertStringContainsString( "COALESCE(NULLIF(m1.meta_value, ''), m2.meta_value)", $sql );
         $this->assertContains( 'billing_first_name', $params );
@@ -133,7 +154,7 @@ final class EntitiesTest extends TestCase {
     }
 
     public function test_a_blank_number_is_not_zero_unless_the_field_says_so(): void {
-        $rule = fn( string $field ) => [
+        $rule        = fn( string $field ) => [
             'field'     => $field,
             'operator'  => 'equal',
             'value'     => '0',
@@ -146,7 +167,7 @@ final class EntitiesTest extends TestCase {
     }
 
     public function test_a_coupon_expiry_is_a_unix_time_and_free_shipping_a_flag(): void {
-        $expiry = [
+        $expiry               = [
             'field'     => 'coupon.expiry_date',
             'operator'  => 'before',
             'value'     => '2026-03-04',
@@ -156,7 +177,7 @@ final class EntitiesTest extends TestCase {
         $this->assertContains( 'date_expires', $params );
         $this->assertSame( gmmktime( 0, 0, 0, 3, 4, 2026 ), end( $params ) );
         $this->assertStringContainsString( 'AS UNSIGNED) < %d', $sql );
-        $flag = [
+        $flag        = [
             'field'     => 'coupon.free_shipping',
             'operator'  => 'is_false',
             'valueType' => 'value',

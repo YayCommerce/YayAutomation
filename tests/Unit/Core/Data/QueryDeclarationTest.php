@@ -39,8 +39,8 @@ final class QueryDeclarationTest extends TestCase {
 
     public function test_a_declaration_added_by_a_filter_is_dropped(): void {
         $this->filter = function ( array $fields ): array {
-            $fields['subtotal']['query']   = [ 'column' => 'total' ];
-            $fields['plugin_field']        = [
+            $fields['subtotal']['query'] = [ 'column' => 'total' ];
+            $fields['plugin_field']      = [
                 'label' => 'x',
                 'type'  => DataItem::TYPE_STRING,
                 'value' => fn() => '',

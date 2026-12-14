@@ -25,10 +25,11 @@ final class GetDataRunTest extends TestCase {
 
     protected function setUp(): void {
         $this->set_up_runs();
-        $this->ids          = [ 30, 20, 10 ];
-        $store              = $this;
-        $db                 = new FakeWpdb();
-        $GLOBALS['wpdb']    = new class( $db, $store ) {
+        $this->ids = [ 30, 20, 10 ];
+        $store     = $this;
+        $db        = new FakeWpdb();
+        // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        $GLOBALS['wpdb']             = new class( $db, $store ) {
             /** @var string */
             public $prefix = 'wp_';
             /** @var string */
@@ -92,11 +93,26 @@ final class GetDataRunTest extends TestCase {
         $this->steps['wait'] = new FakeStep( 'wait', fn( Scope $scope ) => 2 === $scope->get( 'loop.index' ) ? StepResult::wait( $this->clock->now + 3600 ) : StepResult::ok() );
         $this->graph(
             [
-                'get'  => [ 'get_orders', [ 'match' => 'all', 'rules' => [], 'sort' => 'desc' ] ],
+                'get'  => [
+                    'get_orders',
+                    [
+                        'match' => 'all',
+                        'rules' => [],
+                        'sort'  => 'desc',
+                    ],
+                ],
                 'loop' => [ 'for_each', [ 'source' => 'steps.get.orders' ] ],
                 'read' => [ 'read', [], 'loop' ],
                 'wait' => [ 'wait', [], 'loop' ],
-                'set'  => [ 'set_variable', [ 'name' => 'x', 'type' => 'text', 'value' => '[{{ steps.get.orders }}]' ], 'loop' ],
+                'set'  => [
+                    'set_variable',
+                    [
+                        'name'  => 'x',
+                        'type'  => 'text',
+                        'value' => '[{{ steps.get.orders }}]',
+                    ],
+                    'loop',
+                ],
                 'done' => [ 'act', [] ],
             ],
             [ [ 't', 'get' ], [ 'get', 'loop' ], [ 'loop', 'read', 'body' ], [ 'read', 'wait' ], [ 'wait', 'set' ], [ 'loop', 'done', 'done' ] ]
@@ -118,7 +134,7 @@ final class GetDataRunTest extends TestCase {
 
     public function test_the_list_is_stored_as_a_query_with_a_frozen_bound_and_never_as_rows(): void {
         $this->get_loop();
-        $id    = $this->new_run();
+        $id = $this->new_run();
         $this->slice( $id );
         $query = $this->runs->find_run( $id )['scope']['steps']['get']['orders'];
 
@@ -130,7 +146,7 @@ final class GetDataRunTest extends TestCase {
 
     public function test_get_orders_gives_its_total_beside_the_count(): void {
         $this->get_loop();
-        $id  = $this->new_run();
+        $id = $this->new_run();
         $this->slice( $id );
         $out = $this->row( $id, 'get' )['output'];
 

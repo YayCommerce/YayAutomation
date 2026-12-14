@@ -37,7 +37,11 @@ final class OrderTotalCurrencyTest extends TestCase {
         ];
     }
 
-    /** The CASE expression of a statement. */
+    /**
+     * The CASE expression of a statement.
+     *
+     * @param string $sql
+     */
     private static function expression( string $sql ): string {
         preg_match( '/\(CASE .*? END\)/', $sql, $found );
         return $found[0] ?? '';
@@ -50,17 +54,25 @@ final class OrderTotalCurrencyTest extends TestCase {
         ];
     }
 
-    /** @dataProvider stores */
+    /**
+     * @dataProvider stores
+     *
+     * @param bool $hpos
+     */
     public function test_the_filter_and_the_sum_read_the_same_expression( bool $hpos ): void {
-        $compiler = $this->compiler( $hpos );
-        list( $filter )   = $compiler->count( self::filter() );
-        list( $sum )      = $compiler->sum( self::filter(), 'total' );
+        $compiler       = $this->compiler( $hpos );
+        list( $filter ) = $compiler->count( self::filter() );
+        list( $sum )    = $compiler->sum( self::filter(), 'total' );
 
         $this->assertNotSame( '', self::expression( $filter ) );
         $this->assertSame( self::expression( $filter ), self::expression( $sum ) );
     }
 
-    /** @dataProvider stores */
+    /**
+     * @dataProvider stores
+     *
+     * @param bool $hpos
+     */
     public function test_each_rate_divides_and_only_known_keys_are_read( bool $hpos ): void {
         list( $sql, $params ) = $this->compiler( $hpos )->sum( self::filter(), 'total' );
 

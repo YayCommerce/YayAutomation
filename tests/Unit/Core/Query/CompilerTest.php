@@ -46,7 +46,11 @@ final class CompilerTest extends TestCase {
         ];
     }
 
-    /** @dataProvider stores */
+    /**
+     * @dataProvider stores
+     *
+     * @param bool $hpos
+     */
     public function test_a_value_never_reaches_the_sql_text( bool $hpos ): void {
         $fields = ( new OrderData() )->fields();
         $count  = 0;
@@ -70,7 +74,7 @@ final class CompilerTest extends TestCase {
                 } elseif ( 'is_any_of' === $operator ) {
                     $value = [ 'zz9sentinel' ];
                 }
-                $rule = $this->rule( "order.{$key}", $operator, $value, [ 'unit' => 'days' ] );
+                $rule                 = $this->rule( "order.{$key}", $operator, $value, [ 'unit' => 'days' ] );
                 list( $sql, $params ) = $this->compiler( $hpos )->ids(
                     [
                         'rules'  => [ $rule ],
@@ -97,7 +101,11 @@ final class CompilerTest extends TestCase {
         $this->assertNotSame( $a[1], $b[1] );
     }
 
-    /** @dataProvider stores */
+    /**
+     * @dataProvider stores
+     *
+     * @param bool $hpos
+     */
     public function test_a_page_is_keyset_bounded_and_never_offset( bool $hpos ): void {
         $id                   = $hpos ? 'b.id' : 'b.ID';
         list( $sql, $params ) = $this->compiler( $hpos )->ids( [ 'rules' => [ $this->rule( 'order.status', 'is', 'processing' ) ] ], '40', 11 );
@@ -135,7 +143,12 @@ final class CompilerTest extends TestCase {
         $this->assertContains( 'wc-refunded', $params );
     }
 
-    /** @dataProvider refused */
+    /**
+     * @dataProvider refused
+     *
+     * @param array  $rule
+     * @param string $message
+     */
     public function test_a_rule_the_whitelist_refuses( array $rule, string $message ): void {
         $this->expectException( InvalidQuery::class );
         $this->expectExceptionMessage( $message );
@@ -185,7 +198,16 @@ final class CompilerTest extends TestCase {
         $this->assertSame( [ 'wp_wc_orders', 'wc-processing', 'wc-completed', 'cod', 'wc-completed' ], $params );
 
         $this->expectException( InvalidQuery::class );
-        $this->compiler( true )->validate( [ 'rules' => [ [ 'match' => 'all', 'rules' => [ $group ] ] ] ] );
+        $this->compiler( true )->validate(
+            [
+                'rules' => [
+                    [
+                        'match' => 'all',
+                        'rules' => [ $group ],
+                    ],
+                ],
+            ]
+        );
     }
 
     public function test_a_text_rule_escapes_like_wildcards(): void {
@@ -217,12 +239,12 @@ final class CompilerTest extends TestCase {
     }
 
     public function test_a_relative_date_reads_from_as_of_not_from_now(): void {
-        $query                = [
+        $query            = [
             'rules' => [ $this->rule( 'order.created_date', 'in_last', '2', [ 'unit' => 'days' ] ) ],
             'as_of' => 1800000000,
         ];
-        list( , $first )      = $this->compiler( true )->count( $query );
-        list( , $second )     = $this->compiler( true )->count( $query );
+        list( , $first )  = $this->compiler( true )->count( $query );
+        list( , $second ) = $this->compiler( true )->count( $query );
         $this->assertSame( $first, $second );
         $this->assertSame( [ gmdate( 'Y-m-d H:i:s', 1800000000 - 172800 ), gmdate( 'Y-m-d H:i:s', 1800000000 ) ], array_slice( $first, 3 ) );
     }
@@ -244,13 +266,13 @@ final class CompilerTest extends TestCase {
     }
 
     public function test_a_custom_field_key_is_checked_and_a_meta_join_deduplicates_rows(): void {
-        $fields   = ( new OrderData() )->fields();
-        $fields['meta'] = [
+        $fields               = ( new OrderData() )->fields();
+        $fields['meta']       = [
             'type'        => DataItem::TYPE_META,
             'conditional' => true,
             'query'       => [ 'meta' => true ],
         ];
-        $compiler = new Compiler(
+        $compiler             = new Compiler(
             new OrderEntity( false, self::TABLES, [ 'wc-processing' ], 'USD', fn( string $key ) => 0 === strpos( $key, '_yaymatik_' ) ),
             fn( string $key ) => 0 === strpos( $key, 'order.' ) ? ( $fields[ substr( $key, 6 ) ] ?? null ) : null,
             new \DateTimeZone( 'UTC' )

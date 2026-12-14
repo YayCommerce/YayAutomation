@@ -67,9 +67,9 @@ final class QuerySourceTest extends TestCase {
     }
 
     public function test_a_row_deleted_between_pages_skips_nothing_and_repeats_nothing(): void {
-        $seen   = [];
-        $first  = $this->source( [ '9', '8', '7', '6' ], $seen )->page( null, 2 );
-        $later  = $this->source( [ '9', '7', '6' ], $seen )->page( $first['cursor'], 2 );
+        $seen  = [];
+        $first = $this->source( [ '9', '8', '7', '6' ], $seen )->page( null, 2 );
+        $later = $this->source( [ '9', '7', '6' ], $seen )->page( $first['cursor'], 2 );
         $this->assertSame( [ 'order:7', 'order:6' ], array_map( fn( $ref ) => $ref->key(), $later['items'] ) );
     }
 

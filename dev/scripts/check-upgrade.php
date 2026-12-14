@@ -581,12 +581,12 @@ $gains = function ( $before, $after, string $path = '' ) use ( &$gains ): array 
     if ( ! is_array( $before ) || ! is_array( $after ) ) {
         return $before === $after ? [] : [ $path ];
     }
-    $by_name = function ( array $list ): array {
+    $by_name = function ( array $entries ): array {
         $named = [];
-        foreach ( $list as $item ) {
+        foreach ( $entries as $item ) {
             $name = is_array( $item ) ? ( $item['key'] ?? $item['id'] ?? null ) : null;
             if ( ! is_string( $name ) ) {
-                return $list;
+                return $entries;
             }
             $named[ $name ] = $item;
         }
@@ -818,8 +818,8 @@ switch ( $phase ) {
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
         $ok( '10' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 10 (' . get_option( 'yaymatik_db_version' ) . ')' );
         // A Lite→Pro update turns the Pro steps the Lite catalog listed as inactive or missing into live ones.
-        $lost = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/#', $path ) ) );
-        $ok( ! $lost, 'Catalog: the new build only adds to the 1.0 catalog' . ( $lost ? ' (changed: ' . implode( ', ', array_slice( $lost, 0, 8 ) ) . ')' : '' ) );
+        $lost_paths = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/#', $path ) ) );
+        $ok( ! $lost_paths, 'Catalog: the new build only adds to the 1.0 catalog' . ( $lost_paths ? ' (changed: ' . implode( ', ', array_slice( $lost_paths, 0, 8 ) ) . ')' : '' ) );
         $steps = Schema::table( Schema::RUN_STEPS );
         $ok( $before['tables'][ $steps ]['count'] === $after['tables'][ $steps ]['count'], 'run_steps: no row added or lost' );
         $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$steps} WHERE handle IS NOT NULL OR iteration <> 0 OR path IS NOT NULL" ), 'run_steps: 1.0 rows have no handle, iteration 0 and no path' );
@@ -1013,11 +1013,11 @@ switch ( $phase ) {
 
     case 'query':
         for ( $i = 0; $i < 120; $i++ ) {
-            $order = new WC_Order();
-            $order->set_billing_email( "query{$i}@upgrade.test" );
-            $order->set_total( 10 + $i );
-            $order->set_status( 'on-hold' );
-            $order->save();
+            $fixture = new WC_Order();
+            $fixture->set_billing_email( "query{$i}@upgrade.test" );
+            $fixture->set_total( 10 + $i );
+            $fixture->set_status( 'on-hold' );
+            $fixture->save();
         }
         $created = WorkflowStore::create( 'upgrade query', $query_graph() );
         $done    = is_array( $created ) ? WorkflowStore::activate( (int) $created['id'] ) : $created;
@@ -1062,7 +1062,7 @@ switch ( $phase ) {
         $frames = (array) ( $run['position']['frames'] ?? [] );
         $ok( 1 === count( $frames ) && 'loop' === ( $frames[0]['step'] ?? '' ) && 2 === (int) ( $frames[0]['index'] ?? 0 ), 'Query: … in item 2 (' . wp_json_encode( $frames ) . ')' );
         $got = $run ? $output_of( (int) $run['id'], 'get', '' ) : [];
-        $ok( (int) $query['matching'] === (int) ( $got['count'] ?? -1 ), 'Query: count is the number of matching orders (' . ( $got['count'] ?? 'none' ) . ' of ' . $query['matching'] . ')' );
+        $ok( (int) ( $got['count'] ?? -1 ) === (int) $query['matching'], 'Query: count is the number of matching orders (' . ( $got['count'] ?? 'none' ) . ' of ' . $query['matching'] . ')' );
         $ok( isset( $got['orders']['max_id'] ) && ! isset( $got['orders']['items'] ), 'Query: the list is stored as a query, not as rows' );
         $waits = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( Schema::RUN_STEPS ) . " WHERE run_id = %d AND step_id = 'wait'", $run['id'] ?? 0 ) );
         $ok( 1 === $waits, 'Query: only item 2 waits (' . $waits . ' wait rows)' );
@@ -1091,8 +1091,8 @@ switch ( $phase ) {
         }
         sort( $items );
         $loop = $run ? $output_of( (int) $run['id'], 'loop', '' ) : [];
-        $ok( (int) $query['matching'] === (int) ( $loop['count'] ?? -1 ), 'Query: the loop count is the COUNT (' . ( $loop['count'] ?? 'none' ) . ' of ' . $query['matching'] . ')' );
-        $ok( $items === range( 1, (int) $query['matching'] ), 'Query: a note for every item, each once (' . count( $items ) . ' notes)' );
+        $ok( (int) ( $loop['count'] ?? -1 ) === (int) $query['matching'], 'Query: the loop count is the COUNT (' . ( $loop['count'] ?? 'none' ) . ' of ' . $query['matching'] . ')' );
+        $ok( range( 1, (int) $query['matching'] ) === $items, 'Query: a note for every item, each once (' . count( $items ) . ' notes)' );
         $ok( in_array( 'Q count ' . $query['matching'], $notes, true ), 'Query: the count after the loop' );
         $seen = $run ? $rows_of( (int) $run['id'] ) : '';
         $ok( 1 === preg_match_all( '/ wait@2:completed/', $seen ), 'Query: the wait of item 2 resumed in item 2' );
@@ -1119,14 +1119,14 @@ switch ( $phase ) {
         $valid   = $step ? $step->validate( $step->sanitize( $config ) ) : null;
         if ( 'pro' === $edition ) {
             $ok( true === $valid, 'Query Pro: a custom-field filter on customers is valid' . ( is_wp_error( $valid ) ? ': ' . $valid->get_error_message() : '' ) );
-            $grouped = $config;
+            $grouped          = $config;
             $grouped['rules'] = [
                 [
                     'match' => 'any',
                     'rules' => [ $config['rules'][0], $config['rules'][0] ],
                 ],
             ];
-            $valid = $step->validate( $step->sanitize( $grouped ) );
+            $valid            = $step->validate( $step->sanitize( $grouped ) );
             $ok( true === $valid, 'Query Pro: a group of filters is valid' . ( is_wp_error( $valid ) ? ': ' . $valid->get_error_message() : '' ) );
         } else {
             $ok( is_wp_error( $valid ), 'Query Lite: a custom-field filter on customers is refused' );
@@ -1156,13 +1156,13 @@ switch ( $phase ) {
             'no-land' => [ 'VN', 30 ],
             'no-low'  => [ 'US', 5 ],
         ] as $name => $row ) {
-            $order = new WC_Order();
-            $order->set_billing_email( "legacy-{$name}@upgrade.test" );
-            $order->set_billing_country( $row[0] );
-            $order->set_total( $row[1] );
-            $order->save();
-            $order->update_status( 'processing' );
-            $orders[ $name ] = $order->get_id();
+            $fixture = new WC_Order();
+            $fixture->set_billing_email( "legacy-{$name}@upgrade.test" );
+            $fixture->set_billing_country( $row[0] );
+            $fixture->set_total( $row[1] );
+            $fixture->save();
+            $fixture->update_status( 'processing' );
+            $orders[ $name ] = $fixture->get_id();
         }
         update_option(
             'yaymatik_upgrade_legacy',
@@ -1176,12 +1176,12 @@ switch ( $phase ) {
 
     case 'legacy-check':
         $run_queue();
-        $legacy = get_option( 'yaymatik_upgrade_legacy' );
-        $notes  = fn( int $order_id ) => array_map( fn( $note ) => $note->content, wc_get_order_notes( [ 'order_id' => $order_id ] ) );
-        $path   = fn( string $name ) => array_values( array_intersect( $notes( $legacy['orders'][ $name ] ), [ 'legacy-yes', 'legacy-no' ] ) );
-        $ok( [ 'legacy-yes' ] === $path( 'yes' ), 'Legacy rules: a US processing order of 30 takes Yes (' . wp_json_encode( $path( 'yes' ) ) . ')' );
-        $ok( [ 'legacy-no' ] === $path( 'no-land' ), 'Legacy rules: a VN order takes No (' . wp_json_encode( $path( 'no-land' ) ) . ')' );
-        $ok( [ 'legacy-no' ] === $path( 'no-low' ), 'Legacy rules: an order of 5 takes No (' . wp_json_encode( $path( 'no-low' ) ) . ')' );
+        $legacy  = get_option( 'yaymatik_upgrade_legacy' );
+        $notes   = fn( int $order_id ) => array_map( fn( $note ) => $note->content, wc_get_order_notes( [ 'order_id' => $order_id ] ) );
+        $path_of = fn( string $name ) => array_values( array_intersect( $notes( $legacy['orders'][ $name ] ), [ 'legacy-yes', 'legacy-no' ] ) );
+        $ok( [ 'legacy-yes' ] === $path_of( 'yes' ), 'Legacy rules: a US processing order of 30 takes Yes (' . wp_json_encode( $path_of( 'yes' ) ) . ')' );
+        $ok( [ 'legacy-no' ] === $path_of( 'no-land' ), 'Legacy rules: a VN order takes No (' . wp_json_encode( $path_of( 'no-land' ) ) . ')' );
+        $ok( [ 'legacy-no' ] === $path_of( 'no-low' ), 'Legacy rules: an order of 5 takes No (' . wp_json_encode( $path_of( 'no-low' ) ) . ')' );
         $run = $run_of_order( (int) $legacy['workflows']['coupon'], (int) $legacy['orders']['yes'] );
         $got = $run ? $output_of( (int) $run['id'], 'coupon', '' ) : [];
         $ok( $run && RunStore::STATUS_COMPLETED === $run['status'], 'Legacy coupon: the run completes (' . ( $run['status'] ?? 'no run' ) . ')' );

@@ -1,4 +1,5 @@
 <?php
+// phpcs:disable Squiz.Classes.ClassFileName -- a stub of WooCommerce's class, named for what it stands in for.
 namespace Automattic\WooCommerce\Utilities;
 
 if ( ! class_exists( OrderUtil::class ) ) {

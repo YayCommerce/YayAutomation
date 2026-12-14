@@ -16,7 +16,7 @@ final class QueryRoutesTest extends TestCase {
 
     protected function setUp(): void {
         $this->db        = new FakeWpdb();
-        $GLOBALS['wpdb'] = $this->db;
+        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
     }
 
     protected function tearDown(): void {

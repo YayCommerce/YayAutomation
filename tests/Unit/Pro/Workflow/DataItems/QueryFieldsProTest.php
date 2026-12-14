@@ -48,9 +48,12 @@ final class QueryFieldsProTest extends TestCase {
 
     public function test_an_order_custom_field_declares_its_key_in_the_rule(): void {
         $this->assertSame( [ 'meta' => true ], ( new OrderProData() )->fields()['meta']['query'] );
-        $fields   = ( new OrderProData() )->fields();
-        $compiler = new Compiler(
-            new OrderEntity( true, [ 'orders' => 'o', 'meta' => 'om' ] + array_fill_keys( [ 'addresses', 'operational', 'posts', 'postmeta' ], 'x' ), [ 'wc-processing' ], 'USD', fn() => false ),
+        $fields               = ( new OrderProData() )->fields();
+        $tables               = array_fill_keys( [ 'addresses', 'operational', 'posts', 'postmeta' ], 'x' );
+        $tables['orders']     = 'o';
+        $tables['meta']       = 'om';
+        $compiler             = new Compiler(
+            new OrderEntity( true, $tables, [ 'wc-processing' ], 'USD', fn() => false ),
             fn( string $key ) => $fields[ substr( $key, 6 ) ] ?? null,
             new \DateTimeZone( 'UTC' )
         );
