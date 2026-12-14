@@ -71,7 +71,8 @@ export function availableVariables(
   for (const [id, lastItem] of readableInOrder(graph, nodeId)) {
     const node = graph.nodes.find((each) => each.id === id);
     const outputs = node ? outputsOf(node.data) : [];
-    for (const output of outputs) {
+    // A list for For each has no text to insert. Mirrors PHP `Validator::variables()`.
+    for (const output of outputs.filter((each) => !each.list)) {
       list.push({
         key: `steps.${id}.${output.key}`,
         label: lastItem ? lastItemLabel(output.label) : output.label,
@@ -81,6 +82,29 @@ export function availableVariables(
     }
   }
   return list;
+}
+
+/** A list one step hands on, for For each. */
+export interface ListSource {
+  /** `steps.<id>.<key>`. */
+  path: string;
+  /** The step that gives it. */
+  stepId: string;
+  label: string;
+}
+
+/** The lists the steps above a step give, for a For each's source. Mirrors PHP `FieldSource::lists()`. */
+export function availableLists(graph: WorkflowGraph, nodeId: string, outputsOf: OutputsOf): ListSource[] {
+  const found: ListSource[] = [];
+  for (const [id, lastItem] of readableInOrder(graph, nodeId)) {
+    const node = graph.nodes.find((each) => each.id === id);
+    // A list inside a finished loop is the last pass's: not one to go through.
+    if (lastItem || !node) continue;
+    for (const output of outputsOf(node.data).filter((each) => each.list)) {
+      found.push({ path: `steps.${id}.${output.key}`, stepId: id, label: output.label });
+    }
+  }
+  return found;
 }
 
 /** A body step's output read after its loop: "Line total (last item)". */

@@ -79,4 +79,24 @@ final class Lists {
         $compiler = self::compiler( $key );
         return $entity && $compiler ? new QuerySource( $entity, $compiler, new WpdbRunner(), $query ) : null;
     }
+
+    /**
+     * A row as a person reads it: an order's number and name, an account's name and email, a product's title, a coupon's code.
+     *
+     * @param string $key
+     * @param int    $id
+     */
+    public static function label( string $key, int $id ): string {
+        switch ( $key ) {
+            case 'orders':
+                $order = wc_get_order( $id );
+                $name  = $order ? trim( $order->get_formatted_billing_full_name() ) : '';
+                return $order ? trim( '#' . $order->get_order_number() . ( '' === $name ? '' : ' · ' . $name ) ) : '#' . $id;
+            case 'customers':
+                $user = get_userdata( $id );
+                return $user ? $user->display_name . ' · ' . $user->user_email : '#' . $id;
+        }
+        $title = get_the_title( $id );
+        return '' === $title ? '#' . $id : $title;
+    }
 }

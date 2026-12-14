@@ -66,6 +66,8 @@ export interface StepOutputMeta {
   options?: OptionMeta[];
   /** A ready-made email block (e.g. a coupon box), rendered on the server; inserted on its own line. */
   block?: boolean;
+  /** A list a Get data step hands to For each: no merge tag, no rule, not shown in run history. */
+  list?: boolean;
 }
 
 /** A step whose plugin is off: enough to draw it and keep the workflow. */
@@ -152,6 +154,8 @@ export interface DataItemMeta {
     search?: 'product' | 'category' | 'coupon';
     /** False: not offered by "Insert variable" and not a known merge tag. */
     mergeTag?: false;
+    /** A Get data filter may use it: the store can read it in a query. */
+    queryable?: true;
     /** A ready-made email block (e.g. a product grid), rendered on the server; inserted on its own line. */
     block?: boolean;
   }[];

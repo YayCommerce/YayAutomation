@@ -103,6 +103,7 @@ const scopeOn = (mod: Awaited<ReturnType<typeof load>>, block: StepId) => ({
     () => null,
   ),
   fields: mod.fieldSource(block),
+  lists: [],
   trigger: { id: block, label: block, kind: 'trigger' as const, provides: ['customer'] },
   steps: {},
 });

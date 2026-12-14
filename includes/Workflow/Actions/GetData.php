@@ -23,6 +23,11 @@ defined( 'ABSPATH' ) || exit;
  */
 abstract class GetData extends Action {
 
+    /** Rows the panel's preview lists, and where its count stops: past it the panel says "1,000+". */
+    public const PREVIEW_ROWS = 5;
+
+    public const PREVIEW_COUNT_CAP = 1000;
+
     /** The list output's key: `orders`, `customers`, `products` or `coupons`. */
     abstract protected function list_key(): string;
 
@@ -106,6 +111,8 @@ abstract class GetData extends Action {
     public function sanitize( $config ): array {
         $config = is_array( $config ) ? $config : [];
         $clean  = self::criteria()->sanitize( $config );
+        // A rule with no data yet is a form's blank row, not a filter.
+        $clean['rules'] = self::filled( $clean['rules'] );
         return $clean + [ 'sort' => 'asc' === ( $config['sort'] ?? '' ) ? 'asc' : 'desc' ];
     }
 
@@ -156,6 +163,56 @@ abstract class GetData extends Action {
             'match' => $config['match'],
             'rules' => $config['rules'],
             'sort'  => $config['sort'],
+        ];
+    }
+
+    /**
+     * The rules that name a field, and the groups that still hold one.
+     *
+     * @param array $items
+     */
+    private static function filled( array $items ): array {
+        $kept = [];
+        foreach ( $items as $item ) {
+            if ( is_array( $item['rules'] ?? null ) ) {
+                $item['rules'] = self::filled( $item['rules'] );
+                if ( $item['rules'] ) {
+                    $kept[] = $item;
+                }
+            } elseif ( '' !== (string) ( $item['field'] ?? '' ) ) {
+                $kept[] = $item;
+            }
+        }
+        return $kept;
+    }
+
+    /**
+     * The first rows and a count that stops at 1,000 + 1: the panel's preview of what the step would find.
+     *
+     * @param array $config A sanitized, valid config.
+     * @return array{rows: array, count: int}|\WP_Error
+     */
+    public function preview( array $config ) {
+        $compiler = Lists::compiler( $this->list_key() );
+        $runner   = new WpdbRunner();
+        try {
+            $query                = $this->query( $config );
+            list( $sql, $params ) = $compiler->ids( $query, null, self::PREVIEW_ROWS );
+            $ids                  = $runner->col( $sql, $params );
+            list( $sql, $params ) = $compiler->capped_count( $query, self::PREVIEW_COUNT_CAP + 1 );
+            $count                = (int) $runner->value( $sql, $params );
+        } catch ( InvalidQuery $e ) {
+            return new \WP_Error( 'yaymatik_invalid_query', $e->getMessage(), [ 'status' => 400 ] );
+        }
+        return [
+            'rows'  => array_map(
+                fn( string $id ) => [
+                    'id'    => (int) $id,
+                    'label' => Lists::label( $this->list_key(), (int) $id ),
+                ],
+                $ids
+            ),
+            'count' => $count,
         ];
     }
 

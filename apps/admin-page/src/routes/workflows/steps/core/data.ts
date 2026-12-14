@@ -59,6 +59,8 @@ export interface FieldSource {
   field: (key: string) => DataField | undefined;
   /** A merge tag's name at the step, e.g. "Item number"; undefined when nothing there defines it. */
   label: (path: string) => string | undefined;
+  /** `steps.<id>.<key>` of the lists Get data steps above give, for a For each. */
+  lists: string[];
 }
 
 /** Condition types of the step outputs a rule can compare. Mirrors PHP `FieldSource::from_output()`. */
@@ -110,7 +112,14 @@ export function fieldSource(
     if (first === 'steps') return outputs[path]?.label;
     return first === 'loop' ? field(path)?.label : pathLabel(path, trigger);
   };
-  return { trigger, field, label };
+  return {
+    trigger,
+    field,
+    label,
+    lists: Object.entries(outputs)
+      .filter(([, output]) => output.list)
+      .map(([path]) => path),
+  };
 }
 
 /** `loop.index`'s name. */
@@ -130,7 +139,7 @@ export const checkedTrigger = (trigger: string | null | undefined) =>
 export const itemOf = (key: string) => key.split('.')[0];
 
 export const itemLabel = (id: string) =>
-  dataItems.find((item) => item.id === id)?.label ??
+  entities.find((item) => item.id === id)?.label ??
   (id === 'trigger' ? __('Trigger', 'yaymatik-automation-for-woocommerce') : id);
 
 /** Operator ids for a field type, from PHP `Operators::BY_TYPE`. */

@@ -34,7 +34,7 @@ import { PathStepsContext } from '../../steps/core/fields/paths';
 import { VariableScopeContext, type VariableScope } from '../../steps/core/fields/variableScope';
 import { plainSummary } from '../../steps/core/marks';
 import { StepTile } from '../../steps/core/StepTile';
-import { availableVariables, fieldsAt, type Variable } from '../../steps/core/variables';
+import { availableLists, availableVariables, fieldsAt, type Variable } from '../../steps/core/variables';
 import { StepPicker } from './StepPicker';
 import { useWorkflowFormContext } from './useWorkflowForm';
 
@@ -161,7 +161,8 @@ export function StepPanel({
     };
     // What `variables` reads: rebuilt with it, not on every move of a card.
     const fields = fieldsAt(form.store.state.values.graph, nodeId, outputsOf, loopItemOf);
-    return { variables, fields, trigger: trigger ?? null, steps };
+    const lists = availableLists(form.store.state.values.graph, nodeId, outputsOf);
+    return { variables, fields, lists, trigger: trigger ?? null, steps };
   }, [form.store, nodeId, steps, triggerStep, variables]);
   // Posted when clicked: the step's config and the graph as they are now, saved or not.
   const config = node?.data.config;

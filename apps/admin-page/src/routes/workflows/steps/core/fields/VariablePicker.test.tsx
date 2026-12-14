@@ -49,6 +49,7 @@ const graph: WorkflowGraph = {
 const scope: VariableScope = {
   variables: availableVariables(graph, 'm', outputsOf, loopItemOf),
   fields: fieldSource('order_created'),
+  lists: [],
   trigger: { id: 'order_created', label: 'Order created', kind: 'trigger', provides: ['order', 'customer'] },
   steps: { c: { label: 'Generate coupon', kind: 'action', summary: '10% off' } },
 };
@@ -116,6 +117,7 @@ describe('VariablePicker in a For each body', () => {
   const inBody: VariableScope = {
     variables: availableVariables(loop, 'n', outputsOf, loopItemOf),
     fields: fieldsAt(loop, 'n', outputsOf, loopItemOf),
+    lists: [],
     trigger: { id: 'order_status_changed', label: 'Order status changed', kind: 'trigger', provides: ['order'] },
     steps: { sv: { label: 'Set variable', kind: 'action', summary: 'Qty' } },
   };

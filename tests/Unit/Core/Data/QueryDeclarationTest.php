@@ -3,6 +3,7 @@ namespace YayMatik\Tests\Unit\Core\Data;
 
 use PHPUnit\Framework\TestCase;
 use YayMatik\Workflow\Core\Data\DataItem;
+use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Extension\Register\ExtensionDataItem;
 use YayMatik\Workflow\DataItems\OrderData;
@@ -25,6 +26,15 @@ final class QueryDeclarationTest extends TestCase {
         $this->assertSame( [ 'column' => 'total' ], $fields['total']['query'] );
         $this->assertNull( $fields['subtotal']['query'] );
         $this->assertNull( $fields['items']['query'] );
+    }
+
+    public function test_the_app_is_told_which_fields_a_query_reads_but_not_how(): void {
+        $client = array_column( DataRegistry::to_client(), null, 'id' )['order'];
+        $fields = array_column( $client['fields'], null, 'key' );
+
+        $this->assertTrue( $fields['order.total']['queryable'] );
+        $this->assertArrayNotHasKey( 'queryable', $fields['order.subtotal'] );
+        $this->assertStringNotContainsString( '"query"', (string) wp_json_encode( $client ) );
     }
 
     public function test_a_declaration_added_by_a_filter_is_dropped(): void {
