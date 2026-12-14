@@ -165,18 +165,15 @@ final class OrderEntity implements Entity {
     }
 
     /**
-     * An order's total in the store's currency: the figure as stored, divided by the rate a currency plugin saved on
-     * the order when the order is in another currency. Both rates convert the store's currency into the order's, so
-     * the store's amount is the total over the rate: WOOCS `back_convert()` (classes/woocs.php, `(1 / rate) * amount`,
-     * used by classes/reports.php for orders not in its base currency) and YayCurrency
-     * (`Helper::revert_*_to_default()`, `amount / order_rate`, not for orders in its default currency). A rate that
-     * is missing, 0 or not a number leaves the total as stored. CURCY keeps a serialized rate and is not read.
+     * An order's total in the store's currency, from the WOOCS or YayCurrency rate saved on the order.
      *
      * @param string $stored   SQL of the total as stored.
      * @param string $currency SQL of the order's currency.
      * @param Sql    $q
      */
     private function total( string $stored, string $currency, Sql $q ): string {
+        // Both plugins save the rate from the store's currency into the order's, so the store's amount is total / rate; a missing, 0 or
+        // non-numeric rate leaves the total as stored. CURCY keeps a serialized rate and is not read.
         $rate = fn( string $key ) => 'CAST(NULLIF(' . $q->meta( $this, $key ) . ".meta_value, '') AS DECIMAL(26,8))";
         $base = $q->meta( $this, '_woocs_order_base_currency' ) . '.meta_value';
         // The store's currency is a value: it joins as a one-row table, so it goes through prepare().

@@ -128,6 +128,16 @@ final class GetDataRunTest extends TestCase {
         $this->assertLessThan( 400, strlen( (string) wp_json_encode( $query ) ) );
     }
 
+    public function test_get_orders_gives_its_total_beside_the_count(): void {
+        $this->get_loop();
+        $id  = $this->new_run();
+        $this->slice( $id );
+        $out = $this->row( $id, 'get' )['output'];
+
+        $this->assertSame( 3, $out['count'] );
+        $this->assertArrayHasKey( 'total', $out );
+    }
+
     public function test_the_list_tag_renders_empty_in_a_text(): void {
         $this->get_loop();
         $id = $this->new_run();

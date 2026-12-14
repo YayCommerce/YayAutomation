@@ -31,7 +31,11 @@ export function QueryPreview({
   noun: string;
 }) {
   const settled = useSettled(config);
-  const { data, error, isPending } = useQueryPreview(step, settled, valid);
+  const { data, error, isPending } = useQueryPreview(
+    step,
+    settled,
+    valid && JSON.stringify(settled) === JSON.stringify(config),
+  );
   if (!valid) return null;
 
   const count = data?.count ?? 0;

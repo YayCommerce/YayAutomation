@@ -146,10 +146,7 @@ abstract class GetData extends Action {
             return StepResult::failed( $e->getMessage() );
         }
         return StepResult::ok(
-            [
-                'count'           => $count,
-                $this->list_key() => $query,
-            ]
+            [ 'count' => $count ] + $sums + [ $this->list_key() => $query ]
         );
     }
 

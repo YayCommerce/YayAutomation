@@ -101,6 +101,23 @@ final class GetDataValidationTest extends TestCase {
         $this->assertSame( [ Messages::get( 'forEachList' ) ], self::issues( self::graph( 'steps.get.customers' ), 'fe' ), 'the list is of the step that gave it' );
     }
 
+    public function test_for_each_refuses_a_list_made_inside_a_finished_loop(): void {
+        $graph = GraphSchema::prepare(
+            [
+                'nodes' => [
+                    self::node( 't', 'trigger', 'order_status_changed', [] ),
+                    self::node( 'a', 'action', 'for_each', [ 'source' => 'order.items' ] ),
+                    self::node( 'get', 'action', 'get_orders', [], 'a' ),
+                    self::node( 'b', 'action', 'for_each', [ 'source' => 'steps.get.orders' ] ),
+                    self::node( 'note', 'action', 'add_order_note', [ 'note' => 'x' ], 'b' ),
+                ],
+                'edges' => [ self::edge( 't', 'a' ), self::edge( 'a', 'get', 'body' ), self::edge( 'a', 'b', 'done' ), self::edge( 'b', 'note', 'body' ) ],
+            ]
+        );
+        $this->assertIsArray( $graph );
+        $this->assertSame( [ Messages::get( 'forEachList' ) ], self::issues( $graph, 'b' ) );
+    }
+
     public function test_the_one_point_oh_sources_are_unchanged(): void {
         $this->assertSame( [], self::issues( self::graph( 'order.items' ), 'fe' ) );
         $this->assertNotSame( [], self::issues( self::graph( 'steps.get.count' ), 'fe' ), 'a path that is no list is refused as before' );
