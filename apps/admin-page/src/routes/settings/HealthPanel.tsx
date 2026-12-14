@@ -354,7 +354,12 @@ function LateJobsRow({ check }: { check: HealthCheck }) {
               ? ' ' +
                 sprintf(
                   /* translators: %d: number of jobs */
-                  _n('%d background job is late.', '%d background jobs are late.', check.count, 'yaymatik-automation-for-woocommerce'),
+                  _n(
+                    '%d background job is late.',
+                    '%d background jobs are late.',
+                    check.count,
+                    'yaymatik-automation-for-woocommerce',
+                  ),
                   check.count,
                 )
               : '')
