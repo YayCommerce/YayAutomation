@@ -3,6 +3,7 @@ import { templates as editionTemplates } from '@edition/templates';
 import { cartReminder } from './abandoned-cart';
 import { checkoutReminder, checkoutReminderCoupon } from './abandoned-checkout';
 import { createTemplateRegistry } from './core/registry';
+import dailyOrderDigest from './daily-order-digest';
 import { firstOrderDiscount, firstOrderFreeShipping } from './first-order-thank-you';
 import highValueOrderAlert from './high-value-order-alert';
 import { reviewRequest } from './review-request';
@@ -27,6 +28,7 @@ export const { templates, findTemplate, versionsOf } = createTemplateRegistry(
     firstOrderFreeShipping,
     reviewRequest,
     welcomeEmail,
+    dailyOrderDigest,
     ...editionTemplates,
   ],
   window.yayMatikMeta.automation.templates,

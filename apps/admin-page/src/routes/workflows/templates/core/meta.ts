@@ -25,6 +25,7 @@ export const workflowRank: Partial<Record<TemplateWorkflow, number>> = {
   welcome: 5,
   win_back: 6,
   high_value_order_alert: 7,
+  daily_order_digest: 8,
 };
 
 /** A workflow's "Most popular" place. */

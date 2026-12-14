@@ -13,6 +13,7 @@
  *   lock <id>           a second connection holds the workflow's lock: the tick starts nothing and counts no skip; released, it starts one run
  *   busy <id>           with a waiting run, the tick starts nothing and counts one skip
  *   explain <id>        20,000 finished runs; the tick's two queries use an index
+ *   digest              the Daily order digest graph activates, and its tick's run reads the last 24 hours of orders; prints `FLOW <id>`
  *   cleanup             removes every workflow named check-interval*, and their actions
  * Prints PASS / FAIL lines. Run through check-interval.sh.
  *
@@ -217,6 +218,89 @@ switch ( $args[0] ?? '' ) {
             $ok( $plan && 'ALL' !== $plan['type'] && ! empty( $plan['key'] ), "{$what} uses an index ({$plan['type']} on {$plan['key']}, ~{$plan['rows']} rows of 20,000)" );
         }
         $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE trigger_id = %s', RunStore::table(), 'check-interval-explain' ) );
+        break;
+
+    case 'digest':
+        // The template's graph (templates/daily-order-digest/index.ts).
+        $graph = [
+            'nodes' => [
+                $node(
+                    'trigger',
+                    'trigger',
+                    Interval::ID,
+                    ( new Interval() )->sanitize(
+                        [
+                            'unit' => 'days',
+                            'time' => '08:00',
+                        ]
+                    ),
+                    0
+                ),
+                $node(
+                    'orders',
+                    'action',
+                    'get_orders',
+                    [
+                        'match' => 'all',
+                        'rules' => [
+                            [
+                                'field'     => 'order.status',
+                                'operator'  => 'is_any_of',
+                                'value'     => [ 'processing', 'completed' ],
+                                'valueType' => 'value',
+                            ],
+                            [
+                                'field'     => 'order.created_date',
+                                'operator'  => 'in_last',
+                                'value'     => '24',
+                                'unit'      => 'hours',
+                                'valueType' => 'value',
+                            ],
+                        ],
+                        'sort'  => 'desc',
+                    ],
+                    100
+                ),
+                $node(
+                    'email',
+                    'action',
+                    'send_internal_email',
+                    [
+                        'recipients' => '',
+                        'subject'    => 'Orders in the last 24 hours on {{ site.name }}',
+                        'message'    => '{{ steps.orders.count }} orders, {{ steps.orders.total }} in the last 24 hours.',
+                    ],
+                    200
+                ),
+            ],
+            'edges' => [
+                [
+                    'id'     => 'e1',
+                    'source' => 'trigger',
+                    'target' => 'orders',
+                ],
+                [
+                    'id'     => 'e2',
+                    'source' => 'orders',
+                    'target' => 'email',
+                ],
+            ],
+        ];
+        $flow  = WorkflowStore::create( 'check-interval digest', $graph );
+        $done  = is_array( $flow ) ? WorkflowStore::activate( (int) $flow['id'] ) : null;
+        $ok( true === $done, 'the digest graph activates' . ( is_wp_error( $done ) ? ': ' . $done->get_error_message() : '' ) );
+        if ( true !== $done ) {
+            break;
+        }
+        $id = (int) $flow['id'];
+        $wpdb->query( $wpdb->prepare( 'UPDATE %i SET activated_at = activated_at - INTERVAL 2 DAY WHERE id = %d', $wpdb->prefix . 'yaymatik_workflows', $id ) );
+        do_action( IntervalJob::HOOK, $id );
+        $ok( 1 === $runs( $id ), 'its tick starts one run' );
+        $run = $wpdb->get_row( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d', RunStore::table(), $id ), ARRAY_A );
+        \YayMatik\Workflow\Core\Runtime\Runtime::worker()->run( (int) $run['id'] );
+        $steps = array_column( \YayMatik\Workflow\Core\Storage\RunStepStore::for_run( (int) $run['id'] ), null, 'step_id' );
+        $ok( 'completed' === ( $steps['orders']['status'] ?? '' ) && isset( $steps['orders']['output']['count'] ), 'Get orders read the orders of the last 24 hours (count ' . ( $steps['orders']['output']['count'] ?? '?' ) . ')' );
+        $ok( isset( $steps['email'] ), 'and the email step ran (' . ( $steps['email']['status'] ?? 'not reached' ) . ')' );
         break;
 
     case 'cleanup':

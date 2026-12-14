@@ -48,6 +48,9 @@ report "$(phase lock "$flow")"
 report "$(phase busy "$flow")"
 report "$(phase explain "$flow")"
 
+echo '--- the Daily order digest template'
+report "$(phase digest)"
+
 echo '--- plugin deactivate and activate'
 "${WP[@]}" plugin deactivate "$PLUGIN_FOLDER" >/dev/null 2>&1
 # The plugin's classes are gone: ask Action Scheduler directly.

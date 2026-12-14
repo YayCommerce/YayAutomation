@@ -157,7 +157,8 @@ export type TemplateWorkflow =
   | 'review_request'
   | 'welcome'
   | 'win_back'
-  | 'high_value_order_alert';
+  | 'high_value_order_alert'
+  | 'daily_order_digest';
 
 /** Pre-built workflow shown in the template library. Use template creates an inactive draft from `graph`. */
 export interface WorkflowTemplate {

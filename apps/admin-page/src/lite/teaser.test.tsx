@@ -13,7 +13,7 @@ const noTeaser = (text: string | null | undefined) => {
   expect(text).not.toContain('Get YayMatik Pro');
 };
 
-it('shows the 8 templates in the library and no PRO group', () => {
+it('shows the 9 templates in the library and no PRO group', () => {
   const root = createRoot(document.createElement('div'));
   act(() =>
     root.render(
@@ -23,7 +23,7 @@ it('shows the 8 templates in the library and no PRO group', () => {
     ),
   );
   const dialog = document.querySelector('[role="dialog"]')!;
-  expect(dialog.querySelectorAll('a[href^="/workflows/templates/"]')).toHaveLength(8);
+  expect(dialog.querySelectorAll('a[href^="/workflows/templates/"]')).toHaveLength(9);
   noTeaser(dialog.textContent);
   act(() => root.unmount());
 });

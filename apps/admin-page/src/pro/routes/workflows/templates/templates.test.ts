@@ -19,7 +19,7 @@ const emailsOf = (id: string) =>
     .map((node) => node.data.config);
 const greeting = '<p>Hi {{ customer.first_name | default: "there" }},</p>';
 
-it('adds its 11 templates to the 8 of the free edition', () => {
+it('adds its 11 templates to the 9 of the free edition', () => {
   expect(templates.map((template) => template.id)).toEqual([
     'cart-reminder',
     'checkout-reminder',
@@ -29,6 +29,7 @@ it('adds its 11 templates to the 8 of the free edition', () => {
     'first-order-thank-you-free-shipping',
     'review-request',
     'welcome-email',
+    'daily-order-digest',
     'cart-series',
     'cart-series-coupon',
     'cross-sell-first-time-buyers',
