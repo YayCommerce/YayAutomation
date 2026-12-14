@@ -11,6 +11,8 @@
 
 use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Query\Compiler;
+use YayMatik\Workflow\Core\Query\CustomerEntity;
+use YayMatik\Workflow\Core\Query\PostEntity;
 use YayMatik\Workflow\Core\Query\OrderEntity;
 use YayMatik\Workflow\Core\Query\OrderTables;
 use YayMatik\Workflow\Core\Query\QuerySource;
@@ -23,6 +25,26 @@ $ok    = function ( bool $pass, string $what ) use ( &$fails, $mode ) {
     $fails += $pass ? 0 : 1;
 };
 add_filter( 'pre_wp_mail', '__return_true' );
+// What the run made, removed at the end or when it dies half way.
+$made_orders = [];
+$made_users  = [];
+$made_posts  = [];
+$sweep       = function () use ( &$made_orders, &$made_users, &$made_posts ) {
+    foreach ( $made_orders as $id ) {
+        $item = wc_get_order( $id );
+        if ( $item ) {
+            $item->delete( true );
+        }
+    }
+    foreach ( $made_users as $id ) {
+        wp_delete_user( $id );
+    }
+    foreach ( $made_posts as $id ) {
+        wp_delete_post( $id, true );
+    }
+    $made_orders = $made_users = $made_posts = [];
+};
+register_shutdown_function( $sweep );
 wp_set_current_user( 1 );
 
 $ok( OrderTables::hpos() === ( 0 === strpos( $mode, 'hpos' ) ), 'The site reads orders from ' . ( OrderTables::hpos() ? 'HPOS' : 'posts' ) );
@@ -64,6 +86,7 @@ for ( $i = 0; $i < 30; $i++ ) {
         $order->set_date_completed( $created );
         $order->save();
     }
+    $made_orders[]            = $order->get_id();
     $spec[ $order->get_id() ] = $row + [ 'i' => $i ];
     $ids[ $i ]                = $order->get_id();
 }
@@ -74,11 +97,13 @@ $trashed->set_status( 'processing' );
 $trashed->save();
 $trashed->delete( false );
 $noise[] = $trashed->get_id();
+$made_orders[] = $trashed->get_id();
 $draft   = wc_create_order();
 $draft->set_total( 500 );
 $draft->set_status( 'checkout-draft' );
 $draft->save();
 $noise[] = $draft->get_id();
+$made_orders[] = $draft->get_id();
 $refund  = wc_create_refund(
     [
         'order_id' => $ids[0],
@@ -87,6 +112,7 @@ $refund  = wc_create_refund(
 );
 if ( $refund instanceof WC_Order_Refund ) {
     $noise[] = $refund->get_id();
+    $made_orders[] = $refund->get_id();
 }
 
 $fields   = FieldSource::entity( 'order' );
@@ -188,10 +214,236 @@ sort( $processing );
 sort( $mine );
 $ok( array_map( 'intval', $processing ) === $mine, 'Processing: the same orders as wc_get_orders (' . count( $mine ) . ')' );
 
-foreach ( array_merge( array_keys( $spec ), $noise ) as $id ) {
-    $item = wc_get_order( $id );
-    if ( $item ) {
-        $item->delete( true );
+
+// Accounts, products and coupons do not depend on the order store: read once.
+if ( 'posts' === $mode ) {
+    $others = function ( string $label, $entity, string $item, array $cases, array $spec, array $noise_ids, callable $all_ids ) use ( $ok, $runner, $now ) {
+        $compiler = new Compiler( $entity, [ FieldSource::entity( $item ), 'field' ], wp_timezone() );
+        foreach ( $cases as $name => $case ) {
+            list( $rules, $match, $expect ) = $case;
+            $query                          = [
+                'match'  => $match,
+                'rules'  => $rules,
+                'as_of'  => $now,
+                'max_id' => (int) $runner->value( ...$compiler->max_id() ),
+            ];
+            $found  = [];
+            $source = new QuerySource( $entity, $compiler, $runner, $query );
+            $cursor = null;
+            $steps  = 0;
+            do {
+                $page   = $source->page( $cursor, 3 );
+                $found  = array_merge( $found, array_map( fn( $ref ) => (int) substr( strrchr( ':' . $ref->id(), ':' ), 1 ), $page['items'] ) );
+                $cursor = $page['cursor'];
+                ++$steps;
+            } while ( null !== $cursor && $steps < 500 );
+            $want = array_keys( array_filter( $spec, $expect ) );
+            $mine = array_values( array_intersect( $found, array_keys( $spec ) ) );
+            sort( $want );
+            sort( $mine );
+            $count = (int) $runner->value( ...$compiler->count( $query ) );
+            $ok( $mine === $want, "{$label}: {$name}: the expected " . count( $want ) . ' (' . wp_json_encode( array_values( array_map( fn( $id ) => $spec[ $id ]['i'], $mine ) ) ) . ')' );
+            $ok( $count === count( $found ) && ! array_intersect( $found, $noise_ids ), "{$label}: {$name}: count {$count} equals the rows, no row that is not one of these" );
+        }
+        $all = $all_ids();
+        $mine = [];
+        $source = new QuerySource( $entity, $compiler, $runner, [ 'as_of' => $now ] );
+        $cursor = null;
+        do {
+            $page   = $source->page( $cursor, 7 );
+            $mine   = array_merge( $mine, array_map( fn( $ref ) => (int) substr( strrchr( ':' . $ref->id(), ':' ), 1 ), $page['items'] ) );
+            $cursor = $page['cursor'];
+        } while ( null !== $cursor );
+        sort( $all );
+        sort( $mine );
+        $ok( array_map( 'intval', $all ) === $mine, "{$label}: no rules: the same rows as WordPress (" . count( $mine ) . ')' );
+    };
+    $rule   = fn( string $field, string $operator, $value = '', array $more = [] ) => $more + [
+        'field'     => $field,
+        'operator'  => $operator,
+        'value'     => $value,
+        'valueType' => 'value',
+    ];
+
+    // Customers.
+    $people = [];
+    $users  = [];
+    for ( $i = 0; $i < 10; $i++ ) {
+        $id = wp_insert_user(
+            [
+                'user_login' => "cq_user_{$i}",
+                'user_pass'  => wp_generate_password(),
+                'user_email' => "cq{$i}@shop.test",
+                'first_name' => "Name{$i}",
+                'role'       => 'customer',
+            ]
+        );
+        if ( 1 === $i % 2 ) {
+            update_user_meta( $id, 'billing_email', "bill{$i}@billing.test" );
+        }
+        if ( 0 === $i % 3 ) {
+            update_user_meta( $id, 'billing_first_name', 'Zed' );
+        }
+        update_user_meta( $id, 'billing_country', [ 'US', 'VN' ][ $i % 2 ] );
+        if ( $i < 5 ) {
+            update_user_meta( $id, 'billing_phone', "555-010{$i}" );
+        }
+        $people[ $id ] = [
+            'i'     => $i,
+            'email' => 1 === $i % 2 ? "bill{$i}@billing.test" : "cq{$i}@shop.test",
+            'first' => 0 === $i % 3 ? 'Zed' : "Name{$i}",
+            'ctry'  => [ 'US', 'VN' ][ $i % 2 ],
+            'phone' => $i < 5 ? "555-010{$i}" : '',
+        ];
+        $users[] = $id;
+        $made_users[] = $id;
     }
+    $subscriber = wp_insert_user(
+        [
+            'user_login' => 'cq_subscriber',
+            'user_pass'  => wp_generate_password(),
+            'user_email' => 'cq-sub@shop.test',
+            'role'       => 'subscriber',
+        ]
+    );
+    update_user_meta( $subscriber, 'billing_country', 'VN' );
+    $users[]      = $subscriber;
+    $made_users[] = $subscriber;
+    $others(
+        'customers',
+        CustomerEntity::current(),
+        'customer',
+        [
+            'email ends with @shop.test (billing email first)' => [ [ $rule( 'customer.email', 'ends_with', '@shop.test' ) ], 'all', fn( $p ) => '@shop.test' === substr( $p['email'], -10 ) ],
+            'first name is Zed (billing first)'                => [ [ $rule( 'customer.first_name', 'equal', 'zed' ) ], 'all', fn( $p ) => 'Zed' === $p['first'] ],
+            'first name contains Name'                         => [ [ $rule( 'customer.first_name', 'contains', 'Name' ) ], 'all', fn( $p ) => false !== strpos( $p['first'], 'Name' ) ],
+            'country VN'                                       => [ [ $rule( 'customer.billing_country', 'is', 'VN' ) ], 'all', fn( $p ) => 'VN' === $p['ctry'] ],
+            'phone is empty'                                   => [ [ $rule( 'customer.phone', 'is_empty' ) ], 'all', fn( $p ) => '' === $p['phone'] ],
+            'US or has a phone'                                => [ [ $rule( 'customer.billing_country', 'is', 'US' ), $rule( 'customer.phone', 'is_not_empty' ) ], 'any', fn( $p ) => 'US' === $p['ctry'] || '' !== $p['phone'] ],
+        ],
+        $people,
+        [ $subscriber, 1 ],
+        fn() => get_users(
+            [
+                'role'   => 'customer',
+                'fields' => 'ID',
+            ]
+        )
+    );
+
+    // Products.
+    $catalog = [];
+    $made    = [];
+    for ( $i = 0; $i < 12; $i++ ) {
+        $product = new WC_Product_Simple();
+        $product->set_name( "CQ Product {$i}" );
+        $product->set_sku( $i < 9 ? "CQSKU-{$i}" : '' );
+        $product->set_regular_price( (string) ( 5 + 3 * $i ) );
+        $product->set_status( $i < 10 ? 'publish' : 'draft' );
+        $product->set_manage_stock( 0 === $i % 2 );
+        if ( 0 === $i % 2 ) {
+            $product->set_stock_quantity( $i * 2 );
+        } else {
+            $product->set_stock_status( 'outofstock' );
+        }
+        $id            = $product->save();
+        $catalog[ $id ] = [
+            'i'      => $i,
+            'name'   => "CQ Product {$i}",
+            'sku'    => $i < 9 ? "CQSKU-{$i}" : '',
+            'price'  => 5 + 3 * $i,
+            'status' => $i < 10 ? 'publish' : 'draft',
+            'stock'  => 0 === $i % 2 ? $i * 2 : null,
+            'out'    => 0 !== $i % 2 || ( 0 === $i % 2 && 0 === $i * 2 ),
+        ];
+        $made[]       = $id;
+        $made_posts[] = $id;
+    }
+    $gone = new WC_Product_Simple();
+    $gone->set_name( 'CQ trashed' );
+    $gone->set_regular_price( '99' );
+    $gone->save();
+    $made_posts[] = $gone->get_id();
+    $gone->delete( false );
+    $others(
+        'products',
+        PostEntity::products(),
+        'product',
+        [
+            'price over 20 and published'  => [ [ $rule( 'product.price', 'greater_than', '20' ), $rule( 'product.status', 'is', 'publish' ) ], 'all', fn( $p ) => $p['price'] > 20 && 'publish' === $p['status'] ],
+            'sku starts with CQSKU-1'      => [ [ $rule( 'product.sku', 'starts_with', 'CQSKU-1' ) ], 'all', fn( $p ) => 0 === strpos( $p['sku'], 'CQSKU-1' ) ],
+            'sku is empty'                 => [ [ $rule( 'product.sku', 'is_empty' ) ], 'all', fn( $p ) => '' === $p['sku'] ],
+            'stock over 10'                => [ [ $rule( 'product.stock_quantity', 'greater_than', '10' ) ], 'all', fn( $p ) => null !== $p['stock'] && $p['stock'] > 10 ],
+            'stock equal 0 (managed only)' => [ [ $rule( 'product.stock_quantity', 'equal', '0' ) ], 'all', fn( $p ) => null !== $p['stock'] && 0 === $p['stock'] ],
+            'out of stock'                 => [ [ $rule( 'product.stock_status', 'is', 'outofstock' ) ], 'all', fn( $p ) => $p['out'] ],
+            'name contains Product 1'      => [ [ $rule( 'product.name', 'contains', 'Product 1' ) ], 'all', fn( $p ) => false !== strpos( $p['name'], 'Product 1' ) ],
+            'a draft'                      => [ [ $rule( 'product.status', 'is_any_of', [ 'draft', 'pending' ] ) ], 'all', fn( $p ) => 'draft' === $p['status'] ],
+        ],
+        $catalog,
+        [ $made_posts[ count( $made_posts ) - 1 ] ],
+        fn() => wc_get_products(
+            [
+                'status' => [ 'publish', 'draft', 'pending', 'private' ],
+                'limit'  => -1,
+                'return' => 'ids',
+            ]
+        )
+    );
+
+    // Coupons.
+    $codes  = [];
+    $coupon_ids = [];
+    for ( $i = 0; $i < 8; $i++ ) {
+        $coupon = new WC_Coupon();
+        $coupon->set_code( "cqcoupon{$i}" );
+        $coupon->set_discount_type( [ 'percent', 'fixed_cart' ][ $i % 2 ] );
+        $coupon->set_amount( (string) ( 5 * $i ) );
+        $coupon->set_usage_limit( 0 === $i % 3 ? 0 : 10 );
+        $coupon->set_usage_count( $i );
+        $coupon->set_free_shipping( 0 === $i % 4 );
+        $expires = 1 === $i % 2 ? $now + ( $i - 4 ) * DAY_IN_SECONDS : null;
+        if ( $expires ) {
+            $coupon->set_date_expires( $expires );
+        }
+        $id             = $coupon->save();
+        $codes[ $id ]   = [
+            'i'       => $i,
+            'type'    => [ 'percent', 'fixed_cart' ][ $i % 2 ],
+            'amount'  => 5 * $i,
+            'limit'   => 0 === $i % 3 ? 0 : 10,
+            'used'    => $i,
+            'free'    => 0 === $i % 4,
+            'expires' => $expires,
+        ];
+        $coupon_ids[] = $id;
+        $made_posts[] = $id;
+    }
+    $today = ( new DateTimeImmutable( wp_date( 'Y-m-d' ), wp_timezone() ) )->getTimestamp();
+    $others(
+        'coupons',
+        PostEntity::coupons(),
+        'coupon',
+        [
+            'amount 20 or more'                   => [ [ $rule( 'coupon.amount', 'greater_or_equal', '20' ) ], 'all', fn( $c ) => $c['amount'] >= 20 ],
+            'no usage limit (0)'                  => [ [ $rule( 'coupon.usage_limit', 'equal', '0' ) ], 'all', fn( $c ) => 0 === $c['limit'] ],
+            'fixed cart'                          => [ [ $rule( 'coupon.discount_type', 'is', 'fixed_cart' ) ], 'all', fn( $c ) => 'fixed_cart' === $c['type'] ],
+            'has an expiry'                       => [ [ $rule( 'coupon.expiry_date', 'is_set' ) ], 'all', fn( $c ) => null !== $c['expires'] ],
+            'expired before today'                => [ [ $rule( 'coupon.expiry_date', 'before', wp_date( 'Y-m-d' ) ) ], 'all', fn( $c ) => null !== $c['expires'] && $c['expires'] < $today ],
+            'free shipping and used 4 times or more' => [ [ $rule( 'coupon.free_shipping', 'is_true' ), $rule( 'coupon.usage_count', 'greater_or_equal', '4' ) ], 'all', fn( $c ) => $c['free'] && $c['used'] >= 4 ],
+            'code starts with cqcoupon1 or 2'     => [ [ $rule( 'coupon.code', 'ends_with', '1' ), $rule( 'coupon.code', 'ends_with', '2' ) ], 'any', fn( $c ) => in_array( $c['i'], [ 1, 2 ], true ) ],
+        ],
+        $codes,
+        [],
+        fn() => get_posts(
+            [
+                'post_type'      => 'shop_coupon',
+                'post_status'    => [ 'publish', 'draft', 'pending', 'private', 'future' ],
+                'posts_per_page' => -1,
+                'fields'         => 'ids',
+            ]
+        )
+    );
 }
+
+$sweep();
 echo $fails ? "{$fails} failed.\n" : "All passed.\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped

@@ -255,9 +255,9 @@ final class Compiler {
     private function column( Sql $q, array $declared, string $type, array $rule ): array {
         if ( isset( $declared['column'] ) ) {
             $column = $this->entity->column( (string) $declared['column'], $q );
-        } elseif ( isset( $declared['meta_key'] ) ) {
-            $column = $this->meta( $q, (string) $declared['meta_key'], $declared, $type );
-        } elseif ( isset( $declared['meta'] ) ) {
+        } elseif ( is_string( $declared['meta'] ?? null ) ) {
+            $column = $this->meta( $q, $declared['meta'], $declared, $type );
+        } elseif ( true === ( $declared['meta'] ?? null ) ) {
             $key = (string) ( $rule['key'] ?? '' );
             if ( '' === $key || strlen( $key ) > self::MAX_KEY || $this->entity->meta_blocked( $key ) ) {
                 throw new InvalidQuery( 'ruleMetaKey' );
@@ -288,7 +288,11 @@ final class Compiler {
         $expr = $q->meta( $this->entity, $key ) . ".{$this->entity->meta_table()['value']}";
         $kind = $declared['kind'] ?? ( DataItem::TYPE_NUMBER === $type ? 'number' : ( DataItem::TYPE_DATE === $type ? 'datetime' : 'string' ) );
         if ( 'number' === $kind ) {
-            $expr = "CAST({$expr} AS DECIMAL(26,8))";
+            // A blank value is no number, not 0.
+            $expr = "CAST(NULLIF({$expr}, '') AS DECIMAL(26,8))";
+            if ( isset( $declared['default'] ) ) {
+                $expr = "COALESCE({$expr}, " . (int) $declared['default'] . ')';
+            }
         } elseif ( 'bool' === $kind ) {
             $expr = "({$expr} IN ('1', 'yes', 'true', 'on'))";
         }

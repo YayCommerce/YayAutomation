@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  * - `conditional` bool, default true; false = display only
  * - `block`       bool, default false; a ready-made email block (HTML display), inserted on its own line
  * - `for_each`    bool, default false; a `list<entity>` field For each may run over (core's own; other plugins' lists are not sources)
- * - `query`       array, only in core's and Pro's own `define()`: how a filter reads it in SQL. `[ 'column' => name in the entity ]`, `[ 'meta_key' => key ]`, or `[ 'meta' => true ]` (the key comes from the rule); optional `kind` (`unix`, `bool`), `fallback` (a declaration used when this one is blank). The SQL must equal `value()`; a field without it can't filter a Get data step
+ * - `query`       array, only in core's and Pro's own `define()`: how a filter reads it in SQL. `[ 'column' => name in the entity ]`, `[ 'meta' => '<custom field key>' ]`, or `[ 'meta' => true ]` (the key comes from the rule); optional `kind` (`unix`, `bool`), `default` (a number for a missing one), `fallback` (a declaration used when this one is blank). The SQL must equal `value()`; a field without it can't filter a Get data step
  *
  * @internal Experimental: may change before Extension API v1.
  */
