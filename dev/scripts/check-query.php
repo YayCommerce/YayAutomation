@@ -42,7 +42,9 @@ $sweep       = function () use ( &$made_orders, &$made_users, &$made_posts ) {
     foreach ( $made_posts as $id ) {
         wp_delete_post( $id, true );
     }
-    $made_orders = $made_users = $made_posts = [];
+    $made_orders = [];
+    $made_users  = [];
+    $made_posts  = [];
 };
 register_shutdown_function( $sweep );
 wp_set_current_user( 1 );
@@ -96,22 +98,22 @@ $trashed->set_total( 500 );
 $trashed->set_status( 'processing' );
 $trashed->save();
 $trashed->delete( false );
-$noise[] = $trashed->get_id();
+$noise[]       = $trashed->get_id();
 $made_orders[] = $trashed->get_id();
-$draft   = wc_create_order();
+$draft         = wc_create_order();
 $draft->set_total( 500 );
 $draft->set_status( 'checkout-draft' );
 $draft->save();
-$noise[] = $draft->get_id();
+$noise[]       = $draft->get_id();
 $made_orders[] = $draft->get_id();
-$refund  = wc_create_refund(
+$refund        = wc_create_refund(
     [
         'order_id' => $ids[0],
         'amount'   => 1,
     ]
 );
 if ( $refund instanceof WC_Order_Refund ) {
-    $noise[] = $refund->get_id();
+    $noise[]       = $refund->get_id();
     $made_orders[] = $refund->get_id();
 }
 
@@ -127,19 +129,19 @@ $rule     = fn( string $field, string $operator, $value = '', array $more = [] )
 $day      = wp_date( 'Y-m-d', $now - 10 * DAY_IN_SECONDS );
 $day_at   = ( new DateTimeImmutable( $day, wp_timezone() ) )->getTimestamp();
 $cases    = [
-    'status is processing'                       => [ [ $rule( 'status', 'is', 'processing' ) ], 'all', fn( $r ) => 'processing' === $r['status'] ],
-    'total over 100 in two statuses'             => [ [ $rule( 'total', 'greater_than', '100' ), $rule( 'status', 'is_any_of', [ 'completed', 'processing' ] ) ], 'all', fn( $r ) => $r['total'] > 100 && in_array( $r['status'], [ 'completed', 'processing' ], true ) ],
-    'billing VN or a guest'                      => [ [ $rule( 'billing_country', 'is', 'VN' ), $rule( 'is_guest', 'is_true' ) ], 'any', fn( $r ) => 'VN' === $r['billing'] || $r['guest'] ],
-    'shipping not US'                            => [ [ $rule( 'shipping_country', 'is_not', 'US' ) ], 'all', fn( $r ) => 'US' !== $r['ship'] ],
-    'created in the last 5 days'                 => [ [ $rule( 'created_date', 'in_last', '5', [ 'unit' => 'days' ] ) ], 'all', fn( $r ) => $r['created'] >= $now - 5 * DAY_IN_SECONDS && $r['created'] <= $now ],
-    'paid date set'                              => [ [ $rule( 'paid_date', 'is_set' ) ], 'all', fn( $r ) => in_array( $r['status'], [ 'processing', 'completed' ], true ) ],
-    'completed before a day'                     => [ [ $rule( 'completed_date', 'before', $day ) ], 'all', fn( $r ) => 'completed' === $r['status'] && $r['created'] < $day_at ],
-    'paid after a day'                           => [ [ $rule( 'paid_date', 'after', $day ) ], 'all', fn( $r ) => in_array( $r['status'], [ 'processing', 'completed' ], true ) && $r['created'] >= $day_at + DAY_IN_SECONDS ],
-    'note contains "note 1"'                     => [ [ $rule( 'customer_note', 'contains', 'note 1' ) ], 'all', fn( $r ) => false !== strpos( $r['note'], 'note 1' ) ],
-    'note is empty'                              => [ [ $rule( 'customer_note', 'is_empty' ) ], 'all', fn( $r ) => '' === $r['note'] ],
-    'cod and not completed'                      => [ [ $rule( 'payment_method', 'is', 'cod' ), $rule( 'status', 'is_not', 'completed' ) ], 'all', fn( $r ) => 'cod' === $r['method'] && 'completed' !== $r['status'] ],
-    'total between 50 and 120 (a group is Pro)'  => [ [ $rule( 'total', 'greater_or_equal', '50' ), $rule( 'total', 'less_than', '120' ) ], 'all', fn( $r ) => $r['total'] >= 50 && $r['total'] < 120 ],
-    'no rules'                                   => [ [], 'all', fn() => true ],
+    'status is processing'                      => [ [ $rule( 'status', 'is', 'processing' ) ], 'all', fn( $r ) => 'processing' === $r['status'] ],
+    'total over 100 in two statuses'            => [ [ $rule( 'total', 'greater_than', '100' ), $rule( 'status', 'is_any_of', [ 'completed', 'processing' ] ) ], 'all', fn( $r ) => $r['total'] > 100 && in_array( $r['status'], [ 'completed', 'processing' ], true ) ],
+    'billing VN or a guest'                     => [ [ $rule( 'billing_country', 'is', 'VN' ), $rule( 'is_guest', 'is_true' ) ], 'any', fn( $r ) => 'VN' === $r['billing'] || $r['guest'] ],
+    'shipping not US'                           => [ [ $rule( 'shipping_country', 'is_not', 'US' ) ], 'all', fn( $r ) => 'US' !== $r['ship'] ],
+    'created in the last 5 days'                => [ [ $rule( 'created_date', 'in_last', '5', [ 'unit' => 'days' ] ) ], 'all', fn( $r ) => $r['created'] >= $now - 5 * DAY_IN_SECONDS && $r['created'] <= $now ],
+    'paid date set'                             => [ [ $rule( 'paid_date', 'is_set' ) ], 'all', fn( $r ) => in_array( $r['status'], [ 'processing', 'completed' ], true ) ],
+    'completed before a day'                    => [ [ $rule( 'completed_date', 'before', $day ) ], 'all', fn( $r ) => 'completed' === $r['status'] && $r['created'] < $day_at ],
+    'paid after a day'                          => [ [ $rule( 'paid_date', 'after', $day ) ], 'all', fn( $r ) => in_array( $r['status'], [ 'processing', 'completed' ], true ) && $r['created'] >= $day_at + DAY_IN_SECONDS ],
+    'note contains "note 1"'                    => [ [ $rule( 'customer_note', 'contains', 'note 1' ) ], 'all', fn( $r ) => false !== strpos( $r['note'], 'note 1' ) ],
+    'note is empty'                             => [ [ $rule( 'customer_note', 'is_empty' ) ], 'all', fn( $r ) => '' === $r['note'] ],
+    'cod and not completed'                     => [ [ $rule( 'payment_method', 'is', 'cod' ), $rule( 'status', 'is_not', 'completed' ) ], 'all', fn( $r ) => 'cod' === $r['method'] && 'completed' !== $r['status'] ],
+    'total between 50 and 120 (a group is Pro)' => [ [ $rule( 'total', 'greater_or_equal', '50' ), $rule( 'total', 'less_than', '120' ) ], 'all', fn( $r ) => $r['total'] >= 50 && $r['total'] < 120 ],
+    'no rules'                                  => [ [], 'all', fn() => true ],
 ];
 
 $pages = function ( array $query, string $sort ) use ( $compiler, $runner ): array {
@@ -164,7 +166,7 @@ foreach ( $cases as $name => $case ) {
         'as_of'  => $now,
         'max_id' => (int) $runner->value( ...$compiler->max_id() ),
     ];
-    $want = array_keys( array_filter( $spec, $expect ) );
+    $want                           = array_keys( array_filter( $spec, $expect ) );
     sort( $want );
     $desc = $pages( $query, 'desc' );
     $asc  = $pages( $query, 'asc' );
@@ -184,7 +186,7 @@ foreach ( $cases as $name => $case ) {
     $ok( ! $leaked, "{$name}: no trashed, draft or refund row" . ( $leaked ? ' (' . implode( ', ', array_map( fn( $id ) => $id . ' ' . ( wc_get_order( $id ) ? wc_get_order( $id )->get_status() . ' ' . wc_get_order( $id )->get_type() : 'gone' ), $leaked ) ) . ')' : '' ) );
 }
 
-$all = wc_get_orders(
+$all  = wc_get_orders(
     [
         'type'   => 'shop_order',
         'status' => array_diff( array_keys( wc_get_order_statuses() ), [ 'wc-checkout-draft' ] ),
@@ -219,17 +221,38 @@ $ok( array_map( 'intval', $processing ) === $mine, 'Processing: the same orders 
 $store_cur = get_woocommerce_currency();
 $other     = 'EUR' === $store_cur ? 'GBP' : 'EUR';
 $currency  = [
-    'woocs rate 0.5'                    => [ $other, [ '_woocs_order_rate' => '0.5', '_woocs_order_base_currency' => $store_cur ], 200.0 ],
-    'yaycurrency rate 0.8'              => [ $other, [ 'yay_currency_order_rate' => '0.8' ], 125.0 ],
-    'a rate of 0'                       => [ $other, [ 'yay_currency_order_rate' => '0' ], 100.0 ],
-    'a rate that is no number'          => [ $other, [ '_woocs_order_rate' => 'abc', '_woocs_order_base_currency' => $store_cur ], 100.0 ],
+    'woocs rate 0.5'                     => [
+        $other,
+        [
+            '_woocs_order_rate'          => '0.5',
+            '_woocs_order_base_currency' => $store_cur,
+        ],
+        200.0,
+    ],
+    'yaycurrency rate 0.8'               => [ $other, [ 'yay_currency_order_rate' => '0.8' ], 125.0 ],
+    'a rate of 0'                        => [ $other, [ 'yay_currency_order_rate' => '0' ], 100.0 ],
+    'a rate that is no number'           => [
+        $other,
+        [
+            '_woocs_order_rate'          => 'abc',
+            '_woocs_order_base_currency' => $store_cur,
+        ],
+        100.0,
+    ],
     'a store-currency order with a rate' => [ $store_cur, [ 'yay_currency_order_rate' => '2' ], 100.0 ],
-    'woocs order in its own base'       => [ $store_cur, [ '_woocs_order_rate' => '0.5', '_woocs_order_base_currency' => $store_cur ], 100.0 ],
-    'no rate'                           => [ $other, [], 100.0 ],
-    'a curcy order (serialized rate)'   => [ $other, [ 'wmc_order_info' => [ $other => [ 'rate' => '0.5' ] ] ], 100.0 ],
+    'woocs order in its own base'        => [
+        $store_cur,
+        [
+            '_woocs_order_rate'          => '0.5',
+            '_woocs_order_base_currency' => $store_cur,
+        ],
+        100.0,
+    ],
+    'no rate'                            => [ $other, [], 100.0 ],
+    'a curcy order (serialized rate)'    => [ $other, [ 'wmc_order_info' => [ $other => [ 'rate' => '0.5' ] ] ], 100.0 ],
 ];
-$cur_ids  = [];
-$expected = [];
+$cur_ids   = [];
+$expected  = [];
 foreach ( $currency as $name => $row ) {
     $order = wc_create_order();
     $order->set_currency( $row[0] );
@@ -240,8 +263,8 @@ foreach ( $currency as $name => $row ) {
     }
     $order->set_status( 'processing' );
     $order->save();
-    $made_orders[]               = $order->get_id();
-    $cur_ids[ $name ]            = $order->get_id();
+    $made_orders[]                = $order->get_id();
+    $cur_ids[ $name ]             = $order->get_id();
     $expected[ $order->get_id() ] = $row[2];
 }
 $only      = $rule( 'customer_note', 'contains', 'currency-fixture' );
@@ -253,7 +276,10 @@ $cur_query = [
 $ok( (float) $runner->value( ...$compiler->sum( $cur_query, 'total' ) ) === array_sum( $expected ), 'Currency: the total of the fixture orders is ' . array_sum( $expected ) . ' in ' . $store_cur . ' (read ' . $runner->value( ...$compiler->sum( $cur_query, 'total' ) ) . ')' );
 foreach ( $expected as $order_id => $amount ) {
     $name = (string) array_search( $order_id, $cur_ids, true );
-    foreach ( [ 'greater_or_equal' => $amount - 0.5, 'less_or_equal' => $amount + 0.5 ] as $operator => $bound ) {
+    foreach ( [
+        'greater_or_equal' => $amount - 0.5,
+        'less_or_equal'    => $amount + 0.5,
+    ] as $operator => $bound ) {
         $one = [
             'rules'  => [ $only, $rule( 'total', $operator, (string) $bound ) ],
             'as_of'  => $now,
@@ -267,7 +293,7 @@ foreach ( $expected as $order_id => $amount ) {
         'as_of'  => $now,
         'max_id' => $cur_query['max_id'],
     ];
-    $miss = in_array( $order_id, array_map( 'intval', $runner->col( ...$compiler->ids( $between, null, 100 ) ) ), true );
+    $miss    = in_array( $order_id, array_map( 'intval', $runner->col( ...$compiler->ids( $between, null, 100 ) ) ), true );
     $ok( ! $miss, "Currency ({$name}): the filter does not read it above {$amount}" );
 }
 
@@ -283,10 +309,10 @@ if ( 'posts' === $mode ) {
                 'as_of'  => $now,
                 'max_id' => (int) $runner->value( ...$compiler->max_id() ),
             ];
-            $found  = [];
-            $source = new QuerySource( $entity, $compiler, $runner, $query );
-            $cursor = null;
-            $steps  = 0;
+            $found                          = [];
+            $source                         = new QuerySource( $entity, $compiler, $runner, $query );
+            $cursor                         = null;
+            $steps                          = 0;
             do {
                 $page   = $source->page( $cursor, 3 );
                 $found  = array_merge( $found, array_map( fn( $ref ) => (int) substr( strrchr( ':' . $ref->id(), ':' ), 1 ), $page['items'] ) );
@@ -299,10 +325,10 @@ if ( 'posts' === $mode ) {
             sort( $mine );
             $count = (int) $runner->value( ...$compiler->count( $query ) );
             $ok( $mine === $want, "{$label}: {$name}: the expected " . count( $want ) . ' (' . wp_json_encode( array_values( array_map( fn( $id ) => $spec[ $id ]['i'], $mine ) ) ) . ')' );
-            $ok( $count === count( $found ) && ! array_intersect( $found, $noise_ids ), "{$label}: {$name}: count {$count} equals the rows, no row that is not one of these" );
+            $ok( count( $found ) === $count && ! array_intersect( $found, $noise_ids ), "{$label}: {$name}: count {$count} equals the rows, no row that is not one of these" );
         }
-        $all = $all_ids();
-        $mine = [];
+        $all    = $all_ids();
+        $mine   = [];
         $source = new QuerySource( $entity, $compiler, $runner, [ 'as_of' => $now ] );
         $cursor = null;
         do {
@@ -351,8 +377,8 @@ if ( 'posts' === $mode ) {
             'ctry'  => [ 'US', 'VN' ][ $i % 2 ],
             'phone' => $i < 5 ? "555-010{$i}" : '',
         ];
-        $users[] = $id;
-        $made_users[] = $id;
+        $users[]       = $id;
+        $made_users[]  = $id;
     }
     $subscriber = wp_insert_user(
         [
@@ -371,11 +397,11 @@ if ( 'posts' === $mode ) {
         'customer',
         [
             'email ends with @shop.test (billing email first)' => [ [ $rule( 'customer.email', 'ends_with', '@shop.test' ) ], 'all', fn( $p ) => '@shop.test' === substr( $p['email'], -10 ) ],
-            'first name is Zed (billing first)'                => [ [ $rule( 'customer.first_name', 'equal', 'zed' ) ], 'all', fn( $p ) => 'Zed' === $p['first'] ],
-            'first name contains Name'                         => [ [ $rule( 'customer.first_name', 'contains', 'Name' ) ], 'all', fn( $p ) => false !== strpos( $p['first'], 'Name' ) ],
-            'country VN'                                       => [ [ $rule( 'customer.billing_country', 'is', 'VN' ) ], 'all', fn( $p ) => 'VN' === $p['ctry'] ],
-            'phone is empty'                                   => [ [ $rule( 'customer.phone', 'is_empty' ) ], 'all', fn( $p ) => '' === $p['phone'] ],
-            'US or has a phone'                                => [ [ $rule( 'customer.billing_country', 'is', 'US' ), $rule( 'customer.phone', 'is_not_empty' ) ], 'any', fn( $p ) => 'US' === $p['ctry'] || '' !== $p['phone'] ],
+            'first name is Zed (billing first)' => [ [ $rule( 'customer.first_name', 'equal', 'zed' ) ], 'all', fn( $p ) => 'Zed' === $p['first'] ],
+            'first name contains Name'          => [ [ $rule( 'customer.first_name', 'contains', 'Name' ) ], 'all', fn( $p ) => false !== strpos( $p['first'], 'Name' ) ],
+            'country VN'                        => [ [ $rule( 'customer.billing_country', 'is', 'VN' ) ], 'all', fn( $p ) => 'VN' === $p['ctry'] ],
+            'phone is empty'                    => [ [ $rule( 'customer.phone', 'is_empty' ) ], 'all', fn( $p ) => '' === $p['phone'] ],
+            'US or has a phone'                 => [ [ $rule( 'customer.billing_country', 'is', 'US' ), $rule( 'customer.phone', 'is_not_empty' ) ], 'any', fn( $p ) => 'US' === $p['ctry'] || '' !== $p['phone'] ],
         ],
         $people,
         [ $subscriber, 1 ],
@@ -402,7 +428,7 @@ if ( 'posts' === $mode ) {
         } else {
             $product->set_stock_status( 'outofstock' );
         }
-        $id            = $product->save();
+        $id             = $product->save();
         $catalog[ $id ] = [
             'i'      => $i,
             'name'   => "CQ Product {$i}",
@@ -412,8 +438,8 @@ if ( 'posts' === $mode ) {
             'stock'  => 0 === $i % 2 ? $i * 2 : null,
             'out'    => 0 !== $i % 2 || ( 0 === $i % 2 && 0 === $i * 2 ),
         ];
-        $made[]       = $id;
-        $made_posts[] = $id;
+        $made[]         = $id;
+        $made_posts[]   = $id;
     }
     $gone = new WC_Product_Simple();
     $gone->set_name( 'CQ trashed' );
@@ -447,7 +473,7 @@ if ( 'posts' === $mode ) {
     );
 
     // Coupons.
-    $codes  = [];
+    $codes      = [];
     $coupon_ids = [];
     for ( $i = 0; $i < 8; $i++ ) {
         $coupon = new WC_Coupon();
@@ -461,8 +487,8 @@ if ( 'posts' === $mode ) {
         if ( $expires ) {
             $coupon->set_date_expires( $expires );
         }
-        $id             = $coupon->save();
-        $codes[ $id ]   = [
+        $id           = $coupon->save();
+        $codes[ $id ] = [
             'i'       => $i,
             'type'    => [ 'percent', 'fixed_cart' ][ $i % 2 ],
             'amount'  => 5 * $i,
@@ -480,13 +506,13 @@ if ( 'posts' === $mode ) {
         PostEntity::coupons(),
         'coupon',
         [
-            'amount 20 or more'                   => [ [ $rule( 'coupon.amount', 'greater_or_equal', '20' ) ], 'all', fn( $c ) => $c['amount'] >= 20 ],
-            'no usage limit (0)'                  => [ [ $rule( 'coupon.usage_limit', 'equal', '0' ) ], 'all', fn( $c ) => 0 === $c['limit'] ],
-            'fixed cart'                          => [ [ $rule( 'coupon.discount_type', 'is', 'fixed_cart' ) ], 'all', fn( $c ) => 'fixed_cart' === $c['type'] ],
-            'has an expiry'                       => [ [ $rule( 'coupon.expiry_date', 'is_set' ) ], 'all', fn( $c ) => null !== $c['expires'] ],
-            'expired before today'                => [ [ $rule( 'coupon.expiry_date', 'before', wp_date( 'Y-m-d' ) ) ], 'all', fn( $c ) => null !== $c['expires'] && $c['expires'] < $today ],
+            'amount 20 or more'                      => [ [ $rule( 'coupon.amount', 'greater_or_equal', '20' ) ], 'all', fn( $c ) => $c['amount'] >= 20 ],
+            'no usage limit (0)'                     => [ [ $rule( 'coupon.usage_limit', 'equal', '0' ) ], 'all', fn( $c ) => 0 === $c['limit'] ],
+            'fixed cart'                             => [ [ $rule( 'coupon.discount_type', 'is', 'fixed_cart' ) ], 'all', fn( $c ) => 'fixed_cart' === $c['type'] ],
+            'has an expiry'                          => [ [ $rule( 'coupon.expiry_date', 'is_set' ) ], 'all', fn( $c ) => null !== $c['expires'] ],
+            'expired before today'                   => [ [ $rule( 'coupon.expiry_date', 'before', wp_date( 'Y-m-d' ) ) ], 'all', fn( $c ) => null !== $c['expires'] && $c['expires'] < $today ],
             'free shipping and used 4 times or more' => [ [ $rule( 'coupon.free_shipping', 'is_true' ), $rule( 'coupon.usage_count', 'greater_or_equal', '4' ) ], 'all', fn( $c ) => $c['free'] && $c['used'] >= 4 ],
-            'code starts with cqcoupon1 or 2'     => [ [ $rule( 'coupon.code', 'ends_with', '1' ), $rule( 'coupon.code', 'ends_with', '2' ) ], 'any', fn( $c ) => in_array( $c['i'], [ 1, 2 ], true ) ],
+            'code starts with cqcoupon1 or 2'        => [ [ $rule( 'coupon.code', 'ends_with', '1' ), $rule( 'coupon.code', 'ends_with', '2' ) ], 'any', fn( $c ) => in_array( $c['i'], [ 1, 2 ], true ) ],
         ],
         $codes,
         [],
