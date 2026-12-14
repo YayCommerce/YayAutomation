@@ -25,7 +25,8 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 2 | [control-steps](control-steps.md) | V11.6 Switch, Set variable, Stop, A/B split (covers Random split) | Free; A/B Pro | 1 | Jack | ✅ 6918613 |
 | 3 | [for-each](for-each.md) | V11.1 For each over paged list sources, Wait inside a loop | Free | 2 | Jack | ✅ 971e1c2 |
 | 4 | [query-get-data](query-get-data.md) | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | ✅ c60108d |
-| 5 | interval-trigger | V11.3 Interval trigger | Free | 4 | Jack | — |
+| 5 | [interval-trigger](interval-trigger.md) | V11.3 Interval trigger | Free | 4 | Jack | — |
+| 5b | loop-actions | Order / customer actions on `loop.item` inside For each | Free | 5 | Jack | Proposed |
 | 6 | retries-replay | V11.7 retries, replay, run limit per workflow, Workflow run failed trigger | Free | 2 | Jack | — |
 | 7 | call-workflow | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | — |
 | 8 | manual-runs | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | — |
@@ -68,8 +69,11 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 
 ### 5 interval-trigger
 - Every N minutes / hours / days, at a time, on weekdays, in the store time zone (DST as Wait until).
-- Runs without a subject; a tick is skipped while a run of the workflow is queued or running.
-- Health check warns when WP-Cron is off. Template: Interval → Get orders → For each.
+- Runs without a subject; a tick is skipped while a run of the workflow is queued, running or waiting.
+- Health check notes when WP-Cron is off. Template: Daily order digest (Interval → Get orders → Send internal email).
+
+### 5b loop-actions
+- Inside a For each body, `order` / `customer` data resolve to `loop.item` when its type matches, and a step's `requires` is met by the loop's item type: Add note, Change status, Add tag act on each item of Get orders / Get customers. Core change (`Scope`, `Validator`, TS `availableData` / `fieldsAt`) that plan 9's tag actions and v1.2 segments need to act on each loop item. Independent of plan 9 (its tag actions work on the trigger's customer / order); tagging each loop item works once both have landed, in either order. It lands before v1.2 segments.
 
 ### 6 retries-replay
 - Per-step retries (0–5) with backoff. Only `fail( $reason, retry: true )` and timeouts retry (D29). Same row, `attempt` + 1, run waiting until the next try; the step key stays.
