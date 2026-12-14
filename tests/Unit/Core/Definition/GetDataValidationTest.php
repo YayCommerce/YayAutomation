@@ -115,6 +115,15 @@ final class GetDataValidationTest extends TestCase {
         $this->assertNotSame( [], self::issues( self::graph( 'steps.get.orders', self::rule( 'customer.email', 'contains', '@' ) ), 'get' ) );
     }
 
+    public function test_the_free_customer_offers_no_custom_field_filter(): void {
+        if ( ! YAYMATIK_TEST_LITE ) {
+            $this->markTestSkipped( 'Pro adds customer.meta.' );
+        }
+        $source = \YayMatik\Workflow\Core\Data\FieldSource::entity( 'customer' );
+        $this->assertNull( $source->field( 'customer.meta' ) );
+        $this->assertNotNull( $source->field( 'customer.email' ) );
+    }
+
     public function test_the_list_is_not_offered_as_a_variable_but_the_count_is(): void {
         $keys = array_column( Validator::variables( self::graph( 'steps.get.orders' ), 'note' ), 'key' );
 
