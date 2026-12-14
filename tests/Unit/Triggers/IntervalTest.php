@@ -35,11 +35,30 @@ final class IntervalTest extends TestCase {
             [ 'hours', 'every_hours', [ '1', '2', '3', '4', '6', '8', '12' ], [ '5', '7', '24' ] ],
         ] as list( $unit, $key, $good, $bad ) ) {
             foreach ( $good as $count ) {
-                $this->assertTrue( $step->validate( self::config( [ 'unit' => $unit, $key => $count ] ) ), "{$unit} {$count}" );
+                $this->assertTrue(
+                    $step->validate(
+                        self::config(
+                            [
+                                'unit' => $unit,
+                                $key   => $count,
+                            ]
+                        )
+                    ),
+                    "{$unit} {$count}"
+                );
             }
             foreach ( $bad as $count ) {
                 // A value outside the list reads as the field's default, never as that value.
-                $this->assertContains( self::config( [ 'unit' => $unit, $key => $count ] )[ $key ], $good, "{$unit} {$count}" );
+                $this->assertContains(
+                    self::config(
+                        [
+                            'unit' => $unit,
+                            $key   => $count,
+                        ]
+                    )[ $key ],
+                    $good,
+                    "{$unit} {$count}"
+                );
             }
         }
         $this->assertSame( [ '15', '20', '30' ], array_map( 'strval', array_keys( $step->fields()[1]->options() ) ) );
@@ -61,17 +80,62 @@ final class IntervalTest extends TestCase {
 
     public function test_days_of_the_week_need_every_day_for_days_and_always_work_for_hours(): void {
         $step = new Interval();
-        $this->assertTrue( $step->validate( self::config( [ 'time' => '09:00', 'weekdays' => [ '1', '2' ] ] ) ) );
-        $error = $step->validate( self::config( [ 'time' => '09:00', 'every_days' => '2', 'weekdays' => [ '1' ] ] ) );
+        $this->assertTrue(
+            $step->validate(
+                self::config(
+                    [
+                        'time'     => '09:00',
+                        'weekdays' => [ '1', '2' ],
+                    ]
+                )
+            )
+        );
+        $error = $step->validate(
+            self::config(
+                [
+                    'time'       => '09:00',
+                    'every_days' => '2',
+                    'weekdays'   => [ '1' ],
+                ]
+            )
+        );
         $this->assertSame( 'Choose days of the week only when it repeats every 1 day.', $error->get_error_message() );
         $this->assertSame( 'weekdays', $error->get_error_data()['field'] );
-        $this->assertTrue( $step->validate( self::config( [ 'time' => '09:00', 'every_days' => '2' ] ) ) );
-        $this->assertTrue( $step->validate( self::config( [ 'unit' => 'hours', 'every_hours' => '6', 'weekdays' => [ '6', '7' ] ] ) ) );
+        $this->assertTrue(
+            $step->validate(
+                self::config(
+                    [
+                        'time'       => '09:00',
+                        'every_days' => '2',
+                    ]
+                )
+            )
+        );
+        $this->assertTrue(
+            $step->validate(
+                self::config(
+                    [
+                        'unit'        => 'hours',
+                        'every_hours' => '6',
+                        'weekdays'    => [ '6', '7' ],
+                    ]
+                )
+            )
+        );
     }
 
     public function test_the_schedule_comes_from_the_unit_and_its_own_count(): void {
-        $since    = 1_700_000_000;
-        $hours    = Interval::schedule( self::config( [ 'unit' => 'hours', 'every_hours' => '6', 'every_minutes' => '15' ] ), $since );
+        $since = 1_700_000_000;
+        $hours = Interval::schedule(
+            self::config(
+                [
+                    'unit'          => 'hours',
+                    'every_hours'   => '6',
+                    'every_minutes' => '15',
+                ]
+            ),
+            $since
+        );
         $this->assertInstanceOf( Schedule::class, $hours );
         $this->assertSame( 0, $hours->next( $since ) % ( 6 * 3600 ) );
         $this->assertNull( Interval::schedule( self::config( [ 'unit' => 'days' ] ), $since ), 'a daily config with no time has none' );
@@ -154,15 +218,45 @@ final class IntervalTest extends TestCase {
         $this->assertSame( 'missing_data', $note['code'] );
         $this->assertSame( 'a', $note['nodeId'] );
 
-        $tag = self::issue( 'send_internal_email', [ 'subject' => 'Order {{ order.number }}', 'message' => 'Hi' ] );
+        $tag = self::issue(
+            'send_internal_email',
+            [
+                'subject' => 'Order {{ order.number }}',
+                'message' => 'Hi',
+            ]
+        );
         $this->assertSame( 'missing_data', $tag['code'] );
 
-        $mail = self::issue( 'send_email', [ 'to' => '{{ customer.email }}', 'subject' => 'Hi', 'message' => 'Hi' ] );
+        $mail = self::issue(
+            'send_email',
+            [
+                'to'      => '{{ customer.email }}',
+                'subject' => 'Hi',
+                'message' => 'Hi',
+            ]
+        );
         $this->assertSame( 'missing_data', $mail['code'] );
     }
 
     public function test_an_email_to_the_team_with_no_order_is_fine(): void {
-        $this->assertNull( self::issue( 'send_internal_email', [ 'subject' => 'Digest on {{ site.name }}', 'message' => 'Orders: {{ trigger.scheduled_at }}' ] ) );
-        $this->assertNull( self::issue( 'send_email', [ 'to' => 'owner@example.test', 'subject' => 'Hi', 'message' => 'Hi' ] ) );
+        $this->assertNull(
+            self::issue(
+                'send_internal_email',
+                [
+                    'subject' => 'Digest on {{ site.name }}',
+                    'message' => 'Orders: {{ trigger.scheduled_at }}',
+                ]
+            )
+        );
+        $this->assertNull(
+            self::issue(
+                'send_email',
+                [
+                    'to'      => 'owner@example.test',
+                    'subject' => 'Hi',
+                    'message' => 'Hi',
+                ]
+            )
+        );
     }
 }
