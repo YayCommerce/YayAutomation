@@ -441,6 +441,73 @@ if ( 'posts' === $mode ) {
         $made[]         = $id;
         $made_posts[]   = $id;
     }
+    // A variable product has one `_price` row per distinct variation price; the lookup table has one row. Expected values are value()'s.
+    $fields   = ( new \YayMatik\Workflow\DataItems\ProductData() )->fields();
+    $record   = function ( int $id, string $label ) use ( $fields, &$catalog, &$made, &$made_posts ) {
+        $product        = wc_get_product( $id );
+        $catalog[ $id ] = [
+            'i'      => $label,
+            'name'   => $fields['name']['value']( $product ),
+            'sku'    => $fields['sku']['value']( $product ),
+            'price'  => $fields['price']['value']( $product ),
+            'status' => $fields['status']['value']( $product ),
+            'stock'  => $fields['stock_quantity']['value']( $product ),
+            'out'    => 'outofstock' === $fields['stock_status']['value']( $product ),
+        ];
+        $made[]         = $id;
+        $made_posts[]   = $id;
+    };
+    $variable = new WC_Product_Variable();
+    $variable->set_name( 'CQ Variable' );
+    $variable->set_sku( 'CQVAR' );
+    $variable->set_attributes(
+        [
+            ( function () {
+                $attribute = new WC_Product_Attribute();
+                $attribute->set_name( 'size' );
+                $attribute->set_options( [ 's', 'l' ] );
+                $attribute->set_visible( true );
+                $attribute->set_variation( true );
+                return $attribute;
+            } )(),
+        ]
+    );
+    $variable_id = $variable->save();
+    foreach ( [
+        's' => '5',
+        'l' => '50',
+    ] as $size => $price ) {
+        $variation = new WC_Product_Variation();
+        $variation->set_parent_id( $variable_id );
+        $variation->set_attributes( [ 'size' => $size ] );
+        $variation->set_regular_price( $price );
+        $variation->set_stock_status( 'instock' );
+        $variation->save();
+    }
+    WC_Product_Variable::sync( $variable_id );
+    $simple = new WC_Product_Simple();
+    $simple->set_name( 'CQ Simple 20' );
+    $simple->set_sku( 'CQSIMPLE20' );
+    $simple->set_regular_price( '20' );
+    $simple_id = $simple->save();
+    $no_price  = new WC_Product_Simple();
+    $no_price->set_name( 'CQ No price' );
+    $no_price->set_sku( 'CQNOPRICE' );
+    $no_price_id = $no_price->save();
+    $grouped     = new WC_Product_Grouped();
+    $grouped->set_name( 'CQ Grouped' );
+    $grouped->set_sku( 'CQGROUP' );
+    $grouped->set_children( [ $simple_id, $variable_id ] );
+    $grouped_id = $grouped->save();
+    foreach ( [
+        'variable 5 and 50' => $variable_id,
+        'simple 20'         => $simple_id,
+        'no price'          => $no_price_id,
+        'grouped'           => $grouped_id,
+    ] as $label => $id ) {
+        $record( $id, $label );
+    }
+    $ok( 5.0 === (float) $catalog[ $variable_id ]['price'] && 20.0 === (float) $catalog[ $simple_id ]['price'] && null === $catalog[ $no_price_id ]['price'], 'Products: value() of price is 5 for the variable, 20 for the simple, none without a price (' . wp_json_encode( array_column( array_slice( $catalog, -4, 4, true ), 'price' ) ) . ')' );
     $gone = new WC_Product_Simple();
     $gone->set_name( 'CQ trashed' );
     $gone->set_regular_price( '99' );
@@ -458,6 +525,10 @@ if ( 'posts' === $mode ) {
             'stock over 10'                => [ [ $rule( 'product.stock_quantity', 'greater_than', '10' ) ], 'all', fn( $p ) => null !== $p['stock'] && $p['stock'] > 10 ],
             'stock equal 0 (managed only)' => [ [ $rule( 'product.stock_quantity', 'equal', '0' ) ], 'all', fn( $p ) => null !== $p['stock'] && 0 === $p['stock'] ],
             'out of stock'                 => [ [ $rule( 'product.stock_status', 'is', 'outofstock' ) ], 'all', fn( $p ) => $p['out'] ],
+            'price over 10 (value())'      => [ [ $rule( 'product.price', 'greater_than', '10' ) ], 'all', fn( $p ) => null !== $p['price'] && $p['price'] > 10 ],
+            'price under 10 (value())'     => [ [ $rule( 'product.price', 'less_than', '10' ) ], 'all', fn( $p ) => null !== $p['price'] && $p['price'] < 10 ],
+            'sku is CQVAR'                 => [ [ $rule( 'product.sku', 'equal', 'CQVAR' ) ], 'all', fn( $p ) => 'CQVAR' === $p['sku'] ],
+            'in stock (value())'           => [ [ $rule( 'product.stock_status', 'is', 'instock' ) ], 'all', fn( $p ) => ! $p['out'] ],
             'name contains Product 1'      => [ [ $rule( 'product.name', 'contains', 'Product 1' ) ], 'all', fn( $p ) => false !== strpos( $p['name'], 'Product 1' ) ],
             'a draft'                      => [ [ $rule( 'product.status', 'is_any_of', [ 'draft', 'pending' ] ) ], 'all', fn( $p ) => 'draft' === $p['status'] ],
         ],

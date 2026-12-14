@@ -26,10 +26,15 @@ final class EntitiesTest extends TestCase {
             'wp_posts',
             'wp_postmeta',
             [
-                'name'    => [ 'b.post_title', 'string' ],
-                'status'  => [ 'b.post_status', 'string' ],
-                'created' => [ 'b.post_date_gmt', 'datetime' ],
-            ]
+                'name'         => [ 'b.post_title', 'string' ],
+                'status'       => [ 'b.post_status', 'string' ],
+                'created'      => [ 'b.post_date_gmt', 'datetime' ],
+                'price'        => [ 'pl.min_price', 'number', true, '_price' ],
+                'sku'          => [ 'pl.sku', 'string', true ],
+                'stock'        => [ 'pl.stock_quantity', 'number', true ],
+                'stock_status' => [ 'pl.stock_status', 'string', true ],
+            ],
+            'wp_wc_product_meta_lookup'
         );
     }
 
@@ -161,7 +166,7 @@ final class EntitiesTest extends TestCase {
             'valueType' => 'value',
         ];
         list( $sql ) = $this->compiler( $this->products(), new ProductData() )->count( [ 'rules' => [ $rule( 'product.stock_quantity' ) ] ] );
-        $this->assertStringContainsString( "CAST(NULLIF(m1.meta_value, '') AS DECIMAL(26,8)) = CAST(%s AS DECIMAL(26,8))", $sql );
+        $this->assertStringContainsString( 'pl.stock_quantity = CAST(%s AS DECIMAL(26,8))', $sql );
         list( $sql ) = $this->compiler( $this->coupons(), new CouponData() )->count( [ 'rules' => [ $rule( 'coupon.usage_limit' ) ] ] );
         $this->assertStringContainsString( "COALESCE(CAST(NULLIF(m1.meta_value, '') AS DECIMAL(26,8)), 0)", $sql );
     }

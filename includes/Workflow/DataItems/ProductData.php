@@ -57,14 +57,14 @@ final class ProductData extends DataItem {
             'sku'            => [
                 'label' => __( 'SKU', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
-                'query' => [ 'meta' => '_sku' ],
+                'query' => [ 'column' => 'sku' ],
                 'value' => fn( \WC_Product $product ) => $product->get_sku( 'edit' ),
             ],
             'price'          => [
                 'label'      => __( 'Product price', 'yaymatik-automation-for-woocommerce' ),
                 'type'       => self::TYPE_NUMBER,
                 'value_type' => Type::money(),
-                'query'      => [ 'meta' => '_price' ],
+                'query'      => [ 'column' => 'price' ],
                 'value'      => fn( \WC_Product $product ) => '' === $product->get_price( 'edit' ) ? null : (float) $product->get_price( 'edit' ),
                 'display'    => fn( \WC_Product $product, bool $html ) => self::money( (float) $product->get_price( 'edit' ), '', $html ),
             ],
@@ -78,14 +78,14 @@ final class ProductData extends DataItem {
             'stock_status'   => [
                 'label'   => __( 'Stock status', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_ENUM,
-                'query'   => [ 'meta' => '_stock_status' ],
+                'query'   => [ 'column' => 'stock_status' ],
                 'value'   => fn( \WC_Product $product ) => $product->get_stock_status( 'edit' ),
                 'options' => [ self::class, 'stock_statuses' ],
             ],
             'stock_quantity' => [
                 'label' => __( 'Stock quantity', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_NUMBER,
-                'query' => [ 'meta' => '_stock' ],
+                'query' => [ 'column' => 'stock' ],
                 'value' => fn( \WC_Product $product ) => null === $product->get_stock_quantity( 'edit' ) ? null : (float) $product->get_stock_quantity( 'edit' ),
             ],
             'created_date'   => [
