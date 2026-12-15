@@ -39,9 +39,10 @@ final class Replay {
     /**
      * Why this failed run can't be run again now, or null when it can.
      *
-     * @param array $run
+     * @param array      $run
+     * @param array|null $graph The run's version when the caller has it read already.
      */
-    public function blocked( array $run ): ?string {
+    public function blocked( array $run, ?array $graph = null ): ?string {
         if ( RunStore::STATUS_FAILED !== $run['status'] ) {
             return __( 'Only a failed run can be run again.', 'yaymatik-automation-for-woocommerce' );
         }
@@ -52,7 +53,7 @@ final class Replay {
         if ( ! $this->workflows->is_active( $workflow_id ) ) {
             return __( 'Turn the workflow on to run this again.', 'yaymatik-automation-for-woocommerce' );
         }
-        $graph = $this->graphs->graph( (int) $run['version_id'] );
+        $graph = $graph ?? $this->graphs->graph( (int) $run['version_id'] );
         if ( ! $graph ) {
             return __( 'The workflow version this run started on no longer exists.', 'yaymatik-automation-for-woocommerce' );
         }
@@ -84,6 +85,7 @@ final class Replay {
             return __( 'The run is not failed any more.', 'yaymatik-automation-for-woocommerce' );
         }
         $this->reopen_containers( $id, $position );
+        // A job that can't be queued is left to the health check, which queues an overdue run again.
         if ( ! $this->queue->enqueue( $id ) ) {
             Logger::error( "Run {$id}: could not queue its replay.", [ 'run_id' => $id ] );
         }

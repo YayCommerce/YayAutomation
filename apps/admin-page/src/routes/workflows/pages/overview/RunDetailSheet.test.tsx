@@ -146,7 +146,7 @@ describe('RunDetailSheet', () => {
     const button = () =>
       [...document.body.querySelectorAll('button')].find((each) => each.textContent === 'Replay run');
 
-    it('is offered on a failed run only, and asks before it queues the run', async () => {
+    it('is not offered on a run that has not failed', async () => {
       vi.mocked(getRun).mockResolvedValueOnce(run);
       await open('31');
       await vi.waitFor(() => expect(document.body.querySelectorAll('li').length).toBeGreaterThan(1));

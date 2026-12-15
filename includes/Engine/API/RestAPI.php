@@ -635,7 +635,10 @@ class RestAPI {
         // Without the graph no row is known as a loop, so loop items are listed among the other rows.
         $steps   = $graph ? RunStepStore::top_level( (int) $run['id'] ) : RunStepStore::for_run( (int) $run['id'] );
         $replay  = Runtime::replay();
-        $blocked = RunStore::STATUS_FAILED === $run['status'] && $replay ? $replay->blocked( $run ) : null;
+        $blocked = null;
+        if ( RunStore::STATUS_FAILED === $run['status'] ) {
+            $blocked = $replay ? $replay->blocked( $run, $graph ) : __( 'The workflow engine is not running.', 'yaymatik-automation-for-woocommerce' );
+        }
         return RunPresenter::detail( $run, $steps, $graph, self::item_pages( (int) $run['id'] ) ) + [
             'canReplay'     => RunStore::STATUS_FAILED === $run['status'] && ! $blocked,
             'replayBlocked' => $blocked,

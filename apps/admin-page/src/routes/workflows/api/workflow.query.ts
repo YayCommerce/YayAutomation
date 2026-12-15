@@ -189,6 +189,8 @@ export function useReplayRunMutation(workflowId: string) {
       void queryClient.invalidateQueries({ queryKey: workflowKeys.runs(workflowId) });
       void queryClient.invalidateQueries({ queryKey: workflowKeys.list() });
     },
+    // Refused: the run is not what the sheet shows (replayed elsewhere, its workflow turned off).
+    onError: (_error, runId) => void queryClient.invalidateQueries({ queryKey: workflowKeys.run(workflowId, runId) }),
   });
 }
 
