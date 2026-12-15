@@ -139,23 +139,50 @@ final class RunStepStoreTest extends TestCase {
         $this->assertNull( RunStepStore::row( 7, 5 ) );
     }
 
-    public function test_recent_counts_counts_a_workflows_runs_and_its_chained_ones_on_a_subject_since_the_cutoff(): void {
-        $this->db->result = [
-            'total'   => '150',
-            'chained' => '3',
+    public function test_recent_counts_splits_a_workflows_runs_since_the_cutoff_into_direct_and_chained_ones(): void {
+        $this->db->results = [
+            [
+                'direct'  => '150',
+                'chained' => '3',
+            ],
+            [
+                [
+                    'subject' => 'order:9',
+                    'runs'    => '2',
+                ],
+                [
+                    'subject' => 'order:10',
+                    'runs'    => '1',
+                ],
+            ],
         ];
 
         $this->assertSame(
             [
-                'all'     => 150,
-                'chained' => 3,
+                'direct'   => 150,
+                'chained'  => 3,
+                'subjects' => [
+                    'order:9'  => 2,
+                    'order:10' => 1,
+                ],
             ],
-            RunStore::recent_counts( 5, 'user:9', 60 )
+            RunStore::recent_counts( 5, 60 )
         );
         $this->assertMatchesRegularExpression(
-            "/^SELECT COUNT\(\*\) AS total, COALESCE\(SUM\(depth > 0 AND \('user:9' = '' OR subject = 'user:9'\)\), 0\) AS chained FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND started_at >= '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'$/",
+            "/^SELECT subject, COUNT\\(\\*\\) AS runs FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND depth > 0 AND started_at >= '[0-9: -]+' GROUP BY subject$/",
             $this->db->last_sql()
         );
+        $this->assertMatchesRegularExpression(
+            "/^SELECT COALESCE\(SUM\(depth = 0\), 0\) AS direct, COALESCE\(SUM\(depth > 0\), 0\) AS chained FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND started_at >= '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'$/",
+            $this->db->calls[0][1]
+        );
+    }
+
+    public function test_tree_size_counts_the_runs_of_a_root_run(): void {
+        $this->db->result = '12';
+
+        $this->assertSame( 12, RunStore::tree_size( 40 ) );
+        $this->assertSame( 'SELECT COUNT(*) FROM `wp_yaymatik_runs` WHERE root_run_id = 40', $this->db->last_sql() );
     }
 
     /**

@@ -19,7 +19,13 @@ final class Dispatcher {
     public const MAX_DEPTH   = 5;
     public const RATE_WINDOW = 60;
     public const LOOP_LIMIT  = 100;
-    public const CEILING     = 1000;
+
+    // CEILING counts a workflow's runs started by events and turns it off. Runs started by other runs are the
+    // sender's doing: past CHAINED_CEILING per workflow, or TREE_LIMIT per root run, a start is refused and
+    // nothing is turned off. 5,000 is the most items a loop goes through (a listener per item); 10,000 is twice that.
+    public const CEILING         = 1000;
+    public const CHAINED_CEILING = 5000;
+    public const TREE_LIMIT      = 10000;
 
     /** @var RunRepository */
     private $runs;
@@ -50,6 +56,15 @@ final class Dispatcher {
 
     /** @var array[] Trigger id => its active workflows, for one `flush()`. */
     private $active = [];
+
+    /** @var array[] Workflow id => `RunRepository::recent_counts()` plus the runs started since, for one `flush()`. */
+    private $counts = [];
+
+    /** @var int[] Root run id => runs in its tree, for one `flush()`. */
+    private $trees = [];
+
+    /** @var array[] Root run id => workflow id => [ name, starts refused ], for one `flush()`. */
+    private $refused = [];
 
     /**
      * @param RunRepository $runs
@@ -125,8 +140,12 @@ final class Dispatcher {
                 $this->dispatch( $event['trigger'], $event['args'], $event['parent'] );
             }
         }
+        $this->note_refused();
         // Per flush, not per process: one long Action Scheduler process would miss a workflow activated meanwhile.
-        $this->active = [];
+        $this->active  = [];
+        $this->counts  = [];
+        $this->trees   = [];
+        $this->refused = [];
     }
 
     /**
@@ -157,17 +176,23 @@ final class Dispatcher {
             // A workflow never restarts itself through the runs it caused.
             return 0;
         }
-        $recent = $this->runs->recent_counts( $workflow_id, $context['subject'], self::RATE_WINDOW );
+        $counts = &$this->counts_of( $workflow_id );
+        $chains = '' === $context['subject'] ? $counts['chained'] : ( $counts['subjects'][ $context['subject'] ] ?? 0 );
         $reason = '';
-        if ( $recent['chained'] >= self::LOOP_LIMIT ) {
+        if ( $chains >= self::LOOP_LIMIT ) {
             $reason = self::LOOP_LIMIT . ' runs started by other runs' . ( '' === $context['subject'] ? '' : " on {$context['subject']}" );
-        } elseif ( $recent['all'] >= self::CEILING ) {
+        } elseif ( ! $depth && $counts['direct'] >= self::CEILING ) {
             $reason = self::CEILING . ' runs';
         }
         if ( $reason ) {
             $this->paused[ $workflow_id ] = true;
             Logger::error( "Workflow {$workflow_id} paused: {$reason} within " . self::RATE_WINDOW . ' seconds. Turning it off.', $context );
             $this->workflows->deactivate( $workflow_id );
+            return 0;
+        }
+        $root_id = $parent_run ? (int) $parent_run['root_run_id'] : 0;
+        if ( $parent_run && ( $counts['chained'] >= self::CHAINED_CEILING || $this->tree_size( $root_id ) >= self::TREE_LIMIT ) ) {
+            $this->refuse( $workflow, $root_id );
             return 0;
         }
         $version_id = $this->workflows->live_version_id( $workflow_id );
@@ -180,7 +205,7 @@ final class Dispatcher {
             return 0;
         }
 
-        return $this->runs->create_run(
+        $run_id = $this->runs->create_run(
             [
                 'workflow_id'   => $workflow_id,
                 'version_id'    => $version_id,
@@ -189,10 +214,76 @@ final class Dispatcher {
                 // Refs and trigger-time facts only, never whole objects.
                 'scope'         => ( new Scope( [ 'trigger' => $refs ], null, [] ) )->to_array(),
                 'parent_run_id' => $parent_run ? (int) $parent_run['id'] : 0,
-                'root_run_id'   => $parent_run ? (int) $parent_run['root_run_id'] : 0,
+                'root_run_id'   => $root_id,
                 'depth'         => $depth,
             ]
         );
+        if ( $run_id ) {
+            if ( $parent_run ) {
+                ++$counts['chained'];
+                $counts['subjects'][ $context['subject'] ] = ( $counts['subjects'][ $context['subject'] ] ?? 0 ) + 1;
+                $this->trees[ $root_id ]                   = $this->tree_size( $root_id ) + 1;
+            } else {
+                ++$counts['direct'];
+            }
+        }
+        return $run_id;
+    }
+
+    /**
+     * What the workflow's recent runs add up to, read once per flush.
+     *
+     * @param int $workflow_id
+     */
+    private function &counts_of( int $workflow_id ): array {
+        $this->counts[ $workflow_id ] = $this->counts[ $workflow_id ] ?? $this->runs->recent_counts( $workflow_id, self::RATE_WINDOW );
+        return $this->counts[ $workflow_id ];
+    }
+
+    /**
+     * @param int $root_id
+     */
+    private function tree_size( int $root_id ): int {
+        $this->trees[ $root_id ] = $this->trees[ $root_id ] ?? $this->runs->tree_size( $root_id );
+        return $this->trees[ $root_id ];
+    }
+
+    /**
+     * A start over a chained limit: logged once per workflow, counted for the root run's note.
+     *
+     * @param array $workflow
+     * @param int   $root_id
+     */
+    private function refuse( array $workflow, int $root_id ): void {
+        $id = (int) $workflow['id'];
+        if ( ! isset( $this->refused[ $root_id ][ $id ] ) ) {
+            Logger::error( "Workflow {$id}: runs started by other runs are refused over the limit of " . self::CHAINED_CEILING . ' per workflow or ' . self::TREE_LIMIT . ' per root run.', [ 'root_run_id' => $root_id ] );
+            $this->refused[ $root_id ][ $id ] = [
+                'name'    => (string) ( $workflow['name'] ?? '' ),
+                'refused' => 0,
+            ];
+        }
+        ++$this->refused[ $root_id ][ $id ]['refused'];
+    }
+
+    /** One note per workflow on the root run: the run's status stays. */
+    private function note_refused(): void {
+        foreach ( $this->refused as $root_id => $workflows ) {
+            try {
+                $run = $this->runs->find_run( $root_id );
+                if ( ! $run ) {
+                    continue;
+                }
+                $notes = [];
+                foreach ( $workflows as $workflow ) {
+                    /* translators: 1: number of runs, 2: workflow name */
+                    $notes[] = sprintf( __( '%1$d runs of “%2$s” were not started: chained run limit.', 'yaymatik-automation-for-woocommerce' ), $workflow['refused'], $workflow['name'] );
+                }
+                $this->runs->save_run( $root_id, [ 'error' => trim( $run['error'] . "\n" . implode( "\n", $notes ) ) ] );
+            } catch ( \Throwable $e ) {
+                Logger::error( "Could not note the refused runs on run {$root_id}: " . $e->getMessage() );
+            }
+        }
     }
 
     /**

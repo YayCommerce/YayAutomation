@@ -26,8 +26,12 @@ final class DbRunRepository implements RunRepository {
         return RunStore::save( $id, $fields );
     }
 
-    public function recent_counts( int $workflow_id, string $subject, int $seconds ): array {
-        return RunStore::recent_counts( $workflow_id, $subject, $seconds );
+    public function recent_counts( int $workflow_id, int $seconds ): array {
+        return RunStore::recent_counts( $workflow_id, $seconds );
+    }
+
+    public function tree_size( int $root_run_id ): int {
+        return RunStore::tree_size( $root_run_id );
     }
 
     public function has_subject( int $workflow_id, string $subject ): bool {
