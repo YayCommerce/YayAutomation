@@ -84,7 +84,7 @@ describe('templates', () => {
     expect(sendsCustomerEmail(findTemplate('high-value-order-alert')!.graph)).toBe(false);
   });
 
-  it('daily order digest counts yesterday’s paid orders and emails the team', () => {
+  it('daily order digest counts the paid orders of the last 24 hours and emails the team', () => {
     const { graph } = findTemplate('daily-order-digest')!;
     expect(graph.nodes.map((node) => node.data.block)).toEqual(['interval', 'get_orders', 'send_internal_email']);
     expect(graph.nodes[0].data.config).toMatchObject({ unit: 'days', every_days: '1', time: '08:00', weekdays: [] });
