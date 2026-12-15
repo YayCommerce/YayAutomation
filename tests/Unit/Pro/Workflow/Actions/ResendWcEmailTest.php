@@ -69,16 +69,16 @@ final class ResendWcEmailTest extends TestCase {
     }
 
     public function test_the_email_carries_the_steps_mark_and_a_second_try_after_a_sent_mark_triggers_nothing(): void {
-        $key   = '12.1795000000';
-        $email = $this->email( 'WC_Email_Customer_Invoice' );
-        $order = new FakeOrder(
+        $key    = '12.1795000000';
+        $email  = $this->email( 'WC_Email_Customer_Invoice' );
+        $order  = new FakeOrder(
             [
                 'id'            => 12,
                 'billing_email' => 'ann@x.com',
             ]
         );
-        $step  = new ResendWcEmail();
-        $make  = function ( ?array $reopened ) use ( $order, $key ): Scope {
+        $step   = new ResendWcEmail();
+        $make   = function ( ?array $reopened ) use ( $order, $key ): Scope {
             $scope = new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', 12 ) ] ], new RefResolver( [ 'order' => fn() => $order ] ) );
             $scope->set_current_step( 5, 'n1', $key, '', $reopened );
             return $scope;

@@ -157,7 +157,11 @@ final class RetryTest extends TestCase {
         return $executor->run( $this->runs->find_run( $id ) );
     }
 
-    /** The time comes for the wait the run is in. */
+    /**
+     * The time comes for the wait the run is in.
+     *
+     * @param int $id
+     */
     private function wake( int $id ): void {
         $until            = (int) strtotime( $this->runs->find_run( $id )['wait_until'] . ' UTC' );
         $this->clock->now = $until;
@@ -287,8 +291,8 @@ final class RetryTest extends TestCase {
     }
 
     public function test_a_crash_during_the_second_try_reads_as_interrupted_and_never_runs_again(): void {
-        $snapshot = null;
-        $step     = new FakeStep(
+        $snapshot             = null;
+        $step                 = new FakeStep(
             'flaky',
             function ( Scope $scope ) use ( &$snapshot ) {
                 static $tries = 0;
@@ -321,14 +325,14 @@ final class RetryTest extends TestCase {
     }
 
     public function test_the_step_sees_what_its_row_held_on_a_second_try_and_the_mark_stays_on_the_finished_row(): void {
-        $seen = [];
-        $step = new FakeStep(
+        $seen                 = [];
+        $step                 = new FakeStep(
             'flaky',
             function ( Scope $scope ) use ( &$seen ) {
                 $seen[] = $scope->reopened();
                 if ( 1 === count( $seen ) ) {
                     // The hook path: the mail was accepted, and the try still fails.
-                    $row_id                                   = array_key_last( $this->runs->steps );
+                    $row_id                                 = array_key_last( $this->runs->steps );
                     $this->runs->steps[ $row_id ]['output'] = [ 'delivery' => [ 'status' => 'sent' ] ];
                     return StepResult::failed( 'Timed out.', true );
                 }
@@ -344,16 +348,22 @@ final class RetryTest extends TestCase {
         $this->slice( $id );
 
         $this->assertSame( [ null, [ 'delivery' => [ 'status' => 'sent' ] ] ], $seen );
-        $this->assertSame( [ 'to' => 'a@x.com', 'delivery' => [ 'status' => 'sent' ] ], $this->row( $id, 'a' )['output'] );
+        $this->assertSame(
+            [
+                'to'       => 'a@x.com',
+                'delivery' => [ 'status' => 'sent' ],
+            ],
+            $this->row( $id, 'a' )['output']
+        );
     }
 
     public function test_a_failed_mark_of_an_earlier_try_is_not_kept(): void {
-        $tries = 0;
-        $step  = new FakeStep(
+        $tries                = 0;
+        $step                 = new FakeStep(
             'flaky',
             function () use ( &$tries ) {
                 if ( 1 === ++$tries ) {
-                    $row_id                                   = array_key_last( $this->runs->steps );
+                    $row_id                                 = array_key_last( $this->runs->steps );
                     $this->runs->steps[ $row_id ]['output'] = [ 'delivery' => [ 'status' => 'failed' ] ];
                     return StepResult::failed( 'Timed out.', true );
                 }
@@ -376,7 +386,7 @@ final class RetryTest extends TestCase {
         $this->graph( 1 );
         $id = $this->new_run();
         $this->runs->claim_run( $id, [ 'queued' ] );
-        $row = $this->runs->start_step( $id, 'a', 0, [] );
+        $row                                 = $this->runs->start_step( $id, 'a', 0, [] );
         $this->runs->steps[ $row ]['output'] = [ 'delivery' => [ 'status' => 'sent' ] ];
 
         $this->assertSame( 'failed', $this->slice( $id ) );
@@ -442,7 +452,7 @@ final class RetryTest extends TestCase {
     }
 
     public function test_turned_off_while_the_step_ran_cancels_instead_of_waiting(): void {
-        $step = new FakeStep(
+        $step                 = new FakeStep(
             'flaky',
             function () {
                 $this->workflows->workflows[9]['status'] = 'inactive';

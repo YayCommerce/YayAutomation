@@ -88,7 +88,17 @@ final class RunStepStoreTest extends TestCase {
 
     public function test_requeue_is_one_update_that_only_takes_a_failed_run(): void {
         $this->db->result = 1;
-        $this->assertTrue( RunStore::requeue( 7, [ 'retry' => [ 'row' => 3, 'replay' => true ] ] ) );
+        $this->assertTrue(
+            RunStore::requeue(
+                7,
+                [
+                    'retry' => [
+                        'row'    => 3,
+                        'replay' => true,
+                    ],
+                ]
+            )
+        );
         $this->assertSame(
             "UPDATE `wp_yaymatik_runs` SET status = 'queued', error = NULL, finished_at = NULL, wait_until = NULL, position = '{\\\"retry\\\":{\\\"row\\\":3,\\\"replay\\\":true}}' WHERE id = 7 AND status = 'failed'",
             $this->db->calls[0][1]

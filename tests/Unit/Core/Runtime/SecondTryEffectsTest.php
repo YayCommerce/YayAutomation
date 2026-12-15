@@ -62,7 +62,12 @@ final class SecondTryEffectsTest extends TestCase {
      */
     private function scope( ?array $reopened, string $path = '', ?FakeOrder $order = null ): Scope {
         $scope = new Scope(
-            [ 'trigger' => [ 'order' => new Ref( 'order', 12 ), 'customer' => [ 'email' => 'ann@x.com' ] ] ],
+            [
+                'trigger' => [
+                    'order'    => new Ref( 'order', 12 ),
+                    'customer' => [ 'email' => 'ann@x.com' ],
+                ],
+            ],
             new RefResolver( [ 'order' => fn() => $order ] )
         );
         $scope->set_current_step( 5, 'n1', self::KEY, $path, $reopened );
@@ -134,19 +139,26 @@ final class SecondTryEffectsTest extends TestCase {
     }
 
     public function test_a_second_try_returns_the_coupon_the_first_saved(): void {
-        $coupons       = new FakeCouponWriter();
-        $coupons->hit  = [
+        $coupons      = new FakeCouponWriter();
+        $coupons->hit = [
             'code'          => 'ym-aaaa',
             'discount_type' => 'percent',
             'amount'        => 10.0,
             'free_shipping' => false,
             'expires'       => 1795000000,
         ];
-        $step          = new GenerateCoupon( $coupons, fn() => 1790000000, new \DateTimeZone( 'UTC' ) );
-        $config        = $step->sanitize( [ 'code_prefix' => 'YM' ] );
-        $result        = $step->run( $this->scope( [] ), $config );
+        $step         = new GenerateCoupon( $coupons, fn() => 1790000000, new \DateTimeZone( 'UTC' ) );
+        $config       = $step->sanitize( [ 'code_prefix' => 'YM' ] );
+        $result       = $step->run( $this->scope( [] ), $config );
 
-        $this->assertSame( [ 'code' => 'YM-AAAA', 'amount' => '10%', 'expires_at' => '2026-11-18' ], $result->outputs() );
+        $this->assertSame(
+            [
+                'code'       => 'YM-AAAA',
+                'amount'     => '10%',
+                'expires_at' => '2026-11-18',
+            ],
+            $result->outputs()
+        );
         $this->assertSame( [ [ self::KEY, 5, 'n1', false ] ], $coupons->found );
         $this->assertSame( [], $coupons->created );
     }
@@ -181,7 +193,14 @@ final class SecondTryEffectsTest extends TestCase {
         $step         = new GenerateCoupon( $coupons, fn() => 1790000000, new \DateTimeZone( 'UTC' ) );
         $result       = $step->run( $this->scope( [] ), $step->sanitize( [ 'discount_type' => 'free_shipping' ] ) );
 
-        $this->assertSame( [ 'code' => 'YM-FREE', 'amount' => 'Free shipping', 'expires_at' => '' ], $result->outputs() );
+        $this->assertSame(
+            [
+                'code'       => 'YM-FREE',
+                'amount'     => 'Free shipping',
+                'expires_at' => '',
+            ],
+            $result->outputs()
+        );
     }
 
     public function test_a_note_goes_in_with_the_step_key_and_a_second_try_adds_none(): void {

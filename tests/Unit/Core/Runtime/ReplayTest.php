@@ -96,7 +96,13 @@ final class ReplayTest extends TestCase {
         $this->assertSame( 'queued', $run['status'] );
         $this->assertNull( $run['error'] );
         $this->assertNull( $run['finished_at'] );
-        $this->assertSame( [ 'row' => $row['id'], 'replay' => true ], $run['position']['retry'] );
+        $this->assertSame(
+            [
+                'row'    => $row['id'],
+                'replay' => true,
+            ],
+            $run['position']['retry']
+        );
         $this->assertSame( [ [ $id, null ] ], $this->queue->jobs );
 
         $this->breaks = false;
@@ -145,8 +151,8 @@ final class ReplayTest extends TestCase {
 
         $this->assertSame( 'failed', $this->runs->find_run( $id )['status'], 'still failed, still replayable' );
         $this->assertSame( [], $this->queue->jobs );
-        $done                              = $this->runs->find_run( $id );
-        $done['status']                    = 'completed';
+        $done           = $this->runs->find_run( $id );
+        $done['status'] = 'completed';
         $this->assertSame( 'Only a failed run can be run again.', $this->replay()->blocked( $done ) );
         $this->assertNull( $this->replay()->blocked( $run ) );
     }
@@ -178,7 +184,7 @@ final class ReplayTest extends TestCase {
         $this->plain();
         $id = $this->new_run();
         // The step went out and the process died: the row is `running` with its mark, the run `failed` by recovery.
-        $row = $this->runs->start_step( $id, 'work', 0, [] );
+        $row                                 = $this->runs->start_step( $id, 'work', 0, [] );
         $this->runs->steps[ $row ]['output'] = [ 'delivery' => [ 'status' => 'sent' ] ];
         $this->assertSame( 'failed', $this->slice( $id ) );
         $this->assertSame( 'Interrupted.', $this->runs->find_run( $id )['error'] );
@@ -205,7 +211,14 @@ final class ReplayTest extends TestCase {
         $this->runs->runs[ $id ]['position'] = null;
 
         $this->assertNull( $this->replay()->run( $this->runs->find_run( $id ) ) );
-        $this->assertSame( [ 'row' => $work['id'], 'replay' => true ], $this->runs->find_run( $id )['position']['retry'], 'not the soft failure' );
+        $this->assertSame(
+            [
+                'row'    => $work['id'],
+                'replay' => true,
+            ],
+            $this->runs->find_run( $id )['position']['retry'],
+            'not the soft failure'
+        );
         $this->breaks = false;
         $this->assertSame( 'completed', $this->slice( $id ) );
         $this->assertSame( 'failed', $this->row( $id, 'soft' )['status'], 'the soft step was not run again' );
@@ -248,8 +261,8 @@ final class ReplayTest extends TestCase {
     }
 
     public function test_a_container_that_fails_on_its_next_item_asks_for_it_again(): void {
-        $container                = new FakeContainer();
-        $container->on_error      = Step::ON_ERROR_STOP;
+        $container                     = new FakeContainer();
+        $container->on_error           = Step::ON_ERROR_STOP;
         $this->steps['fake_container'] = $container;
         $this->graph(
             [
@@ -298,7 +311,13 @@ final class ReplayTest extends TestCase {
         $row = $this->row( $id, 'loop' );
 
         $this->assertNull( $this->replay()->run( $this->runs->find_run( $id ) ) );
-        $this->assertSame( [ 'row' => $row['id'], 'replay' => true ], $this->runs->find_run( $id )['position']['retry'] );
+        $this->assertSame(
+            [
+                'row'    => $row['id'],
+                'replay' => true,
+            ],
+            $this->runs->find_run( $id )['position']['retry']
+        );
         $container->failing = false;
         $this->assertSame( 'completed', $this->slice( $id ) );
         $this->assertSame( [ $row['id'], 'completed' ], [ $this->row( $id, 'loop' )['id'], $this->row( $id, 'loop' )['status'] ], 'the same row' );
@@ -339,7 +358,7 @@ final class ReplayTest extends TestCase {
 
     public function test_a_worker_that_hits_an_exception_closes_the_open_rows_so_a_replay_can_name_them(): void {
         $this->plain();
-        $id = $this->new_run();
+        $id                                = $this->new_run();
         $this->runs->runs[ $id ]['status'] = 'queued';
         $this->runs->start_step( $id, 'work', 0, [] );
         $workflows = new class() extends \YayMatik\Tests\Support\FakeWorkflows {

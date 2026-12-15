@@ -118,7 +118,10 @@ final class RunPresenterTest extends TestCase {
     public function test_an_alert_run_is_labelled_by_the_failed_run_and_its_workflow(): void {
         global $wpdb;
         $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
-        $failed        = [ 'position' => null, 'scope' => null ] + self::run_row();
+        $failed        = [
+            'position' => null,
+            'scope'    => null,
+        ] + self::run_row();
         $workflow      = [
             'id'               => 1695,
             'name'             => 'Order follow-up',
@@ -143,7 +146,13 @@ final class RunPresenterTest extends TestCase {
     public function test_an_alert_run_of_a_deleted_workflow_has_no_link(): void {
         global $wpdb;
         $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
-        $wpdb->results = [ [ 'position' => null, 'scope' => null ] + self::run_row(), [] ];
+        $wpdb->results = [
+            [
+                'position' => null,
+                'scope'    => null,
+            ] + self::run_row(),
+            [],
+        ];
 
         $item = RunPresenter::item( [ 'subject' => 'run:19' ] + self::run_row(), 0 );
 
@@ -298,7 +307,7 @@ final class RunPresenterTest extends TestCase {
         $waits                    = RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0];
         $this->assertSame( [ 3, '2026-10-13T08:00:00+00:00' ], [ $waits['retries'], $waits['nextTryAt'] ] );
 
-        $other                    = RunPresenter::detail( $row, [ [ 'id' => 4 ] + $step ], $graph, self::no_items() )['steps'][0];
+        $other = RunPresenter::detail( $row, [ [ 'id' => 4 ] + $step ], $graph, self::no_items() )['steps'][0];
         $this->assertNull( $other['nextTryAt'], 'the marker names another row' );
 
         $row['status'] = 'failed';

@@ -25,13 +25,13 @@ final class RunFailureTest extends TestCase {
 
     protected function setUp(): void {
         $this->set_up_runs();
-        $this->fired         = [];
-        $this->steps['work'] = new FakeStep(
+        $this->fired                     = [];
+        $this->steps['work']             = new FakeStep(
             'work',
             fn() => $this->breaks ? StepResult::failed( 'Work broke.' ) : StepResult::ok( [ 'to' => 'a@x.com' ] )
         );
-        $this->steps['soft'] = new FakeStep( 'soft', fn() => StepResult::failed( 'Soft.' ), Step::ON_ERROR_CONTINUE );
-        $this->steps['flaky'] = new FakeStep( 'flaky', fn() => StepResult::failed( 'Timed out.', true ) );
+        $this->steps['soft']             = new FakeStep( 'soft', fn() => StepResult::failed( 'Soft.' ), Step::ON_ERROR_CONTINUE );
+        $this->steps['flaky']            = new FakeStep( 'flaky', fn() => StepResult::failed( 'Timed out.', true ) );
         $this->steps['flaky']->retryable = true;
         add_action(
             'yaymatik_run_failed',

@@ -67,7 +67,19 @@ final class RunFailedTest extends TestCase {
         do_action( 'yaymatik_run_failed', 19, 1 );
         do_action( 'yaymatik_run_failed', 19, 2 );
 
-        $this->assertSame( [ [ 'run_id' => 19, 'count' => 1 ], [ 'run_id' => 19, 'count' => 2 ] ], $emitted );
+        $this->assertSame(
+            [
+                [
+                    'run_id' => 19,
+                    'count'  => 1,
+                ],
+                [
+                    'run_id' => 19,
+                    'count'  => 2,
+                ],
+            ],
+            $emitted
+        );
     }
 
     public function test_a_failed_run_starts_the_alert_with_its_id(): void {
