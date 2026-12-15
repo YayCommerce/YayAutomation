@@ -83,6 +83,11 @@ abstract class Step {
         return self::ON_ERROR_STOP;
     }
 
+    /** Whether a failure of this step may pass: the editor offers Retries, and `StepResult::failed( $message, true )` is tried again. */
+    public function retryable(): bool {
+        return false;
+    }
+
     /**
      * Raw input as the stored config shape. Never fails; `validate()` decides if it's usable.
      *

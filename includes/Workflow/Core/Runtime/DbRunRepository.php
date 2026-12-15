@@ -50,6 +50,14 @@ final class DbRunRepository implements RunRepository {
         return RunStepStore::finish( $id, $status, $output, $error, $handle );
     }
 
+    public function wait_step( int $id, string $error ): bool {
+        return RunStepStore::wait_retry( $id, $error );
+    }
+
+    public function reopen_step( int $id, int $attempt ): bool {
+        return RunStepStore::reopen( $id, $attempt );
+    }
+
     public function step( int $run_id, string $step_id, int $iteration ): ?array {
         return RunStepStore::find( $run_id, $step_id, $iteration );
     }

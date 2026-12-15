@@ -76,6 +76,10 @@ final class ExtensionEmailAction extends ExtensionAction implements EmailStep {
         return $this->args['editor']['field'] ?? null;
     }
 
+    public function retryable(): bool {
+        return true;
+    }
+
     public function email_audience(): string {
         return $this->args['email']['audience'];
     }

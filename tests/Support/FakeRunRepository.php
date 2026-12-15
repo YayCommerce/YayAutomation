@@ -165,6 +165,26 @@ class FakeRunRepository implements RunRepository {
         return true;
     }
 
+    public function wait_step( int $id, string $error ): bool {
+        if ( RunStepStore::STATUS_RUNNING !== ( $this->steps[ $id ]['status'] ?? '' ) ) {
+            return false;
+        }
+        $this->steps[ $id ]['status'] = RunStepStore::STATUS_WAITING;
+        $this->steps[ $id ]['error']  = $error;
+        return true;
+    }
+
+    public function reopen_step( int $id, int $attempt ): bool {
+        if ( ! isset( $this->steps[ $id ] ) ) {
+            return false;
+        }
+        $this->steps[ $id ]['status']      = RunStepStore::STATUS_RUNNING;
+        $this->steps[ $id ]['attempt']     = $attempt;
+        $this->steps[ $id ]['error']       = null;
+        $this->steps[ $id ]['finished_at'] = null;
+        return true;
+    }
+
     public function close_steps( int $run_id, string $status, string $error ): bool {
         foreach ( $this->steps as $id => $row ) {
             if ( $row['run_id'] === $run_id && in_array( $row['status'], RunStepStore::OPEN, true ) ) {

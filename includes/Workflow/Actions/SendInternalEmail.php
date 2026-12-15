@@ -88,9 +88,14 @@ class SendInternalEmail extends Action implements EmailStep {
         }
 
         if ( ! EmailDelivery::send( $recipients, $this->compose_email( $config, $scope, null ), $scope->step_key() ) ) {
-            return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ) );
+            return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }
         return StepResult::ok( [ 'to' => $recipients ] );
+    }
+
+    /** A send or a save that fails may pass. */
+    public function retryable(): bool {
+        return true;
     }
 
     public function email_audience(): string {

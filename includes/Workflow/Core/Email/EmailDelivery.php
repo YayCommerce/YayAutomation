@@ -44,7 +44,7 @@ final class EmailDelivery {
 
         $email = $step->compose_email( $config, $scope, $customer ? $this->links()->url( $to ) : '' );
         if ( ! self::send( $to, $email, $scope->step_key() ) ) {
-            return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ) );
+            return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }
         return StepResult::ok( [ 'to' => $to ] );
     }

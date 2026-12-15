@@ -66,6 +66,23 @@ interface RunRepository {
     public function finish_step( int $id, string $status, array $output = [], ?string $error = null, ?string $handle = null ): bool;
 
     /**
+     * A step's row waits for its next try, only if it is still running (a Deactivate may have closed it).
+     *
+     * @param int    $id
+     * @param string $error The failure being retried.
+     * @return bool False when the row was no longer running.
+     */
+    public function wait_step( int $id, string $error ): bool;
+
+    /**
+     * Starts a row's next try on the same row: running again, no error, not finished; its output stays.
+     *
+     * @param int $id
+     * @param int $attempt
+     */
+    public function reopen_step( int $id, int $attempt ): bool;
+
+    /**
      * The latest row of a step in one iteration, or null.
      *
      * @param int    $run_id

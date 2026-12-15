@@ -86,7 +86,8 @@ interface Step {
      * Return this from `handle` on an error. The step's `on_error` setting decides what happens next.
      *
      * @param string $reason
+     * @param bool   $retry  The error may pass (a timeout): with `retry` declared on the action and Retries set on the step, the step is tried again later.
      * @return mixed
      */
-    public function fail( string $reason );
+    public function fail( string $reason, bool $retry = false );
 }

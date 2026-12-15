@@ -42,6 +42,10 @@ class ExtensionAction extends Action {
         return $this->args['outputs'];
     }
 
+    public function retryable(): bool {
+        return ! empty( $this->args['retry'] );
+    }
+
     public function on_error(): string {
         return $this->args['on_error'] ?? self::ON_ERROR_STOP;
     }

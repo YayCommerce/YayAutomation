@@ -186,6 +186,11 @@ class GenerateCoupon extends Action {
         return true;
     }
 
+    /** A send or a save that fails may pass. */
+    public function retryable(): bool {
+        return true;
+    }
+
     public function run( Scope $scope, array $config ): StepResult {
         $email = '';
         if ( $config['limit_to_customer'] ) {
@@ -223,7 +228,7 @@ class GenerateCoupon extends Action {
             ]
         );
         if ( ! $id ) {
-            return StepResult::failed( __( 'Couldn’t save the coupon.', 'yaymatik-automation-for-woocommerce' ) );
+            return StepResult::failed( __( 'Couldn’t save the coupon.', 'yaymatik-automation-for-woocommerce' ), true );
         }
 
         return StepResult::ok(

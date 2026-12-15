@@ -101,6 +101,47 @@ final class RunStepStore {
     }
 
     /**
+     * A running row waits for its next try with the failure that caused it; one already closed (the run was cancelled) stays as it is.
+     *
+     * @param int    $id
+     * @param string $error
+     * @return bool Whether this call changed the row.
+     */
+    public static function wait_retry( int $id, string $error ): bool {
+        global $wpdb;
+        $done = $wpdb->update(
+            self::table(),
+            [
+                'status' => self::STATUS_WAITING,
+                'error'  => $error,
+            ],
+            [
+                'id'     => $id,
+                'status' => self::STATUS_RUNNING,
+            ]
+        ); // phpcs:ignore Universal.Arrays.MultiLineArrayItemPerLine -- one statement.
+        if ( false === $done ) {
+            Logger::error( 'Could not save a step: ' . $wpdb->last_error, [ 'run_step_id' => $id ] );
+        }
+        return 1 === $done;
+    }
+
+    /**
+     * The row's next try: running, `attempt` set, no error, not finished. Its output stays: it holds an email's delivery mark.
+     *
+     * @param int $id
+     * @param int $attempt
+     */
+    public static function reopen( int $id, int $attempt ): bool {
+        global $wpdb;
+        $done = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = %s, attempt = %d, error = NULL, finished_at = NULL WHERE id = %d', self::table(), self::STATUS_RUNNING, $attempt, $id ) );
+        if ( false === $done ) {
+            Logger::error( 'Could not reopen a step: ' . $wpdb->last_error, [ 'run_step_id' => $id ] );
+        }
+        return false !== $done;
+    }
+
+    /**
      * Puts a finished email step's delivery status, `{ status, at, reason? }`, in its output as `delivery`.
      *
      * @param string $key
