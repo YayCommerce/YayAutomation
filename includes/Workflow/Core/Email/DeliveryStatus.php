@@ -130,7 +130,7 @@ final class DeliveryStatus {
     }
 
     /**
-     * Core's own sent / failed, for the step sending now only: never over a mail plugin's report, nor on a resend.
+     * Core's own sent / failed, for the step sending now only, and never over a report already made in this try.
      *
      * @param string $mark
      * @param string $status

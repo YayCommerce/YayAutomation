@@ -74,7 +74,7 @@ final class RunStepStoreTest extends TestCase {
 
         $this->db->calls   = [];
         $this->db->results = [ $step( '{"delivery":{"status":"failed"}}' ) ];
-        RunStepStore::mark_sent( $key );
+        RunStepStore::mark_sent( $key, null );
         $this->assertSame( 'sent', json_decode( end( $this->db->calls )[2]['output'], true )['delivery']['status'], 'a failed mark is replaced' );
 
         $this->db->calls   = [];
@@ -83,7 +83,7 @@ final class RunStepStoreTest extends TestCase {
         $this->assertSame( [ 'get_row' ], array_column( $this->db->calls, 0 ), 'nothing to change, nothing written' );
 
         $this->db->results = [ $step( '' ) ];
-        $this->assertFalse( RunStepStore::mark_sent( StepKey::of( 12, '2025-01-01 00:00:00' ) ), 'the id of an older run' );
+        $this->assertFalse( RunStepStore::mark_sent( StepKey::of( 12, '2025-01-01 00:00:00' ), null ), 'the id of an older run' );
     }
 
     public function test_finish_sets_finished_at_except_while_waiting(): void {

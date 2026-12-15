@@ -164,7 +164,7 @@ final class RunStepStore {
      * @param string               $key
      * @param string|string[]|null $to Recipients as the step outputs them; null = not known yet.
      */
-    public static function mark_sent( string $key, $to = null ): bool {
+    public static function mark_sent( string $key, $to ): bool {
         $found = self::by_key( $key );
         if ( ! $found ) {
             return false;

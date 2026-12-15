@@ -52,7 +52,7 @@ final class WcCouponWriter implements CouponWriter {
             ]
         );
         if ( ! $ids && ! $in_loop && $run_id > 0 ) {
-            // Made by 1.0, which saved no step key: its run and node are the only mark, and one row of a node runs once outside a loop.
+            // With no step key a coupon's run and node are its only mark, and outside a loop a node has one row.
             $ids = $this->ids(
                 [
                     [
