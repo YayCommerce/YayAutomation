@@ -17,6 +17,9 @@
     "humbug/php-scoper": "0.18.20",
     "thecodingmachine/safe": "3.4.0"
   },
+  "conflict": {
+    "humbug/php-scoper": ">=0.19"
+  },
   "config": {
     "platform": {
       "php": "8.2"

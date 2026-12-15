@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5d82cd289af5cb5966d94cd7ecc2a038",
+    "content-hash": "9d2a6812cd5423173f73dd2ba4f333f4",
     "packages": [
         {
             "name": "yaycommerce/admin-shell",

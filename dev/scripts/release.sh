@@ -99,8 +99,9 @@ if [[ ! -f vendor/autoload.php ]]; then
 fi
 
 echo "Rebuilding scoped admin-shell..."
-# The prerelease runs `composer require --dev humbug/php-scoper thecodingmachine/safe` without a constraint, which moves
-# both past their pins and rewrites composer.json and the lock. Put the committed files back before anything is packaged.
+# The prerelease runs `composer update humbug/php-scoper thecodingmachine/safe --with-all-dependencies` unpinned and
+# rewrites composer.json and the lock. composer.json's "conflict" keeps php-scoper below 0.19, whose output has no
+# src/License. Put the committed files back before anything is packaged.
 COMPOSER_BACKUP=$(mktemp -d)
 cp composer.json composer.lock "$COMPOSER_BACKUP/"
 ./vendor/bin/yaycommerce-prerelease || exit 1
