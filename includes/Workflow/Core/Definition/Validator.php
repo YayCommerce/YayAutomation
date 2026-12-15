@@ -431,11 +431,11 @@ final class Validator {
     }
 
     /**
-     * The steps a step can read (`readable`), the loop it is in (`loop`, null outside one), the item types of every loop it is in, innermost first (`loops`), and the data items those items provide (`provided`).
+     * The steps a step can read (`readable`), the loop it is in (`loop`, null outside one), and the data items the items of every loop it is in provide (`provided`).
      *
      * @param array  $graph
      * @param string $node_id
-     * @return array{readable: array, loop: array|null, loops: (string|null)[], provided: string[]}
+     * @return array{readable: array, loop: array|null, provided: string[]}
      */
     private static function context( array $graph, string $node_id ): array {
         $by_id    = GraphSchema::by_id( $graph['nodes'] );
@@ -450,7 +450,6 @@ final class Validator {
         return [
             'readable' => array_fill_keys( array_keys( self::readable_in_order( $graph, $node_id ) ), true ),
             'loop'     => $loops ? [ 'item' => $loops[0] ] : null,
-            'loops'    => $loops,
             'provided' => array_values( array_unique( $provided ) ),
         ];
     }

@@ -20,9 +20,7 @@ final class Dispatcher {
     public const RATE_WINDOW = 60;
     public const LOOP_LIMIT  = 100;
 
-    // CEILING counts a workflow's runs started by events and turns it off. Runs started by other runs are the
-    // sender's doing: past CHAINED_CEILING per workflow, or TREE_LIMIT per root run, a start is refused and
-    // nothing is turned off. 5,000 is the most items a loop goes through (a listener per item); 10,000 is twice that.
+    // CEILING turns a workflow off; CHAINED_CEILING and TREE_LIMIT only refuse starts by other runs.
     public const CEILING         = 1000;
     public const CHAINED_CEILING = 5000;
     public const TREE_LIMIT      = 10000;
@@ -59,6 +57,9 @@ final class Dispatcher {
 
     /** @var array[] Workflow id => `RunRepository::recent_counts()` plus the runs started since, for one `flush()`. */
     private $counts = [];
+
+    /** @var int When `$counts` was last emptied: `start()` runs outside `flush()` too, and a long process must see the window slide. */
+    private $counts_since = 0;
 
     /** @var int[] Root run id => runs in its tree, for one `flush()`. */
     private $trees = [];
@@ -236,6 +237,11 @@ final class Dispatcher {
      * @param int $workflow_id
      */
     private function &counts_of( int $workflow_id ): array {
+        if ( time() - $this->counts_since >= self::RATE_WINDOW ) {
+            $this->counts       = [];
+            $this->trees        = [];
+            $this->counts_since = time();
+        }
         $this->counts[ $workflow_id ] = $this->counts[ $workflow_id ] ?? $this->runs->recent_counts( $workflow_id, self::RATE_WINDOW );
         return $this->counts[ $workflow_id ];
     }

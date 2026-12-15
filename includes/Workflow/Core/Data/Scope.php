@@ -119,7 +119,11 @@ final class Scope implements Values {
         return $this->loop['item'] ?? null;
     }
 
-    /** The data item ids the loops the step is in provide, so `order` inside a loop over orders is the item's. */
+    /**
+     * The data item ids the loops the step is in provide, so `order` inside a loop over orders is the item's.
+     *
+     * @return string[]
+     */
     public function loop_provides(): array {
         $ids = [];
         foreach ( $this->loops as $item ) {
