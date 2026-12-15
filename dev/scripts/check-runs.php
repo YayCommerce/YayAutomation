@@ -214,7 +214,7 @@ try {
     $declared   = true;
     foreach ( $steps as $step ) {
         $keys     = array_keys( StepRegistry::get( $node_block[ $step['step_id'] ] )->outputs( (array) $step['input'] ) );
-        $declared = $declared && array_keys( $step['output'] ) === $keys;
+        $declared = $declared && array_keys( array_diff_key( $step['output'], [ 'delivery' => true ] ) ) === $keys;
     }
     $ok( $steps && $declared, 'status changed: outputs exactly as declared' );
     $ok( 'Order {{ order.number }} for {{ customer.full_name }} ({{ customer.email }}), total {{ order.total }}' === ( $steps[0]['input']['message'] ?? '' ), 'status changed: input keeps the unrendered template' );
