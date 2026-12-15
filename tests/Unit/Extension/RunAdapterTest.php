@@ -8,7 +8,9 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\DataItems\CartData;
+use YayMatik\Tests\Support\FakeOrder;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\Extension\Run\RunAdapter;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
@@ -59,5 +61,51 @@ final class RunAdapterTest extends TestCase {
         $this->assertSame( 'guest@example.test', $step->customer_email() );
         $this->assertNull( $step->user() );
         $this->assertSame( '', $step->get( 'trigger.customer.first_name' ) );
+    }
+
+    public function test_inside_a_loop_over_orders_the_step_reads_the_items_order_and_customer(): void {
+        $orders = [
+            5  => new FakeOrder(
+                [
+                    'id'            => 5,
+                    'billing_email' => 'trigger@x.com',
+                ]
+            ),
+            12 => new FakeOrder(
+                [
+                    'id'            => 12,
+                    'billing_email' => 'bao@x.com',
+                ]
+            ),
+        ];
+        $scope  = new Scope(
+            [
+                'trigger' => [
+                    'order'    => new Ref( 'order', 5 ),
+                    'customer' => new Ref( 'customer', 'order:5' ),
+                    'user_id'  => 77,
+                ],
+            ],
+            new RefResolver(
+                [
+                    'order'    => fn( string $id ) => $orders[ (int) $id ] ?? null,
+                    'customer' => fn( string $id ) => $orders[ (int) substr( $id, 6 ) ] ?? null,
+                ]
+            ),
+            [
+                OrderData::ID    => new OrderData(),
+                CustomerData::ID => new CustomerData(),
+            ]
+        );
+        $step   = new RunAdapter( $scope );
+        $scope->set_loop( [ new Ref( 'order', 12 ) ], 1 );
+
+        $this->assertSame( $orders[12], $step->order() );
+        $this->assertSame( 'bao@x.com', $step->customer_email() );
+        $this->assertNull( $step->user(), 'a guest order in a loop is not the trigger’s user' );
+
+        $scope->set_loop( [], 0 );
+        $this->assertSame( $orders[5], $step->order() );
+        $this->assertSame( 'trigger@x.com', $step->customer_email() );
     }
 }

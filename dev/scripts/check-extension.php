@@ -1,6 +1,6 @@
 <?php
 /**
- * One check-extension.sh phase per wp-cli process (setup, sent, off, on, privacy, measures, cleanup); ids kept in an option between them.
+ * One check-extension.sh phase per wp-cli process (setup, sent, off, on, loop, privacy, measures, cleanup); ids kept in an option between them.
  *
  * @package YayMatik
  */
@@ -263,6 +263,84 @@ switch ( $phase ) {
         $ok( md5( (string) wp_json_encode( WorkflowStore::find( (int) $state['points'] )['graph'] ) ) === $state['graph'], 'on: nothing was rewritten (graph unchanged)' );
         break;
 
+    case 'loop':
+        // An extension action in a For each over orders acts on each item's customer, not the trigger's.
+        $make    = function ( string $tag, float $total, string $status ) {
+            $user  = wp_insert_user(
+                [
+                    'user_login' => 'acme-loop-' . $tag . wp_rand(),
+                    'user_email' => "acme.loop.{$tag}." . wp_rand() . '@example.test',
+                    'user_pass'  => wp_generate_password(),
+                    'role'       => 'customer',
+                ]
+            );
+            $order = wc_create_order( [ 'customer_id' => (int) $user ] );
+            $order->set_total( $total );
+            $order->set_status( $status );
+            $order->save();
+            return [ (int) $user, $order->get_id() ];
+        };
+        [ $ann, $ann_order ] = $make( 'a', 7771.37, 'on-hold' );
+        [ $bao, $bao_order ] = $make( 'b', 7771.37, 'on-hold' );
+        [ $cat, $cat_order ] = $make( 'c', 1.5, 'pending' );
+        $state['loop_users'] = [ $ann, $bao, $cat ];
+        $state['orders']     = array_merge( $state['orders'] ?? [], [ $ann_order, $bao_order, $cat_order ] );
+        $in_loop             = fn( string $id, string $block, array $config ) => $node( $id, 'action', 0, $block, $config ) + [ 'parentId' => 'loop' ];
+        $graph               = $line(
+            $node( 't', 'trigger', 0, 'order_paid' ),
+            $node(
+                'get',
+                'action',
+                170,
+                'get_orders',
+                [
+                    'match' => 'all',
+                    'rules' => [
+                        [
+                            'field'     => 'order.status',
+                            'operator'  => 'is',
+                            'value'     => 'on-hold',
+                            'valueType' => 'value',
+                        ],
+                        [
+                            'field'     => 'order.total',
+                            'operator'  => 'equal',
+                            'value'     => '7771.37',
+                            'valueType' => 'value',
+                        ],
+                    ],
+                    'sort'  => 'desc',
+                ]
+            ),
+            $node( 'loop', 'action', 340, 'for_each', [ 'source' => 'steps.get.orders' ] )
+        );
+        $graph['nodes'][]    = $in_loop( 'add', 'acme_rewards_add_points', [ 'points' => 4 ] );
+        $graph['edges'][]    = [
+            'id'           => 'e-body',
+            'source'       => 'loop',
+            'target'       => 'add',
+            'sourceHandle' => 'body',
+        ];
+        $created             = $rest(
+            'POST',
+            'workflows',
+            [
+                'name'  => CHECK_EXT_PREFIX . ' loop (temporary)',
+                'graph' => $graph,
+            ]
+        );
+        $flow                = (int) ( $created->get_data()['id'] ?? 0 );
+        $state['loop_flow']  = $flow;
+        $ok( $flow > 0, 'loop: Add reward points in a For each over orders is a valid workflow' );
+        $ok( 200 === $rest( 'POST', "workflows/{$flow}/activate" )->get_status(), 'loop: it activates' );
+        $run  = yaymatik_check_run( $flow, 'order_paid', [ 'order_id' => $cat_order ] );
+        $rows = array_values( array_filter( $run['steps'] ?? [], fn( $row ) => 'add' === $row['step_id'] ) );
+        $ok( 'completed' === ( $run['status'] ?? null ) && 2 === count( $rows ), 'loop: the run completes with the step run once per order' );
+        $balance = fn( int $user ) => (int) get_user_meta( $user, 'acme_points', true );
+        $ok( 4 === $balance( $ann ) && 4 === $balance( $bao ), 'loop: each item\'s customer got the points' );
+        $ok( 0 === $balance( $cat ), 'loop: the trigger order\'s customer got none' );
+        break;
+
     case 'privacy':
         $redeemed      = $rest(
             'POST',
@@ -376,7 +454,7 @@ switch ( $phase ) {
 
     case 'cleanup':
         // Only this check's runs: its workflows' and its orders', after the setup.
-        $mine = array_values( array_filter( array_map( 'intval', [ $state['points'] ?? 0, $state['parked'] ?? 0, $state['paid'] ?? 0, $state['flow'] ?? 0, $state['guest_flow'] ?? 0 ] ) ) );
+        $mine = array_values( array_filter( array_map( 'intval', [ $state['points'] ?? 0, $state['parked'] ?? 0, $state['paid'] ?? 0, $state['flow'] ?? 0, $state['guest_flow'] ?? 0, $state['loop_flow'] ?? 0 ] ) ) );
         $runs = isset( $state['since'] ) && $mine ? yaymatik_check_remove_runs( (int) $state['since'], $mine, $state['orders'] ?? [] ) : [
             'runs' => 0,
             'jobs' => 0,
@@ -387,6 +465,10 @@ switch ( $phase ) {
             if ( $order ) {
                 $order->delete( true );
             }
+        }
+        require_once ABSPATH . 'wp-admin/includes/user.php';
+        foreach ( $state['loop_users'] ?? [] as $user_id ) {
+            wp_delete_user( (int) $user_id );
         }
         foreach ( array_merge( [ (int) ( $state['design'] ?? 0 ) ], $state['rewards'] ?? [] ) as $post_id ) {
             wp_delete_post( (int) $post_id, true );
