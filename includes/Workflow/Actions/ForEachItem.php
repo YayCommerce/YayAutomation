@@ -105,7 +105,7 @@ class ForEachItem extends Action implements Container {
             return null;
         }
         $data = DataRegistry::items()[ $item ] ?? null;
-        return $this->invalid( Messages::get( 'missingData', $data ? $data->label() : $item ), 'source' );
+        return $this->invalid( Messages::missing_data( $item, $data ? $data->label() : $item ), 'source' );
     }
 
     /**

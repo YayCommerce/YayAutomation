@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Data;
 
 use YayMatik\Workflow\Core\Definition\Catalog;
+use YayMatik\Workflow\Core\Query\Lists;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\DataItems\SiteData;
 use YayMatik\Workflow\Extension\Register\Extensions;
@@ -164,6 +165,7 @@ final class DataRegistry {
             'description' => $item->description(),
             'icon'        => $item->icon(),
             'provides'    => array_keys( self::loop_provides( $item->id() ) ),
+            'sources'     => Lists::sources( $item->id() ),
             'fields'      => $fields,
             'relations'   => $relations,
         ];
