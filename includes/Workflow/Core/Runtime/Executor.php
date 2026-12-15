@@ -106,14 +106,8 @@ final class Executor {
             return $this->slice( $run );
         } catch ( \Throwable $e ) {
             Logger::error( "Run {$id} failed: " . self::message( $e ), [ 'run_id' => $id ] );
-            $this->runs->save_run(
-                $id,
-                [
-                    'status' => RunStore::STATUS_FAILED,
-                    'error'  => self::message( $e ),
-                ]
-            );
             $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, self::message( $e ) );
+            RunFailure::finish( $this->runs, $id, [ 'error' => self::message( $e ) ] );
             return RunStore::STATUS_FAILED;
         }
     }
@@ -807,7 +801,6 @@ final class Executor {
      */
     private function fail( int $id, ?array $position, ?Scope $scope, string $error ): string {
         $fields = [
-            'status'     => RunStore::STATUS_FAILED,
             'error'      => $error,
             'wait_until' => null,
         ];
@@ -815,9 +808,9 @@ final class Executor {
             $fields['position'] = $position;
             $fields['scope']    = $scope->to_array();
         }
-        $this->runs->save_run( $id, $fields );
-        // A container the run was in is still open.
+        // The steps close first: an alert for the run reads them.
         $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, $error );
+        RunFailure::finish( $this->runs, $id, $fields );
         return RunStore::STATUS_FAILED;
     }
 

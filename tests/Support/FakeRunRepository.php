@@ -92,6 +92,13 @@ class FakeRunRepository implements RunRepository {
         return true;
     }
 
+    public function fail_run( int $id, array $fields ): bool {
+        if ( ! isset( $this->runs[ $id ] ) || RunStore::STATUS_FAILED === $this->runs[ $id ]['status'] ) {
+            return false;
+        }
+        return $this->save_run( $id, [ 'status' => RunStore::STATUS_FAILED ] + $fields );
+    }
+
     public function requeue_run( int $id, ?array $position ): bool {
         if ( ! isset( $this->runs[ $id ] ) || RunStore::STATUS_FAILED !== $this->runs[ $id ]['status'] ) {
             return false;

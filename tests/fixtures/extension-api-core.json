@@ -279,6 +279,13 @@
             "outputs": [],
             "tier": "lite"
         },
+        "run_failed": {
+            "kind": "trigger",
+            "category": "flow",
+            "config": [],
+            "outputs": [],
+            "tier": "lite"
+        },
         "send_email": {
             "kind": "action",
             "category": "email",

@@ -27,6 +27,7 @@ import { orderPaidStep } from './triggers/order-paid';
 import { orderRefundedStep } from './triggers/order-refunded';
 import { orderStatusChangedStep } from './triggers/order-status-changed';
 import { reviewPostedStep } from './triggers/review-posted';
+import { runFailedStep } from './triggers/run-failed';
 
 export type { Step } from './core/types';
 export { plainSummary, SummaryText } from './core/defineStep';
@@ -42,6 +43,7 @@ const coreSteps = [
   checkoutAbandonedStep,
   customerAccountCreatedStep,
   reviewPostedStep,
+  runFailedStep,
   criteriaStep,
   switchStep,
   sendEmailStep,

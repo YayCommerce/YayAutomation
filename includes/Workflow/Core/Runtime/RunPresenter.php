@@ -13,6 +13,7 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\WorkflowStore;
 use YayMatik\Workflow\DataItems\CouponData;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\DataItems\OrderData;
@@ -106,6 +107,22 @@ final class RunPresenter {
                 /* translators: %s: date and time of a scheduled run, e.g. "Dec 14, 9:00 AM" */
                 'subjectLabel' => sprintf( __( 'Scheduled %s', 'yaymatik-automation-for-woocommerce' ), wp_date( 'M j, ' . get_option( 'time_format', 'g:i A' ), (int) $id ) ),
                 'subjectUrl'   => null,
+            ];
+        }
+        if ( 'run' === $type && (int) $id > 0 ) {
+            $failed   = RunStore::find( (int) $id );
+            $workflow = $failed ? WorkflowStore::find( (int) $failed['workflow_id'] ) : null;
+            if ( ! $workflow ) {
+                return [
+                    /* translators: %d: run id */
+                    'subjectLabel' => sprintf( __( 'Run #%d (deleted)', 'yaymatik-automation-for-woocommerce' ), (int) $id ),
+                    'subjectUrl'   => null,
+                ];
+            }
+            return [
+                /* translators: 1: run id, 2: workflow name */
+                'subjectLabel' => sprintf( __( 'Run #%1$d of “%2$s”', 'yaymatik-automation-for-woocommerce' ), (int) $id, $workflow['name'] ),
+                'subjectUrl'   => admin_url( 'admin.php?page=yaymatik#/workflows/' . (int) $failed['workflow_id'] . '?run=' . (int) $id ),
             ];
         }
         if ( 'order' !== $type || (int) $id <= 0 ) {

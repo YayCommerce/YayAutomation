@@ -343,6 +343,53 @@
                 ],
                 "outputs": []
             },
+            "run_failed": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "flow",
+                "facts": [
+                    {
+                        "key": "trigger.workflow_name",
+                        "label": "Workflow",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.step",
+                        "label": "Failed step",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.error",
+                        "label": "Error",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.run_url",
+                        "label": "Run link",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    }
+                ],
+                "label": "Workflow run failed",
+                "description": "Starts when a workflow run fails, so you can be told which step failed and why.",
+                "icon": "bell",
+                "summary": "When a workflow run fails",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [],
+                "outputs": []
+            },
             "condition": {
                 "kind": "condition",
                 "plugin": "yaymatik",

@@ -9,6 +9,7 @@ use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\DataItems\SiteData;
 use YayMatik\Workflow\Triggers\Interval;
+use YayMatik\Workflow\Triggers\RunFailed;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -37,7 +38,7 @@ class YayMatikModule extends Module {
     }
 
     public function triggers(): array {
-        return [ Interval::class ];
+        return [ Interval::class, RunFailed::class ];
     }
 
     public function conditions(): array {

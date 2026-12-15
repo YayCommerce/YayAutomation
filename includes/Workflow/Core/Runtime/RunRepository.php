@@ -27,6 +27,14 @@ interface RunRepository {
     public function save_run( int $id, array $fields ): bool;
 
     /**
+     * Saves the fields with the status `failed`, unless the run already is; true when this call failed it.
+     *
+     * @param int   $id
+     * @param array $fields `error`, `position`, `scope`, `wait_until`.
+     */
+    public function fail_run( int $id, array $fields ): bool;
+
+    /**
      * Failed → queued once: false when the run isn't failed (any more).
      *
      * @param int        $id

@@ -30,6 +30,10 @@ final class DbRunRepository implements RunRepository {
         return RunStore::recent_counts( $workflow_id, $seconds );
     }
 
+    public function fail_run( int $id, array $fields ): bool {
+        return RunStore::fail( $id, $fields );
+    }
+
     public function requeue_run( int $id, ?array $position ): bool {
         return RunStore::requeue( $id, $position );
     }

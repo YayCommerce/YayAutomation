@@ -115,6 +115,42 @@ final class RunPresenterTest extends TestCase {
         $this->assertSame( 'interval:0', RunPresenter::item( [ 'subject' => 'interval:0' ] + self::run_row(), 0 )['subjectLabel'] );
     }
 
+    public function test_an_alert_run_is_labelled_by_the_failed_run_and_its_workflow(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $failed        = [ 'position' => null, 'scope' => null ] + self::run_row();
+        $workflow      = [
+            'id'               => 1695,
+            'name'             => 'Order follow-up',
+            'status'           => 'active',
+            'live_graph'       => '{"nodes":[],"edges":[]}',
+            'live_layout'      => null,
+            'draft_graph'      => null,
+            'draft_layout'     => null,
+            'draft_updated_at' => null,
+            'last_version_at'  => '2026-10-12 08:00:00',
+            'updated_at'       => '2026-10-12 08:00:00',
+            'activated_at'     => null,
+        ];
+        $wpdb->results = [ $failed, [ $workflow ] ];
+
+        $item = RunPresenter::item( [ 'subject' => 'run:19' ] + self::run_row(), 0 );
+
+        $this->assertSame( 'Run #19 of “Order follow-up”', $item['subjectLabel'] );
+        $this->assertStringEndsWith( 'admin.php?page=yaymatik#/workflows/1695?run=19', (string) $item['subjectUrl'] );
+    }
+
+    public function test_an_alert_run_of_a_deleted_workflow_has_no_link(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = [ [ 'position' => null, 'scope' => null ] + self::run_row(), [] ];
+
+        $item = RunPresenter::item( [ 'subject' => 'run:19' ] + self::run_row(), 0 );
+
+        $this->assertSame( 'Run #19 (deleted)', $item['subjectLabel'] );
+        $this->assertNull( $item['subjectUrl'] );
+    }
+
     public function test_a_review_run_links_the_review_until_it_is_gone(): void {
         $GLOBALS['yaymatik_test_comment_rows'][8] = new \WP_Comment( [ 'comment_ID' => '8' ] );
         $found                                    = RunPresenter::item( [ 'subject' => 'review:8' ] + self::run_row(), 0 );

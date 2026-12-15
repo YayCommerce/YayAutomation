@@ -291,6 +291,63 @@ try {
     $ok( false === $detail['canReplay'] && 'Turn the workflow on to run this again.' === $detail['replayBlocked'], 'a workflow that is off blocks it, with the reason' );
     list( $code ) = $rest( 'POST', "runs/{$run_id}/replay" );
     $ok( 409 === $code && 'failed' === RunStore::find( $run_id )['status'], 'and the POST changes nothing' );
+    // 6. A failed run starts the alert workflow once; a replay that fails again starts it again; the alert's own run starts none.
+    $alert_flow = WorkflowStore::create(
+        CHECK_RETRIES_PREFIX . ' alert',
+        [
+            'nodes' => [
+                $node( 'trigger', 'trigger', 'run_failed', [] ),
+                $node(
+                    'mail',
+                    'action',
+                    'send_email',
+                    [
+                        'to'      => 'check-retries@example.test',
+                        'subject' => CHECK_RETRIES_SUBJECT . ' alert',
+                        'message' => 'A run failed',
+                    ]
+                ),
+            ],
+            'edges' => [
+                [
+                    'id'           => 'e',
+                    'source'       => 'trigger',
+                    'target'       => 'mail',
+                    'sourceHandle' => null,
+                ],
+            ],
+        ]
+    );
+    $flows[]    = is_array( $alert_flow ) ? (int) $alert_flow['id'] : 0;
+    $alert_id   = is_array( $alert_flow ) && true === WorkflowStore::activate( (int) $alert_flow['id'] ) ? (int) $alert_flow['id'] : 0;
+    $failing    = $create( 'failing', 0 );
+    $alert_runs = fn() => $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE workflow_id = %d ORDER BY id', RunStore::table(), $alert_id ), ARRAY_A );
+    $ok( $alert_id && $failing, 'the alert and the failing workflow activate' );
+    $alerts_before = count( $alert_runs() );
+    update_option( 'yaymatik_dev_mail_fail', 'all' );
+    $failed_id = $start( $failing, $order );
+    update_option( 'yaymatik_dev_mail_fail', 0 );
+    Runtime::dispatcher()->flush();
+    $alerts = $alert_runs();
+    $ok( 'failed' === RunStore::find( $failed_id )['status'], 'the run failed' );
+    $ok( count( $alerts ) === $alerts_before + 1, 'one alert run was started' );
+    $alert = $alerts ? end( $alerts ) : null;
+    $ok( $alert && 'run:' . $failed_id === $alert['subject'], 'its subject is run:<id> of the failed run' );
+    if ( $alert ) {
+        ActionScheduler::runner()->process_action( $pending( (int) $alert['id'] ) );
+    }
+    $alert = $alert ? RunStore::find( (int) $alert['id'] ) : null;
+    $ok( $alert && 'completed' === $alert['status'], 'the alert run completes and sends its mail' );
+    $ok( $alert && false !== strpos( (string) wp_json_encode( $alert['scope']['trigger'] ?? [] ), 'check-retries failing' ), 'its trigger facts name the failed workflow' );
+    $ok( $alert && false === strpos( (string) wp_json_encode( $alert['scope']['trigger'] ?? [] ), '@' ), 'and hold no address' );
+
+    update_option( 'yaymatik_dev_mail_fail', 'all' );
+    list( $code ) = $rest( 'POST', "runs/{$failed_id}/replay" );
+    ActionScheduler::runner()->process_action( $pending( $failed_id ) );
+    update_option( 'yaymatik_dev_mail_fail', 0 );
+    Runtime::dispatcher()->flush();
+    $ok( 200 === $code && 'failed' === RunStore::find( $failed_id )['status'], 'the replay fails again' );
+    $ok( count( $alert_runs() ) === $alerts_before + 2, 'and starts a second alert run' );
     wp_set_current_user( 0 );
 } catch ( \Throwable $e ) {
     $ok( false, 'the check threw: ' . $e->getMessage() );
