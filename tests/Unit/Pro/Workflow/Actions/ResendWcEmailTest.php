@@ -9,6 +9,7 @@ use YayMatik\Pro\Workflow\Actions\ResendWcEmail;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
+use YayMatik\Workflow\Core\Email\DeliveryStatus;
 
 require_once dirname( __DIR__, 4 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 4 ) . '/Support/fake-wc.php';
@@ -65,6 +66,35 @@ final class ResendWcEmailTest extends TestCase {
 
     private function email( string $class_name ): FakeWcEmail {
         return FakeMailer::$current->emails[ $class_name ];
+    }
+
+    public function test_the_email_carries_the_steps_mark_and_a_second_try_after_a_sent_mark_triggers_nothing(): void {
+        $key   = '12.1795000000';
+        $email = $this->email( 'WC_Email_Customer_Invoice' );
+        $order = new FakeOrder(
+            [
+                'id'            => 12,
+                'billing_email' => 'ann@x.com',
+            ]
+        );
+        $step  = new ResendWcEmail();
+        $make  = function ( ?array $reopened ) use ( $order, $key ): Scope {
+            $scope = new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', 12 ) ] ], new RefResolver( [ 'order' => fn() => $order ] ) );
+            $scope->set_current_step( 5, 'n1', $key, '', $reopened );
+            return $scope;
+        };
+        $config = $step->sanitize( [ 'email' => 'customer_invoice' ] );
+
+        $step->run( $make( null ), $config );
+        $this->assertSame( "Content-Type: text/html\r\n" . DeliveryStatus::header( $key ), $email->headers[0] );
+        $this->assertSame( 'x', apply_filters( 'woocommerce_email_headers', 'x', 'id', null, null ), 'the filter is removed again' );
+
+        $result = $step->run( $make( [ 'delivery' => [ 'status' => 'sent' ] ] ), $config );
+        $this->assertTrue( $result->is_ok() );
+        $this->assertCount( 1, $email->triggered );
+
+        $step->run( $make( [] ), $config );
+        $this->assertCount( 2, $email->triggered, 'no mark: it may send again' );
     }
 
     public function test_offers_the_allowed_customer_emails_this_store_has(): void {

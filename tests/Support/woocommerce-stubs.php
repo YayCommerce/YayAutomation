@@ -207,15 +207,29 @@ if ( ! function_exists( 'get_userdata' ) ) {
     }
 }
 
+if ( ! function_exists( 'add_comment_meta' ) ) {
+    /**
+     * Records [ comment id, key, value ] in `$GLOBALS['yaymatik_test_comment_meta']`.
+     *
+     * @param int    $comment_id
+     * @param string $key
+     * @param mixed  $value
+     */
+    function add_comment_meta( $comment_id, $key, $value ) {
+        $GLOBALS['yaymatik_test_comment_meta'][] = [ $comment_id, $key, $value ];
+        return 1;
+    }
+}
+
 if ( ! function_exists( 'get_comments' ) ) {
     /**
-     * Records the query in `$GLOBALS['yaymatik_test_comment_queries']`; finds nothing.
+     * Records the query in `$GLOBALS['yaymatik_test_comment_queries']`; finds what `$GLOBALS['yaymatik_test_comments_found']` holds, else nothing.
      *
      * @param array $args
      */
     function get_comments( $args = [] ) {
         $GLOBALS['yaymatik_test_comment_queries'][] = $args;
-        return [];
+        return $GLOBALS['yaymatik_test_comments_found'] ?? [];
     }
 }
 

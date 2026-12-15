@@ -60,6 +60,32 @@ final class RunStepStoreTest extends TestCase {
         $this->assertSame( 0, StepKey::row( '12' ), 'a bare row id is not a key' );
     }
 
+    public function test_mark_sent_writes_the_mark_and_recipients_on_a_running_row_and_keeps_a_later_stage(): void {
+        $key  = StepKey::of( 12, '2026-10-12 10:00:00' );
+        $step = fn( string $output ) => [
+            'output'     => $output,
+            'started_at' => '2026-10-12 10:00:00',
+        ];
+
+        $this->db->results = [ $step( '' ) ];
+        $this->assertTrue( RunStepStore::mark_sent( $key, [ 'a@x.com' ] ) );
+        $saved = json_decode( end( $this->db->calls )[2]['output'], true );
+        $this->assertSame( [ 'sent', [ 'a@x.com' ] ], [ $saved['delivery']['status'], $saved['to'] ] );
+
+        $this->db->calls   = [];
+        $this->db->results = [ $step( '{"delivery":{"status":"failed"}}' ) ];
+        RunStepStore::mark_sent( $key );
+        $this->assertSame( 'sent', json_decode( end( $this->db->calls )[2]['output'], true )['delivery']['status'], 'a failed mark is replaced' );
+
+        $this->db->calls   = [];
+        $this->db->results = [ $step( '{"to":"a@x.com","delivery":{"status":"opened"}}' ) ];
+        $this->assertTrue( RunStepStore::mark_sent( $key, 'a@x.com' ) );
+        $this->assertSame( [ 'get_row' ], array_column( $this->db->calls, 0 ), 'nothing to change, nothing written' );
+
+        $this->db->results = [ $step( '' ) ];
+        $this->assertFalse( RunStepStore::mark_sent( StepKey::of( 12, '2025-01-01 00:00:00' ) ), 'the id of an older run' );
+    }
+
     public function test_finish_sets_finished_at_except_while_waiting(): void {
         $this->assertTrue( RunStepStore::finish( 3, RunStepStore::STATUS_COMPLETED, [ 'to' => 'a@x.com' ] ) );
         $this->assertTrue( RunStepStore::finish( 4, RunStepStore::STATUS_WAITING ) );

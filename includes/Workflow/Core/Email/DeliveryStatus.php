@@ -41,6 +41,9 @@ final class DeliveryStatus {
     /** @var callable fn( string $key, array $delivery ): bool */
     private static $save = [ RunStepStore::class, 'set_delivery' ];
 
+    /** @var callable fn( string $key, string|string[]|null $to ): bool */
+    private static $mark = [ RunStepStore::class, 'mark_sent' ];
+
     public static function register(): void {
         add_action( 'wp_mail_succeeded', [ self::class, 'on_sent' ] );
         add_action( 'wp_mail_failed', [ self::class, 'on_failed' ] );
@@ -96,7 +99,24 @@ final class DeliveryStatus {
      * @param mixed $mail
      */
     public static function on_sent( $mail ): void {
-        self::record_own( self::mark_of( is_array( $mail ) ? $mail['headers'] ?? '' : '' ), self::SENT );
+        $mark = self::mark_of( is_array( $mail ) ? $mail['headers'] ?? '' : '' );
+        if ( self::record_own( $mark, self::SENT ) ) {
+            ( self::$mark )( $mark, null );
+        }
+    }
+
+    /**
+     * `send()` took the mail, whether or not a hook said so (a mailer may skip `wp_mail()`): the row says it went, with its recipients.
+     *
+     * @param string          $mark
+     * @param string|string[] $to
+     */
+    public static function sent( string $mark, $to ): void {
+        if ( ! array_key_exists( $mark, self::$running ) ) {
+            return;
+        }
+        self::record( $mark, self::SENT );
+        ( self::$mark )( $mark, $to );
     }
 
     /**
@@ -116,11 +136,12 @@ final class DeliveryStatus {
      * @param string $status
      * @param string $reason
      */
-    private static function record_own( string $mark, string $status, string $reason = '' ): void {
+    private static function record_own( string $mark, string $status, string $reason = '' ): bool {
         if ( ! array_key_exists( $mark, self::$running ) || null !== self::$running[ $mark ] ) {
-            return;
+            return false;
         }
         self::record( $mark, $status, $reason );
+        return true;
     }
 
     /**

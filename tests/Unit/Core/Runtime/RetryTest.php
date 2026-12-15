@@ -320,6 +320,69 @@ final class RetryTest extends TestCase {
         $this->assertSame( 2, count( $this->keys ), 'the step did not run a third time' );
     }
 
+    public function test_the_step_sees_what_its_row_held_on_a_second_try_and_the_mark_stays_on_the_finished_row(): void {
+        $seen = [];
+        $step = new FakeStep(
+            'flaky',
+            function ( Scope $scope ) use ( &$seen ) {
+                $seen[] = $scope->reopened();
+                if ( 1 === count( $seen ) ) {
+                    // The hook path: the mail was accepted, and the try still fails.
+                    $row_id                                   = array_key_last( $this->runs->steps );
+                    $this->runs->steps[ $row_id ]['output'] = [ 'delivery' => [ 'status' => 'sent' ] ];
+                    return StepResult::failed( 'Timed out.', true );
+                }
+                return StepResult::ok( [ 'to' => 'a@x.com' ] );
+            }
+        );
+        $step->retryable      = true;
+        $this->steps['flaky'] = $step;
+        $this->graph( 1 );
+        $id = $this->new_run();
+        $this->slice( $id );
+        $this->wake( $id );
+        $this->slice( $id );
+
+        $this->assertSame( [ null, [ 'delivery' => [ 'status' => 'sent' ] ] ], $seen );
+        $this->assertSame( [ 'to' => 'a@x.com', 'delivery' => [ 'status' => 'sent' ] ], $this->row( $id, 'a' )['output'] );
+    }
+
+    public function test_a_failed_mark_of_an_earlier_try_is_not_kept(): void {
+        $tries = 0;
+        $step  = new FakeStep(
+            'flaky',
+            function () use ( &$tries ) {
+                if ( 1 === ++$tries ) {
+                    $row_id                                   = array_key_last( $this->runs->steps );
+                    $this->runs->steps[ $row_id ]['output'] = [ 'delivery' => [ 'status' => 'failed' ] ];
+                    return StepResult::failed( 'Timed out.', true );
+                }
+                return StepResult::ok( [ 'to' => 'a@x.com' ] );
+            }
+        );
+        $step->retryable      = true;
+        $this->steps['flaky'] = $step;
+        $this->graph( 1 );
+        $id = $this->new_run();
+        $this->slice( $id );
+        $this->wake( $id );
+        $this->slice( $id );
+
+        $this->assertSame( [ 'to' => 'a@x.com' ], $this->row( $id, 'a' )['output'] );
+    }
+
+    public function test_interrupted_keeps_the_mark_the_row_held(): void {
+        $this->steps['flaky'] = $this->flaky( 0 );
+        $this->graph( 1 );
+        $id = $this->new_run();
+        $this->runs->claim_run( $id, [ 'queued' ] );
+        $row = $this->runs->start_step( $id, 'a', 0, [] );
+        $this->runs->steps[ $row ]['output'] = [ 'delivery' => [ 'status' => 'sent' ] ];
+
+        $this->assertSame( 'failed', $this->slice( $id ) );
+        $this->assertSame( [ 'failed', 'Interrupted.', [ 'delivery' => [ 'status' => 'sent' ] ] ], [ $this->row( $id, 'a' )['status'], $this->row( $id, 'a' )['error'], $this->row( $id, 'a' )['output'] ] );
+    }
+
     public function test_a_crash_before_the_run_is_saved_waiting_is_interrupted_not_retried(): void {
         $this->steps['flaky'] = $this->flaky( 9 );
         $this->graph( 2 );

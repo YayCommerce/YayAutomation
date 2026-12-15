@@ -7,6 +7,10 @@
  * @package YayMatik
  */
 
+use YayMatik\Workflow\Core\Coupon\WcCouponWriter;
+use YayMatik\Workflow\Core\Data\Ref;
+use YayMatik\Workflow\Core\Data\RefResolver;
+use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
 use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
@@ -133,6 +137,44 @@ try {
     $ok( $again && $again['id'] === $row['id'] && 2 === $again['attempt'] && 'completed' === $again['status'], 'the same row, attempt 2, completed' );
     $ok( $mails() === $before + 1, 'one mail' );
     $ok( ! isset( $run['position']['retry'] ), 'no marker left' );
+    $ok( 'sent' === ( $again['output']['delivery']['status'] ?? '' ) && 'check-retries@example.test' === ( $again['output']['to'] ?? '' ), 'the row carries the sent mark and its recipient' );
+
+    // 1b. A second try of a step whose mail went sends nothing; with no mark it sends.
+    $mail   = StepRegistry::get( 'send_email' );
+    $config = $mail->sanitize( [ 'to' => 'check-retries@example.test', 'subject' => CHECK_RETRIES_SUBJECT, 'message' => 'Hello' ] );
+    $scope  = function ( ?array $reopened, string $key, string $path = '' ) use ( $order ) {
+        $scope = new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', $order->get_id() ) ] ], new RefResolver( [ 'order' => fn() => wc_get_order( $order->get_id() ) ] ) );
+        $scope->set_current_step( 987654, 'effect', $key, $path, $reopened );
+        return $scope;
+    };
+    $before = $mails();
+    $mail->run( $scope( $again['output'], $again['id'] . '.1' ), $config );
+    $ok( $mails() === $before, 'a second try after a sent mark sends no second mail' );
+    $mail->run( $scope( [], $again['id'] . '.1' ), $config );
+    $ok( $mails() === $before + 1, 'a second try with no mark sends it' );
+
+    // 1c. Coupon and note: a second try finds what the first saved, by the step key.
+    $coupons = fn( string $key ) => get_posts( [ 'post_type' => 'shop_coupon', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => WcCouponWriter::META_KEY, 'meta_value' => $key ] );
+    $coupon  = StepRegistry::get( 'generate_coupon' );
+    $cfg     = $coupon->sanitize( [ 'limit_to_customer' => false ] );
+    $first   = $coupon->run( $scope( null, '987654.1' ), $cfg );
+    $second  = $coupon->run( $scope( [], '987654.1' ), $cfg );
+    $ok( $first->is_ok() && $second->is_ok() && $first->outputs() === $second->outputs() && 1 === count( $coupons( '987654.1' ) ), 'a coupon’s second try returns the first’s, and there is one' );
+    $coupon->run( $scope( [], '987654.2', '2' ), $cfg );
+    $ok( 1 === count( $coupons( '987654.2' ) ), 'in a loop a row with no coupon of its own makes one' );
+    $old = ( new WcCouponWriter() )->create( [ 'code' => 'CHECKRETRIES1', 'discount_type' => 'percent', 'amount' => 5.0, 'free_shipping' => false, 'expires' => null, 'minimum_amount' => null, 'individual_use' => false, 'email' => '', 'run_id' => 987654, 'node_id' => 'old', 'step_key' => '', 'description' => 'check' ] );
+    $found = ( new WcCouponWriter() )->find( '987654.9', 987654, 'old', false );
+    $loop  = ( new WcCouponWriter() )->find( '987654.9', 987654, 'old', true );
+    $ok( $old && $found && 'checkretries1' === strtolower( $found['code'] ) && null === $loop, 'a 1.0 coupon (no key) is found by run + node outside a loop, never in one' );
+
+    $note_cfg = StepRegistry::get( 'add_order_note' )->sanitize( [ 'note' => 'check-retries note' ] );
+    $notes = fn( string $key ) => get_comments( [ 'post_id' => $order->get_id(), 'type' => 'order_note', 'fields' => 'ids', 'meta_key' => '_yaymatik_step_key', 'meta_value' => $key ] );
+    StepRegistry::get( 'add_order_note' )->run( $scope( null, '987654.3' ), $note_cfg );
+    StepRegistry::get( 'add_order_note' )->run( $scope( [], '987654.3' ), $note_cfg );
+    remove_filter( 'comments_clauses', [ 'WC_Comments', 'exclude_order_comments' ], 10 );
+    $saved_notes = count( $notes( '987654.3' ) );
+    add_filter( 'comments_clauses', [ 'WC_Comments', 'exclude_order_comments' ], 10, 1 );
+    $ok( 1 === $saved_notes, 'a note’s second try adds none: one note with the step key' );
 
     // 2. Every try fails: three tries, the last one fails the run.
     update_option( 'yaymatik_dev_mail_fail', 'all' );
@@ -162,6 +204,12 @@ try {
     $ok( false, 'the check threw: ' . $e->getMessage() );
 } finally {
     delete_option( 'yaymatik_dev_mail_fail' );
+    foreach ( get_posts( [ 'post_type' => 'shop_coupon', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => WcCouponWriter::META_RUN, 'meta_value' => 987654 ] ) as $coupon_id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
+        wp_delete_post( $coupon_id, true );
+    }
+    foreach ( get_posts( [ 'post_type' => 'shop_coupon', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => WcCouponWriter::META_KEY, 'meta_value' => '987654.2' ] ) as $coupon_id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
+        wp_delete_post( $coupon_id, true );
+    }
     yaymatik_check_remove_runs( $since, array_filter( $flows ), $ids );
     foreach ( array_filter( $flows ) as $flow_id ) {
         WorkflowStore::deactivate( $flow_id );

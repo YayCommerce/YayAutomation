@@ -200,6 +200,21 @@ class GenerateCoupon extends Action {
             }
         }
 
+        if ( null !== $scope->reopened() ) {
+            $made = $this->coupons->find( $scope->step_key(), (int) $scope->get( 'run.id' ), (string) $scope->get( 'run.step' ), '' !== (string) $scope->get( 'run.path' ) );
+            if ( $made ) {
+                $expires = null === $made['expires'] ? '' : ( new \DateTimeImmutable( '@' . $made['expires'] ) )->setTimezone( $this->timezone ?? wp_timezone() )->format( 'Y-m-d' );
+                return StepResult::ok(
+                    [
+                        // WooCommerce stores codes in lower case; ours are upper case.
+                        'code'       => strtoupper( $made['code'] ),
+                        'amount'     => self::amount_text( $made['free_shipping'] ? self::FREE_SHIPPING : $made['discount_type'], $made['amount'] ),
+                        'expires_at' => $expires,
+                    ]
+                );
+            }
+        }
+
         $code = $this->unique_code( $config['code_prefix'] );
         if ( null === $code ) {
             return StepResult::failed( __( 'Couldn’t make a unique coupon code. Try a longer or different prefix.', 'yaymatik-automation-for-woocommerce' ) );
@@ -221,6 +236,7 @@ class GenerateCoupon extends Action {
                 'email'          => $email,
                 'run_id'         => (int) $scope->get( 'run.id' ),
                 'node_id'        => (string) $scope->get( 'run.step' ),
+                'step_key'       => $scope->step_key(),
                 'description'    => '' === $email
                     ? __( 'Made by a YayMatik workflow.', 'yaymatik-automation-for-woocommerce' )
                     /* translators: %s: customer email */

@@ -536,7 +536,8 @@ final class Executor {
                 case RunStepStore::STATUS_RUNNING:
                     // Still running from an earlier slice: it was interrupted, and its error policy applies.
                     $error = __( 'Interrupted.', 'yaymatik-automation-for-woocommerce' );
-                    $this->runs->finish_step( (int) $row['id'], RunStepStore::STATUS_FAILED, [], $error );
+                    // The output stays: an email's mark says the mail went, so a replay doesn't send it again.
+                    $this->runs->finish_step( (int) $row['id'], RunStepStore::STATUS_FAILED, (array) $row['output'], $error );
                     return self::result( RunStepStore::STATUS_FAILED, [], $error );
                 case RunStepStore::STATUS_WAITING:
                     $until = empty( $run['wait_until'] ) ? 0 : (int) strtotime( $run['wait_until'] . ' UTC' );
@@ -579,7 +580,7 @@ final class Executor {
         }
 
         $key = StepKey::of( $row_id, (string) $run['started_at'] );
-        $scope->set_current_step( $run_id, $step_id, $key, $path );
+        $scope->set_current_step( $run_id, $step_id, $key, $path, $reopened ? (array) $reopened['output'] : null );
         $scope->set_fields( Validator::fields( $graph, $step_id, $scope->trigger() ) );
         $state = null;
         $enter = $step instanceof Container ? function () use ( $step, $config, $scope, &$state ): StepResult {
@@ -603,14 +604,25 @@ final class Executor {
             $outcome['state'] = $state;
             return $outcome;
         }
-        $status = self::STATUS_OF[ $result->status() ];
-        $output = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs( $config ) : [] ) : [];
-        $error  = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
+        $status   = self::STATUS_OF[ $result->status() ];
+        $output   = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs( $config ) : [] ) : [];
+        $error    = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
+        $delivery = $delivery ?? self::kept_delivery( $reopened );
         $this->runs->finish_step( $row_id, $status, $delivery ? $output + [ 'delivery' => $delivery ] : $output, $error, $result->handle() );
         $outcome           = self::result( $status, $output, $error, $result->until() );
         $outcome['row']    = $row_id;
         $outcome['handle'] = $result->handle();
         return $outcome;
+    }
+
+    /**
+     * The mark a step's earlier try left, when this try reported none: a send that went stays on the row; a failed one doesn't.
+     *
+     * @param array|null $reopened
+     */
+    private static function kept_delivery( ?array $reopened ): ?array {
+        $delivery = $reopened['output']['delivery'] ?? null;
+        return is_array( $delivery ) && ! in_array( $delivery['status'] ?? '', [ DeliveryStatus::FAILED, DeliveryStatus::BOUNCED ], true ) ? $delivery : null;
     }
 
     /**

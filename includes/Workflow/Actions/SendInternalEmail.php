@@ -87,6 +87,9 @@ class SendInternalEmail extends Action implements EmailStep {
             $recipients = [ (string) get_option( 'admin_email' ) ];
         }
 
+        if ( EmailDelivery::went( $scope ) ) {
+            return StepResult::ok( [ 'to' => $recipients ] );
+        }
         if ( ! EmailDelivery::send( $recipients, $this->compose_email( $config, $scope, null ), $scope->step_key() ) ) {
             return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }

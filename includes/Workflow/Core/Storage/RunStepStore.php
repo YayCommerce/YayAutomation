@@ -149,19 +149,63 @@ final class RunStepStore {
      * @param array  $delivery
      */
     public static function set_delivery( string $key, array $delivery ): bool {
+        $found = self::by_key( $key );
+        // Still running, or not an email step: every finished email step outputs `to`.
+        if ( ! $found || ! isset( $found['output']['to'] ) || ! DeliveryStatus::replaces( $delivery['status'], $found['output']['delivery'] ?? null ) ) {
+            return false;
+        }
+        $found['output']['delivery'] = $delivery;
+        return self::save_output( $found['id'], $found['output'] );
+    }
+
+    /**
+     * Writes "the mail was accepted" on the row of a step still running, so a crash or a second try knows it went; a failed mark is replaced.
+     *
+     * @param string               $key
+     * @param string|string[]|null $to Recipients as the step outputs them; null = not known yet.
+     */
+    public static function mark_sent( string $key, $to = null ): bool {
+        $found = self::by_key( $key );
+        if ( ! $found ) {
+            return false;
+        }
+        $output = $found['output'];
+        $was    = $output['delivery']['status'] ?? null;
+        if ( null === $was || in_array( $was, [ DeliveryStatus::FAILED, DeliveryStatus::BOUNCED ], true ) ) {
+            $output['delivery'] = [
+                'status' => DeliveryStatus::SENT,
+                'at'     => gmdate( 'c' ),
+            ];
+        }
+        if ( null !== $to ) {
+            $output['to'] = $to;
+        }
+        return $output === $found['output'] || self::save_output( $found['id'], $output );
+    }
+
+    /**
+     * The row a step key names and its decoded output; null when the key is of an older run that reused the id.
+     *
+     * @param string $key
+     * @return array{id: int, output: array}|null
+     */
+    private static function by_key( string $key ): ?array {
         global $wpdb;
         $id   = StepKey::row( $key );
         $step = $wpdb->get_row( $wpdb->prepare( 'SELECT s.output, r.started_at FROM %i s INNER JOIN %i r ON r.id = s.run_id WHERE s.id = %d', self::table(), RunStore::table(), $id ), ARRAY_A );
         // A row id reused after the tables started over belongs to a newer run: the key holds its run's start.
         if ( ! $step || StepKey::of( $id, (string) $step['started_at'] ) !== $key ) {
-            return false;
+            return null;
         }
         $output = json_decode( (string) $step['output'], true );
-        // Still running, or not an email step: every email step outputs `to`.
-        if ( ! is_array( $output ) || ! isset( $output['to'] ) || ! DeliveryStatus::replaces( $delivery['status'], $output['delivery'] ?? null ) ) {
-            return false;
-        }
-        $output['delivery'] = $delivery;
+        return [
+            'id'     => $id,
+            'output' => is_array( $output ) ? $output : [],
+        ];
+    }
+
+    private static function save_output( int $id, array $output ): bool {
+        global $wpdb;
         if ( false === $wpdb->update( self::table(), [ 'output' => wp_json_encode( $output ) ], [ 'id' => $id ] ) ) {
             Logger::error( 'Could not save an email status: ' . $wpdb->last_error, [ 'run_step_id' => $id ] );
             return false;
