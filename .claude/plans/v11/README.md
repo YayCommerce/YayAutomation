@@ -26,7 +26,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 3 | [for-each](for-each.md) | V11.1 For each over paged list sources, Wait inside a loop | Free | 2 | Jack | ✅ 971e1c2 |
 | 4 | [query-get-data](query-get-data.md) | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | ✅ c60108d |
 | 5 | [interval-trigger](interval-trigger.md) | V11.3 Interval trigger | Free | 4 | Jack | ✅ 40cc2f5 |
-| 5b | [loop-actions](loop-actions.md) | Order / customer actions on `loop.item` inside For each | Free | 5 | Jack | Proposed |
+| 5b | [loop-actions](loop-actions.md) | Order / customer actions on `loop.item` inside For each | Free | 5 | Jack | ✅ 1a6e13e |
 | 6 | retries-replay | V11.7 retries, replay, run limit per workflow, Workflow run failed trigger | Free | 2 | Jack | — |
 | 7 | call-workflow | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | — |
 | 8 | manual-runs | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | — |
