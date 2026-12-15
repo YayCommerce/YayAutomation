@@ -3,7 +3,7 @@ import { __ } from '@wordpress/i18n';
 import { ROW_GAP } from '../../model/graph';
 import { defineTemplate } from '../core/defineTemplate';
 
-/** Email the store team a count and total of yesterday's orders, every morning. */
+/** Email the store team a count and total of the last 24 hours' orders, every morning. */
 export default defineTemplate({
   id: 'daily-order-digest',
   name: __('Daily order digest', 'yaymatik-automation-for-woocommerce'),
