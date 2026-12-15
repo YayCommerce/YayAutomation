@@ -195,6 +195,22 @@ final class Dispatcher {
         );
     }
 
+    /**
+     * One workflow's run for an event, started and queued; for a trigger that picks its workflow itself.
+     *
+     * @param array   $workflow
+     * @param Trigger $trigger
+     * @param array   $args
+     * @return int Run id; 0 when no run was started.
+     */
+    public function start( array $workflow, Trigger $trigger, array $args ): int {
+        $run_id = $this->start_run( $workflow, $trigger, $args );
+        if ( $run_id ) {
+            $this->queue_run( $run_id );
+        }
+        return $run_id;
+    }
+
     private function dispatch( Trigger $trigger, array $args, ?array $parent_run ): void {
         try {
             // Cheapest check first: most events have no workflow, so skip claiming (a write) and loading.

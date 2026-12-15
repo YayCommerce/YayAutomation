@@ -17,7 +17,9 @@ const { cases } = JSON.parse(
 
 /** The keys this edition has: the free one has none of Pro's data fields. */
 const inEdition = (keys: string[]) =>
-  keys.filter((key) => key.startsWith('steps.') || key.startsWith('loop.') || fieldByPath(key));
+  keys.filter(
+    (key) => key.startsWith('steps.') || key.startsWith('loop.') || key.startsWith('trigger.') || fieldByPath(key),
+  );
 
 describe('availableVariables', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, { graph, nodeId, keys }) => {

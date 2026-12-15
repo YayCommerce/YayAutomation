@@ -308,7 +308,8 @@ final class WorkflowStore {
                         ]
                     );
                 }
-            )
+            ),
+            $id
         );
     }
 
@@ -331,7 +332,8 @@ final class WorkflowStore {
                         ]
                     );
                 }
-            )
+            ),
+            $id
         );
     }
 
@@ -356,7 +358,8 @@ final class WorkflowStore {
                         ]
                     );
                 }
-            )
+            ),
+            $id
         );
     }
 
@@ -374,7 +377,8 @@ final class WorkflowStore {
                     global $wpdb;
                     return VersionStore::delete_for_workflow( $id ) && false !== $wpdb->delete( self::table(), [ 'id' => $id ], [ '%d' ] );
                 }
-            )
+            ),
+            $id
         );
         if ( true === $result ) {
             try {
@@ -388,14 +392,16 @@ final class WorkflowStore {
     }
 
     /**
-     * Passes a transaction's result through, refreshing the active trigger list after a commit.
+     * Passes a transaction's result through; after a commit, refreshes the active trigger list and fires `yaymatik_workflow_changed`.
      *
      * @param true|\WP_Error $result
+     * @param int            $id
      * @return true|\WP_Error
      */
-    private static function refreshing_triggers( $result ) {
+    private static function refreshing_triggers( $result, int $id ) {
         if ( true === $result ) {
             self::refresh_active_triggers();
+            do_action( 'yaymatik_workflow_changed', $id );
         }
         return $result;
     }

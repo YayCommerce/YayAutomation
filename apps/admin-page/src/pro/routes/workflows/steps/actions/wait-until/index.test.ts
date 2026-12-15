@@ -3,7 +3,7 @@ import { getSettings, setSettings } from '@wordpress/date';
 
 import { steps } from '@/routes/workflows/steps';
 import { plainSummary } from '@/routes/workflows/steps/core/marks';
-import { weekdayText } from '.';
+import { weekdayText } from '@/routes/workflows/steps/core/time';
 
 const dateSettings = getSettings();
 const timeFormat = (time: string) => setSettings({ ...dateSettings, formats: { ...dateSettings.formats, time } });

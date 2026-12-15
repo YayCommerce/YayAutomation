@@ -135,9 +135,11 @@ abstract class GetData extends Action {
         try {
             // New rows after this moment are not in the list; rows already in it are read as they are page by page.
             list( $sql, $params ) = $compiler->max_id();
+            $trigger              = $scope->trigger();
             $query                = $this->query( $config ) + [
                 'max_id' => (int) $runner->value( $sql, $params ),
-                'as_of'  => time(),
+                // A scheduled trigger's windows follow its ticks, whenever the run gets to this step.
+                'as_of'  => ( $trigger ? $trigger->as_of( $scope->trigger_data() ) : null ) ?? time(),
             ];
             list( $sql, $params ) = $compiler->count( $query );
             $count                = (int) $runner->value( $sql, $params );

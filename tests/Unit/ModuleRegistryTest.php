@@ -24,6 +24,7 @@ final class ModuleRegistryTest extends TestCase {
     private const FREE = [ YayMatikModule::class, WoocommerceModule::class ];
 
     private const STEPS = [
+        'interval',
         'order_created',
         'order_status_changed',
         'order_paid',
@@ -69,7 +70,7 @@ final class ModuleRegistryTest extends TestCase {
         $this->assertSame( 'yaymatik', $plugins['condition'] );
         $this->assertSame(
             [
-                'yaymatik'    => 6,
+                'yaymatik'    => 7,
                 'woocommerce' => 18,
             ],
             array_count_values( $plugins )

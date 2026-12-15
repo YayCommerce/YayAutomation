@@ -21,6 +21,7 @@ use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepIcons;
+use YayMatik\Workflow\Triggers\Interval;
 use YayMatik\Workflow\Triggers\OrderCreated;
 use YayMatik\Workflow\Triggers\OrderNoteAdded;
 use YayMatik\Workflow\Triggers\OrderPaid;
@@ -37,7 +38,7 @@ final class StepContractTest extends TestCase {
     /** @return Step[] Keyed by id: core's, then Pro's when the run loads them. */
     private static function steps(): array {
         $steps = [];
-        foreach ( [ new OrderCreated(), new OrderStatusChanged(), new OrderPaid(), new OrderRefunded(), new OrderNoteAdded(), new ReviewPosted(), new Criteria(), new SendEmail(), new SendInternalEmail(), new ChangeOrderStatus(), new AddOrderNote(), new GenerateCoupon(), new Wait(), new SetVariable(), new Stop(), new SwitchCases() ] as $step ) {
+        foreach ( [ new Interval(), new OrderCreated(), new OrderStatusChanged(), new OrderPaid(), new OrderRefunded(), new OrderNoteAdded(), new ReviewPosted(), new Criteria(), new SendEmail(), new SendInternalEmail(), new ChangeOrderStatus(), new AddOrderNote(), new GenerateCoupon(), new Wait(), new SetVariable(), new Stop(), new SwitchCases() ] as $step ) {
             $steps[ $step->id() ] = $step;
         }
         return $steps + array_intersect_key( ModuleRegistry::steps( ModuleRegistry::from( ModuleRegistry::classes() ) ), ProCatalog::STEPS );
@@ -127,6 +128,7 @@ final class StepContractTest extends TestCase {
 
         $this->assertSame(
             [
+                'interval'             => [],
                 'order_created'        => [],
                 'order_status_changed' => [],
                 'order_paid'           => [],
@@ -215,6 +217,7 @@ final class StepContractTest extends TestCase {
             'change_customer_role'         => [ 'role' => '' ],
             'resend_wc_email'              => [ 'email' => '' ],
             'wait_until'                   => [ 'hour' => '9' ],
+            'interval'                     => [],
             'set_variable'                 => [ 'name' => '' ],
             'switch'                       => [],
             'ab_split'                     => [ 'variants' => [] ],

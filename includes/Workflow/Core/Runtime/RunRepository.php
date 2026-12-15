@@ -35,6 +35,19 @@ interface RunRepository {
     public function recent_counts( int $workflow_id, string $subject, int $seconds ): array;
 
     /**
+     * @param int    $workflow_id
+     * @param string $subject
+     */
+    public function has_subject( int $workflow_id, string $subject ): bool;
+
+    /**
+     * Whether the workflow has a run queued, running or waiting.
+     *
+     * @param int $workflow_id
+     */
+    public function has_unfinished( int $workflow_id ): bool;
+
+    /**
      * @param int    $run_id
      * @param string $step_id
      * @param int    $iteration

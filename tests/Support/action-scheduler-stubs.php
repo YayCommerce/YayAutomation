@@ -5,7 +5,7 @@
  * @package YayMatik
  */
 
-// phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed
+// phpcs:disable Universal.Files.SeparateFunctionsFromOO.Mixed, Generic.CodeAnalysis.UnusedFunctionParameter, PHPCompatibility.FunctionDeclarations.NewClosure.ThisFoundOutsideClass
 
 if ( ! function_exists( 'as_enqueue_async_action' ) ) {
     function as_enqueue_async_action( $hook, $args = [], $group = '' ) {
@@ -13,6 +13,9 @@ if ( ! function_exists( 'as_enqueue_async_action' ) ) {
     }
 
     function as_schedule_single_action( $timestamp, $hook, $args = [], $group = '' ) {
+        if ( ! empty( $GLOBALS['yay_test_as_throws'] ) ) {
+            throw new RuntimeException( 'Action Scheduler is down.' );
+        }
         $GLOBALS['yay_test_as'][] = [
             'hook'   => $hook,
             'args'   => $args,
@@ -23,15 +26,34 @@ if ( ! function_exists( 'as_enqueue_async_action' ) ) {
         return count( $GLOBALS['yay_test_as'] );
     }
 
-    function as_get_scheduled_actions( $query = [], $return_format = 'OBJECT' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as Action Scheduler.
+    function as_get_scheduled_actions( $query = [], $return_format = 'OBJECT' ) {
         $found = [];
         foreach ( $GLOBALS['yay_test_as'] ?? [] as $i => $job ) {
             // Null args and an empty group: any, as in Action Scheduler.
             if ( $job['hook'] === $query['hook'] && ( null === $query['args'] || $job['args'] === $query['args'] ) && ( '' === $query['group'] || $job['group'] === $query['group'] ) && in_array( $job['status'], (array) $query['status'], true ) ) {
-                $found[] = $i + 1;
+                $found[ $i + 1 ] = $job;
             }
         }
-        return $found;
+        if ( 'ids' === $return_format ) {
+            return array_keys( $found );
+        }
+        // Like Action Scheduler's objects: `get_args()` and the time.
+        return array_map(
+            function ( $job ) {
+                return new class( $job ) {
+                    private $job;
+
+                    public function __construct( $job ) {
+                        $this->job = $job;
+                    }
+
+                    public function get_args() {
+                        return $this->job['args'];
+                    }
+                };
+            },
+            $found
+        );
     }
 
     function as_has_scheduled_action( $hook, $args = null, $group = '' ) {
@@ -58,10 +80,10 @@ if ( ! function_exists( 'as_enqueue_async_action' ) ) {
         return false;
     }
 
-    // Only the call without args or group, which cancels every action of the hook.
-    function as_unschedule_all_actions( $hook ) {
+    // Pending actions of the hook; args and group narrow it only when given, as in Action Scheduler.
+    function as_unschedule_all_actions( $hook, $args = null, $group = '' ) {
         foreach ( $GLOBALS['yay_test_as'] ?? [] as $i => $job ) {
-            if ( $job['hook'] === $hook && 'pending' === $job['status'] ) {
+            if ( $job['hook'] === $hook && 'pending' === $job['status'] && ( null === $args || $job['args'] === $args ) && ( '' === $group || $job['group'] === $group ) ) {
                 $GLOBALS['yay_test_as'][ $i ]['status'] = 'canceled';
             }
         }

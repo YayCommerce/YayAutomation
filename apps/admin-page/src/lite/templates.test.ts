@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 
 import { templates } from '@/routes/workflows/templates';
 
-it('has the 8 templates of the free edition, each valid with its steps only', () => {
+it('has the 9 templates of the free edition, each valid with its steps only', () => {
   expect(templates.map((template) => template.id)).toEqual([
     'cart-reminder',
     'checkout-reminder',
@@ -12,5 +12,6 @@ it('has the 8 templates of the free edition, each valid with its steps only', ()
     'first-order-thank-you-free-shipping',
     'review-request',
     'welcome-email',
+    'daily-order-digest',
   ]);
 });

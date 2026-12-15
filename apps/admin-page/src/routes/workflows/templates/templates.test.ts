@@ -55,6 +55,7 @@ describe('templates', () => {
       'welcome',
       'win_back',
       'high_value_order_alert',
+      'daily_order_digest',
     ]);
   });
 
@@ -81,6 +82,18 @@ describe('templates', () => {
 
   it('staff-only templates send no customer email', () => {
     expect(sendsCustomerEmail(findTemplate('high-value-order-alert')!.graph)).toBe(false);
+  });
+
+  it('daily order digest counts the paid orders of the last 24 hours and emails the team', () => {
+    const { graph } = findTemplate('daily-order-digest')!;
+    expect(graph.nodes.map((node) => node.data.block)).toEqual(['interval', 'get_orders', 'send_internal_email']);
+    expect(graph.nodes[0].data.config).toMatchObject({ unit: 'days', every_days: '1', time: '08:00', weekdays: [] });
+    expect(graph.nodes[1].data.config.rules).toEqual([
+      { field: 'order.status', operator: 'is_any_of', value: ['processing', 'completed'], valueType: 'value' },
+      { field: 'order.created_date', operator: 'in_last', value: '24', unit: 'hours', valueType: 'value' },
+    ]);
+    expect(graph.nodes[2].data.config.message).toContain('{{ steps.orders.count }}');
+    expect(sendsCustomerEmail(graph)).toBe(false);
   });
 
   it('high-value alert fires at 500 or more when the order is paid', () => {

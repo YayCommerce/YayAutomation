@@ -9,6 +9,7 @@ use YayMatik\Workflow\Core\Email\TestRecipient;
 use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Runtime\Cancellation;
+use YayMatik\Workflow\Core\Runtime\IntervalJob;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
 use YayMatik\Workflow\Core\Runtime\VersionGraphSource;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
@@ -346,7 +347,7 @@ class RestAPI {
                 fn( array $workflow ) => $workflow + [
                     'issues'   => Validator::list_issues( $workflow ),
                     'warnings' => Validator::list_warnings( $workflow ),
-                ] + RunPresenter::stats( $stats[ (int) $workflow['id'] ] ?? null ),
+                ] + RunPresenter::stats( $stats[ (int) $workflow['id'] ] ?? null, IntervalJob::skips( $workflow ) ),
                 $workflows
             )
         );
@@ -692,7 +693,7 @@ class RestAPI {
      */
     private static function stats( array $workflow ): array {
         $id = (int) $workflow['id'];
-        return RunPresenter::stats( RunStore::stats( [ $id ] )[ $id ] ?? null );
+        return RunPresenter::stats( RunStore::stats( [ $id ] )[ $id ] ?? null, IntervalJob::skips( $workflow ) );
     }
 
     /**

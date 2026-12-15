@@ -153,4 +153,22 @@ final class HealthCheckTest extends TestCase {
         $GLOBALS['yaymatik_test_options'] = [];
         $this->assertSame( [], HealthCheck::extensions(), 'core modules are not listed' );
     }
+
+    public function test_an_active_interval_workflow_is_what_makes_a_turned_off_cron_matter(): void {
+        $flow = fn( string $status, string $block ) => [
+            'status' => $status,
+            'graph'  => [
+                'nodes' => [
+                    [
+                        'kind' => 'trigger',
+                        'data' => [ 'block' => $block ],
+                    ],
+                ],
+            ],
+        ];
+
+        $this->assertTrue( HealthCheck::uses_interval( [ $flow( 'active', 'order_created' ), $flow( 'active', 'interval' ) ] ) );
+        $this->assertFalse( HealthCheck::uses_interval( [ $flow( 'inactive', 'interval' ), $flow( 'active', 'order_created' ) ] ) );
+        $this->assertFalse( HealthCheck::uses_interval( [] ) );
+    }
 }

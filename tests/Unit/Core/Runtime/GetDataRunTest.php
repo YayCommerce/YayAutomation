@@ -11,6 +11,7 @@ use YayMatik\Workflow\Actions\SetVariable;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\Settings;
+use YayMatik\Workflow\Triggers\Interval;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 3 ) . '/Support/order-util-stub.php';
@@ -178,5 +179,18 @@ final class GetDataRunTest extends TestCase {
         $this->assertSame( 'completed', $this->runs->find_run( $id )['status'] );
         $this->assertSame( ForEachItem::PAGE_SIZE + 2, $this->row( $id, 'get' )['output']['count'] );
         $this->assertSame( [ 'count' => ForEachItem::PAGE_SIZE + 1 ], $this->row( $id, 'loop' )['output'] );
+    }
+
+    public function test_a_scheduled_trigger_sets_the_time_the_windows_count_back_from(): void {
+        $step   = new GetOrders();
+        $config = $step->sanitize( [] );
+        $tick   = 1791795600;
+
+        $scope = new Scope( [ 'trigger' => [ 'tick' => $tick ] ] );
+        $scope->set_trigger( new Interval() );
+        $this->assertSame( $tick, $step->run( $scope, $config )->outputs()['orders']['as_of'] );
+
+        $other = new Scope();
+        $this->assertGreaterThanOrEqual( time(), $step->run( $other, $config )->outputs()['orders']['as_of'] + 1 );
     }
 }

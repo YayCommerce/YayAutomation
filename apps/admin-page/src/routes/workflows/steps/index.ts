@@ -20,6 +20,7 @@ import { createRegistry } from './core/registry';
 import { cartAbandonedStep } from './triggers/cart-abandoned';
 import { checkoutAbandonedStep } from './triggers/checkout-abandoned';
 import { customerAccountCreatedStep } from './triggers/customer-account-created';
+import { intervalStep } from './triggers/interval';
 import { orderCreatedStep } from './triggers/order-created';
 import { orderNoteAddedStep } from './triggers/order-note-added';
 import { orderPaidStep } from './triggers/order-paid';
@@ -31,6 +32,7 @@ export type { Step } from './core/types';
 export { plainSummary, SummaryText } from './core/defineStep';
 
 const coreSteps = [
+  intervalStep,
   orderCreatedStep,
   orderStatusChangedStep,
   orderPaidStep,

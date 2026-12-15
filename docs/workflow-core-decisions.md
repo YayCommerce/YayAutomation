@@ -37,6 +37,7 @@ Each note: **Decision** · **Why** · **Rejected** · **Cost** · **For devs** (
 | [PI](#pi-privacy-lookup-index) | Privacy lookup index | Owner |
 | [SV](#sv-set-variable-values-in-run-history) | Set variable values in run history | Owner |
 | [CS](#cs-control-steps) | Control steps | Owner |
+| [IT](#it-interval-trigger) | Interval trigger | Owner |
 | [EX](#ex-extension-api-v1) | Extension API v1 | Owner |
 | [VS](#vs-v11-scope) | v1.1 scope | Owner |
 
@@ -606,6 +607,40 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Reading CURCY: its order meta direction could not be confirmed from its code.
 
 **Cost.** Order count, total spent, taxonomy and item-based fields are not filterable in 1.1. Privacy erase does not reach filter values saved in a descriptor (plan 9).
+
+## IT. Interval trigger
+
+**Decision.**
+- One pending Action Scheduler action per active Interval workflow, rescheduled by the tick itself and repaired by `reconcile()`; no recurring action, so a change of settings moves one row.
+- Minimum 15 minutes, and only the listed counts, so ticks land on the clock (:00, :15, :30, :45) and a workflow can't make hundreds of runs a day by accident.
+- Minutes and hours are a grid on the local day, not an offset from the activation; the days unit anchors on the activation day only for "every N days".
+- The run subject is `interval:<tick>`; idempotency is a lookup of that subject under a per-workflow `GET_LOCK`, with no `trigger_claims` row per tick.
+- A tick that finds the workflow's previous run still queued, running or waiting makes no run: it counts a skip in an option.
+- Missed ticks (cron off, a site that was down) are one catch-up run for the latest tick.
+- Get data reads from the tick (`Trigger::as_of()`), not from the clock.
+- No order or customer is provided; order actions need a trigger that gives one.
+- No schema change.
+
+**Why.**
+- A single pending action is easy to count and repair, and the next tick always comes from the grid, so a late run never drifts the schedule.
+- A fixed grid means "every 6 hours" is the same four times on every site and every day; an offset from the activation moves it with a restart.
+- A run row per skip would put 96 rows a day into the largest table for a workflow that is simply busy; a counter says the same.
+- A claims row per tick would grow a table the daily cleanup does not trim; the subject lookup uses the existing `subject` index.
+- Reading from the tick makes "in the last 24 hours" at 8:00 exactly the 24 hours before 8:00, even if the run starts late or resumes after a Wait.
+
+**Rejected.**
+- Action Scheduler's recurring action: it can't change its time of day or skip a weekday, and keeps running after a settings change.
+- Minutes below 15, or free counts: cron granularity and run volume.
+- A `(workflow_id, status)` index for the busy check: a schema change on the largest table for one query per tick; `EXPLAIN` on 20,000 runs uses `KEY status` already.
+- Replaying every missed tick: a store back from an outage would send a day of digests at once.
+- Order actions on `loop.item` under For each: a core change to scope and validation, planned as its own plan (5b) before the v1.2 segments.
+
+**Cost.**
+- A server with WP-Cron off and no real cron runs ticks late; the Health check says so.
+- A run longer than the interval makes the next tick skip, by design.
+- Under For each over Get orders, the body can email but not change orders, until plan 5b.
+
+**For devs.** A trigger that picks its own workflow starts it with `Dispatcher::start()`; `Trigger::as_of()` is how a trigger sets the time relative date filters count back from.
 
 ## EX. Extension API v1
 

@@ -96,6 +96,13 @@ final class RunPresenter {
                 'subjectUrl'   => $review ? admin_url( 'comment.php?action=editcomment&c=' . (int) $id ) : null,
             ];
         }
+        if ( 'interval' === $type && (int) $id > 0 ) {
+            return [
+                /* translators: %s: date and time of a scheduled run, e.g. "Dec 14, 9:00 AM" */
+                'subjectLabel' => sprintf( __( 'Scheduled %s', 'yaymatik-automation-for-woocommerce' ), wp_date( 'M j, ' . get_option( 'time_format', 'g:i A' ), (int) $id ) ),
+                'subjectUrl'   => null,
+            ];
+        }
         if ( 'order' !== $type || (int) $id <= 0 ) {
             return [
                 'subjectLabel' => $subject,
@@ -312,14 +319,17 @@ final class RunPresenter {
      * A workflow's run stats, zero when it never ran.
      *
      * @param array|null $stats From `RunStore::stats()`.
+     * @param array|null $skips From `IntervalJob::skips()`.
      */
-    public static function stats( ?array $stats ): array {
+    public static function stats( ?array $stats, ?array $skips ): array {
         return [
             'runs30d'       => (int) ( $stats['recent'] ?? 0 ),
             'lastRunAt'     => self::iso( $stats['last_run'] ?? null ),
             'lastRunStatus' => $stats['last_status'] ?? null,
             'lastRunId'     => $stats ? (string) $stats['last_id'] : null,
             'waitingRuns'   => (int) ( $stats['waiting'] ?? 0 ),
+            'skippedTicks'  => (int) ( $skips['count'] ?? 0 ),
+            'lastSkippedAt' => $skips ? gmdate( 'c', $skips['last'] ) : null,
         ];
     }
 

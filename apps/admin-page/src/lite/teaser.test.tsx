@@ -13,7 +13,7 @@ const noTeaser = (text: string | null | undefined) => {
   expect(text).not.toContain('Get YayMatik Pro');
 };
 
-it('shows the 8 templates in the library and no PRO group', () => {
+it('shows the 9 templates in the library and no PRO group', () => {
   const root = createRoot(document.createElement('div'));
   act(() =>
     root.render(
@@ -23,12 +23,12 @@ it('shows the 8 templates in the library and no PRO group', () => {
     ),
   );
   const dialog = document.querySelector('[role="dialog"]')!;
-  expect(dialog.querySelectorAll('a[href^="/workflows/templates/"]')).toHaveLength(8);
+  expect(dialog.querySelectorAll('a[href^="/workflows/templates/"]')).toHaveLength(9);
   noTeaser(dialog.textContent);
   act(() => root.unmount());
 });
 
-it('lists 9 triggers and 9 actions in the pickers and no PRO group', () => {
+it('lists 10 triggers and 13 actions in the pickers and no PRO group', () => {
   const container = document.createElement('div');
   const root = createRoot(container);
   const counts = (['trigger', 'action'] as const).map((kind) => {
@@ -40,6 +40,6 @@ it('lists 9 triggers and 9 actions in the pickers and no PRO group', () => {
       0,
     );
   });
-  expect(counts).toEqual([9, 9]);
+  expect(counts).toEqual([10, 13]);
   act(() => root.unmount());
 });

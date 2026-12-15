@@ -106,6 +106,8 @@ if ( ! function_exists( 'YayMatik\\plugin_init' ) ) {
             foreach ( [ 'yaymatik_cleanup', 'yaymatik_cart_sweep', 'yaymatik_inactive_sweep' ] as $hook ) {
                 as_unschedule_all_actions( $hook, [], 'yaymatik' );
             }
+            // No group and no args: with either, the actions that have the other would stay.
+            as_unschedule_all_actions( 'yaymatik_interval_tick' );
         }
         delete_option( 'yaymatik_cleanup_checked_at' );
     }

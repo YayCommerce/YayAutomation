@@ -3,9 +3,11 @@ namespace YayMatik\Pro\Workflow\Actions;
 
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Type;
+use YayMatik\Workflow\Core\Runtime\TimeOfDay;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
+use YayMatik\Workflow\Triggers\Interval;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -46,7 +48,7 @@ class WaitUntil extends Action {
             // Blank by default: a config without a valid time stays an issue to fix, never 09:00. The editor starts new steps at 09:00.
             Field::text( 'time', __( 'Time', 'yaymatik-automation-for-woocommerce' ) )
                 ->help( __( 'Runs resume when WordPress next runs its scheduled tasks, so it can be a few minutes later on a quiet store.', 'yaymatik-automation-for-woocommerce' ) ),
-            Field::multiselect( 'weekdays', __( 'Days', 'yaymatik-automation-for-woocommerce' ), [ self::class, 'weekdays' ] )
+            Field::multiselect( 'weekdays', __( 'Days', 'yaymatik-automation-for-woocommerce' ), [ Interval::class, 'weekdays' ] )
                 ->placeholder( __( 'Any day', 'yaymatik-automation-for-woocommerce' ) )
                 ->help( __( 'Leave empty for any day.', 'yaymatik-automation-for-woocommerce' ) ),
         ];
@@ -66,19 +68,6 @@ class WaitUntil extends Action {
         ];
     }
 
-    /** ISO day number '1' (Monday) – '7' => its short name. */
-    public static function weekdays(): array {
-        return [
-            '1' => __( 'Mon', 'yaymatik-automation-for-woocommerce' ),
-            '2' => __( 'Tue', 'yaymatik-automation-for-woocommerce' ),
-            '3' => __( 'Wed', 'yaymatik-automation-for-woocommerce' ),
-            '4' => __( 'Thu', 'yaymatik-automation-for-woocommerce' ),
-            '5' => __( 'Fri', 'yaymatik-automation-for-woocommerce' ),
-            '6' => __( 'Sat', 'yaymatik-automation-for-woocommerce' ),
-            '7' => __( 'Sun', 'yaymatik-automation-for-woocommerce' ),
-        ];
-    }
-
     /**
      * A time not in 'HH:MM', blank included, gets this message rather than the generic one.
      *
@@ -94,30 +83,7 @@ class WaitUntil extends Action {
     public function run( Scope $scope, array $config ): StepResult {
         $zone                  = wp_timezone();
         list( $hour, $minute ) = array_map( 'intval', explode( ':', $config['time'] ) );
-        $until                 = self::next_time( time(), $hour, $minute, array_map( 'intval', $config['weekdays'] ), $zone );
+        $until                 = TimeOfDay::next( time(), $hour, $minute, array_map( 'intval', $config['weekdays'] ), $zone );
         return StepResult::wait( $until, [ 'until' => ( new \DateTimeImmutable( '@' . $until ) )->setTimezone( $zone )->format( 'Y-m-d H:i' ) ] );
-    }
-
-    /**
-     * The first `hour:minute` later than `$now` on a chosen ISO weekday (any day when none), in `$zone`.
-     * Stepped by calendar day, so a DST change keeps the wall-clock time; a time in a DST gap moves forward, a time that occurs twice takes the first.
-     *
-     * @param int           $now
-     * @param int           $hour
-     * @param int           $minute
-     * @param int[]         $days
-     * @param \DateTimeZone $zone
-     */
-    public static function next_time( int $now, int $hour, int $minute, array $days, \DateTimeZone $zone ): int {
-        $today = ( new \DateTimeImmutable( '@' . $now ) )->setTimezone( $zone );
-        // Today and the next 7 days hold every weekday, today's time included.
-        for ( $offset = 0; $offset <= 7; $offset++ ) {
-            // Parsed from the date, not setTime(): setTime() keeps the day's offset, so a repeated time would read as the second one.
-            $at = new \DateTimeImmutable( $today->modify( "+{$offset} days" )->format( 'Y-m-d' ) . sprintf( ' %02d:%02d', $hour, $minute ), $zone );
-            if ( $at->getTimestamp() > $now && ( ! $days || in_array( (int) $at->format( 'N' ), $days, true ) ) ) {
-                return $at->getTimestamp();
-            }
-        }
-        return $now;
     }
 }

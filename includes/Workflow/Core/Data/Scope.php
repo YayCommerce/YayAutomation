@@ -128,6 +128,11 @@ final class Scope implements Values {
         return $this->trigger;
     }
 
+    /** The stored `trigger` section: refs and trigger-time facts. */
+    public function trigger_data(): array {
+        return $this->data['trigger'];
+    }
+
     /**
      * What rules may compare at the step running now.
      *

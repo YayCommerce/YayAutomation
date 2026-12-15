@@ -36,6 +36,28 @@ describe('StepPicker', () => {
     expect(reviews.textContent).toContain('A product review is approved');
   });
 
+  it('lists Interval under Schedule', () => {
+    act(() => root.render(<StepPicker kind="trigger" onPick={vi.fn()} />));
+    const yaymatik = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('YayMatik'),
+    )!;
+    act(() => yaymatik.click());
+    expect([...container.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual(['Schedule']);
+    expect(container.textContent).toContain('Interval');
+  });
+
+  it('dims what needs an order when the trigger gives none', () => {
+    act(() => root.render(<StepPicker kind="action" available={['site']} onPick={vi.fn()} />));
+    const woo = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('WooCommerce'),
+    )!;
+    act(() => woo.click());
+    const row = (label: string) =>
+      [...container.querySelectorAll('button')].find((button) => button.textContent?.includes(label))!;
+    expect(row('Add order note').disabled).toBe(true);
+    expect(row('Send internal email').disabled).toBe(false);
+  });
+
   it('offers Set variable and Stop among the actions', () => {
     act(() => root.render(<StepPicker kind="action" onPick={vi.fn()} />));
     const yaymatik = [...container.querySelectorAll('button')].find((button) =>

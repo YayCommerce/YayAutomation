@@ -357,6 +357,13 @@ if ( ! function_exists( 'update_option' ) ) {
     }
 }
 
+if ( ! function_exists( 'delete_option' ) ) {
+    function delete_option( $option ) {
+        unset( $GLOBALS['yaymatik_test_options'][ $option ] );
+        return true;
+    }
+}
+
 if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
     define( 'MINUTE_IN_SECONDS', 60 );
 }

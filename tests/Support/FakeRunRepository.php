@@ -95,6 +95,24 @@ class FakeRunRepository implements RunRepository {
         ];
     }
 
+    public function has_subject( int $workflow_id, string $subject ): bool {
+        foreach ( $this->runs as $run ) {
+            if ( $run['workflow_id'] === $workflow_id && $run['subject'] === $subject ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public function has_unfinished( int $workflow_id ): bool {
+        foreach ( $this->runs as $run ) {
+            if ( $run['workflow_id'] === $workflow_id && in_array( $run['status'], [ RunStore::STATUS_QUEUED, RunStore::STATUS_RUNNING, RunStore::STATUS_WAITING ], true ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public function start_step( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
         $id                 = count( $this->steps ) + 1;
         $this->steps[ $id ] = [

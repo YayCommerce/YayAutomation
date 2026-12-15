@@ -106,6 +106,14 @@ final class RunPresenterTest extends TestCase {
         $this->assertNull( $item['subjectUrl'] );
     }
 
+    public function test_a_scheduled_run_is_named_by_its_tick_with_no_link(): void {
+        $item = RunPresenter::item( [ 'subject' => 'interval:1700000000' ] + self::run_row(), 0 );
+
+        $this->assertSame( 'Scheduled Nov 14, 10:13 PM', $item['subjectLabel'] );
+        $this->assertNull( $item['subjectUrl'] );
+        $this->assertSame( 'interval:0', RunPresenter::item( [ 'subject' => 'interval:0' ] + self::run_row(), 0 )['subjectLabel'] );
+    }
+
     public function test_a_review_run_links_the_review_until_it_is_gone(): void {
         $GLOBALS['yaymatik_test_comment_rows'][8] = new \WP_Comment( [ 'comment_ID' => '8' ] );
         $found                                    = RunPresenter::item( [ 'subject' => 'review:8' ] + self::run_row(), 0 );
@@ -324,8 +332,10 @@ final class RunPresenterTest extends TestCase {
                 'lastRunStatus' => null,
                 'lastRunId'     => null,
                 'waitingRuns'   => 0,
+                'skippedTicks'  => 0,
+                'lastSkippedAt' => null,
             ],
-            RunPresenter::stats( null )
+            RunPresenter::stats( null, null )
         );
     }
 
@@ -337,6 +347,8 @@ final class RunPresenterTest extends TestCase {
                 'lastRunStatus' => 'failed',
                 'lastRunId'     => '31',
                 'waitingRuns'   => 1,
+                'skippedTicks'  => 3,
+                'lastSkippedAt' => '2026-10-12T09:00:00+00:00',
             ],
             RunPresenter::stats(
                 [
@@ -345,6 +357,10 @@ final class RunPresenterTest extends TestCase {
                     'last_id'     => 31,
                     'last_run'    => '2026-10-12 08:03:04',
                     'last_status' => 'failed',
+                ],
+                [
+                    'count' => 3,
+                    'last'  => 1791795600,
                 ]
             )
         );

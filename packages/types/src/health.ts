@@ -21,6 +21,8 @@ export interface HealthCheck {
   capped?: boolean;
   /** `jobs_late` only: the server cron guide. */
   guide?: string;
+  /** `jobs_late` only: WP-Cron is turned off while a workflow runs on a timer. */
+  cronOff?: boolean;
   /** `missing_plugin` and `needs_pro`: the active workflows concerned; `missing_plugin`: the plugins' names. */
   workflows?: { id: string; name: string }[];
   plugins?: string[];

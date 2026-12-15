@@ -109,6 +109,10 @@ export interface Workflow {
   /** Null when it never ran. */
   lastRunId: string | null;
   waitingRuns: number;
+  /** Interval workflows: ticks skipped because a run was still going, since it was last turned on. */
+  skippedTicks: number;
+  /** ISO date of the last skipped tick; null when none. */
+  lastSkippedAt: string | null;
   /** Deactivate and Update only: how many waiting runs they cancelled. */
   cancelledRuns?: number;
 }
@@ -153,7 +157,8 @@ export type TemplateWorkflow =
   | 'review_request'
   | 'welcome'
   | 'win_back'
-  | 'high_value_order_alert';
+  | 'high_value_order_alert'
+  | 'daily_order_digest';
 
 /** Pre-built workflow shown in the template library. Use template creates an inactive draft from `graph`. */
 export interface WorkflowTemplate {
