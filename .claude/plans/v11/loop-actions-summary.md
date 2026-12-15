@@ -21,3 +21,4 @@ Inside a For each over orders or customers, `order` and `customer` are the item'
 - The picker does not list `trigger.<id>.*` inside a loop.
 - A Health info line for refused chained runs was not built (the root run's note is the record).
 - `Messages` hint text and `StepPicker` use one sentence; a "Requires …" variant was dropped.
+- The refused-runs note lives in the root run's `error` column and is replaced if that run later ends by Stop / fail / cancel; a long loop adds one note line per flush (could be merged per workflow).
