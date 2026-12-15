@@ -304,7 +304,8 @@ final class Validator {
      */
     public static function variables( array $graph, string $node_id ): array {
         $trigger_step = self::trigger_step( $graph['nodes'] );
-        $items        = array_unique( array_merge( $trigger_step ? $trigger_step->resolved_provides() : [], DataRegistry::ALWAYS ) );
+        $context      = self::context( $graph, $node_id );
+        $items        = array_unique( array_merge( $trigger_step ? $trigger_step->resolved_provides() : [], DataRegistry::ALWAYS, $context['provided'] ) );
 
         $list = [];
         foreach ( $trigger_step ? $trigger_step->facts() : [] as $key => $fact ) {
@@ -314,7 +315,6 @@ final class Validator {
                 'type'  => $fact['value_type']->to_string(),
             ];
         }
-        $context = self::context( $graph, $node_id );
         if ( null !== $context['loop'] ) {
             $list[] = [
                 'key'   => 'loop.index',
@@ -431,19 +431,26 @@ final class Validator {
     }
 
     /**
-     * The steps a step can read (`readable`) and the loop it is in (`loop`, null outside one).
+     * The steps a step can read (`readable`), the loop it is in (`loop`, null outside one), and the data items the items of every loop it is in provide (`provided`).
      *
      * @param array  $graph
      * @param string $node_id
-     * @return array{readable: array, loop: array|null}
+     * @return array{readable: array, loop: array|null, provided: string[]}
      */
     private static function context( array $graph, string $node_id ): array {
-        $by_id  = GraphSchema::by_id( $graph['nodes'] );
-        $parent = $by_id[ $by_id[ $node_id ]['parentId'] ?? '' ] ?? null;
-        $step   = $parent && ! empty( $parent['data']['block'] ) ? StepRegistry::get( $parent['data']['block'] ) : null;
+        $by_id    = GraphSchema::by_id( $graph['nodes'] );
+        $loops    = [];
+        $provided = [];
+        foreach ( array_keys( self::enclosing( $by_id, $node_id ) ) as $container_id ) {
+            $container = $by_id[ $container_id ] ?? null;
+            $step      = $container && ! empty( $container['data']['block'] ) ? StepRegistry::get( $container['data']['block'] ) : null;
+            $loops[]   = $step instanceof Container ? $step->item_type( $step->sanitize( $container['data']['config'] ) ) : null;
+            $provided  = array_merge( $provided, array_keys( DataRegistry::loop_provides( (string) end( $loops ) ) ) );
+        }
         return [
             'readable' => array_fill_keys( array_keys( self::readable_in_order( $graph, $node_id ) ), true ),
-            'loop'     => $parent ? [ 'item' => $step instanceof Container ? $step->item_type( $step->sanitize( $parent['data']['config'] ) ) : null ] : null,
+            'loop'     => $loops ? [ 'item' => $loops[0] ] : null,
+            'provided' => array_values( array_unique( $provided ) ),
         ];
     }
 
@@ -622,7 +629,9 @@ final class Validator {
         if ( is_wp_error( $valid ) ) {
             return self::config_issue( $valid );
         }
-        $settings = null === $available ? null : $step->context_error( $config, $available, $fields, $variables );
+        // What the loops the step is in add to what the trigger gives.
+        $here     = null === $available ? null : array_values( array_unique( array_merge( $available, $context['provided'] ) ) );
+        $settings = null === $here ? null : $step->context_error( $config, $here, $fields, $variables );
         if ( $settings ) {
             return self::config_issue( $settings );
         }
@@ -632,12 +641,12 @@ final class Validator {
             return $tags;
         }
 
-        $missing = null === $available ? [] : array_diff( $step->uses( $config ), $available );
+        $missing = null === $here ? [] : array_diff( $step->uses( $config ), $here );
         if ( $missing ) {
             $item = DataRegistry::items()[ reset( $missing ) ] ?? null;
             // Only a rules field, or a paths field holding rules, reads data items besides the ones a step always needs.
             $rules = array_filter( $step->fields(), fn( Field $field ) => in_array( $field->type(), [ Field::RULES, Field::PATHS ], true ) );
-            return self::issue( 'missing_data', self::missing_message( $item ? $item->label() : reset( $missing ) ), $rules ? reset( $rules )->key() : null );
+            return self::issue( 'missing_data', Messages::missing_data( $item ? $item->id() : (string) reset( $missing ), $item ? $item->label() : reset( $missing ) ), $rules ? reset( $rules )->key() : null );
         }
         return null;
     }
@@ -691,7 +700,8 @@ final class Validator {
      */
     private static function reach( string $path, ?array $available, array $by_id, array $context ) {
         $segments = explode( '.', $path );
-        if ( 'trigger' === $segments[0] ) {
+        $explicit = 'trigger' === $segments[0];
+        if ( $explicit ) {
             array_shift( $segments );
             $node     = GraphSchema::trigger( array_values( $by_id ) );
             $step     = self::trigger_step( array_values( $by_id ) );
@@ -740,7 +750,9 @@ final class Validator {
         if ( ! $item || ! self::has_field( $item, array_slice( $segments, 1 ) ) ) {
             return $unknown;
         }
-        return null === $available || in_array( $item->id(), $available, true ) ? null : [ 'missing_data', self::missing_message( $item->label() ) ];
+        // `trigger.order.id` reads the trigger even inside a loop over orders.
+        $here = null === $available || $explicit ? $available : array_merge( $available, $context['provided'] );
+        return null === $here || in_array( $item->id(), $here, true ) ? null : [ 'missing_data', Messages::missing_data( $item->id(), $item->label() ) ];
     }
 
     /**
@@ -788,10 +800,6 @@ final class Validator {
             $above[ $id ] = true;
         }
         return $above;
-    }
-
-    private static function missing_message( string $label ): string {
-        return Messages::get( 'missingData', $label );
     }
 
     /**

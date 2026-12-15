@@ -37,6 +37,12 @@ final class Scope implements Values {
     /** @var array `item` (a Ref) and `index` of the innermost loop's item; empty outside loops. */
     private $loop = [];
 
+    /** @var Ref[] The item of every loop the step is in, outermost first. */
+    private $loops = [];
+
+    /** @var array[] Entity type id => `DataRegistry::loop_provides()`. */
+    private $provided = [];
+
     /** @var string The key of the step running now (`StepKey`); not stored. */
     private $key = '';
 
@@ -94,16 +100,36 @@ final class Scope implements Values {
     }
 
     /**
-     * The innermost loop's item, or none outside loops.
+     * The items of the loops the step is in, outermost first, and the innermost's index; none outside loops.
      *
-     * @param Ref|null $item
-     * @param int      $index
+     * @param (Ref|null)[] $items
+     * @param int          $index
      */
-    public function set_loop( ?Ref $item, int $index ): void {
-        $this->loop = $index > 0 ? [
-            'item'  => $item,
+    public function set_loop( array $items, int $index ): void {
+        $items       = array_values( $items );
+        $this->loops = array_values( array_filter( $items, fn( $item ) => $item instanceof Ref ) );
+        $this->loop  = $index > 0 && $items ? [
+            'item'  => end( $items ),
             'index' => $index,
         ] : [];
+    }
+
+    /** The innermost loop's item, or null outside loops. */
+    public function loop_item(): ?Ref {
+        return $this->loop['item'] ?? null;
+    }
+
+    /**
+     * The data item ids the loops the step is in provide, so `order` inside a loop over orders is the item's.
+     *
+     * @return string[]
+     */
+    public function loop_provides(): array {
+        $ids = [];
+        foreach ( $this->loops as $item ) {
+            $ids = array_merge( $ids, array_keys( $this->provided_by( $item ) ) );
+        }
+        return array_values( array_unique( $ids ) );
     }
 
     /**
@@ -321,6 +347,34 @@ final class Scope implements Values {
     }
 
     /**
+     * The nearest enclosing loop whose item provides a data item, and the relation to follow from its item.
+     *
+     * @param string $id
+     * @return array{item: Ref, relation: string}|null
+     */
+    private function from_loop( string $id ): ?array {
+        foreach ( array_reverse( $this->loops ) as $item ) {
+            $provided = $this->provided_by( $item );
+            if ( isset( $provided[ $id ] ) ) {
+                return [
+                    'item'     => $item,
+                    'relation' => $provided[ $id ],
+                ];
+            }
+        }
+        return null;
+    }
+
+    /**
+     * @param Ref $item
+     * @return string[] `DataRegistry::loop_provides()`
+     */
+    private function provided_by( Ref $item ): array {
+        $this->provided[ $item->type() ] = $this->provided[ $item->type() ] ?? DataRegistry::loop_provides( $item->type(), $this->entities );
+        return $this->provided[ $item->type() ];
+    }
+
+    /**
      * Walks a path; null when missing. An entity field comes back unread, with its object: text() may need only its display.
      *
      * @param string $path
@@ -328,8 +382,11 @@ final class Scope implements Values {
     private function resolve( string $path ): ?array {
         $segments = explode( '.', $path );
         $root     = $segments[0];
+        $data     = SiteData::ID !== $root && self::LOOP !== $root && ! in_array( $root, self::SECTIONS, true );
+        // Inside a loop, a data item its item provides is the item's, not the trigger's.
+        $from_loop = $data ? $this->from_loop( $root ) : null;
         // Anything the trigger supplied reads without `trigger.`: `order.total` is `trigger.order.total`.
-        if ( SiteData::ID !== $root && self::LOOP !== $root && ! in_array( $root, self::SECTIONS, true ) && array_key_exists( $root, $this->data['trigger'] ) ) {
+        if ( ! $from_loop && $data && array_key_exists( $root, $this->data['trigger'] ) ) {
             array_unshift( $segments, 'trigger' );
         }
         $root = array_shift( $segments );
@@ -337,7 +394,12 @@ final class Scope implements Values {
         $value  = null;
         $entity = null;
         $object = null;
-        if ( SiteData::ID === $root ) {
+        if ( $from_loop ) {
+            $value = $from_loop['item'];
+            if ( '' !== $from_loop['relation'] ) {
+                array_unshift( $segments, $from_loop['relation'] );
+            }
+        } elseif ( SiteData::ID === $root ) {
             $entity = $this->entities[ SiteData::ID ] ?? null;
         } elseif ( self::LOOP === $root ) {
             $value = $this->loop ? $this->loop : null;

@@ -187,20 +187,36 @@ final class RunStore {
     /**
      * Runs of a workflow started in the last `$seconds`.
      *
-     * @param int    $workflow_id
-     * @param string $subject
-     * @param int    $seconds
-     * @return int[] `all`, `chained` (depth > 0, on the subject; on any when it is '').
+     * @param int $workflow_id
+     * @param int $seconds
+     * @return array `direct` (depth 0), `chained` (depth > 0), `subjects` (subject => its chained runs).
      */
-    public static function recent_counts( int $workflow_id, string $subject, int $seconds ): array {
+    public static function recent_counts( int $workflow_id, int $seconds ): array {
         global $wpdb;
         $table  = self::table();
         $cutoff = gmdate( 'Y-m-d H:i:s', time() - $seconds );
-        $row    = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(*) AS total, COALESCE(SUM(depth > 0 AND (%s = '' OR subject = %s)), 0) AS chained FROM %i WHERE workflow_id = %d AND started_at >= %s", $subject, $subject, $table, $workflow_id, $cutoff ), ARRAY_A );
-        return [
-            'all'     => (int) ( $row['total'] ?? 0 ),
-            'chained' => (int) ( $row['chained'] ?? 0 ),
+        $row    = $wpdb->get_row( $wpdb->prepare( 'SELECT COALESCE(SUM(depth = 0), 0) AS direct, COALESCE(SUM(depth > 0), 0) AS chained FROM %i WHERE workflow_id = %d AND started_at >= %s', $table, $workflow_id, $cutoff ), ARRAY_A );
+        $counts = [
+            'direct'   => (int) ( $row['direct'] ?? 0 ),
+            'chained'  => (int) ( $row['chained'] ?? 0 ),
+            'subjects' => [],
         ];
+        if ( $counts['chained'] ) {
+            foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT subject, COUNT(*) AS runs FROM %i WHERE workflow_id = %d AND depth > 0 AND started_at >= %s GROUP BY subject', $table, $workflow_id, $cutoff ), ARRAY_A ) as $group ) {
+                $counts['subjects'][ (string) $group['subject'] ] = (int) $group['runs'];
+            }
+        }
+        return $counts;
+    }
+
+    /**
+     * Runs in a root run's tree, the root included.
+     *
+     * @param int $root_run_id
+     */
+    public static function tree_size( int $root_run_id ): int {
+        global $wpdb;
+        return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE root_run_id = %d', self::table(), $root_run_id ) );
     }
 
     /**

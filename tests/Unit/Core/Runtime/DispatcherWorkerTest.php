@@ -263,7 +263,7 @@ final class DispatcherWorkerTest extends TestCase {
     }
 
     public function test_claim_is_released_when_the_rate_limit_stops_the_run(): void {
-        $this->runs->recent = [ 1 => [ 'all' => Dispatcher::CEILING ] ];
+        $this->runs->recent = [ 1 => [ 'direct' => Dispatcher::CEILING ] ];
         $this->dispatcher->collect( $this->claiming_trigger(), $this->event() );
         $this->dispatcher->flush();
 
@@ -536,7 +536,7 @@ final class DispatcherWorkerTest extends TestCase {
     }
 
     public function test_bulk_edit_of_150_orders_does_not_turn_the_workflow_off(): void {
-        $this->runs->recent[1] = [ 'all' => 149 ];
+        $this->runs->recent[1] = [ 'direct' => 149 ];
         $this->dispatcher->collect( $this->trigger, $this->event() );
         $this->dispatcher->flush();
 
@@ -544,8 +544,8 @@ final class DispatcherWorkerTest extends TestCase {
         $this->assertSame( [], $this->workflows->deactivated );
     }
 
-    public function test_ceiling_across_all_depths_turns_the_workflow_off(): void {
-        $this->runs->recent[1] = [ 'all' => Dispatcher::CEILING ];
+    public function test_ceiling_on_direct_runs_turns_the_workflow_off(): void {
+        $this->runs->recent[1] = [ 'direct' => Dispatcher::CEILING ];
         $this->dispatcher->collect( $this->trigger, $this->event() );
         $this->dispatcher->flush();
 
@@ -555,8 +555,8 @@ final class DispatcherWorkerTest extends TestCase {
 
     public function test_loop_limit_turns_the_workflow_off_once_and_starts_no_run(): void {
         $this->runs->recent[1] = [
-            'all'     => Dispatcher::LOOP_LIMIT,
-            'chained' => Dispatcher::LOOP_LIMIT,
+            'chained'  => Dispatcher::LOOP_LIMIT,
+            'subjects' => [ 'order:' . self::ORDER => Dispatcher::LOOP_LIMIT ],
         ];
         $this->dispatcher->collect( $this->trigger, $this->event() );
         $this->dispatcher->collect( $this->trigger, [ 'to' => 'on-hold' ] + $this->event() );

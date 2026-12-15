@@ -18,7 +18,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/in
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { PluginIcon, plugins } from '../../shared/ui/PluginIcon';
 import { steps, type Step } from '../../steps';
-import { itemLabel } from '../../steps/core/data';
+import { missingDataText } from '../../steps/core/data';
 import { StepTile } from '../../steps/core/StepTile';
 
 type PickableKind = 'trigger' | 'action';
@@ -69,17 +69,7 @@ export function StepPicker({
           key={stepDef.id}
           step={stepDef}
           showPlugin={!plugin}
-          disabledReason={
-            missing &&
-            /* translators: %s: data item, e.g. "Order" */
-            sprintf(
-              __(
-                'Requires %s data. Choose a trigger or add a step above that provides it.',
-                'yaymatik-automation-for-woocommerce',
-              ),
-              itemLabel(missing),
-            )
-          }
+          disabledReason={missing && missingDataText(missing)}
           onPick={() => onPick(stepDef.id)}
         />
       );

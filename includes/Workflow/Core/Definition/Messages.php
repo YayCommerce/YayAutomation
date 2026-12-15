@@ -1,6 +1,8 @@
 <?php
 namespace YayMatik\Workflow\Core\Definition;
 
+use YayMatik\Workflow\Core\Query\Lists;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -24,6 +26,8 @@ final class Messages {
             'needsPro'           => __( 'Needs YayMatik Pro. Activate YayMatik Pro to turn the workflow on.', 'yaymatik-automation-for-woocommerce' ),
             /* translators: %s: data item or step, e.g. "Order" */
             'missingData'        => __( '%s data isn’t available at this step.', 'yaymatik-automation-for-woocommerce' ),
+            /* translators: 1: data item, e.g. "Order"; 2: Get data steps, e.g. "Get orders" */
+            'missingDataIn'      => __( '%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.', 'yaymatik-automation-for-woocommerce' ),
             'mayRefire'          => __( 'This step can set off this workflow’s own trigger. The workflow won’t start again from it.', 'yaymatik-automation-for-woocommerce' ),
             // Merge tags.
             /* translators: %s: merge tag, e.g. {{ order.foo }} */
@@ -83,5 +87,16 @@ final class Messages {
     public static function get( string $key, ...$args ): string {
         $message = self::all()[ $key ] ?? $key;
         return $args ? vsprintf( $message, $args ) : $message;
+    }
+
+    /**
+     * "Order data isn’t available at this step", and where it could come from when a Get data list gives it.
+     *
+     * @param string $id    Data item id.
+     * @param string $label
+     */
+    public static function missing_data( string $id, string $label ): string {
+        $sources = Lists::sources( $id );
+        return $sources ? self::get( 'missingDataIn', $label, implode( ', ', $sources ) ) : self::get( 'missingData', $label );
     }
 }

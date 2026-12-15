@@ -55,7 +55,8 @@ class ForEachItem extends Action implements Container {
         return [
             Field::select( 'source', __( 'List', 'yaymatik-automation-for-woocommerce' ), fn() => array_map( fn( array $path ) => $path['label'], ListSources::paths() ) )
                 /* translators: {{ step }}: step name, e.g. "For each"; keep {{ … }} as it is. */
-                ->required( __( '{{ step }} needs a list.', 'yaymatik-automation-for-woocommerce' ) ),
+                ->required( __( '{{ step }} needs a list.', 'yaymatik-automation-for-woocommerce' ) )
+                ->help( __( 'For a list of orders or customers, Order and Customer inside the loop mean each item’s. To use the trigger’s order, put the step after the loop.', 'yaymatik-automation-for-woocommerce' ) ),
         ];
     }
 
@@ -105,7 +106,7 @@ class ForEachItem extends Action implements Container {
             return null;
         }
         $data = DataRegistry::items()[ $item ] ?? null;
-        return $this->invalid( Messages::get( 'missingData', $data ? $data->label() : $item ), 'source' );
+        return $this->invalid( Messages::missing_data( $item, $data ? $data->label() : $item ), 'source' );
     }
 
     /**

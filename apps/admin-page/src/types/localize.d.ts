@@ -137,6 +137,10 @@ export interface DataItemMeta {
   description: string;
   /** A step icon name for its "Insert variable" tile. */
   icon: string;
+  /** The data items an item of a list of this entity gives the steps in its For each body; PHP `DataRegistry::loop_provides()`. */
+  provides: string[];
+  /** The Get data steps whose list gives this data item inside a For each ("Get orders"); PHP `Lists::sources()`. */
+  sources: string[];
   fields: {
     /** Full key, e.g. `order.total`. */
     key: string;

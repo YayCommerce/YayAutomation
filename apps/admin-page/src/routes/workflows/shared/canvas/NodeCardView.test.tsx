@@ -53,6 +53,17 @@ describe('NodeCardView', () => {
     expect(updateNodeInternals).toHaveBeenCalledTimes(3);
   });
 
+  it('says what a loop over orders changes for its steps, and nothing for a loop over order items', () => {
+    const loop = (source: string) =>
+      act(() => root.render(<NodeCardView id="fe" type="action" data={{ block: 'for_each', config: { source } }} />));
+    loop('steps.go.orders');
+    expect(container.textContent).toContain('Inside this loop, Order and Customer mean each item’s.');
+    loop('steps.go.customers');
+    expect(container.textContent).toContain('Inside this loop, Customer means each item’s.');
+    loop('order.items');
+    expect(container.textContent).not.toContain('Inside this loop');
+  });
+
   it('grows with its paths', () => {
     const width = () => (container.firstElementChild as HTMLElement).style.width;
     render(switchNode([{ id: 'a', label: 'A' }]));

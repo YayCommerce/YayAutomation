@@ -14,8 +14,14 @@ class FakeRunRepository implements RunRepository {
     /** @var array[] Step row id => row. */
     public $steps = [];
 
-    /** @var int[][] Workflow id => extra recent runs [ 'all' => n, 'chained' => n ], added to the stored ones. */
+    /** @var array[] Workflow id => extra recent runs [ 'direct' => n, 'chained' => n, 'subjects' => [ subject => n ] ], added to the stored ones. */
     public $recent = [];
+
+    /** @var int[] Root run id => extra runs in its tree, added to the stored ones. */
+    public $tree = [];
+
+    /** @var int How many recent_counts() and tree_size() calls were made. */
+    public $count_queries = 0;
 
     /** @var string "Now" for claim_run(), GMT `Y-m-d H:i:s`. */
     public $now = '2026-10-12 10:00:00';
@@ -86,13 +92,25 @@ class FakeRunRepository implements RunRepository {
         return true;
     }
 
-    public function recent_counts( int $workflow_id, string $subject, int $seconds ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- interface signature.
-        $stored = array_filter( $this->runs, fn( array $run ) => $run['workflow_id'] === $workflow_id );
-        $extra  = $this->recent[ $workflow_id ] ?? [];
+    public function recent_counts( int $workflow_id, int $seconds ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- interface signature.
+        ++$this->count_queries;
+        $stored   = array_filter( $this->runs, fn( array $run ) => $run['workflow_id'] === $workflow_id );
+        $extra    = $this->recent[ $workflow_id ] ?? [];
+        $chained  = array_filter( $stored, fn( array $run ) => $run['depth'] > 0 );
+        $subjects = $extra['subjects'] ?? [];
+        foreach ( $chained as $run ) {
+            $subjects[ $run['subject'] ] = ( $subjects[ $run['subject'] ] ?? 0 ) + 1;
+        }
         return [
-            'all'     => count( $stored ) + ( $extra['all'] ?? 0 ),
-            'chained' => count( array_filter( $stored, fn( array $run ) => $run['depth'] > 0 && in_array( $subject, [ '', $run['subject'] ], true ) ) ) + ( $extra['chained'] ?? 0 ),
+            'direct'   => count( $stored ) - count( $chained ) + ( $extra['direct'] ?? 0 ),
+            'chained'  => count( $chained ) + ( $extra['chained'] ?? 0 ),
+            'subjects' => $subjects,
         ];
+    }
+
+    public function tree_size( int $root_run_id ): int {
+        ++$this->count_queries;
+        return count( array_filter( $this->runs, fn( array $run ) => $run['root_run_id'] === $root_run_id ) ) + ( $this->tree[ $root_run_id ] ?? 0 );
     }
 
     public function has_subject( int $workflow_id, string $subject ): bool {

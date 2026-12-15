@@ -117,20 +117,20 @@ final class Registrar {
 interface Step {
 
     /**
-     * The run's order, or null when it has none.
+     * The run's order, or null when it has none. Inside a For each over orders, the item's order.
      *
      * @return \WC_Order|null
      */
     public function order();
 
     /**
-     * The order's account if it has one, else the account of the payload's `user_id`. It is null for a guest.
+     * The order's account if it has one, else the account of the payload's `user_id`. It is null for a guest. Inside a For each over orders or customers, the item's customer: no fallback to the payload.
      *
      * @return \WP_User|null
      */
     public function user();
 
-    /** The customer's email, or '' when there is none. */
+    /** The customer's email, or '' when there is none. Inside a For each over orders or customers, the item's. */
     public function customer_email(): string;
 
     /**

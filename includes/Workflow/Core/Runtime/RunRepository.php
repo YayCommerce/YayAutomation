@@ -27,12 +27,18 @@ interface RunRepository {
     public function save_run( int $id, array $fields ): bool;
 
     /**
-     * @param int    $workflow_id
-     * @param string $subject
-     * @param int    $seconds
-     * @return int[] `all`, `chained` (on the subject; on any when it is '').
+     * @param int $workflow_id
+     * @param int $seconds
+     * @return array `direct` (depth 0), `chained` (depth > 0), `subjects` (subject => its chained runs).
      */
-    public function recent_counts( int $workflow_id, string $subject, int $seconds ): array;
+    public function recent_counts( int $workflow_id, int $seconds ): array;
+
+    /**
+     * Runs in a root run's tree, the root included.
+     *
+     * @param int $root_run_id
+     */
+    public function tree_size( int $root_run_id ): int;
 
     /**
      * @param int    $workflow_id

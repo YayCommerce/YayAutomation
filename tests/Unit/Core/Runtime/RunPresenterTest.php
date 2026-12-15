@@ -6,6 +6,7 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Tests\Support\FakeOrder;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 
@@ -436,5 +437,105 @@ final class RunPresenterTest extends TestCase {
             $facts
         );
         $this->assertSame( [], RunPresenter::detail( self::run_row(), [], null, self::no_items() )['facts'] );
+    }
+
+    /**
+     * The items of a loop row over orders, as `items()` lists them: one row per item, each written with the item's ref.
+     *
+     * @param string[] $keys Item ref key per item, from 1.
+     */
+    private static function loop_items( array $keys ): array {
+        $graph = [
+            'nodes' => [
+                [
+                    'id'   => 'loop',
+                    'data' => [
+                        'block'  => 'for_each',
+                        'config' => [ 'source' => 'steps.get.orders' ],
+                    ],
+                ],
+            ],
+        ];
+        $rows  = [];
+        $paths = [];
+        foreach ( array_values( $keys ) as $i => $key ) {
+            $paths[] = (string) ( $i + 1 );
+            $rows[]  = [
+                'step_id' => 'note',
+                'path'    => (string) ( $i + 1 ),
+                'input'   => [
+                    'note'                 => 'Hi',
+                    RunStepStore::ITEM_KEY => $key,
+                ],
+            ] + self::step_row();
+        }
+        $page = fn() => [
+            'total' => count( $keys ),
+            'paths' => $paths,
+            'rows'  => $rows,
+        ];
+        return RunPresenter::items( self::run_row(), [ 'step_id' => 'loop' ] + self::step_row() + [ 'path' => '' ], $graph, $page, 1 )['list'];
+    }
+
+    public function test_a_loop_item_is_named_by_its_order_with_a_link_and_a_gone_one_is_marked(): void {
+        FakeOrder::$found = [
+            12 => new FakeOrder(
+                [
+                    'id'             => 12,
+                    'order_number'   => '1012',
+                    'edit_order_url' => 'https://example.test/wp-admin/post.php?post=12&action=edit',
+                ]
+            ),
+        ];
+        $list             = self::loop_items( [ 'order:12', 'order:13' ] );
+        FakeOrder::$found = [];
+
+        $this->assertSame(
+            [
+                'label'   => 'Order #1012',
+                'url'     => 'https://example.test/wp-admin/post.php?post=12&action=edit',
+                'deleted' => false,
+            ],
+            $list[0]['item']
+        );
+        $this->assertSame(
+            [
+                'label'   => 'Order #13 (deleted)',
+                'url'     => null,
+                'deleted' => true,
+            ],
+            $list[1]['item']
+        );
+    }
+
+    public function test_a_loop_customer_is_named_by_name_or_email_and_an_item_without_a_label_has_none(): void {
+        FakeOrder::$found = [
+            12 => new FakeOrder(
+                [
+                    'id'                 => 12,
+                    'billing_first_name' => 'Ann',
+                    'billing_last_name'  => 'Lee',
+                ]
+            ),
+            14 => new FakeOrder(
+                [
+                    'id'            => 14,
+                    'billing_email' => 'guest@example.test',
+                ]
+            ),
+        ];
+        $list             = self::loop_items( [ 'customer:order:12', 'customer:order:14', 'cart_item:abc' ] );
+        FakeOrder::$found = [];
+
+        $this->assertSame( 'Ann Lee', $list[0]['item']['label'] );
+        $this->assertNull( $list[0]['item']['url'], 'a guest has no account to link' );
+        $this->assertSame( 'guest@example.test', $list[1]['item']['label'] );
+        $this->assertNull( $list[2]['item'] );
+    }
+
+    public function test_the_item_ref_is_not_part_of_a_rows_input(): void {
+        $row = [ 'input' => [ RunStepStore::ITEM_KEY => 'order:12' ] ] + self::step_row();
+
+        $this->assertSame( '{}', wp_json_encode( RunPresenter::detail( self::run_row(), [ $row ], null, self::no_items() )['steps'][0]['input'] ) );
     }
 }

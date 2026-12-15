@@ -2,7 +2,16 @@ import type { StepId, WorkflowGraph, WorkflowNodeData } from '@yaymatik/types';
 import { __, sprintf } from '@wordpress/i18n';
 
 import type { DataItemMeta, StepOutputMeta } from '@/types/localize';
-import { alwaysAvailable, dataItems, entities, fieldSource, loopIndexLabel, pathLabel, type FieldSource } from './data';
+import {
+  alwaysAvailable,
+  dataItems,
+  entities,
+  fieldSource,
+  loopIndexLabel,
+  loopProvides,
+  pathLabel,
+  type FieldSource,
+} from './data';
 
 /** One merge tag a step can insert. */
 export interface Variable {
@@ -44,6 +53,7 @@ export function availableVariables(
       ...(triggerBlock ? (window.yayMatikMeta.automation.steps[triggerBlock]?.provides ?? []) : []),
       ...alwaysAvailable,
       ...(triggerBlock ? above.flatMap((id) => providedByAction(block(id))) : []),
+      ...loopProvidedAt(graph, nodeId, loopItemOf),
     ]),
   ];
   const facts = (triggerBlock ? (window.yayMatikMeta.automation.steps[triggerBlock]?.facts ?? []) : []).map((fact) => ({
@@ -131,6 +141,22 @@ export function fieldsAt(
   }
   const trigger = graph.nodes.find((node) => node.kind === 'trigger')?.data.block ?? null;
   return fieldSource(trigger, loopOf(graph, nodeId, loopItemOf), outputs);
+}
+
+/** The data items the loops a step is in give it (`order` in a For each over orders), by the item types of its containers. Mirrors PHP `Validator::context()`. */
+export function loopProvidedAt(graph: WorkflowGraph, nodeId: string, loopItemOf: LoopItemOf): string[] {
+  const provided: string[] = [];
+  const seen = new Set<string>();
+  for (
+    let id = graph.nodes.find((node) => node.id === nodeId)?.parentId;
+    id && !seen.has(id);
+    id = graph.nodes.find((node) => node.id === id)?.parentId
+  ) {
+    seen.add(id);
+    const container = graph.nodes.find((node) => node.id === id);
+    if (container) provided.push(...loopProvides(loopItemOf(container.data)));
+  }
+  return [...new Set(provided)];
 }
 
 /** The loop a step is in (its container's item type), or null outside a body. */

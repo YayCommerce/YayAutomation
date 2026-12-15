@@ -56,7 +56,7 @@ final class RunAdapter implements Step {
     public function user() {
         $customer = $this->entity( CustomerData::ID );
         $user_id  = $customer ? CustomerData::user_id( $customer ) : 0;
-        if ( ! $user_id ) {
+        if ( ! $user_id && ! $this->customer_from_loop() ) {
             $user_id = (int) $this->values->get( 'trigger.user_id' );
         }
         $user = $user_id > 0 ? get_userdata( $user_id ) : false;
@@ -64,7 +64,7 @@ final class RunAdapter implements Step {
     }
 
     public function customer_email(): string {
-        return (string) $this->values->get( 'trigger.' . CustomerData::ID . '.email' );
+        return (string) $this->values->get( CustomerData::ID . '.email' );
     }
 
     public function cart() {
@@ -101,14 +101,18 @@ final class RunAdapter implements Step {
     }
 
     /**
-     * The loaded entity of a trigger data item, or null.
+     * The loaded entity of a data item, or null: inside a loop, the loop item's when it provides this one.
      *
      * @param string $id
      * @return object|null
      */
     private function entity( string $id ) {
         // Preview's made-up values have no entities. A deleted one throws `GoneEntity`: the step is skipped.
-        return $this->values instanceof Scope ? $this->values->entity( 'trigger.' . $id ) : null;
+        return $this->values instanceof Scope ? $this->values->entity( $id ) : null;
+    }
+
+    private function customer_from_loop(): bool {
+        return $this->values instanceof Scope && in_array( CustomerData::ID, $this->values->loop_provides(), true );
     }
 
     /**

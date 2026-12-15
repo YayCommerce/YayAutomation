@@ -33,6 +33,9 @@ trait LoopRuns {
     /** @var \WC_Order_Item_Product[] Item id => the order item the resolver finds; unset one to delete it. */
     private $items = [];
 
+    /** @var (\WC_Order|false)[] Order id => an order a loop over orders finds besides the trigger's order 5; `false` = gone; an id not listed is the trigger's order. */
+    private $orders = [];
+
     /** @var array Values the body's `read` step saw, one list per pass. */
     private $seen = [];
 
@@ -48,6 +51,7 @@ trait LoopRuns {
             'graph'  => [],
         ];
         $this->items                   = [];
+        $this->orders                  = [];
         $this->seen                    = [];
         $this->steps                   = [
             'for_each' => new ForEachItem(),
@@ -158,7 +162,8 @@ trait LoopRuns {
             fn( string $block ) => $this->steps[ $block ] ?? null,
             fn() => new RefResolver(
                 [
-                    'order'      => fn() => $order,
+                    'order'      => fn( string $id ) => array_key_exists( (int) $id, $this->orders ) ? ( false === $this->orders[ (int) $id ] ? null : $this->orders[ (int) $id ] ) : $order,
+                    'customer'   => fn( string $id ) => $this->orders[ (int) substr( $id, strlen( 'order:' ) ) ] ?? null,
                     'order_item' => fn( string $item ) => $items[ (int) $item ] ?? null,
                 ]
             )

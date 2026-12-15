@@ -22,6 +22,8 @@
  *   query-finish           after a second update of the same zip: the wait is up, the run completes, every item once, the count
  *   query-pro <edition>    a group and a customer custom-field filter are valid in Pro and refused in Lite
  *   legacy / legacy-check  1.0-shaped workflows: Condition rules on order fields that now declare a query, and Generate coupon
+ *   actions / actions-check  order steps in a loop over three orders (Pro: also Update order meta) act on each item, a 1.0 Order created workflow
+ *                          without a loop still notes the trigger's order
  *   limit / limit-check    item limit 10 and an order of 12 items: the loop stops at 10 with its note, the run completes
  *   interval / interval-check  an active Interval workflow has exactly one pending tick action; after the plugin was deactivated and
  *                          activated again, still exactly one; the workflow is deleted at the end of the check
@@ -937,7 +939,10 @@ switch ( $phase ) {
                     'graph' => $prepared,
                 ]
             );
-            $ok( ! is_wp_error( $prepared ) && $issues === $issues_at_seed[ $key ], "1.0 workflow {$key} opens with the issues 1.0 gave it (" . count( $issues ) . ')' . ( $issues === $issues_at_seed[ $key ] ? '' : ': ' . wp_json_encode( $issues ) ) );
+            // 1.1 words a missing-data issue with where the data could come from: the issue, its field and its step are what must stay.
+            $strip = fn( array $found ) => array_map( fn( $issue ) => array_diff_key( (array) $issue, [ 'message' => 1 ] ), $found );
+            $same  = $strip( $issues ) === $strip( $issues_at_seed[ $key ] );
+            $ok( ! is_wp_error( $prepared ) && $same, "1.0 workflow {$key} opens with the issues 1.0 gave it (" . count( $issues ) . ')' . ( $same ? '' : ': ' . wp_json_encode( $issues ) ) );
             $ok( ! is_wp_error( $prepared ) && GraphSchema::same( $workflow['graph'], $prepared ), "… and saving it as opened is no edit ({$key})" );
         }
         break;
@@ -1088,6 +1093,7 @@ switch ( $phase ) {
                 'workflow' => $workflow,
                 'order'    => $extra->get_id(),
                 'matching' => count( $matching ),
+                'ids'      => array_values( array_map( fn( $order ) => $order->get_id(), $matching ) ),
             ],
             false
         );
@@ -1123,17 +1129,20 @@ switch ( $phase ) {
         }
         $ok( $run && RunStore::STATUS_COMPLETED === $run['status'], 'Query: the run completes after the second update (' . ( $run['status'] ?? 'no run' ) . ', ' . ( $slice + 1 ) . ' queue runs)' );
         $notes = array_map( fn( $note ) => $note->content, wc_get_order_notes( [ 'order_id' => (int) $query['order'] ] ) );
+        // The loop acts on each item: its note is on the order of that item, not on the trigger's.
         $items = [];
-        foreach ( $notes as $note ) {
-            if ( preg_match( '/^Q (\d+)$/', $note, $found ) ) {
-                $items[] = (int) $found[1];
+        foreach ( $query['ids'] as $order_id ) {
+            foreach ( wc_get_order_notes( [ 'order_id' => (int) $order_id ] ) as $note ) {
+                if ( preg_match( '/^Q (\d+)$/', $note->content, $found ) ) {
+                    $items[] = (int) $found[1];
+                }
             }
         }
         sort( $items );
         $loop = $run ? $output_of( (int) $run['id'], 'loop', '' ) : [];
         $ok( (int) ( $loop['count'] ?? -1 ) === (int) $query['matching'], 'Query: the loop count is the COUNT (' . ( $loop['count'] ?? 'none' ) . ' of ' . $query['matching'] . ')' );
-        $ok( range( 1, (int) $query['matching'] ) === $items, 'Query: a note for every item, each once (' . count( $items ) . ' notes)' );
-        $ok( in_array( 'Q count ' . $query['matching'], $notes, true ), 'Query: the count after the loop' );
+        $ok( range( 1, (int) $query['matching'] ) === $items, 'Query: a note for every item, each once, on that item\'s order (' . count( $items ) . ' notes)' );
+        $ok( in_array( 'Q count ' . $query['matching'], $notes, true ), 'Query: the count after the loop, on the trigger\'s order' );
         $seen = $run ? $rows_of( (int) $run['id'] ) : '';
         $ok( 1 === preg_match_all( '/ wait@2:completed/', $seen ), 'Query: the wait of item 2 resumed in item 2' );
         if ( ! empty( $query['workflow'] ) ) {
@@ -1250,6 +1259,135 @@ switch ( $phase ) {
         $ok( $row && 10 === (int) ( json_decode( (string) $row['output'], true )['count'] ?? 0 ), 'Limit: the loop stops at 10 items (' . ( $row['output'] ?? '' ) . ')' );
         $ok( $row && false !== strpos( (string) $row['error'], '10 items' ) && 'done' === $row['handle'], 'Limit: the loop row has the note and goes on by done (' . wp_json_encode( [ $row['error'] ?? null, $row['handle'] ?? null ] ) . ')' );
         $ok( 10 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT path) FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d AND path IS NOT NULL', $run['id'] ?? 0 ) ), 'Limit: 10 items have rows' );
+        break;
+
+    case 'actions':
+        $edition = $args[1] ?? 'lite';
+        $node    = fn( string $id, string $kind, string $block, array $config, ?string $container = null ) => [
+            'id'       => $id,
+            'kind'     => $kind,
+            'type'     => $kind,
+            'position' => [
+                'x' => 0,
+                'y' => 0,
+            ],
+            'data'     => [
+                'block'  => $block,
+                'config' => $config,
+            ],
+        ] + ( $container ? [ 'parentId' => $container ] : [] );
+        $edge    = fn( string $source, string $target, ?string $handle = null ) => [
+            'id'     => "{$source}-{$target}",
+            'source' => $source,
+            'target' => $target,
+        ] + ( $handle ? [ 'sourceHandle' => $handle ] : [] );
+        $fixture = [];
+        foreach ( [ 'ann', 'bao', 'cy' ] as $name ) {
+            $made = new WC_Order();
+            $made->set_billing_email( "actions-{$name}@upgrade.test" );
+            $made->set_total( '7773.31' );
+            $made->set_status( 'on-hold' );
+            $made->save();
+            $fixture[] = $made->get_id();
+        }
+        do_action( 'shutdown' );
+        // A 1.0 workflow, no loop: Order created → Add order note.
+        $plain = WorkflowStore::create(
+            'upgrade actions plain',
+            [
+                'nodes' => [
+                    $node( 'trigger', 'trigger', 'order_created', [] ),
+                    $node( 'note', 'action', 'add_order_note', [ 'note' => 'Actions plain' ] ),
+                ],
+                'edges' => [ $edge( 'trigger', 'note' ) ],
+            ]
+        );
+        $body  = [ $node( 'note', 'action', 'add_order_note', [ 'note' => 'Actions loop {{ order.number }}' ], 'loop' ) ];
+        $edges = [ $edge( 'trigger', 'get' ), $edge( 'get', 'loop' ), $edge( 'loop', 'note', 'body' ) ];
+        if ( 'pro' === $edition ) {
+            $body[]  = $node(
+                'meta',
+                'action',
+                'update_order_meta',
+                [
+                    'key'   => 'upgrade_loop',
+                    'value' => '{{ order.number }}',
+                ],
+                'loop'
+            );
+            $edges[] = $edge( 'note', 'meta' );
+        }
+        $looper = WorkflowStore::create(
+            'upgrade actions loop',
+            [
+                'nodes' => array_merge(
+                    [
+                        $node( 'trigger', 'trigger', 'interval', ( new \YayMatik\Workflow\Triggers\Interval() )->sanitize( [ 'time' => '09:00' ] ) ),
+                        $node(
+                            'get',
+                            'action',
+                            'get_orders',
+                            [
+                                'match' => 'all',
+                                'rules' => [
+                                    [
+                                        'field'     => 'order.total',
+                                        'operator'  => 'equal',
+                                        'value'     => '7773.31',
+                                        'valueType' => 'value',
+                                    ],
+                                ],
+                                'sort'  => 'desc',
+                            ]
+                        ),
+                        $node( 'loop', 'action', 'for_each', [ 'source' => 'steps.get.orders' ] ),
+                    ],
+                    $body
+                ),
+                'edges' => $edges,
+            ]
+        );
+        $done   = [ is_array( $plain ) ? WorkflowStore::activate( (int) $plain['id'] ) : $plain, is_array( $looper ) ? WorkflowStore::activate( (int) $looper['id'] ) : $looper ];
+        $ok( [ true, true ] === $done, 'Actions: an order step in a loop over orders activates' . ( is_wp_error( $done[1] ) ? ': ' . $done[1]->get_error_message() . ' ' . wp_json_encode( $done[1]->get_error_data() ) : '' ) );
+        // The trigger's order: a new one, created after both workflows are on.
+        $trigger = new WC_Order();
+        $trigger->set_billing_email( 'actions-trigger@upgrade.test' );
+        $trigger->set_total( 1 );
+        $trigger->set_status( 'pending' );
+        $trigger->save();
+        do_action( 'shutdown' );
+        $wpdb->query( $wpdb->prepare( 'UPDATE ' . $wpdb->prefix . 'yaymatik_workflows SET activated_at = activated_at - INTERVAL 2 DAY WHERE id = %d', $looper['id'] ?? 0 ) );
+        do_action( 'yaymatik_interval_tick', (int) ( $looper['id'] ?? 0 ) );
+        update_option(
+            'yaymatik_upgrade_actions',
+            [
+                'plain'   => (int) ( $plain['id'] ?? 0 ),
+                'looper'  => (int) ( $looper['id'] ?? 0 ),
+                'fixture' => $fixture,
+                'trigger' => $trigger->get_id(),
+            ],
+            false
+        );
+        break;
+
+    case 'actions-check':
+        $edition = $args[1] ?? 'lite';
+        $run_queue();
+        $got   = get_option( 'yaymatik_upgrade_actions' );
+        $notes = fn( int $order_id ) => array_map( fn( $note ) => $note->content, wc_get_order_notes( [ 'order_id' => $order_id ] ) );
+        $ok( in_array( 'Actions plain', $notes( (int) $got['trigger'] ), true ), 'Actions: a 1.0 order workflow still notes the trigger\'s order' );
+        $runs  = $runs_of( (int) $got['looper'] );
+        $ok( 1 === count( $runs ) && RunStore::STATUS_COMPLETED === ( RunStore::find( $runs[0] )['status'] ?? '' ), 'Actions: the tick\'s run completes (' . ( RunStore::find( $runs[0] ?? 0 )['status'] ?? 'no run' ) . ')' );
+        foreach ( $got['fixture'] as $order_id ) {
+            $found = wc_get_order( $order_id );
+            $ok( in_array( 'Actions loop ' . $found->get_order_number(), $notes( $order_id ), true ), "Actions: order {$order_id} has its own note" );
+            if ( 'pro' === $edition ) {
+                $ok( (string) $found->get_order_number() === (string) $found->get_meta( 'upgrade_loop' ), "Actions: order {$order_id} has its own meta" );
+            }
+        }
+        $ok( ! array_filter( $notes( (int) $got['trigger'] ), fn( $note ) => 0 === strpos( $note, 'Actions loop' ) ), 'Actions: the trigger\'s order got no loop note' );
+        WorkflowStore::deactivate( (int) $got['plain'] );
+        WorkflowStore::deactivate( (int) $got['looper'] );
         break;
 
     case 'interval':

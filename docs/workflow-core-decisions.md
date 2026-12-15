@@ -37,6 +37,7 @@ Each note: **Decision** · **Why** · **Rejected** · **Cost** · **For devs** (
 | [PI](#pi-privacy-lookup-index) | Privacy lookup index | Owner |
 | [SV](#sv-set-variable-values-in-run-history) | Set variable values in run history | Owner |
 | [CS](#cs-control-steps) | Control steps | Owner |
+| [LA](#la-loop-actions) | Loop actions | Owner |
 | [IT](#it-interval-trigger) | Interval trigger | Owner |
 | [EX](#ex-extension-api-v1) | Extension API v1 | Owner |
 | [VS](#vs-v11-scope) | v1.1 scope | Owner |
@@ -169,6 +170,8 @@ Today errors only go to the WooCommerce log, which merchants never open.
 **Why per subject, not per chain.** The chain check and max depth already stop a loop inside one chain. A loop through several workflows can lose its parent on the way (an event raised later by another plugin's job): each lap has a new root but the same subject. Counting per workflow paused a normal fan-out, one run each for hundreds of customers; a runaway over many subjects still hits the limit on all runs.
 
 **For devs.** Anything that starts a run from inside a run (Call workflow, an action that fires a trigger) passes the parent run.
+
+**Since 1.1.** The all-runs limit counts runs started by events only; runs started by other runs have their own caps and are refused, not paused (LA).
 
 ## C10. Custom tables replace the CPT
 
@@ -607,6 +610,30 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Reading CURCY: its order meta direction could not be confirmed from its code.
 
 **Cost.** Order count, total spent, taxonomy and item-based fields are not filterable in 1.1. Privacy erase does not reach filter values saved in a descriptor (plan 9).
+
+## LA. Loop actions
+
+**Decision.**
+- Inside a For each body, `order` and `customer` resolve to the nearest enclosing loop item that provides them, else to the trigger; `trigger.<id>.*` stays the way to the trigger's. No per-step "Act on" setting.
+- What an item provides is derived from the data items: an order gives `order` and `customer`, a customer gives `customer`; products, coupons, order items and cart lines give nothing.
+- Nested loops are allowed; the nearest provider wins, so a loop over `order.items` inside a loop over orders still reads the outer order.
+- Runs started by other runs no longer count toward `Dispatcher::CEILING`. In 1.0 a workflow was turned off at 1,000 runs in 60 s whoever started them; in 1.1 that limit counts runs started by events, and runs started by other runs are refused over `CHAINED_CEILING` (5,000 per workflow) or `TREE_LIMIT` (10,000 per root run), never paused.
+- A refused start is counted in memory and noted once per workflow on the root run (its status stays); counts are read once per flush.
+- Each body row's input holds the item's ref key; the run detail labels it when read. No column, no schema change: `db_version` stays 10.
+- The extension `Step::order()`, `user()` and `customer_email()` follow the loop item; a guest order gives no `user()`, not the trigger's user.
+
+**Why.**
+- A loop over orders that notes or changes the trigger's order N times is never what the author means; the item is the order the step is for.
+- A shadowing rule needs no new setting, reads the same in the editor, the Validator and an AI that reads steps declaratively, and keeps 1.0 graphs (which have no loop) and loops over items that provide nothing as they were.
+- A loop that changes 1,200 orders starts 1,200 runs of the workflow that listens to status changes. That workflow is the victim, not the cause: turning it off would stop unrelated work.
+- The ref in the row's input survives every status the row ends in; a column or the output would not (an interrupted row is rewritten).
+
+**Rejected.**
+- "Act on: trigger / loop item" per step: a setting to explain on every order step, and nothing the Validator can derive.
+- Innermost loop only: a loop over `order.items` inside a loop over orders would silently act on the trigger's order.
+- Raising `CEILING`: a runaway still has to stop, and a number big enough for a loop of 5,000 is too big for events.
+
+**Cost.** Two loops of the largest size started in one minute make a listener miss runs past the cap (noted on the root run). Privacy export and erase find loop rows by the emails in their outputs; rows that name a person only by an item ref are found when the index holds ref keys (plan 9).
 
 ## IT. Interval trigger
 
