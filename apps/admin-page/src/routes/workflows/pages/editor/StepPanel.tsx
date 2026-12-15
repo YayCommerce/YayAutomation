@@ -19,7 +19,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { openStepEditor, previewEmail, sendTestEmail } from '../../api/workflow.api';
-import { stepsUnder, updateNodeConfig } from '../../model/graph';
+import { stepsUnder, updateNodeConfig, updateNodeRetries } from '../../model/graph';
 import { needsPro } from '../../model/proUsage';
 import { availableData, sameItems } from '../../model/validation';
 import { kindMeta } from '../../shared/canvas/NodeCardView';
@@ -35,6 +35,7 @@ import { VariableScopeContext, type VariableScope } from '../../steps/core/field
 import { plainSummary } from '../../steps/core/marks';
 import { StepTile } from '../../steps/core/StepTile';
 import { availableLists, availableVariables, fieldsAt, type Variable } from '../../steps/core/variables';
+import { RetriesSelect } from './RetriesSelect';
 import { StepPicker } from './StepPicker';
 import { useWorkflowFormContext } from './useWorkflowForm';
 
@@ -380,6 +381,14 @@ export function StepPanel({
             <p className="text-muted-foreground text-sm">
               {__('No settings needed.', 'yaymatik-automation-for-woocommerce')}
             </p>
+          )}
+          {stepDef.retryable && !needsPro(node) && !stepDef.inactive && (
+            <div className="mt-4">
+              <RetriesSelect
+                value={node.data.retries ?? 0}
+                onChange={(retries) => update((graph) => updateNodeRetries(graph, node.id, retries))}
+              />
+            </div>
           )}
         </div>
       </EditorToolsContext.Provider>

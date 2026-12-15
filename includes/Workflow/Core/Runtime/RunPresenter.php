@@ -165,6 +165,7 @@ final class RunPresenter {
     private static function context( array $run, ?array $graph, callable $page ): array {
         $types   = [];
         $configs = [];
+        $retries = [];
         $body    = [];
         foreach ( (array) ( $graph['nodes'] ?? [] ) as $node ) {
             $id    = (string) ( $node['id'] ?? '' );
@@ -172,6 +173,7 @@ final class RunPresenter {
             if ( is_string( $block ) && '' !== $block ) {
                 $types[ $id ]   = $block;
                 $configs[ $id ] = (array) ( $node['data']['config'] ?? [] );
+                $retries[ $id ] = (int) ( $node['data']['retries'] ?? 0 );
             }
             if ( isset( $node['parentId'] ) ) {
                 $body[ (string) $node['parentId'] ][] = $id;
@@ -180,6 +182,10 @@ final class RunPresenter {
         return [
             'types'   => $types,
             'configs' => $configs,
+            'retries' => $retries,
+            // The row waiting for its next try, and when.
+            'retry'   => 'waiting' === ( $run['status'] ?? '' ) ? (int) ( $run['position']['retry']['row'] ?? 0 ) : 0,
+            'next'    => self::iso( $run['wait_until'] ?? null ),
             'body'    => $body,
             'frames'  => (array) ( $run['position']['frames'] ?? [] ),
             'page'    => $page,
@@ -203,6 +209,8 @@ final class RunPresenter {
                 $shaped  = self::step( $row, $def, $context['configs'][ $step_id ] ?? [] ) + [
                     'stepType'    => $type,
                     'handleLabel' => self::handle_label( $row, $def, $context ),
+                    'retries'     => $context['retries'][ $step_id ] ?? 0,
+                    'nextTryAt'   => $context['retry'] && (int) $row['id'] === $context['retry'] ? $context['next'] : null,
                 ];
                 if ( ! $def instanceof Container ) {
                     return $shaped;

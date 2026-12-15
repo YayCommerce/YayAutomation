@@ -83,6 +83,8 @@ const run: RunDetail = {
       finishedAt: '2026-10-09T15:00:02+00:00',
       stepType: 'send_email',
       handleLabel: null,
+      retries: 0,
+      nextTryAt: null,
     },
     { ...({} as RunDetail['steps'][number]), id: '2', status: 'completed', input: {}, output: {}, stepType: null },
   ],
@@ -114,6 +116,26 @@ describe('RunDetailSheet', () => {
     expect(lines[1]).toContain('Sent to a@b.com');
     expect(lines[2]).toContain('Removed step');
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('shows the last error and when the next try is, for a step waiting to try again', async () => {
+    const waiting = {
+      ...run.steps[0],
+      status: 'waiting' as const,
+      output: {},
+      error: 'Couldn’t send the email.',
+      attempt: 1,
+      retries: 3,
+      nextTryAt: '2026-10-09T15:01:00+00:00',
+      finishedAt: null,
+    };
+    vi.mocked(getRun).mockResolvedValue({ ...run, status: 'waiting', steps: [waiting] });
+    await open('31');
+    const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
+    await vi.waitFor(() => expect(sheet.querySelectorAll('li')).toHaveLength(2));
+    const line = sheet.querySelectorAll('li')[1].textContent;
+    expect(line).toContain('Couldn’t send the email.');
+    expect(line).toMatch(/Tried 1 of 4 times\. Next try at Oct 9/);
   });
 
   it.each([

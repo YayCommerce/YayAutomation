@@ -240,6 +240,35 @@ final class RunPresenterTest extends TestCase {
         $this->assertNull( $url( $cancelled ), 'the order is gone' );
     }
 
+    public function test_a_step_shows_its_retries_and_the_next_try_only_while_the_run_waits_for_it(): void {
+        $graph = [
+            'nodes' => [
+                [
+                    'id'   => 'email',
+                    'data' => [
+                        'block'   => 'send_email',
+                        'retries' => 3,
+                    ],
+                ],
+            ],
+        ];
+        $row   = self::run_row();
+        $step  = [ 'status' => 'waiting' ] + self::step_row();
+
+        $none = RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0];
+        $this->assertSame( [ 3, null ], [ $none['retries'], $none['nextTryAt'] ], 'no marker: not waiting for a try' );
+
+        $row['position']['retry'] = [ 'row' => 3 ];
+        $waits                    = RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0];
+        $this->assertSame( [ 3, '2026-10-13T08:00:00+00:00' ], [ $waits['retries'], $waits['nextTryAt'] ] );
+
+        $other                    = RunPresenter::detail( $row, [ [ 'id' => 4 ] + $step ], $graph, self::no_items() )['steps'][0];
+        $this->assertNull( $other['nextTryAt'], 'the marker names another row' );
+
+        $row['status'] = 'failed';
+        $this->assertNull( RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0]['nextTryAt'], 'a stale marker on a finished run' );
+    }
+
     public function test_detail_adds_the_subject_and_steps_in_the_rest_shape_with_their_step_type(): void {
         $row                  = self::run_row();
         $row['parent_run_id'] = 7;
@@ -266,7 +295,7 @@ final class RunPresenterTest extends TestCase {
         $this->assertArrayNotHasKey( 'scope', $detail );
         $step = $detail['steps'][0];
         $this->assertSame(
-            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'handle', 'attempt', 'startedAt', 'finishedAt', 'stepType', 'handleLabel' ],
+            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'handle', 'attempt', 'startedAt', 'finishedAt', 'stepType', 'handleLabel', 'retries', 'nextTryAt' ],
             array_keys( $step )
         );
         $this->assertSame( '19', $step['runId'] );

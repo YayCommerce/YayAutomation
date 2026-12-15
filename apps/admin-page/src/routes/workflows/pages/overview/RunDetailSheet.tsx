@@ -16,7 +16,7 @@ import { RunStatusBadge } from '../../shared/ui/RunStatus';
 import { stepOf, type Step } from '../../steps';
 import { StepTile } from '../../steps/core/StepTile';
 import { DeliveryStatus, shownDelivery, type EmailDelivery } from './DeliveryStatus';
-import { stepResult } from './runResults';
+import { retryNote, stepResult } from './runResults';
 
 /** One run of this workflow from the right; a missing run or another workflow's closes with "Run not found.". */
 export function RunDetailSheet({
@@ -115,7 +115,10 @@ function StepRows({ rows, run }: { rows: RunStepRow[]; run: RunDetail }) {
         stepDef={stepDef}
         label={stepDef?.label ?? __('Removed step', 'yaymatik-automation-for-woocommerce')}
         result={step.items !== undefined ? loopResult(step, run) : stepResult(step, run)}
-        note={step.items !== undefined && step.status === 'completed' ? (step.error ?? undefined) : undefined}
+        note={
+          retryNote(step) ??
+          (step.items !== undefined && step.status === 'completed' ? (step.error ?? undefined) : undefined)
+        }
         delivery={shownDelivery(step.output.delivery, step.status)}
         time={step.finishedAt ?? step.startedAt}
       >

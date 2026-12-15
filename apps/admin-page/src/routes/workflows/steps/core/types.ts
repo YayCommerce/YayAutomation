@@ -72,6 +72,8 @@ export interface Step {
   /** Its paths out, in order; none = one unnamed path. */
   handles: (config: Config) => StepHandleMeta[];
   container: boolean;
+  /** Its failures can be tried again: the editor offers Retries. */
+  retryable: boolean;
   /** Ends the run: no step goes under it. */
   ends: boolean;
   category?: StepMeta['category'];
