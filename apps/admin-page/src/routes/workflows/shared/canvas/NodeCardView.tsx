@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { handlesOf, nodeWidth } from '../../model/graph';
 import { needsPro } from '../../model/proUsage';
 import { plainSummary, stepOf, SummaryText } from '../../steps';
+import { loopNote } from '../../steps/core/data';
 import { kindIcons, StepTile } from '../../steps/core/StepTile';
 import { StepEyebrow } from '../ui/StepTile';
 import { CanvasGraphContext, sourceHandleStyle, targetHandleStyle, type FlowNode } from './flow';
@@ -93,6 +94,7 @@ export function NodeCardView({
   const graph = useContext(CanvasGraphContext);
   const stepDef = stepOf(data);
   const summary = stepDef?.summary(data.config, graph.fieldsOf(id));
+  const note = stepDef?.container ? loopNote(stepDef.loopItem(data.config)) : null;
   // Kept as saved while YayMatik Pro isn't here: greyed like a step whose plugin is off.
   const needs = needsPro({ data });
   const handles = handlesOf(graph, { id, kind: type, data });
@@ -134,6 +136,11 @@ export function NodeCardView({
               className="text-muted-foreground-600 [&_em]:text-muted-foreground [&_strong]:text-card-foreground truncate text-[13px]/4.75"
             >
               <SummaryText text={summary} />
+            </div>
+          )}
+          {note && (
+            <div title={note} className="text-muted-foreground truncate text-xs/4.5">
+              {note}
             </div>
           )}
         </div>

@@ -122,6 +122,33 @@ export function fieldSource(
   };
 }
 
+/** The data items an item of a For each list gives its body: its own when it is one, and its relations'. Mirrors PHP `DataRegistry::loop_provides()`. */
+export const loopProvides = (type: string | null): string[] =>
+  entities.find((entity) => entity.id === type)?.provides ?? [];
+
+/** "Order data isn’t available at this step", and where it could come from. Mirrors PHP `Messages::missing_data()`. */
+export function missingDataText(id: string): string {
+  const sources = dataItems.find((item) => item.id === id)?.sources ?? [];
+  return sources.length
+    ? sprintf(messages.missingDataIn, itemLabel(id), sources.join(', '))
+    : sprintf(messages.missingData, itemLabel(id));
+}
+
+/** "Inside this loop, Order and Customer mean each item’s." for a For each over this item type; null when it gives none. */
+export function loopNote(type: string | null): string | null {
+  const labels = loopProvides(type).map(itemLabel);
+  if (!labels.length) return null;
+  return labels.length === 1
+    ? /* translators: %s: a data item, e.g. "Customer" */ sprintf(
+        __('Inside this loop, %s means each item’s.', 'yaymatik-automation-for-woocommerce'),
+        labels[0],
+      )
+    : /* translators: %s: data items, e.g. "Order and Customer" */ sprintf(
+        __('Inside this loop, %s mean each item’s.', 'yaymatik-automation-for-woocommerce'),
+        labels.join(' and '),
+      );
+}
+
 /** `loop.index`'s name. */
 export const loopIndexLabel = __('Item number', 'yaymatik-automation-for-woocommerce');
 

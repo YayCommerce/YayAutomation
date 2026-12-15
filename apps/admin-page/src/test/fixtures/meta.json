@@ -642,7 +642,8 @@
                                 "label": "Cart items"
                             }
                         ],
-                        "default": ""
+                        "default": "",
+                        "help": "For a list of orders or customers, Order and Customer inside the loop mean each item’s. To use the trigger’s order, put the step after the loop."
                     }
                 ],
                 "outputs": [
@@ -2418,6 +2419,10 @@
                 "label": "Site",
                 "description": "Your WordPress site: its name, address, shop and account pages, and email blocks for them. Available in every workflow.",
                 "icon": "globe",
+                "provides": [
+                    "site"
+                ],
+                "sources": [],
                 "fields": [
                     {
                         "key": "site.name",
@@ -2487,6 +2492,13 @@
                 "label": "Order",
                 "description": "The WooCommerce order that started this workflow: its number, totals, status, payment, shipping and items.",
                 "icon": "shopping-bag",
+                "provides": [
+                    "order",
+                    "customer"
+                ],
+                "sources": [
+                    "Get orders"
+                ],
                 "fields": [
                     {
                         "key": "order.number",
@@ -5465,6 +5477,10 @@
                 "label": "Cart",
                 "description": "The cart that started this workflow: its shopper, products and total.",
                 "icon": "shopping-cart",
+                "provides": [
+                    "cart"
+                ],
+                "sources": [],
                 "fields": [
                     {
                         "key": "cart.email",
@@ -5547,6 +5563,13 @@
                 "label": "Customer",
                 "description": "The person behind the event, from their billing details. Works for guests too.",
                 "icon": "user",
+                "provides": [
+                    "customer"
+                ],
+                "sources": [
+                    "Get orders",
+                    "Get customers"
+                ],
                 "fields": [
                     {
                         "key": "customer.email",
@@ -6840,6 +6863,10 @@
                 "label": "Refund",
                 "description": "The refund that started the run: amount, reason and whether it was the full order.",
                 "icon": "receipt",
+                "provides": [
+                    "refund"
+                ],
+                "sources": [],
                 "fields": [
                     {
                         "key": "refund.amount",
@@ -6870,6 +6897,10 @@
                 "label": "Review",
                 "description": "The product review that started the run: rating, text and product.",
                 "icon": "star",
+                "provides": [
+                    "review"
+                ],
+                "sources": [],
                 "fields": [
                     {
                         "key": "review.rating",
@@ -6909,6 +6940,8 @@
                 "label": "Order item",
                 "description": "One line of an order: the product name, quantity and line total.",
                 "icon": "package",
+                "provides": [],
+                "sources": [],
                 "fields": [
                     {
                         "key": "order_item.name",
@@ -6939,6 +6972,8 @@
                 "label": "Cart item",
                 "description": "One line of a cart: the product name, quantity and line total.",
                 "icon": "package",
+                "provides": [],
+                "sources": [],
                 "fields": [
                     {
                         "key": "cart_item.name",
@@ -6969,6 +7004,8 @@
                 "label": "Product",
                 "description": "One product of the store: its name, SKU, price and stock.",
                 "icon": "package",
+                "provides": [],
+                "sources": [],
                 "fields": [
                     {
                         "key": "product.name",
@@ -7066,6 +7103,8 @@
                 "label": "Coupon",
                 "description": "One coupon of the store: its code, discount, expiry and use.",
                 "icon": "ticket",
+                "provides": [],
+                "sources": [],
                 "fields": [
                     {
                         "key": "coupon.code",
@@ -7239,6 +7278,7 @@
             "deleteActive": "Deactivate this workflow before you delete it.",
             "needsPro": "Needs YayMatik Pro. Activate YayMatik Pro to turn the workflow on.",
             "missingData": "%s data isn’t available at this step.",
+            "missingDataIn": "%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.",
             "mayRefire": "This step can set off this workflow’s own trigger. The workflow won’t start again from it.",
             "unknownVariable": "%s isn’t an available variable.",
             "unknownFilter": "%1$s isn’t a filter. Available filters: %2$s.",
