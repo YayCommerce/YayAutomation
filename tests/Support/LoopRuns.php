@@ -162,7 +162,7 @@ trait LoopRuns {
             fn( string $block ) => $this->steps[ $block ] ?? null,
             fn() => new RefResolver(
                 [
-                    'order'      => fn( string $id ) => array_key_exists( (int) $id, $this->orders ) ? ( $this->orders[ (int) $id ] ?: null ) : $order,
+                    'order'      => fn( string $id ) => array_key_exists( (int) $id, $this->orders ) ? ( false === $this->orders[ (int) $id ] ? null : $this->orders[ (int) $id ] ) : $order,
                     'customer'   => fn( string $id ) => $this->orders[ (int) substr( $id, strlen( 'order:' ) ) ] ?? null,
                     'order_item' => fn( string $item ) => $items[ (int) $item ] ?? null,
                 ]
