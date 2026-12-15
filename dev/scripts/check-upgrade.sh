@@ -118,6 +118,9 @@ report "$(phase loop-wait)"
 report "$(phase loop-finish "$edition")"
 report "$(phase limit)"
 report "$(phase limit-check)"
+# Order steps in a loop over orders act on each item; a 1.0 workflow without a loop is unchanged.
+report "$(phase actions "$edition")"
+report "$(phase actions-check "$edition")"
 # An Interval workflow on the updated site: one tick action; after the plugin is deactivated and activated, still one.
 report "$(phase interval)"
 step wpenv run cli wp plugin deactivate "$to_folder"
