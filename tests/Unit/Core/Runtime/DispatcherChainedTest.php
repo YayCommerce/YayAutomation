@@ -83,7 +83,11 @@ final class DispatcherChainedTest extends TestCase {
         ];
     }
 
-    /** Starts of the listener by the root run, one per order. */
+    /**
+     * Starts of the listener by the root run, one per order.
+     *
+     * @param int $count
+     */
     private function start( int $count ): array {
         $ids = [];
         for ( $i = 1; $i <= $count; $i++ ) {
@@ -127,7 +131,7 @@ final class DispatcherChainedTest extends TestCase {
     }
 
     public function test_a_start_over_the_chained_ceiling_is_refused_and_noted_once_on_the_root_run(): void {
-        $this->runs->recent[1] = [ 'chained' => Dispatcher::CHAINED_CEILING ];
+        $this->runs->recent[1]                    = [ 'chained' => Dispatcher::CHAINED_CEILING ];
         $this->runs->runs[ self::ROOT ]['status'] = 'completed';
 
         $ids = $this->start( 3 );

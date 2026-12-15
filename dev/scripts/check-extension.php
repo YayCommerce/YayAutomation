@@ -265,7 +265,7 @@ switch ( $phase ) {
 
     case 'loop':
         // An extension action in a For each over orders acts on each item's customer, not the trigger's.
-        $make    = function ( string $tag, float $total, string $status ) {
+        $make                = function ( string $tag, float $total, string $status ) {
             $user  = wp_insert_user(
                 [
                     'user_login' => 'acme-loop-' . $tag . wp_rand(),

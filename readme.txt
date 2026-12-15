@@ -117,6 +117,8 @@ React, ReactDOM and the JSX runtime come from WordPress (the `react`, `react-dom
 == Changelog ==
 
 = 1.1.0 =
+* Changed: inside a For each over orders or customers, order and customer steps (Add order note, Change order status, Generate coupon, Send email and the like) now act on each item, not on the trigger's order. Extensions' order(), user() and customer_email() follow the item too.
+* Changed: runs started by another workflow's loop no longer count toward the limit of 1,000 runs a minute that turns a workflow off. A workflow is now turned off only for runs that events started; over 5,000 chained runs a minute for one workflow, or 10,000 in one run's tree, further runs are not started and a note says so on the run that caused them.
 * Changed: merge tags of a step's result that is one of a list, such as Change order status "Previous status" and "New status", Add order note "Note type" and a condition's "Result", now print the label ("Completed") instead of the stored key ("completed"). This includes links and custom field values that use them.
 
 = 1.0.0 =

@@ -103,23 +103,23 @@ final class LoopActionsValidationTest extends TestCase {
      * @return array[]
      */
     public static function shared_cases(): array {
-        $cases = json_decode( (string) file_get_contents( dirname( __DIR__, 3 ) . '/fixtures/loop-availability.json' ), true )['cases'];
-        return array_combine( array_column( $cases, 'name' ), array_map( fn( array $case ) => [ $case ], $cases ) );
+        $cases = json_decode( (string) file_get_contents( dirname( __DIR__, 3 ) . '/fixtures/loop-availability.json' ), true )['cases']; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local fixture.
+        return array_combine( array_column( $cases, 'name' ), array_map( fn( array $shared ) => [ $shared ], $cases ) );
     }
 
     /**
      * @dataProvider shared_cases
-     * @param array $case
+     * @param array $shared
      */
-    public function test_shared_cases( array $case ): void {
-        $graph = GraphSchema::prepare( $case['graph'] );
+    public function test_shared_cases( array $shared ): void {
+        $graph = GraphSchema::prepare( $shared['graph'] );
         $this->assertIsArray( $graph, is_wp_error( $graph ) ? $graph->get_error_message() : '' );
-        foreach ( $case['expect'] as $id => $expected ) {
+        foreach ( $shared['expect'] as $id => $expected ) {
             $found = array_map( fn( array $issue ) => [ $issue['code'], $issue['message'] ], self::issues( $graph, $id ) );
             $want  = array_map( fn( array $issue ) => [ $issue['code'], Messages::get( $issue['message'], ...$issue['args'] ) ], $expected );
             $this->assertSame( $want, $found, $id );
         }
-        foreach ( $case['variables'] ?? [] as $id => $expected ) {
+        foreach ( $shared['variables'] ?? [] as $id => $expected ) {
             $keys = array_column( Validator::variables( $graph, $id ), 'key' );
             foreach ( $expected['has'] ?? [] as $key ) {
                 $this->assertContains( $key, $keys, "$id has $key" );

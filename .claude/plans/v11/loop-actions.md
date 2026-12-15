@@ -167,7 +167,13 @@ Defaults stand unless you change them.
 9. Test coverage on posts and HPOS (sync off) in `check-loop`; the four-store matrix stays in `check-query`.
 
 ## Deviations
-None yet.
+- **CP3, StepPicker:** a step that needs data the loop doesn't give reads `missingDataText` (the same sentence as the Validator's), not a separate "Requires …" message. One text, one test.
+- **CP5, `recent_counts()`:** it takes no subject and returns `direct` (depth 0), `chained` (depth > 0) and `subjects` (subject => its chained runs), not `direct` / `chained` / `chained_all`. `LOOP_LIMIT` is per subject, and reading one count per subject made 1,200 starts cost 1,200 queries; the grouped read keeps it at two count queries per workflow plus one per root. `CEILING` applies to depth-0 starts only; `LOOP_LIMIT` still applies to every start.
+- **CP5, existing tests:** `FakeRunRepository::$recent` now takes `direct`, `chained`, `subjects` (was `all`, `chained`); three `DispatcherWorkerTest` cases changed keys and one was renamed (`…across_all_depths…` → `…on_direct_runs…`), and the `recent_counts` store test was rewritten. The behaviour they pinned is the one this plan changes.
+- **CP5, note on a finished root run:** written to the root run's `error` column with `save_run( id, [ 'error' => … ] )`; `status` and `finished_at` stay. It adds to an error the run already has, one line per workflow. No stop needed.
+- **CP6, where the item ref lives:** in the row's `input` under `RunStepStore::ITEM_KEY`, not in `output`. `input` is written once when the row starts; every `finish_step` rewrites `output` (an interrupted or failed row gets `[]`), so an output key would be lost on exactly the rows run detail most needs it for. The presenter strips the key from the input it returns.
+- **CP7, `check-upgrade` `query-finish`:** its notes ("Q n") were read from the trigger's order; they are now read from each item's order, because a loop over orders acts on its items. The assertions (a note for every item, each once; the count after the loop on the trigger's order) are otherwise the same.
+- **CP4, ExtensionEmailAction:** no test of its own. Its `customer` recipient renders `{{ customer.email }}` through the same template path the Send email loop tests cover.
 
 ## Meta
 - Target branch: feature/v11-loop-actions
