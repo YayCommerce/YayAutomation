@@ -222,7 +222,8 @@ try {
         'to'       => 'completed',
         'event'    => $n,
     ];
-    $insert     = function ( int $count, int $depth, int $root_id ) use ( $listener ) {
+    $insert     = function ( int $count, int $depth, int $root_id ) use ( $listener, $wpdb ) {
+        $before = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
         for ( $i = 0; $i < $count; $i++ ) {
             RunStore::create(
                 [
@@ -237,6 +238,8 @@ try {
                 ]
             );
         }
+        // Seeding 5,000 rows can outlast the 60 s window: stamp them inside it, so the counts don't depend on speed.
+        $wpdb->query( $wpdb->prepare( 'UPDATE %i SET started_at = %s WHERE workflow_id = %d AND id > %d', RunStore::table(), gmdate( 'Y-m-d H:i:s', time() - 10 ), $listener, $before ) );
     };
     $wipe       = function ( int $mark ) use ( $listener, $wpdb ) {
         $stale = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d AND id > %d', RunStore::table(), $listener, $mark ) ) );
