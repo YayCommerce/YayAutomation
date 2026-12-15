@@ -5,7 +5,7 @@
   "optimize-autoloader": true,
   "require": {
     "php": ">=7.4",
-    "yaycommerce/admin-shell": "^2.8"
+    "yaycommerce/admin-shell": "2.14.0"
   },
   "repositories": {
     "admin-shell": {
@@ -17,7 +17,14 @@
     "humbug/php-scoper": "^0.18.20",
     "thecodingmachine/safe": "^3.4"
   },
-  "config": {},
+  "conflict": {
+    "humbug/php-scoper": ">=0.19"
+  },
+  "config": {
+    "platform": {
+      "php": "8.2"
+    }
+  },
   "autoload": {
     "psr-4": {
       "YayMatik\\": "includes/"
