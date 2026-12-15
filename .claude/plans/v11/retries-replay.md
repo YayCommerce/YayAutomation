@@ -109,7 +109,7 @@ Additions:
 2. ✅ **Effects on a second try** (83926fa) — Risk: 3 — section 2. PHPUnit with fakes: mail accepted then death → replay sends nothing; failed mark → resend, new `sent` kept; no mark → sends; hook path and post-`send()` path both write the mark; `to` string / list kept; mailer that short-circuits `pre_wp_mail` still gets a mark; coupon second try returns the first (key, 1.0 run + node outside a loop, never in a loop); loop of 3 with item 2 failing before its coupon is saved → replay gives item 2 its own coupon; note second try adds none; Resend mark; idempotent `from` outputs. `check-retries`: crash after send, replay; coupon and note counts by SQL. **`/code-review high` after CP2.**
 3. ✅ **Retry UI and run detail** (eed3a19) — Risk: 2 — section 3, `meta-fixture`. Vitest: select only for retryable; 0 not written; value kept through save; run detail lines; parity test.
 4. ✅ **Replay** (686499a) — Risk: 3 — section 4. PHPUnit: one conditional UPDATE (second call false, changes nothing); marker written in that UPDATE; no queue refuses; each refusal; the cases above each with asserts (rows reopened, `finished_at` / error NULL, version, `started_at`, key unchanged, `attempt` 1); marker never names a continue-failed row; no saved queue still runs `Worker::start()` checks; container failing on entry; replay in For each continues at the failed item; a failed replay fails again. `check-retries`: replay, and replay inside For each over three orders (item 2 fails). **`/code-review high` after CP4.**
-5. **Failed trigger, checks, docs** — Risk: 2 — section 5. PHPUnit: once for each of the three ends; not for retry wait, `continue`, cancelled; again after a failed replay; second failure in one process not dropped; never for any run of a workflow on the trigger; depth 5 not started; redaction; erase test. `check-retries` fires one alert. Then the end-of-PR gate above.
+✅ **CP5 Failed trigger, checks, docs** (583e5b6) — Risk: 2 — section 5. PHPUnit: once for each of the three ends; not for retry wait, `continue`, cancelled; again after a failed replay; second failure in one process not dropped; never for any run of a workflow on the trigger; depth 5 not started; redaction; erase test. `check-retries` fires one alert. Then the end-of-PR gate above.
 
 ## Tests and checks
 - PHPUnit: `ExecutorTest`, `GraphSchemaTest`, `StepResultTest`, `EmailDeliveryTest`, `DeliveryStatusTest`, `GenerateCouponTest`, `AddOrderNoteTest`, `ResendWcEmailTest`, `RunStoreTest` / `RunStepStoreTest`, `ReplayTest` (new), `RunFailureTest` / `RunFailedTest` (new), `DispatcherTest`, `WorkerTest`, `RunPresenterTest`, `SurfaceTest`, `DeclarationTest`, `PersonalDataTest`. Fakes: `FakeRunRepository`, `FakeQueue`, `FakeStep`, a `Step` double.
@@ -180,7 +180,11 @@ Confirmed by Jack (Dec 15) with the review's corrections 1–13 applied above.
 11. PR A = this plan (DB 10); the run limit is its own plan and PR.
 
 ## Deviations
-(none yet)
+- No `/code-review` for CP3 (Risk 2): the one-pass instruction lists CP1, CP2 and CP4 only. CP5 got none for the same reason.
+- Resend WooCommerce email: the mark has no `to`, so a late delivery report for it is dropped.
+- Order note: the key is added with `add_comment_meta` after `add_order_note`, because WordPress ignores `comment_meta` on insert.
+- CP5: no new depth-5 test (the refusal is `start_run`'s existing `MAX_DEPTH`, covered by `DispatcherChainedTest`) and no erase test (the alert holds only `[email]`; erasing the failed run's own `error` is the existing `RunStore::anonymize`, whose index `RunStore::fail` now feeds).
+- `check-runs` now ignores the `delivery` key when comparing a step's output with its declared outputs: the mail mark is a system key.
 
 ## Meta
 - Target branch: feature/v11-retries-replay
