@@ -27,6 +27,14 @@ interface RunRepository {
     public function save_run( int $id, array $fields ): bool;
 
     /**
+     * Failed → queued once: false when the run isn't failed (any more).
+     *
+     * @param int        $id
+     * @param array|null $position
+     */
+    public function requeue_run( int $id, ?array $position ): bool;
+
+    /**
      * @param int $workflow_id
      * @param int $seconds
      * @return array `direct` (depth 0), `chained` (depth > 0), `subjects` (subject => its chained runs).

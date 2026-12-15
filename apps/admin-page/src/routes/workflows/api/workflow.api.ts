@@ -114,6 +114,9 @@ export const getRun = (id: string) =>
     ? request<RunDetail>(api.get(`runs/${id}`))
     : Promise.reject(new ApiError(__('Run not found.', 'yaymatik-automation-for-woocommerce'), 404));
 
+/** `POST /runs/{id}/replay`: a failed run goes on from its failed step; answers with the run. */
+export const replayRun = (id: string) => request<RunDetail>(api.post(`runs/${id}/replay`));
+
 /** One page of a loop's items in a run; `row` is the loop's row id, `page` 1-based. */
 export const getRunItems = (runId: string, row: string, page: number) =>
   request<RunItemsPage>(api.get(`runs/${runId}/items`, { searchParams: { row, page } }));

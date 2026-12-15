@@ -200,10 +200,103 @@ try {
     $ok( 'cancelled' === RunStore::find( $run_id )['status'] && 'cancelled' === $step( $run_id, 'mail' )['status'], 'Deactivate cancels the run and its row' );
     $due( $run_id );
     $ok( 'cancelled' === RunStore::find( $run_id )['status'], 'the job that still fires does nothing' );
+
+    // 5. Replay: a failed run goes on from its failed step, on the same row; a mail that went is not sent again.
+    update_option( 'yaymatik_dev_mail_fail', 'all' );
+    $run_id = $start( $once, $order );
+    $failed = $step( $run_id, 'mail' );
+    $ok( 'failed' === RunStore::find( $run_id )['status'] && $failed && 'failed' === $failed['status'], 'a run whose mail fails is failed' );
+    $before = $mails();
+    update_option( 'yaymatik_dev_mail_fail', 0 );
+    $replay = Runtime::replay();
+    $ok( null === $replay->run( RunStore::find( $run_id ) ), 'Replay accepts it' );
+    $ok( null !== $replay->run( RunStore::find( $run_id ) ), 'a second click is refused' );
+    $queued = RunStore::find( $run_id );
+    $ok( 'queued' === $queued['status'] && null === $queued['error'] && null === $queued['finished_at'] && ! empty( $queued['position']['retry']['replay'] ), 'queued, error and finish time cleared, marker saved' );
+    $job = $pending( $run_id );
+    $ok( (bool) $job, 'one job is queued' );
+    ActionScheduler::runner()->process_action( $job );
+    $after = $step( $run_id, 'mail' );
+    $ok( 'completed' === RunStore::find( $run_id )['status'] && $after['id'] === $failed['id'] && 'completed' === $after['status'] && 1 === $after['attempt'], 'the job runs it: the same row, attempt 1, completed' );
+    $ok( $mails() === $before + 1, 'one mail' );
+
+    // 5b. Crash after the mail: the row is cut off with its mark; a replay sends nothing.
+    $wpdb->update( RunStepStore::table(), [ 'status' => 'failed', 'error' => 'Interrupted.' ], [ 'id' => $after['id'] ] );
+    $wpdb->update( RunStore::table(), [ 'status' => 'failed', 'error' => 'Interrupted.', 'position' => wp_json_encode( [ 'queue' => [ 'mail' ] ] ) ], [ 'id' => $run_id ] );
+    $before = $mails();
+    $ok( null === $replay->run( RunStore::find( $run_id ) ), 'an interrupted run can be replayed' );
+    ActionScheduler::runner()->process_action( $pending( $run_id ) );
+    $ok( 'completed' === RunStore::find( $run_id )['status'] && $mails() === $before, 'no second mail: the row’s sent mark says it went' );
+
+    // 5c. Replay inside For each: item 2’s mail fails; the replay goes on in item 2 and doesn’t mail item 1 again.
+    $product = new WC_Product_Simple();
+    $product->set_name( 'check-retries product' );
+    $product->set_regular_price( '5' );
+    $product->save();
+    $ids[]    = $product->get_id();
+    $loop_ord = wc_create_order();
+    foreach ( [ 1, 2, 3 ] as $unused ) {
+        $loop_ord->add_product( $product, 1 );
+    }
+    $loop_ord->save();
+    $ids[]    = $loop_ord->get_id();
+    $loop     = WorkflowStore::create(
+        CHECK_RETRIES_PREFIX . ' loop',
+        [
+            'nodes' => [
+                $node( 'trigger', 'trigger', 'order_created', [] ),
+                $node( 'each', 'action', 'for_each', [ 'source' => 'order.items' ] ),
+                $node( 'mail', 'action', 'send_email', [ 'to' => 'check-retries@example.test', 'subject' => CHECK_RETRIES_SUBJECT, 'message' => 'Hello' ], [] ) + [ 'parentId' => 'each' ],
+            ],
+            'edges' => [
+                [ 'id' => 'e1', 'source' => 'trigger', 'target' => 'each', 'sourceHandle' => null ],
+                [ 'id' => 'e2', 'source' => 'each', 'target' => 'mail', 'sourceHandle' => 'body' ],
+            ],
+        ]
+    );
+    $flows[]  = is_array( $loop ) ? (int) $loop['id'] : 0;
+    $ok( is_array( $loop ) && true === WorkflowStore::activate( (int) $loop['id'] ), 'the For each workflow activates' );
+    $before = $mails();
+    update_option( 'yaymatik_dev_mail_skip', 1 );
+    update_option( 'yaymatik_dev_mail_fail', 'all' );
+    $run_id = $start( (int) $loop['id'], $loop_ord );
+    $ok( 'failed' === RunStore::find( $run_id )['status'] && $mails() === $before + 1, 'item 1 is mailed, item 2’s mail fails and fails the run' );
+    update_option( 'yaymatik_dev_mail_fail', 0 );
+    $ok( null === $replay->run( RunStore::find( $run_id ) ), 'the For each run can be replayed' );
+    ActionScheduler::runner()->process_action( $pending( $run_id ) );
+    $ok( 'completed' === RunStore::find( $run_id )['status'], 'the replay completes the run' );
+    $ok( $mails() === $before + 3, 'three mails in all: items 2 and 3 after the failure, item 1 only once' );
+
+    // 5d. The REST route: detail says whether it can replay; POST queues once; an off workflow is refused with its reason.
+    wp_set_current_user( 1 );
+    $rest = function ( string $method, string $path ) {
+        $response = rest_do_request( new WP_REST_Request( $method, '/yaymatik/v1/' . $path ) );
+        return [ $response->get_status(), $response->get_data() ];
+    };
+    update_option( 'yaymatik_dev_mail_fail', 'all' );
+    $run_id = $start( $once, $order );
+    update_option( 'yaymatik_dev_mail_fail', 0 );
+    list( , $detail ) = $rest( 'GET', "runs/{$run_id}" );
+    $ok( true === $detail['canReplay'] && null === $detail['replayBlocked'], 'run detail says a failed run can be replayed' );
+    list( $code, $detail ) = $rest( 'POST', "runs/{$run_id}/replay" );
+    $ok( 200 === $code && 'queued' === $detail['status'] && false === $detail['canReplay'], 'POST replay answers with the queued run' );
+    list( $code, $refused ) = $rest( 'POST', "runs/{$run_id}/replay" );
+    $ok( 409 === $code && 'yaymatik_replay_refused' === ( $refused['code'] ?? '' ), 'a second POST is refused with 409' );
+    ActionScheduler::runner()->process_action( $pending( $run_id ) );
+    update_option( 'yaymatik_dev_mail_fail', 'all' );
+    $run_id = $start( $once, $order );
+    update_option( 'yaymatik_dev_mail_fail', 0 );
+    WorkflowStore::deactivate( $once );
+    list( , $detail ) = $rest( 'GET', "runs/{$run_id}" );
+    $ok( false === $detail['canReplay'] && 'Turn the workflow on to run this again.' === $detail['replayBlocked'], 'a workflow that is off blocks it, with the reason' );
+    list( $code ) = $rest( 'POST', "runs/{$run_id}/replay" );
+    $ok( 409 === $code && 'failed' === RunStore::find( $run_id )['status'], 'and the POST changes nothing' );
+    wp_set_current_user( 0 );
 } catch ( \Throwable $e ) {
     $ok( false, 'the check threw: ' . $e->getMessage() );
 } finally {
     delete_option( 'yaymatik_dev_mail_fail' );
+    delete_option( 'yaymatik_dev_mail_skip' );
     foreach ( get_posts( [ 'post_type' => 'shop_coupon', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => WcCouponWriter::META_RUN, 'meta_value' => 987654 ] ) as $coupon_id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
         wp_delete_post( $coupon_id, true );
     }

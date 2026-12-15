@@ -314,6 +314,10 @@ export interface RunDetail extends Run, RunSubject {
   stoppedByOrderUrl: string | null;
   /** The pinned version's graph; null when that version is gone. */
   graph: WorkflowGraph | null;
+  /** A failed run that can be run again from its failed step. */
+  canReplay: boolean;
+  /** Why a failed run can't be run again now; null when it can, or when it hasn't failed. */
+  replayBlocked: string | null;
   steps: RunStepRow[];
 }
 

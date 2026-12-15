@@ -86,6 +86,19 @@ final class RunStepStoreTest extends TestCase {
         $this->assertFalse( RunStepStore::mark_sent( StepKey::of( 12, '2025-01-01 00:00:00' ), null ), 'the id of an older run' );
     }
 
+    public function test_requeue_is_one_update_that_only_takes_a_failed_run(): void {
+        $this->db->result = 1;
+        $this->assertTrue( RunStore::requeue( 7, [ 'retry' => [ 'row' => 3, 'replay' => true ] ] ) );
+        $this->assertSame(
+            "UPDATE `wp_yaymatik_runs` SET status = 'queued', error = NULL, finished_at = NULL, wait_until = NULL, position = '{\\\"retry\\\":{\\\"row\\\":3,\\\"replay\\\":true}}' WHERE id = 7 AND status = 'failed'",
+            $this->db->calls[0][1]
+        );
+
+        $this->db->result = 0;
+        $this->assertFalse( RunStore::requeue( 7, null ), 'a second click matches nothing' );
+        $this->assertStringContainsString( 'position = NULL WHERE id = 7 AND status = \'failed\'', $this->db->calls[1][1] );
+    }
+
     public function test_finish_sets_finished_at_except_while_waiting(): void {
         $this->assertTrue( RunStepStore::finish( 3, RunStepStore::STATUS_COMPLETED, [ 'to' => 'a@x.com' ] ) );
         $this->assertTrue( RunStepStore::finish( 4, RunStepStore::STATUS_WAITING ) );

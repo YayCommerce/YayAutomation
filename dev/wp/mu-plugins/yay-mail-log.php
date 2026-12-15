@@ -22,6 +22,12 @@ function yay_mail_log_capture( $short_circuit, $atts ) {
     $headers = implode( "\n", (array) $atts['headers'] );
     // Dev switch for retry checks: option `yaymatik_dev_mail_fail` = N fails the next N YayMatik mails (the ones with the mark header), `all` fails every one.
     $fail = get_option( 'yaymatik_dev_mail_fail' );
+    // `yaymatik_dev_mail_skip` = K lets the first K of those mails through before the failures start.
+    $skip = (int) get_option( 'yaymatik_dev_mail_skip' );
+    if ( $fail && $skip > 0 && false !== stripos( $headers, 'X-YayMatik-Mark' ) ) {
+        update_option( 'yaymatik_dev_mail_skip', $skip - 1 );
+        $fail = 0;
+    }
     if ( $fail && false !== stripos( $headers, 'X-YayMatik-Mark' ) ) {
         if ( 'all' !== $fail ) {
             update_option( 'yaymatik_dev_mail_fail', max( 0, (int) $fail - 1 ) );

@@ -92,6 +92,18 @@ class FakeRunRepository implements RunRepository {
         return true;
     }
 
+    public function requeue_run( int $id, ?array $position ): bool {
+        if ( ! isset( $this->runs[ $id ] ) || RunStore::STATUS_FAILED !== $this->runs[ $id ]['status'] ) {
+            return false;
+        }
+        $this->runs[ $id ]['status']      = RunStore::STATUS_QUEUED;
+        $this->runs[ $id ]['error']       = null;
+        $this->runs[ $id ]['finished_at'] = null;
+        $this->runs[ $id ]['wait_until']  = null;
+        $this->runs[ $id ]['position']    = null === $position ? null : json_decode( (string) wp_json_encode( $position ), true );
+        return true;
+    }
+
     public function recent_counts( int $workflow_id, int $seconds ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- interface signature.
         ++$this->count_queries;
         $stored   = array_filter( $this->runs, fn( array $run ) => $run['workflow_id'] === $workflow_id );

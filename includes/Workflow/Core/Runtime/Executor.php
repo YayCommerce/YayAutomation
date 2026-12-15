@@ -175,6 +175,8 @@ final class Executor {
         $trigger = ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) );
         $scope->set_trigger( $trigger instanceof Trigger ? $trigger : null );
         $scope->set_output_display( self::output_display( $nodes, $this->steps ) );
+        // A run with no saved queue walks from its trigger, so its marker waits for the step it names.
+        $saved     = is_array( $run['position']['queue'] ?? null );
         $position  = self::position( $run['position'] ?? null, $edges, $graph['nodes'] );
         $can_slice = $this->queue->available();
 
@@ -211,8 +213,10 @@ final class Executor {
                     return $this->cancel( $id, $position, $scope, __( 'Needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) );
                 }
                 if ( $reopened ) {
+                    // A replay counts its tries again from the first.
+                    $reopened['attempt'] = empty( $position['retry']['replay'] ) ? (int) $row['attempt'] + 1 : 1;
                     // The marker only says the step hasn't started this try: it goes before the step does, so a crash during it reads as "Interrupted".
-                    if ( ! $this->runs->reopen_step( (int) $row['id'], (int) $row['attempt'] + 1 ) ) {
+                    if ( ! $this->runs->reopen_step( (int) $row['id'], $reopened['attempt'] ) ) {
                         throw new \RuntimeException( esc_html__( 'Could not save the step result.', 'yaymatik-automation-for-woocommerce' ) );
                     }
                     unset( $position['retry'] );
@@ -224,7 +228,7 @@ final class Executor {
                             'wait_until' => null,
                         ]
                     );
-                } elseif ( isset( $position['retry'] ) ) {
+                } elseif ( isset( $position['retry'] ) && $saved ) {
                     unset( $position['retry'] );
                 }
                 $outcome = $this->outcome(
@@ -316,11 +320,11 @@ final class Executor {
      * @param mixed   $stored
      * @param array[] $edges
      * @param array[] $nodes
-     * @return array{queue: string[], frames: array[], iterations: int, retry?: array{row: int}}
+     * @return array{queue: string[], frames: array[], iterations: int, retry?: array{row: int, replay?: bool}}
      */
     private static function position( $stored, array $edges, array $nodes ): array {
-        // The row whose next try is due: it stays until that try starts.
-        $retry = isset( $stored['retry']['row'] ) ? [ 'retry' => [ 'row' => (int) $stored['retry']['row'] ] ] : [];
+        // The row whose next try is due, or whose replay starts: it stays until that try starts.
+        $retry = isset( $stored['retry']['row'] ) ? [ 'retry' => [ 'row' => (int) $stored['retry']['row'] ] + ( empty( $stored['retry']['replay'] ) ? [] : [ 'replay' => true ] ) ] : [];
         if ( ! is_array( $stored['queue'] ?? null ) ) {
             return [
                 'queue'      => self::children( $edges, (string) ( GraphSchema::trigger( $nodes )['id'] ?? '' ) ),
@@ -591,7 +595,7 @@ final class Executor {
         DeliveryStatus::start( $key );
         $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ), $enter );
         $delivery = DeliveryStatus::finish( $key );
-        $tries    = $reopened ? (int) $reopened['attempt'] + 1 : 1;
+        $tries    = $reopened ? (int) $reopened['attempt'] : 1;
         if ( $result->is_failed() && $result->retry() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) {
             $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ] );
             $outcome['row'] = $row_id;

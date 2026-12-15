@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toast } from '@/components/ui/sonner';
-import { ApiError, getRun, getRunItems } from '../../api/workflow.api';
+import { ApiError, getRun, getRunItems, replayRun } from '../../api/workflow.api';
 import { RunDetailSheet } from './RunDetailSheet';
 
 // The registry reads the steps of plugins that are off when it loads.
@@ -29,6 +29,7 @@ vi.mock('../../api/workflow.api', async (original) => ({
   ...(await original<typeof import('../../api/workflow.api')>()),
   getRun: vi.fn(),
   getRunItems: vi.fn(),
+  replayRun: vi.fn(),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,6 +60,8 @@ const run: RunDetail = {
   subjectUrl: 'https://shop.test/wp-admin/post.php?post=12',
   stoppedByOrderUrl: null,
   graph: null,
+  canReplay: false,
+  replayBlocked: null,
   status: 'completed',
   error: null,
   waitUntil: null,
@@ -136,6 +139,47 @@ describe('RunDetailSheet', () => {
     const line = sheet.querySelectorAll('li')[1].textContent;
     expect(line).toContain('Couldn’t send the email.');
     expect(line).toMatch(/Tried 1 of 4 times\. Next try at Oct 9/);
+  });
+
+  describe('Replay run', () => {
+    const failed = { ...run, status: 'failed' as const, error: 'Couldn’t send the email.', canReplay: true };
+    const button = () =>
+      [...document.body.querySelectorAll('button')].find((each) => each.textContent === 'Replay run');
+
+    it('is offered on a failed run only, and asks before it queues the run', async () => {
+      vi.mocked(getRun).mockResolvedValueOnce(run);
+      await open('31');
+      await vi.waitFor(() => expect(document.body.querySelectorAll('li').length).toBeGreaterThan(1));
+      expect(button()).toBeUndefined();
+    });
+
+    it('queues the failed run once confirmed, and shows the run it answers with', async () => {
+      vi.mocked(getRun).mockResolvedValue(failed);
+      vi.mocked(replayRun).mockResolvedValue({ ...failed, status: 'queued', error: null, canReplay: false });
+      await open('31');
+      await vi.waitFor(() => expect(button()).toBeDefined());
+      await act(async () => button()!.click());
+      expect(replayRun).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain('Emails already sent and coupons already made are not repeated');
+      const confirm = [...document.body.querySelectorAll('[data-slot="alert-dialog-content"] button')].find(
+        (each) => each.textContent === 'Replay run',
+      )!;
+      await act(async () => (confirm as HTMLElement).click());
+      expect(replayRun).toHaveBeenCalledWith('31');
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith('The run is queued.'));
+    });
+
+    it('is disabled with the reason when the run can’t go again', async () => {
+      vi.mocked(getRun).mockResolvedValue({
+        ...failed,
+        canReplay: false,
+        replayBlocked: 'Turn the workflow on to run this again.',
+      });
+      await open('31');
+      await vi.waitFor(() => expect(button()).toBeDefined());
+      expect(button()!.disabled).toBe(true);
+      expect(document.body.textContent).toContain('Turn the workflow on to run this again.');
+    });
   });
 
   it.each([

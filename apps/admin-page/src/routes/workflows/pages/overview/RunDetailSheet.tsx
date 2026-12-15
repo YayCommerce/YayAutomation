@@ -16,6 +16,7 @@ import { RunStatusBadge } from '../../shared/ui/RunStatus';
 import { stepOf, type Step } from '../../steps';
 import { StepTile } from '../../steps/core/StepTile';
 import { DeliveryStatus, shownDelivery, type EmailDelivery } from './DeliveryStatus';
+import { ReplayRun } from './ReplayRun';
 import { retryNote, stepResult } from './runResults';
 
 /** One run of this workflow from the right; a missing run or another workflow's closes with "Run not found.". */
@@ -61,7 +62,10 @@ export function RunDetailSheet({
             )}
           </SheetTitle>
           <SheetDescription asChild>
-            <div className="shrink-0">{shown && <RunStatusBadge run={shown} />}</div>
+            <div className="flex shrink-0 items-center gap-2">
+              {shown && <RunStatusBadge run={shown} />}
+              {shown?.status === 'failed' && <ReplayRun workflowId={workflowId} run={shown} />}
+            </div>
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
@@ -75,6 +79,9 @@ export function RunDetailSheet({
           {/* Why the run ended, unless a step already says it (e.g. cancelled before its next step). */}
           {shown?.error && !shown.steps.some((step) => step.error === shown.error) && (
             <p className="text-muted-foreground mt-4 text-sm">{shown.error}</p>
+          )}
+          {shown?.status === 'failed' && shown.replayBlocked && (
+            <p className="text-muted-foreground mt-3 text-sm">{shown.replayBlocked}</p>
           )}
           {/* Its own line: the reason may sit on a step's row or below the steps. */}
           {shown?.stoppedByOrderUrl && (

@@ -288,6 +288,20 @@ final class RunStore {
     }
 
     /**
+     * Failed → queued in one UPDATE, so two calls start one run: the error, `finished_at` and `wait_until` go, `position` is as given.
+     *
+     * @param int        $id
+     * @param array|null $position
+     */
+    public static function requeue( int $id, ?array $position ): bool {
+        global $wpdb;
+        $sql  = 'UPDATE %i SET status = %s, error = NULL, finished_at = NULL, wait_until = NULL, position = ' . ( null === $position ? 'NULL' : '%s' ) . ' WHERE id = %d AND status = %s';
+        $args = array_merge( [ self::table(), self::STATUS_QUEUED ], null === $position ? [] : [ wp_json_encode( $position ) ], [ $id, self::STATUS_FAILED ] );
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- only the position's placeholder varies.
+        return 1 === $wpdb->query( $wpdb->prepare( $sql, $args ) );
+    }
+
+    /**
      * Ids of a workflow's waiting runs.
      *
      * @param int $workflow_id

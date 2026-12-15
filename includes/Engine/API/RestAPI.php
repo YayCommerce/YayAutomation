@@ -11,6 +11,7 @@ use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Runtime\Cancellation;
 use YayMatik\Workflow\Core\Runtime\IntervalJob;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
+use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Runtime\VersionGraphSource;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
@@ -188,6 +189,16 @@ class RestAPI {
             [
                 'methods'             => \WP_REST_Server::READABLE,
                 'callback'            => [ $this, 'get_run' ],
+                'permission_callback' => [ $this, 'can_manage' ],
+            ]
+        );
+
+        register_rest_route(
+            self::REST_NAMESPACE,
+            '/runs/(?P<id>\d+)/replay',
+            [
+                'methods'             => \WP_REST_Server::CREATABLE,
+                'callback'            => [ $this, 'replay_run' ],
                 'permission_callback' => [ $this, 'can_manage' ],
             ]
         );
@@ -592,10 +603,43 @@ class RestAPI {
         if ( ! $run ) {
             return new \WP_Error( 'yaymatik_not_found', __( 'Run not found.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
         }
+        return rest_ensure_response( self::run_detail( $run ) );
+    }
+
+    /**
+     * Runs a failed run again from the step that failed; answers with the run as `get_run()` does.
+     *
+     * @param \WP_REST_Request $request
+     * @return \WP_REST_Response|\WP_Error
+     */
+    public function replay_run( \WP_REST_Request $request ) {
+        $run    = RunStore::find( (int) $request['id'] );
+        $replay = Runtime::replay();
+        if ( ! $run ) {
+            return new \WP_Error( 'yaymatik_not_found', __( 'Run not found.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
+        }
+        $reason = $replay ? $replay->run( $run ) : __( 'The workflow engine is not running.', 'yaymatik-automation-for-woocommerce' );
+        if ( null !== $reason ) {
+            return new \WP_Error( 'yaymatik_replay_refused', $reason, [ 'status' => 409 ] );
+        }
+        return rest_ensure_response( self::run_detail( RunStore::find( (int) $run['id'] ) ?? $run ) );
+    }
+
+    /**
+     * A run for the app, with whether it can be run again.
+     *
+     * @param array $run
+     */
+    private static function run_detail( array $run ): array {
         $graph = ( new VersionGraphSource() )->graph( (int) $run['version_id'] );
         // Without the graph no row is known as a loop, so loop items are listed among the other rows.
-        $steps = $graph ? RunStepStore::top_level( (int) $run['id'] ) : RunStepStore::for_run( (int) $run['id'] );
-        return rest_ensure_response( RunPresenter::detail( $run, $steps, $graph, self::item_pages( (int) $run['id'] ) ) );
+        $steps   = $graph ? RunStepStore::top_level( (int) $run['id'] ) : RunStepStore::for_run( (int) $run['id'] );
+        $replay  = Runtime::replay();
+        $blocked = RunStore::STATUS_FAILED === $run['status'] && $replay ? $replay->blocked( $run ) : null;
+        return RunPresenter::detail( $run, $steps, $graph, self::item_pages( (int) $run['id'] ) ) + [
+            'canReplay'     => RunStore::STATUS_FAILED === $run['status'] && ! $blocked,
+            'replayBlocked' => $blocked,
+        ];
     }
 
     /**

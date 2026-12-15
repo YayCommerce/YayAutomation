@@ -7,6 +7,7 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 
 defined( 'ABSPATH' ) || exit;
@@ -121,7 +122,8 @@ final class Worker {
             }
 
             $resolver = ( $this->resolver )();
-            if ( null === $run['position'] ) {
+            // A replayed run has its marker saved, not its queue.
+            if ( ! is_array( $run['position']['queue'] ?? null ) ) {
                 $ended = $this->start( $run, $resolver );
                 if ( $ended ) {
                     return $ended;
@@ -141,6 +143,7 @@ final class Worker {
                         'error'  => $e->getMessage(),
                     ]
                 );
+                $this->runs->close_steps( $run_id, RunStepStore::STATUS_FAILED, $e->getMessage() );
             } catch ( \Throwable $ignored ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- already logged.
             }
             return RunStore::STATUS_FAILED;

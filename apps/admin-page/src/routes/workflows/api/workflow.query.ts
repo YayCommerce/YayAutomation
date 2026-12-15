@@ -15,6 +15,7 @@ import {
   listRuns,
   listVersions,
   listWorkflows,
+  replayRun,
   updateWorkflow,
 } from './workflow.api';
 
@@ -173,6 +174,20 @@ export function useWorkflowActionMutation(action: keyof typeof workflowActions, 
         void queryClient.invalidateQueries({ queryKey: workflowKeys.runs(saved.id) });
       }
       callbacks?.onSaved?.(saved);
+    },
+  });
+}
+
+/** Runs a failed run again; the run and the workflow's run lists are read again. */
+export function useReplayRunMutation(workflowId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (runId: string) => replayRun(runId),
+    onSuccess: (run) => {
+      queryClient.setQueryData(workflowKeys.run(workflowId, run.id), run);
+      void queryClient.invalidateQueries({ queryKey: workflowKeys.runs(workflowId) });
+      void queryClient.invalidateQueries({ queryKey: workflowKeys.list() });
     },
   });
 }
