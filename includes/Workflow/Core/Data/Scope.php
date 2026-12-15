@@ -114,6 +114,11 @@ final class Scope implements Values {
         ] : [];
     }
 
+    /** The innermost loop's item, or null outside loops. */
+    public function loop_item(): ?Ref {
+        return $this->loop['item'] ?? null;
+    }
+
     /** The data item ids the loops the step is in provide, so `order` inside a loop over orders is the item's. */
     public function loop_provides(): array {
         $ids = [];

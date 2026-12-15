@@ -160,11 +160,24 @@ function LoopItems({ row, run }: { row: RunStepRow; run: RunDetail }) {
       ) : (
         items.list.map((item, i) => (
           <Collapsible key={item.path} defaultOpen={items.page === 1 && i === 0}>
-            <CollapsibleTrigger className="group text-muted-foreground-600 flex items-center gap-1 text-[13px] font-medium">
-              <ChevronDown className="size-3.5 transition-transform group-data-[state=closed]:-rotate-90" aria-hidden />
-              {/* translators: %d: item number, e.g. 2 */}
-              {sprintf(__('Item %d', 'yaymatik-automation-for-woocommerce'), item.index)}
-            </CollapsibleTrigger>
+            <div className="flex items-center gap-2">
+              <CollapsibleTrigger className="group text-muted-foreground-600 flex items-center gap-1 text-[13px] font-medium">
+                <ChevronDown
+                  className="size-3.5 transition-transform group-data-[state=closed]:-rotate-90"
+                  aria-hidden
+                />
+                {/* translators: %d: item number, e.g. 2 */}
+                {sprintf(__('Item %d', 'yaymatik-automation-for-woocommerce'), item.index)}
+              </CollapsibleTrigger>
+              {item.item &&
+                (item.item.url ? (
+                  <a href={item.item.url} className="text-[13px] underline-offset-2 hover:underline">
+                    {item.item.label}
+                  </a>
+                ) : (
+                  <span className="text-muted-foreground text-[13px]">{item.item.label}</span>
+                ))}
+            </div>
             <CollapsibleContent>
               <ol className="flex flex-col gap-4 pt-3 pb-1">
                 <StepRows rows={item.steps} run={run} />

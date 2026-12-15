@@ -327,11 +327,19 @@ export interface RunStepRow extends RunStep {
   currentItem?: number | null;
 }
 
+/** A loop item for people, named when the run is read. */
+export interface RunItem {
+  label: string;
+  url: string | null;
+  deleted: boolean;
+}
+
 /** One page of a loop's items, 20 a page: `GET /runs/{id}/items?row=&page=`. */
 export interface RunItemsPage {
   count: number;
   /** 1-based. */
   page: number;
   pages: number;
-  list: { index: number; path: string; steps: RunStepRow[] }[];
+  /** `item`: what the loop item was (an order, a customer…); null when the run didn't keep it or it has no name. */
+  list: { index: number; path: string; item?: RunItem | null; steps: RunStepRow[] }[];
 }

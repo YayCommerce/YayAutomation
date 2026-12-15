@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Workflow\Core\Data\DataItem;
+use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
@@ -12,7 +13,11 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\DataItems\CouponData;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\DataItems\OrderData;
+use YayMatik\Workflow\DataItems\OrderItemData;
+use YayMatik\Workflow\DataItems\ProductData;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -243,10 +248,12 @@ final class RunPresenter {
         $list   = [];
         foreach ( $page['paths'] as $path ) {
             $segments = explode( '.', $path );
+            $rows     = array_values( array_filter( $page['rows'], fn( array $each ) => (string) $each['path'] === $path ) );
             $list[]   = [
                 'index' => (int) end( $segments ),
                 'path'  => $path,
-                'steps' => self::rows( array_values( array_filter( $page['rows'], fn( array $each ) => (string) $each['path'] === $path ) ), $context, false ),
+                'item'  => self::item_of_rows( $rows ),
+                'steps' => self::rows( $rows, $context, false ),
             ];
         }
         return [
@@ -255,6 +262,90 @@ final class RunPresenter {
             'pages' => max( 1, (int) ceil( $page['total'] / self::ITEMS_PER_PAGE ) ),
             'list'  => $list,
         ];
+    }
+
+    /**
+     * What the item was, by its ref the rows were written with; null when none was stored or its type has no label.
+     *
+     * @param array[] $rows
+     * @return array|null `label`, `url`, `deleted`.
+     */
+    private static function item_of_rows( array $rows ): ?array {
+        foreach ( $rows as $row ) {
+            $key = (string) ( $row['input'][ RunStepStore::ITEM_KEY ] ?? '' );
+            if ( '' !== $key ) {
+                list( $type, $id ) = array_pad( explode( ':', $key, 2 ), 2, '' );
+                return self::item_label( new Ref( $type, $id ) );
+            }
+        }
+        return null;
+    }
+
+    /**
+     * An item for people, built when read: "Order #1012" with its admin URL, a customer's name or email, a product's or coupon's name.
+     *
+     * @param Ref $ref
+     * @return array|null
+     */
+    private static function item_label( Ref $ref ): ?array {
+        try {
+            $entity = ( new RefResolver() )->load( $ref );
+        } catch ( GoneEntity $gone ) {
+            $label = self::item_text( $ref, null );
+            if ( null === $label ) {
+                return null;
+            }
+            return [
+                /* translators: %s: what the item was, e.g. "Order #12" */
+                'label'   => sprintf( __( '%s (deleted)', 'yaymatik-automation-for-woocommerce' ), $label ),
+                'url'     => null,
+                'deleted' => true,
+            ];
+        }
+        $label = self::item_text( $ref, $entity );
+        if ( null === $label ) {
+            return null;
+        }
+        $url = null;
+        if ( $entity instanceof \WC_Order && OrderData::ID === $ref->type() ) {
+            $url = $entity->get_edit_order_url();
+        } elseif ( CustomerData::ID === $ref->type() && CustomerData::user_id( $entity ) > 0 ) {
+            $url = admin_url( 'user-edit.php?user_id=' . CustomerData::user_id( $entity ) );
+        } elseif ( in_array( $ref->type(), [ ProductData::ID, CouponData::ID ], true ) ) {
+            $url = get_edit_post_link( (int) $ref->id(), 'raw' );
+        }
+        return [
+            'label'   => $label,
+            'url'     => $url ? $url : null,
+            'deleted' => false,
+        ];
+    }
+
+    /**
+     * @param Ref         $ref
+     * @param object|null $entity Null when it is gone: only the ref's own id is left to name it.
+     */
+    private static function item_text( Ref $ref, $entity ): ?string {
+        switch ( $ref->type() ) {
+            case OrderData::ID:
+                /* translators: %s: order number */
+                return sprintf( __( 'Order #%s', 'yaymatik-automation-for-woocommerce' ), $entity instanceof \WC_Order ? $entity->get_order_number() : $ref->id() );
+            case CustomerData::ID:
+                if ( ! $entity ) {
+                    /* translators: %s: customer reference, e.g. "user:12" */
+                    return sprintf( __( 'Customer %s', 'yaymatik-automation-for-woocommerce' ), $ref->id() );
+                }
+                $name = trim( $entity->get_billing_first_name() . ' ' . $entity->get_billing_last_name() );
+                return '' !== $name ? $name : (string) $entity->get_billing_email();
+            case ProductData::ID:
+                return $entity instanceof \WC_Product ? $entity->get_name() : '#' . $ref->id();
+            case CouponData::ID:
+                return $entity instanceof \WC_Coupon ? $entity->get_code() : '#' . $ref->id();
+            case OrderItemData::ID:
+                return $entity instanceof \WC_Order_Item ? $entity->get_name() : null;
+            default:
+                return null;
+        }
     }
 
     /**
@@ -348,7 +439,7 @@ final class RunPresenter {
             'stepId'     => (string) $step['step_id'],
             'iteration'  => (int) $step['iteration'],
             'status'     => (string) $step['status'],
-            'input'      => (object) $step['input'],
+            'input'      => (object) array_diff_key( (array) $step['input'], [ RunStepStore::ITEM_KEY => true ] ),
             'output'     => (object) array_diff_key( (array) $step['output'], array_flip( $lists ) ),
             'error'      => null === $step['error'] ? null : (string) $step['error'],
             'handle'     => isset( $step['handle'] ) && '' !== $step['handle'] ? (string) $step['handle'] : null,

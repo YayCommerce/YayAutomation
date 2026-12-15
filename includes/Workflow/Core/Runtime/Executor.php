@@ -536,7 +536,8 @@ final class Executor {
         } catch ( \Throwable $e ) {
             $broken = StepResult::failed( self::message( $e ) );
         }
-        $row_id = $this->runs->start_step( $run_id, $step_id, $iteration, $config, $path );
+        $item   = $scope->loop_item();
+        $row_id = $this->runs->start_step( $run_id, $step_id, $iteration, $item ? $config + [ RunStepStore::ITEM_KEY => $item->key() ] : $config, $path );
         if ( ! $row_id ) {
             throw new \RuntimeException( esc_html__( 'Could not save the step result.', 'yaymatik-automation-for-woocommerce' ) );
         }

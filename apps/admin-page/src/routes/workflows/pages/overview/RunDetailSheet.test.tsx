@@ -276,6 +276,24 @@ describe('RunDetailSheet', () => {
       expect(sheet().textContent).not.toContain('Page 1');
     });
 
+    it('names the order or customer each item was, with a link while it exists', async () => {
+      const shown = loop({});
+      shown.steps[0].items!.list[0].item = {
+        label: 'Order #1012',
+        url: 'https://example.test/order/12',
+        deleted: false,
+      };
+      shown.steps[0].items!.list[1].item = { label: 'Order #13 (deleted)', url: null, deleted: true };
+      vi.mocked(getRun).mockResolvedValue(shown);
+      await open('31');
+      await vi.waitFor(() => expect(itemButtons()).toHaveLength(2));
+
+      const link = [...sheet().querySelectorAll('a')].find((a) => a.textContent === 'Order #1012');
+      expect(link?.getAttribute('href')).toBe('https://example.test/order/12');
+      expect(sheet().textContent).toContain('Order #13 (deleted)');
+      expect([...sheet().querySelectorAll('a')].some((a) => a.textContent === 'Order #13 (deleted)')).toBe(false);
+    });
+
     it('shows why it stopped early as a muted note', async () => {
       vi.mocked(getRun).mockResolvedValue(loop({ error: 'Stopped after 10 items, the limit per run.' }));
       await open('31');

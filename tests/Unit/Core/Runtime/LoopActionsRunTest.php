@@ -13,6 +13,7 @@ use YayMatik\Workflow\Actions\ForEachItem;
 use YayMatik\Workflow\Actions\GenerateCoupon;
 use YayMatik\Workflow\Actions\SendEmail;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 3 ) . '/Support/fake-wc.php';
@@ -126,6 +127,38 @@ final class LoopActionsRunTest extends TestCase {
             $this->assertSame( [ [ 'completed', 'Status changed by a YayMatik workflow.' ] ], $this->orders[ $order ]->status_changes );
         }
         $this->assertSame( [ 'processing', 'processing', 'processing' ], array_map( fn( array $row ) => $row['output']['from'], array_values( array_filter( $this->runs->steps( $id ), fn( array $row ) => 'st' === $row['step_id'] ) ) ) );
+    }
+
+    public function test_each_body_row_is_written_with_its_item_whatever_it_ends_as_and_other_rows_without(): void {
+        $this->orders[12] = false;
+        $this->loop_over_orders(
+            [ 11, 12 ],
+            [
+                'note' => [
+                    'add_note',
+                    [
+                        'note' => 'x',
+                        'type' => 'private',
+                    ],
+                ],
+            ]
+        );
+        $id = $this->new_run();
+        $this->slice( $id );
+
+        $items = [];
+        foreach ( $this->runs->steps( $id ) as $row ) {
+            $items[ $row['step_id'] . '@' . $row['iteration'] . ':' . $row['status'] ] = $row['input'][ RunStepStore::ITEM_KEY ] ?? null;
+        }
+        $this->assertSame(
+            [
+                'loop@0:completed'  => null,
+                'note@1:completed'  => 'order:11',
+                'note@2:skipped'    => 'order:12',
+                'after@0:completed' => null,
+            ],
+            $items
+        );
     }
 
     public function test_a_gone_item_skips_its_step_and_the_loop_goes_on(): void {

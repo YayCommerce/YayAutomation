@@ -31,6 +31,9 @@ final class RunStepStore {
     /** Not finished yet. */
     public const OPEN = [ self::STATUS_RUNNING, self::STATUS_WAITING ];
 
+    /** Input key of a row in a loop body: the item's ref key, written with the row so it outlives every status the row ends in. */
+    public const ITEM_KEY = '__item';
+
     /**
      * A `running` row, written before the step runs, so one still `running` after a crash shows it was interrupted.
      *
