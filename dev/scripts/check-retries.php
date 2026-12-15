@@ -20,7 +20,7 @@ use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 require_once __DIR__ . '/check-run.php';
 
-// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.WP.GlobalVariablesOverride.Prohibited -- a dev check on a wp-env site.
+// phpcs:disable WordPress.DB.SlowDBQuery, WordPress.DB.DirectDatabaseQuery, WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.WP.GlobalVariablesOverride.Prohibited -- a dev check on a wp-env site.
 
 const CHECK_RETRIES_PREFIX  = 'check-retries';
 const CHECK_RETRIES_SUBJECT = 'check-retries mail';
@@ -49,7 +49,17 @@ $flows = [];
 $ids   = [];
 
 /** Mails the dev log holds with the check's subject. */
-$mails = fn() => count( get_posts( [ 'post_type' => 'yay_mail_log', 'post_status' => 'private', 'numberposts' => -1, 'fields' => 'ids', 's' => CHECK_RETRIES_SUBJECT ] ) );
+$mails = fn() => count(
+    get_posts(
+        [
+            'post_type'   => 'yay_mail_log',
+            'post_status' => 'private',
+            'numberposts' => -1,
+            'fields'      => 'ids',
+            's'           => CHECK_RETRIES_SUBJECT,
+        ]
+    )
+);
 /** A started run for a new order, run once by the Worker. */
 $start = function ( int $flow_id, WC_Order $order ) {
     $run_id = Runtime::dispatcher()->start_run( WorkflowStore::find( $flow_id ), StepRegistry::get( 'order_created' ), [ 'order_id' => $order->get_id() ] );
@@ -59,11 +69,19 @@ $start = function ( int $flow_id, WC_Order $order ) {
 };
 /** The pending `yaymatik_run` action of a run, or 0. */
 $pending = function ( int $run_id ) {
-    $found = as_get_scheduled_actions( [ 'hook' => ActionSchedulerQueue::HOOK, 'args' => [ $run_id ], 'group' => ActionSchedulerQueue::GROUP, 'status' => 'pending' ], 'ids' );
+    $found = as_get_scheduled_actions(
+        [
+            'hook'   => ActionSchedulerQueue::HOOK,
+            'args'   => [ $run_id ],
+            'group'  => ActionSchedulerQueue::GROUP,
+            'status' => 'pending',
+        ],
+        'ids'
+    );
     return $found ? (int) reset( $found ) : 0;
 };
 /** The retry is due: its time passes and its job runs, by id (moving the date alone doesn't make Action Scheduler's job due). */
-$due = function ( int $run_id ) use ( $wpdb, $pending ) {
+$due  = function ( int $run_id ) use ( $wpdb, $pending ) {
     $action = $pending( $run_id );
     $wpdb->query( $wpdb->prepare( 'UPDATE %i SET wait_until = %s WHERE id = %d', RunStore::table(), gmdate( 'Y-m-d H:i:s', time() - 1 ), $run_id ) );
     if ( $action ) {
@@ -79,7 +97,7 @@ try {
     $order->save();
     $ids[] = $order->get_id();
 
-    $create = function ( string $name, int $retries ) use ( $node, &$flows ) {
+    $create   = function ( string $name, int $retries ) use ( $node, &$flows ) {
         $flow    = WorkflowStore::create(
             CHECK_RETRIES_PREFIX . " {$name}",
             [
@@ -131,7 +149,7 @@ try {
     $ok( $mails() === $before, 'no mail went out yet' );
 
     $due( $run_id );
-    $run  = RunStore::find( $run_id );
+    $run   = RunStore::find( $run_id );
     $again = $step( $run_id, 'mail' );
     $ok( 'completed' === $run['status'], 'the job runs the retry: the run completes' );
     $ok( $again && $again['id'] === $row['id'] && 2 === $again['attempt'] && 'completed' === $again['status'], 'the same row, attempt 2, completed' );
@@ -141,7 +159,13 @@ try {
 
     // 1b. A second try of a step whose mail went sends nothing; with no mark it sends.
     $mail   = StepRegistry::get( 'send_email' );
-    $config = $mail->sanitize( [ 'to' => 'check-retries@example.test', 'subject' => CHECK_RETRIES_SUBJECT, 'message' => 'Hello' ] );
+    $config = $mail->sanitize(
+        [
+            'to'      => 'check-retries@example.test',
+            'subject' => CHECK_RETRIES_SUBJECT,
+            'message' => 'Hello',
+        ]
+    );
     $scope  = function ( ?array $reopened, string $key, string $path = '' ) use ( $order ) {
         $scope = new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', $order->get_id() ) ] ], new RefResolver( [ 'order' => fn() => wc_get_order( $order->get_id() ) ] ) );
         $scope->set_current_step( 987654, 'effect', $key, $path, $reopened );
@@ -154,7 +178,16 @@ try {
     $ok( $mails() === $before + 1, 'a second try with no mark sends it' );
 
     // 1c. Coupon and note: a second try finds what the first saved, by the step key.
-    $coupons = fn( string $key ) => get_posts( [ 'post_type' => 'shop_coupon', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => WcCouponWriter::META_KEY, 'meta_value' => $key ] );
+    $coupons = fn( string $key ) => get_posts(
+        [
+            'post_type'   => 'shop_coupon',
+            'post_status' => 'any',
+            'numberposts' => -1,
+            'fields'      => 'ids',
+            'meta_key'    => WcCouponWriter::META_KEY,
+            'meta_value'  => $key,
+        ]
+    );
     $coupon  = StepRegistry::get( 'generate_coupon' );
     $cfg     = $coupon->sanitize( [ 'limit_to_customer' => false ] );
     $first   = $coupon->run( $scope( null, '987654.1' ), $cfg );
@@ -162,13 +195,36 @@ try {
     $ok( $first->is_ok() && $second->is_ok() && $first->outputs() === $second->outputs() && 1 === count( $coupons( '987654.1' ) ), 'a coupon’s second try returns the first’s, and there is one' );
     $coupon->run( $scope( [], '987654.2', '2' ), $cfg );
     $ok( 1 === count( $coupons( '987654.2' ) ), 'in a loop a row with no coupon of its own makes one' );
-    $old = ( new WcCouponWriter() )->create( [ 'code' => 'CHECKRETRIES1', 'discount_type' => 'percent', 'amount' => 5.0, 'free_shipping' => false, 'expires' => null, 'minimum_amount' => null, 'individual_use' => false, 'email' => '', 'run_id' => 987654, 'node_id' => 'old', 'step_key' => '', 'description' => 'check' ] );
+    $old   = ( new WcCouponWriter() )->create(
+        [
+            'code'           => 'CHECKRETRIES1',
+            'discount_type'  => 'percent',
+            'amount'         => 5.0,
+            'free_shipping'  => false,
+            'expires'        => null,
+            'minimum_amount' => null,
+            'individual_use' => false,
+            'email'          => '',
+            'run_id'         => 987654,
+            'node_id'        => 'old',
+            'step_key'       => '',
+            'description'    => 'check',
+        ]
+    );
     $found = ( new WcCouponWriter() )->find( '987654.9', 987654, 'old', false );
     $loop  = ( new WcCouponWriter() )->find( '987654.9', 987654, 'old', true );
     $ok( $old && $found && 'checkretries1' === strtolower( $found['code'] ) && null === $loop, 'a 1.0 coupon (no key) is found by run + node outside a loop, never in one' );
 
     $note_cfg = StepRegistry::get( 'add_order_note' )->sanitize( [ 'note' => 'check-retries note' ] );
-    $notes = fn( string $key ) => get_comments( [ 'post_id' => $order->get_id(), 'type' => 'order_note', 'fields' => 'ids', 'meta_key' => '_yaymatik_step_key', 'meta_value' => $key ] );
+    $notes    = fn( string $key ) => get_comments(
+        [
+            'post_id'    => $order->get_id(),
+            'type'       => 'order_note',
+            'fields'     => 'ids',
+            'meta_key'   => '_yaymatik_step_key',
+            'meta_value' => $key,
+        ]
+    );
     StepRegistry::get( 'add_order_note' )->run( $scope( null, '987654.3' ), $note_cfg );
     StepRegistry::get( 'add_order_note' )->run( $scope( [], '987654.3' ), $note_cfg );
     remove_filter( 'comments_clauses', [ 'WC_Comments', 'exclude_order_comments' ], 10 );
@@ -221,8 +277,23 @@ try {
     $ok( $mails() === $before + 1, 'one mail' );
 
     // 5b. Crash after the mail: the row is cut off with its mark; a replay sends nothing.
-    $wpdb->update( RunStepStore::table(), [ 'status' => 'failed', 'error' => 'Interrupted.' ], [ 'id' => $after['id'] ] );
-    $wpdb->update( RunStore::table(), [ 'status' => 'failed', 'error' => 'Interrupted.', 'position' => wp_json_encode( [ 'queue' => [ 'mail' ] ] ) ], [ 'id' => $run_id ] );
+    $wpdb->update(
+        RunStepStore::table(),
+        [
+            'status' => 'failed',
+            'error'  => 'Interrupted.',
+        ],
+        [ 'id' => $after['id'] ]
+    );
+    $wpdb->update(
+        RunStore::table(),
+        [
+            'status'   => 'failed',
+            'error'    => 'Interrupted.',
+            'position' => wp_json_encode( [ 'queue' => [ 'mail' ] ] ),
+        ],
+        [ 'id' => $run_id ]
+    );
     $before = $mails();
     $ok( null === $replay->run( RunStore::find( $run_id ) ), 'an interrupted run can be replayed' );
     ActionScheduler::runner()->process_action( $pending( $run_id ) );
@@ -239,22 +310,42 @@ try {
         $loop_ord->add_product( $product, 1 );
     }
     $loop_ord->save();
-    $ids[]    = $loop_ord->get_id();
-    $loop     = WorkflowStore::create(
+    $ids[]   = $loop_ord->get_id();
+    $loop    = WorkflowStore::create(
         CHECK_RETRIES_PREFIX . ' loop',
         [
             'nodes' => [
                 $node( 'trigger', 'trigger', 'order_created', [] ),
                 $node( 'each', 'action', 'for_each', [ 'source' => 'order.items' ] ),
-                $node( 'mail', 'action', 'send_email', [ 'to' => 'check-retries@example.test', 'subject' => CHECK_RETRIES_SUBJECT, 'message' => 'Hello' ], [] ) + [ 'parentId' => 'each' ],
+                $node(
+                    'mail',
+                    'action',
+                    'send_email',
+                    [
+                        'to'      => 'check-retries@example.test',
+                        'subject' => CHECK_RETRIES_SUBJECT,
+                        'message' => 'Hello',
+                    ],
+                    []
+                ) + [ 'parentId' => 'each' ],
             ],
             'edges' => [
-                [ 'id' => 'e1', 'source' => 'trigger', 'target' => 'each', 'sourceHandle' => null ],
-                [ 'id' => 'e2', 'source' => 'each', 'target' => 'mail', 'sourceHandle' => 'body' ],
+                [
+                    'id'           => 'e1',
+                    'source'       => 'trigger',
+                    'target'       => 'each',
+                    'sourceHandle' => null,
+                ],
+                [
+                    'id'           => 'e2',
+                    'source'       => 'each',
+                    'target'       => 'mail',
+                    'sourceHandle' => 'body',
+                ],
             ],
         ]
     );
-    $flows[]  = is_array( $loop ) ? (int) $loop['id'] : 0;
+    $flows[] = is_array( $loop ) ? (int) $loop['id'] : 0;
     $ok( is_array( $loop ) && true === WorkflowStore::activate( (int) $loop['id'] ), 'the For each workflow activates' );
     $before = $mails();
     update_option( 'yaymatik_dev_mail_skip', 1 );
@@ -292,7 +383,7 @@ try {
     list( $code ) = $rest( 'POST', "runs/{$run_id}/replay" );
     $ok( 409 === $code && 'failed' === RunStore::find( $run_id )['status'], 'and the POST changes nothing' );
     // 6. A failed run starts the alert workflow once; a replay that fails again starts it again; the alert's own run starts none.
-    $alert_flow = WorkflowStore::create(
+    $alert_flow    = WorkflowStore::create(
         CHECK_RETRIES_PREFIX . ' alert',
         [
             'nodes' => [
@@ -318,10 +409,10 @@ try {
             ],
         ]
     );
-    $flows[]    = is_array( $alert_flow ) ? (int) $alert_flow['id'] : 0;
-    $alert_id   = is_array( $alert_flow ) && true === WorkflowStore::activate( (int) $alert_flow['id'] ) ? (int) $alert_flow['id'] : 0;
-    $failing    = $create( 'failing', 0 );
-    $alert_runs = fn() => $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE workflow_id = %d ORDER BY id', RunStore::table(), $alert_id ), ARRAY_A );
+    $flows[]       = is_array( $alert_flow ) ? (int) $alert_flow['id'] : 0;
+    $alert_id      = is_array( $alert_flow ) && true === WorkflowStore::activate( (int) $alert_flow['id'] ) ? (int) $alert_flow['id'] : 0;
+    $failing       = $create( 'failing', 0 );
+    $alert_runs    = fn() => $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE workflow_id = %d ORDER BY id', RunStore::table(), $alert_id ), ARRAY_A );
     $ok( $alert_id && $failing, 'the alert and the failing workflow activate' );
     $alerts_before = count( $alert_runs() );
     update_option( 'yaymatik_dev_mail_fail', 'all' );
@@ -354,10 +445,28 @@ try {
 } finally {
     delete_option( 'yaymatik_dev_mail_fail' );
     delete_option( 'yaymatik_dev_mail_skip' );
-    foreach ( get_posts( [ 'post_type' => 'shop_coupon', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => WcCouponWriter::META_RUN, 'meta_value' => 987654 ] ) as $coupon_id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
+    foreach ( get_posts(
+        [
+            'post_type'   => 'shop_coupon',
+            'post_status' => 'any',
+            'numberposts' => -1,
+            'fields'      => 'ids',
+            'meta_key'    => WcCouponWriter::META_RUN,
+            'meta_value'  => 987654,
+        ]
+    ) as $coupon_id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
         wp_delete_post( $coupon_id, true );
     }
-    foreach ( get_posts( [ 'post_type' => 'shop_coupon', 'post_status' => 'any', 'numberposts' => -1, 'fields' => 'ids', 'meta_key' => WcCouponWriter::META_KEY, 'meta_value' => '987654.2' ] ) as $coupon_id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
+    foreach ( get_posts(
+        [
+            'post_type'   => 'shop_coupon',
+            'post_status' => 'any',
+            'numberposts' => -1,
+            'fields'      => 'ids',
+            'meta_key'    => WcCouponWriter::META_KEY,
+            'meta_value'  => '987654.2',
+        ]
+    ) as $coupon_id ) { // phpcs:ignore WordPress.DB.SlowDBQuery
         wp_delete_post( $coupon_id, true );
     }
     yaymatik_check_remove_runs( $since, array_filter( $flows ), $ids );
@@ -371,7 +480,15 @@ try {
             $order->delete( true );
         }
     }
-    foreach ( get_posts( [ 'post_type' => 'yay_mail_log', 'post_status' => 'private', 'numberposts' => -1, 'fields' => 'ids', 's' => CHECK_RETRIES_SUBJECT ] ) as $mail_id ) {
+    foreach ( get_posts(
+        [
+            'post_type'   => 'yay_mail_log',
+            'post_status' => 'private',
+            'numberposts' => -1,
+            'fields'      => 'ids',
+            's'           => CHECK_RETRIES_SUBJECT,
+        ]
+    ) as $mail_id ) {
         wp_delete_post( $mail_id, true );
     }
 }
