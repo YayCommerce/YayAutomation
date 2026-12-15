@@ -54,7 +54,7 @@ final class StepResult {
 
     /**
      * @param string $message
-     * @param bool   $retry   The failure may pass: a step set to retry tries again.
+     * @param bool   $retry
      */
     public static function failed( string $message, bool $retry = false ): self {
         $result          = new self( self::FAILED );

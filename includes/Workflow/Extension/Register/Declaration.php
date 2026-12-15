@@ -158,8 +158,8 @@ final class Declaration {
         if ( null === $error && isset( $args['on_error'] ) && ! in_array( $args['on_error'], [ Step::ON_ERROR_STOP, Step::ON_ERROR_CONTINUE ], true ) ) {
             $error = '"on_error" must be "stop" or "continue".';
         }
-        if ( null === $error && isset( $args['retry'] ) && ! is_bool( $args['retry'] ) ) {
-            $error = '"retry" must be true or false.';
+        if ( null === $error && isset( $args['retry'] ) && ( ! is_bool( $args['retry'] ) || isset( $args['email'] ) ) ) {
+            $error = isset( $args['email'] ) ? '"retry" is for an action with a "handle"; an email action\'s send is always retried when Retries is set.' : '"retry" must be true or false.';
         }
         if ( null === $error && isset( $args['result'] ) && ! is_string( $args['result'] ) ) {
             $error = '"result" must be a string.';

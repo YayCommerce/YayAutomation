@@ -178,7 +178,7 @@ final class RetryTest extends TestCase {
         $row = $this->row( $id, 'a' );
         $this->assertSame( gmdate( 'Y-m-d H:i:s', $this->clock->now + 60 ), $run['wait_until'] );
         $this->assertSame( [ [ $id, $this->clock->now + 60 ] ], $this->queue->jobs );
-        $this->assertSame( [ 'row' => $row['id'], 'replay' => false ], $run['position']['retry'] );
+        $this->assertSame( [ 'row' => $row['id'] ], $run['position']['retry'] );
         $this->assertSame( [ 'waiting', 1, 'Timed out.' ], [ $row['status'], $row['attempt'], $row['error'] ] );
 
         $this->wake( $id );
@@ -345,10 +345,7 @@ final class RetryTest extends TestCase {
                     'queue'      => [ 'a', 'b' ],
                     'frames'     => [],
                     'iterations' => 0,
-                    'retry'      => [
-                        'row'    => $row,
-                        'replay' => false,
-                    ],
+                    'retry'      => [ 'row' => $row ],
                 ],
             ]
         );
@@ -410,10 +407,7 @@ final class RetryTest extends TestCase {
                     'queue'      => [ 'a', 'b' ],
                     'frames'     => [],
                     'iterations' => 0,
-                    'retry'      => [
-                        'row'    => 99,
-                        'replay' => false,
-                    ],
+                    'retry'      => [ 'row' => 99 ],
                 ],
             ]
         );

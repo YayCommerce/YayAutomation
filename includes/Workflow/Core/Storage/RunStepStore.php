@@ -101,11 +101,10 @@ final class RunStepStore {
     }
 
     /**
-     * A running row waits for its next try with the failure that caused it; one already closed (the run was cancelled) stays as it is.
+     * A running row waits for its next try; one already closed stays as it is.
      *
      * @param int    $id
      * @param string $error
-     * @return bool Whether this call changed the row.
      */
     public static function wait_retry( int $id, string $error ): bool {
         global $wpdb;
@@ -122,12 +121,14 @@ final class RunStepStore {
         ); // phpcs:ignore Universal.Arrays.MultiLineArrayItemPerLine -- one statement.
         if ( false === $done ) {
             Logger::error( 'Could not save a step: ' . $wpdb->last_error, [ 'run_step_id' => $id ] );
+        } elseif ( $done ) {
+            RunStore::index_emails( [], [ $error ], 'SELECT run_id FROM %i WHERE id = %d', [ self::table(), $id ] );
         }
         return 1 === $done;
     }
 
     /**
-     * The row's next try: running, `attempt` set, no error, not finished. Its output stays: it holds an email's delivery mark.
+     * The row's next try: running, no error, not finished; its output stays.
      *
      * @param int $id
      * @param int $attempt

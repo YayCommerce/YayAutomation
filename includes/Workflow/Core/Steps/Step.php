@@ -83,7 +83,7 @@ abstract class Step {
         return self::ON_ERROR_STOP;
     }
 
-    /** Whether a failure of this step may pass: the editor offers Retries, and `StepResult::failed( $message, true )` is tried again. */
+    /** Whether a failure of this step may pass, so the editor offers Retries. */
     public function retryable(): bool {
         return false;
     }

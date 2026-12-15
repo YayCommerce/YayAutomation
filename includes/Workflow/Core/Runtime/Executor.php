@@ -203,10 +203,8 @@ final class Executor {
                 $reopened = null;
                 if ( isset( $position['retry'] ) ) {
                     // A stale marker (another step's, or a row that finished) is dropped.
-                    $marked = $row && (int) $position['retry']['row'] === (int) $row['id'] && ! in_array( $row['status'], [ RunStepStore::STATUS_COMPLETED, RunStepStore::STATUS_SKIPPED, RunStepStore::STATUS_CANCELLED ], true );
-                    if ( $marked ) {
-                        $reopened = $row + [ 'replay' => ! empty( $position['retry']['replay'] ) ];
-                    }
+                    $marked   = $row && (int) $position['retry']['row'] === (int) $row['id'] && ! in_array( $row['status'], [ RunStepStore::STATUS_COMPLETED, RunStepStore::STATUS_SKIPPED, RunStepStore::STATUS_CANCELLED ], true );
+                    $reopened = $marked ? $row : null;
                 }
                 // A run that started on YayMatik Pro stops before a step this site can't run as written; a second try too.
                 if ( $node && ( ! $row || $reopened ) && ProUsage::node( $node ) ) {
@@ -214,7 +212,9 @@ final class Executor {
                 }
                 if ( $reopened ) {
                     // The marker only says the step hasn't started this try: it goes before the step does, so a crash during it reads as "Interrupted".
-                    $this->runs->reopen_step( (int) $row['id'], $reopened['replay'] ? 1 : (int) $row['attempt'] + 1 );
+                    if ( ! $this->runs->reopen_step( (int) $row['id'], (int) $row['attempt'] + 1 ) ) {
+                        throw new \RuntimeException( esc_html__( 'Could not save the step result.', 'yaymatik-automation-for-woocommerce' ) );
+                    }
                     unset( $position['retry'] );
                     $this->runs->save_run(
                         $id,
@@ -316,16 +316,11 @@ final class Executor {
      * @param mixed   $stored
      * @param array[] $edges
      * @param array[] $nodes
-     * @return array{queue: string[], frames: array[], iterations: int, retry?: array}
+     * @return array{queue: string[], frames: array[], iterations: int, retry?: array{row: int}}
      */
     private static function position( $stored, array $edges, array $nodes ): array {
-        // The step whose next try is due: it stays until that try starts.
-        $retry = is_array( $stored['retry'] ?? null ) && isset( $stored['retry']['row'] ) ? [
-            'retry' => [
-                'row'    => (int) $stored['retry']['row'],
-                'replay' => ! empty( $stored['retry']['replay'] ),
-            ],
-        ] : [];
+        // The row whose next try is due: it stays until that try starts.
+        $retry = isset( $stored['retry']['row'] ) ? [ 'retry' => [ 'row' => (int) $stored['retry']['row'] ] ] : [];
         if ( ! is_array( $stored['queue'] ?? null ) ) {
             return [
                 'queue'      => self::children( $edges, (string) ( GraphSchema::trigger( $nodes )['id'] ?? '' ) ),
@@ -584,7 +579,7 @@ final class Executor {
         }
 
         $key = StepKey::of( $row_id, (string) $run['started_at'] );
-        $scope->set_current_step( $run_id, $step_id, $key, $path, null !== $reopened );
+        $scope->set_current_step( $run_id, $step_id, $key, $path );
         $scope->set_fields( Validator::fields( $graph, $step_id, $scope->trigger() ) );
         $state = null;
         $enter = $step instanceof Container ? function () use ( $step, $config, $scope, &$state ): StepResult {
@@ -595,7 +590,7 @@ final class Executor {
         DeliveryStatus::start( $key );
         $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ), $enter );
         $delivery = DeliveryStatus::finish( $key );
-        $tries    = $reopened ? ( $reopened['replay'] ? 1 : (int) $reopened['attempt'] + 1 ) : 1;
+        $tries    = $reopened ? (int) $reopened['attempt'] + 1 : 1;
         if ( $result->is_failed() && $result->retry() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) {
             $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ] );
             $outcome['row'] = $row_id;
@@ -750,9 +745,7 @@ final class Executor {
     }
 
     /**
-     * Pauses the run until a failed step's next try. Written in this order so each crash point reads right: a crash before the
-     * run is saved leaves a running row with no marker ("Interrupted"); the row only goes `waiting` if it is still running,
-     * so a Deactivate in between stays cancelled; and the active checks come after the write, as a wait's do.
+     * Pauses the run until a failed step's next try.
      *
      * @param array $run
      * @param array $position
@@ -762,10 +755,9 @@ final class Executor {
     private function retry_wait( array $run, array $position, Scope $scope, array $outcome ): string {
         $id                = (int) $run['id'];
         $until             = (int) $outcome['until'];
-        $position['retry'] = [
-            'row'    => (int) $outcome['row'],
-            'replay' => false,
-        ];
+        $position['retry'] = [ 'row' => (int) $outcome['row'] ];
+        // This order keeps every crash point right: before the run is saved, the row is `running` with no marker ("Interrupted");
+        // the row only goes `waiting` if still running, so a Deactivate in between stays cancelled; the active checks come after.
         $this->runs->save_run(
             $id,
             [

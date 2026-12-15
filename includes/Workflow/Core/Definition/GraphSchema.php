@@ -38,7 +38,7 @@ final class GraphSchema {
     }
 
     /** Tries after the first, 0 to MAX_RETRIES. */
-    public const MAX_RETRIES = 5;
+    private const MAX_RETRIES = 5;
 
     /**
      * @param mixed $value
@@ -102,7 +102,7 @@ final class GraphSchema {
 
             $position = is_array( $raw['position'] ?? null ) ? $raw['position'] : [];
             // Beside the config, not in it: a step of a plugin that's off keeps its count too.
-            $retries = Step::KIND_ACTION === $kind && ( ! $step || $step->retryable() ) ? self::retries( $data['retries'] ?? 0 ) : 0;
+            $retries = Step::KIND_ACTION === $kind && ( $step ? $step->retryable() : null !== $kept ) ? self::retries( $data['retries'] ?? 0 ) : 0;
             $node    = [
                 'id'   => $id,
                 'kind' => $kind,

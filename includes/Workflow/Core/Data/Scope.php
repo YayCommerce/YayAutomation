@@ -46,9 +46,6 @@ final class Scope implements Values {
     /** @var string The key of the step running now (`StepKey`); not stored. */
     private $key = '';
 
-    /** @var bool The step running now is a second try or a replay. */
-    private $reopened = false;
-
     /**
      * @param array            $data     Section => values; values may hold Refs.
      * @param RefResolver|null $resolver Null = a new one (one per slice).
@@ -183,19 +180,12 @@ final class Scope implements Values {
      * @param string $step_id
      * @param string $key
      * @param string $path The step's item position in the loops it is in, e.g. `3.1`; '' outside loops.
-     * @param bool   $reopened
      */
-    public function set_current_step( int $run_id, string $step_id, string $key, string $path, bool $reopened = false ): void {
+    public function set_current_step( int $run_id, string $step_id, string $key, string $path ): void {
         $this->data['run']['id']   = $run_id;
         $this->data['run']['step'] = $step_id;
         $this->data['run']['path'] = $path;
         $this->key                 = $key;
-        $this->reopened            = $reopened;
-    }
-
-    /** Whether the step running now is a second try or a replay of a row that ran before. */
-    public function reopened(): bool {
-        return $this->reopened;
     }
 
     /** The key of the step running now (`StepKey`); '' outside a run. */
