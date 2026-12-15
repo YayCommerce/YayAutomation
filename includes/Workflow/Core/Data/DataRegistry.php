@@ -53,6 +53,31 @@ final class DataRegistry {
     }
 
     /**
+     * What an item of a For each list provides to the steps in its body: its own data item id (`order`) when it is one, and the data items its relations point at (`customer`).
+     *
+     * @param string          $type     Entity type id of the list's items.
+     * @param DataItem[]|null $entities Null = `entities()`.
+     * @return string[] Data item id => the relation field that leads to it ('' for the item itself).
+     */
+    public static function loop_provides( string $type, ?array $entities = null ): array {
+        $entities = $entities ?? self::entities();
+        $entity   = $entities[ $type ] ?? null;
+        if ( ! $entity ) {
+            return [];
+        }
+        $standalone = array_filter( $entities, fn( DataItem $item ) => $item->standalone() );
+        $provides   = isset( $standalone[ $type ] ) ? [ $type => '' ] : [];
+        foreach ( $entity->fields() as $key => $field ) {
+            $value_type = $field['value_type'];
+            $target     = $value_type instanceof Type && $value_type->is( Type::ENTITY ) ? $value_type->entity_type() : null;
+            if ( null !== $target && isset( $standalone[ $target ] ) && ! isset( $provides[ $target ] ) ) {
+                $provides[ $target ] = (string) $key;
+            }
+        }
+        return $provides;
+    }
+
+    /**
      * Field definition by full key, or null when unknown; `trigger.<fact>` is the given trigger's.
      *
      * @param string       $key
@@ -138,6 +163,7 @@ final class DataRegistry {
             'label'       => $item->label(),
             'description' => $item->description(),
             'icon'        => $item->icon(),
+            'provides'    => array_keys( self::loop_provides( $item->id() ) ),
             'fields'      => $fields,
             'relations'   => $relations,
         ];

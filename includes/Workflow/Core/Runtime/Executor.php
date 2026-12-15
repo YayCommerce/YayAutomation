@@ -312,7 +312,7 @@ final class Executor {
     }
 
     /**
-     * Gives the scope the innermost loop's item and index, or none outside loops.
+     * Gives the scope the item of every loop the step is in and the innermost's index, or none outside loops.
      *
      * @param array[] $nodes
      * @param array   $position
@@ -320,9 +320,13 @@ final class Executor {
      */
     private function set_loop( array $nodes, array $position, Scope $scope ): void {
         $frames = $position['frames'];
-        $frame  = $frames ? end( $frames ) : null;
-        $step   = $frame ? ( $this->steps )( (string) ( $nodes[ $frame['step'] ]['data']['block'] ?? '' ) ) : null;
-        $scope->set_loop( $step instanceof Container ? $step->item( (array) $frame['state'] ) : null, $frame ? (int) ( $frame['index'] ?? 0 ) : 0 );
+        $items  = [];
+        foreach ( $frames as $frame ) {
+            $step    = ( $this->steps )( (string) ( $nodes[ $frame['step'] ]['data']['block'] ?? '' ) );
+            $items[] = $step instanceof Container ? $step->item( (array) $frame['state'] ) : null;
+        }
+        $last = $frames ? end( $frames ) : null;
+        $scope->set_loop( $items, $last ? (int) ( $last['index'] ?? 0 ) : 0 );
     }
 
     /**
@@ -631,7 +635,7 @@ final class Executor {
      */
     private static function available( Scope $scope ): array {
         $refs = array_filter( (array) $scope->get( 'trigger' ), fn( $value ) => $value instanceof Ref );
-        return array_values( array_unique( array_merge( array_keys( $refs ), DataRegistry::ALWAYS ) ) );
+        return array_values( array_unique( array_merge( array_keys( $refs ), DataRegistry::ALWAYS, $scope->loop_provides() ) ) );
     }
 
     /**
