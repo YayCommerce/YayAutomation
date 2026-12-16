@@ -777,7 +777,9 @@ final class Executor {
                 'scope'      => $scope->to_array(),
             ]
         );
-        if ( ! $this->runs->wait_step( (int) $outcome['row'], (string) $outcome['error'] ) ) {
+        // False is a closed row (a cancel got in) or a failed query: only the run itself says which. The marker makes the wake-up retry a row that still reads `running`.
+        $current = $this->runs->wait_step( (int) $outcome['row'], (string) $outcome['error'] ) ? null : $this->runs->find_run( $id );
+        if ( $current && RunStore::STATUS_WAITING !== $current['status'] ) {
             return RunStore::STATUS_CANCELLED;
         }
         if ( ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {

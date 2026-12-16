@@ -487,6 +487,25 @@ final class RetryTest extends TestCase {
         $this->assertSame( [], $this->queue->jobs, 'no job for a cancelled run' );
     }
 
+    public function test_a_failed_row_write_still_queues_the_next_try_and_the_marker_makes_it_retry(): void {
+        $this->runs           = new class() extends FakeRunRepository {
+            public function wait_step( int $id, string $error ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the interface's signature.
+                return false;
+            }
+        };
+        $this->steps['flaky'] = $this->flaky( 1 );
+        $this->graph( 2 );
+        $id = $this->new_run();
+
+        $this->assertSame( 'waiting', $this->slice( $id ), 'the run is still waiting, so the write failed rather than a cancel got in' );
+        $this->assertSame( [ [ $id, $this->clock->now + 60 ] ], $this->queue->jobs, 'one job' );
+        $this->assertSame( 'running', $this->row( $id, 'a' )['status'], 'the row still says running' );
+
+        $this->wake( $id );
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( 2, $this->row( $id, 'a' )['attempt'], 'the marker made the wake-up a retry, not "Interrupted"' );
+    }
+
     public function test_turned_off_while_the_step_ran_cancels_instead_of_waiting(): void {
         $step                 = new FakeStep(
             'flaky',
