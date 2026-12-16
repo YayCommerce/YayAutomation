@@ -94,7 +94,7 @@ out=$(phase verify wp-content/yaymatik-upgrade/before.json "$edition")
 report "$out"
 echo "Changed keys: $(sed -n 's/^CHANGED //p' <<<"$out")"
 report "$(phase opens)"
-report "$(phase finish)"
+report "$(phase finish wp-content/yaymatik-upgrade/before.json)"
 before=$(phase starts | sed -n 's/^BEFORE //p' | tr -d '\r')
 report "$(phase started "$before")"
 [[ $edition == pro ]] && report "$(phase pro wp-content/yaymatik-upgrade/login-no-cart.json)"
