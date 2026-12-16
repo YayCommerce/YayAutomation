@@ -13,6 +13,12 @@ final class FakeOrder extends \WC_Order {
     /** @var array[] [ to, note ]. */
     public $status_changes = [];
 
+    /** @var \Throwable|null Thrown by add_order_note() after the note is saved, as a crashing customer mail does. */
+    public $note_throws = null;
+
+    /** @var array[] What `woocommerce_new_order_note_data` returned for each note. */
+    public $note_data = [];
+
     /** @var array Meta key => value. */
     public $meta = [];
 
@@ -24,7 +30,21 @@ final class FakeOrder extends \WC_Order {
     }
 
     public function add_order_note( $note, $is_customer_note = 0 ) {
-        $this->notes[] = [ $note, $is_customer_note ];
+        $this->notes[]      = [ $note, $is_customer_note ];
+        $this->note_data[] = apply_filters(
+            'woocommerce_new_order_note_data',
+            [
+                'comment_post_ID' => $this->data['id'] ?? 0,
+                'comment_content' => $note,
+            ],
+            [
+                'order_id'         => $this->data['id'] ?? 0,
+                'is_customer_note' => $is_customer_note,
+            ]
+        );
+        if ( $this->note_throws ) {
+            throw $this->note_throws;
+        }
         return count( $this->notes );
     }
 

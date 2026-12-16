@@ -439,6 +439,69 @@ try {
     Runtime::dispatcher()->flush();
     $ok( 200 === $code && 'failed' === RunStore::find( $failed_id )['status'], 'the replay fails again' );
     $ok( count( $alert_runs() ) === $alerts_before + 2, 'and starts a second alert run' );
+    // 7. A customer note whose mail crashes: the note is kept with its key, the run fails, a replay adds no second note and no second mail.
+    $note_flow = WorkflowStore::create(
+        CHECK_RETRIES_PREFIX . ' note',
+        [
+            'nodes' => [
+                $node( 'trigger', 'trigger', 'order_created', [] ),
+                $node(
+                    'note',
+                    'action',
+                    'add_order_note',
+                    [
+                        'type' => 'customer',
+                        'note' => 'check-retries customer note',
+                    ]
+                ),
+            ],
+            'edges' => [
+                [
+                    'id'           => 'e',
+                    'source'       => 'trigger',
+                    'target'       => 'note',
+                    'sourceHandle' => null,
+                ],
+            ],
+        ]
+    );
+    $flows[]   = is_array( $note_flow ) ? (int) $note_flow['id'] : 0;
+    $note_id   = is_array( $note_flow ) && true === WorkflowStore::activate( (int) $note_flow['id'] ) ? (int) $note_flow['id'] : 0;
+    $ok( (bool) $note_id, 'the customer note workflow activates' );
+    $customer_mails = 0;
+    $crash          = true;
+    $hook           = function () use ( &$customer_mails, &$crash ) {
+        ++$customer_mails;
+        if ( $crash ) {
+            throw new \RuntimeException( 'The customer note mail crashed.' );
+        }
+    };
+    add_action( 'woocommerce_new_customer_note', $hook );
+    $keyed_notes = function () use ( $order ) {
+        remove_filter( 'comments_clauses', [ 'WC_Comments', 'exclude_order_comments' ], 10 );
+        try {
+            return get_comments(
+                [
+                    'post_id'  => $order->get_id(),
+                    'type'     => 'order_note',
+                    'search'   => 'check-retries customer note',
+                    'meta_key' => '_yaymatik_step_key',
+                ]
+            ); // phpcs:ignore WordPress.DB.SlowDBQuery
+        } finally {
+            add_filter( 'comments_clauses', [ 'WC_Comments', 'exclude_order_comments' ], 10, 1 );
+        }
+    };
+    $note_run    = $start( $note_id, $order );
+    $kept        = $keyed_notes();
+    $ok( 'failed' === RunStore::find( $note_run )['status'] && 1 === $customer_mails, 'the mail crash fails the run after one customer mail' );
+    $ok( 1 === count( $kept ) && '' !== (string) get_comment_meta( (int) $kept[0]->comment_ID, '_yaymatik_step_key', true ), 'one note is kept, with the step key' );
+    $crash        = false;
+    list( $code ) = $rest( 'POST', "runs/{$note_run}/replay" );
+    ActionScheduler::runner()->process_action( $pending( $note_run ) );
+    $ok( 200 === $code && 'completed' === RunStore::find( $note_run )['status'], 'the replay completes the run' );
+    $ok( 1 === count( $keyed_notes() ) && 1 === $customer_mails, 'still one note and no second customer mail' );
+    remove_action( 'woocommerce_new_customer_note', $hook );
     wp_set_current_user( 0 );
 } catch ( \Throwable $e ) {
     $ok( false, 'the check threw: ' . $e->getMessage() );

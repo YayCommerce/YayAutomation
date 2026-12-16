@@ -83,11 +83,18 @@ class AddOrderNote extends Action {
             return StepResult::ok( [ 'type' => $config['type'] ] );
         }
         // WooCommerce shows notes through wp_kses_post() but emails a customer note as is.
-        $note    = wp_kses_post( self::render( $config['note'], $scope ) );
-        $note_id = (int) $order->add_order_note( $note, 'customer' === $config['type'] ? 1 : 0 );
-        // WooCommerce keeps no meta of ours: a note is a comment, and the key goes on it right after, in the same request.
-        if ( $note_id ) {
-            add_comment_meta( $note_id, self::META_KEY, $key, true );
+        $note = wp_kses_post( self::render( $config['note'], $scope ) );
+        // The key goes in with the note: add_order_note() emails a customer note before it returns, so a key added after could be lost to a crash in that mail.
+        $keyed = function ( $data ) use ( $key, &$keyed ) {
+            remove_filter( 'woocommerce_new_order_note_data', $keyed, 10 );
+            $data['comment_meta'] = array_merge( (array) ( $data['comment_meta'] ?? [] ), [ self::META_KEY => $key ] );
+            return $data;
+        };
+        add_filter( 'woocommerce_new_order_note_data', $keyed, 10, 1 );
+        try {
+            $order->add_order_note( $note, 'customer' === $config['type'] ? 1 : 0 );
+        } finally {
+            remove_filter( 'woocommerce_new_order_note_data', $keyed, 10 );
         }
         return StepResult::ok( [ 'type' => $config['type'] ] );
     }

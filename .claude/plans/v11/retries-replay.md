@@ -182,7 +182,7 @@ Confirmed by Jack (Dec 15) with the review's corrections 1–13 applied above.
 ## Deviations
 - No `/code-review` for CP3 (Risk 2): the one-pass instruction lists CP1, CP2 and CP4 only. CP5 got none for the same reason.
 - Resend WooCommerce email: the mark has no `to`, so a late delivery report for it is dropped.
-- Order note: the key is added with `add_comment_meta` after `add_order_note`, because WordPress ignores `comment_meta` on insert.
+- Order note: the key goes in `comment_meta` through `woocommerce_new_order_note_data` (removed after its first call and in `finally`), so it is saved with the note and before WooCommerce emails a customer note. First built with `add_comment_meta()` after the insert; changed in review.
 - CP5: no new depth-5 test (the refusal is `start_run`'s existing `MAX_DEPTH`, covered by `DispatcherChainedTest`) and no erase test (the alert holds only `[email]`; erasing the failed run's own `error` is the existing `RunStore::anonymize`, whose index `RunStore::fail` now feeds).
 - `check-runs` now ignores the `delivery` key when comparing a step's output with its declared outputs: the mail mark is a system key.
 

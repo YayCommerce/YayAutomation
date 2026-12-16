@@ -209,13 +209,32 @@ final class SecondTryEffectsTest extends TestCase {
         $step->run( $this->scope( null, '', $order ), $step->sanitize( [ 'note' => 'Hi' ] ) );
 
         $this->assertCount( 1, $order->notes );
-        $this->assertSame( [ [ 1, '_yaymatik_step_key', self::KEY ] ], $GLOBALS['yaymatik_test_comment_meta'], 'on the comment the note made' );
+        $this->assertSame( [ '_yaymatik_step_key' => self::KEY ], $order->note_data[0]['comment_meta'], 'in the note’s own data, so a crash while a customer mail goes out keeps it' );
+        $this->assertArrayNotHasKey( 'yaymatik_test_comment_meta', $GLOBALS );
+        $this->assertSame( [], $GLOBALS['yaymatik_test_filters']['woocommerce_new_order_note_data'] ?? [], 'the filter is gone' );
 
         $GLOBALS['yaymatik_test_comments_found'] = [ 77 ];
         $step->run( $this->scope( [], '', $order ), $step->sanitize( [ 'note' => 'Hi' ] ) );
         $this->assertCount( 1, $order->notes, 'found by its key: no second note' );
         $query = end( $GLOBALS['yaymatik_test_comment_queries'] );
         $this->assertSame( [ 12, 'order_note', '_yaymatik_step_key', self::KEY ], [ $query['post_id'], $query['type'], $query['meta_key'], $query['meta_value'] ] );
+    }
+
+    public function test_the_key_filter_serves_one_note_and_is_gone_after_a_throw(): void {
+        $order              = new FakeOrder( [ 'id' => 12 ] );
+        $order->note_throws = new \RuntimeException( 'The customer mail crashed.' );
+        $step  = new AddOrderNote();
+        try {
+            $step->run( $this->scope( null, '', $order ), $step->sanitize( [ 'note' => 'Hi' ] ) );
+            $this->fail( 'the throw should pass through' );
+        } catch ( \RuntimeException $e ) {
+            $this->assertSame( [ '_yaymatik_step_key' => self::KEY ], $order->note_data[0]['comment_meta'], 'the note was keyed before the mail went out' );
+        }
+        $this->assertSame( [], $GLOBALS['yaymatik_test_filters']['woocommerce_new_order_note_data'] ?? [] );
+
+        $other = new FakeOrder( [ 'id' => 12 ] );
+        $other->add_order_note( 'From another plugin' );
+        $this->assertArrayNotHasKey( 'comment_meta', $other->note_data[0] );
     }
 
     public function test_a_second_try_with_no_saved_note_adds_it(): void {
