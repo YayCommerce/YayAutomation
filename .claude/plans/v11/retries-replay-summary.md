@@ -33,5 +33,4 @@ Browser test (Jack, Dec 16): passed. A step retried to its last try, the failure
 - Resend WooCommerce email marks have no `to`, so a late delivery report for them is dropped.
 - A crash between an effect and its mark can still repeat the effect (the window in `workflow-core-design.md`).
 - `reopen_containers` runs after the replay UPDATE and its result isn't checked.
-- `check-catalog`'s "a fresh request has listeners for the active triggers only" failed once in a full `check-all` and passed in 8 later runs; occasionally flaky, cause unknown.
 - Run limit and DB 11: [run-limit.md](run-limit.md).
