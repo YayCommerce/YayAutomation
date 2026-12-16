@@ -79,6 +79,16 @@ export interface WorkflowWarning {
   message: string;
 }
 
+/** Runs a workflow may start in the last 60 minutes and the last 24 hours; null = no limit. */
+export interface RunLimit {
+  perHour: number | null;
+  perDay: number | null;
+}
+
+export interface WorkflowSettings {
+  runLimit: RunLimit;
+}
+
 /** A saved workflow, as returned by the REST API. */
 export interface Workflow {
   id: string;
@@ -96,6 +106,8 @@ export interface Workflow {
   everActivated: boolean;
   /** ISO date the workflow was last activated; null while inactive. */
   activatedAt: string | null;
+  /** Saved at once, outside the graph and its draft. */
+  settings: WorkflowSettings;
   /** ISO date of the newest version (draft saves included): "Last updated". */
   lastVersionAt: string;
   /** What blocks Activate / Update, found by the server: the live graph's, and the draft's (null without one). */
@@ -115,6 +127,10 @@ export interface Workflow {
   skippedTicks: number;
   /** ISO date of the last skipped tick; null when none. */
   lastSkippedAt: string | null;
+  /** Starts refused over the run limit since it was last turned on. */
+  refusedRuns: number;
+  /** ISO date of the last refused start; null when none. */
+  lastRefusedAt: string | null;
   /** Deactivate and Update only: how many waiting runs they cancelled. */
   cancelledRuns?: number;
 }
