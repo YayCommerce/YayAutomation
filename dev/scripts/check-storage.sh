@@ -62,7 +62,7 @@ $ok( $r["status"] === "completed" && null !== $r["finished_at"], "finishing stat
 $ok( abs( strtotime( $r["finished_at"] . " UTC" ) - time() ) < 60, "finished_at is GMT" );
 $ok( R::claim( $id ) === false, "finished run cannot be claimed" );
 $list = R::list( [ "workflow_id" => $W ] );
-$ok( count( $list ) === 2 && $list[0]["id"] === $child && ! array_key_exists( "scope", $list[0] ), "list newest first, without scope" );
+$ok( count( $list ) === 2 && $list[0]["id"] === $child && empty( $list[0]["scope"] ), "list newest first, scope only for an email: run" );
 $ok( count( R::list( [ "workflow_id" => $W, "status" => "completed" ] ) ) === 1, "list by status" );
 $ok( count( R::list( [ "workflow_id" => $W, "status" => [ "queued", "nope" ] ] ) ) === 1, "unknown status filter ignored" );
 $vid = (int) $wpdb->get_var( "SELECT id FROM " . V::table() . " ORDER BY id DESC LIMIT 1" );
