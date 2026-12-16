@@ -184,15 +184,21 @@ final class ReplayTest extends TestCase {
         $loop = $this->row( $id, 'loop' );
         $soft = $this->row( $id, 'soft' );
         $this->assertGreaterThan( $loop['id'], $soft['id'], 'the body row was written after the loop row' );
-        $this->runs->runs[ $id ]['status']   = 'failed';
-        $this->runs->runs[ $id ]['position'] = null;
-        $this->runs->runs[ $id ]['error']    = 'The loop broke.';
+        $this->runs->runs[ $id ]['status']          = 'failed';
+        $this->runs->runs[ $id ]['position']        = null;
+        $this->runs->runs[ $id ]['error']           = 'The loop broke.';
         $this->runs->steps[ $loop['id'] ]['status'] = 'failed';
         $this->runs->steps[ $loop['id'] ]['error']  = 'The loop broke.';
 
         $this->assertNull( $this->replay()->run( $this->runs->find_run( $id ) ) );
 
-        $this->assertSame( [ 'row' => $loop['id'], 'replay' => true ], $this->runs->find_run( $id )['position']['retry'] );
+        $this->assertSame(
+            [
+                'row'    => $loop['id'],
+                'replay' => true,
+            ],
+            $this->runs->find_run( $id )['position']['retry']
+        );
     }
 
     public function test_a_run_saved_by_1_0_with_only_its_queue_goes_on_from_its_failed_step(): void {

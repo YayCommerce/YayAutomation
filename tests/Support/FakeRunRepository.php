@@ -224,7 +224,13 @@ class FakeRunRepository implements RunRepository {
 
     public function failed_step( int $run_id, string $error ): ?array {
         $rows = array_filter( $this->steps, fn( array $row ) => $row['run_id'] === $run_id && 'failed' === $row['status'] && (string) $row['error'] === $error );
-        return $rows ? array_diff_key( $rows[ max( array_keys( $rows ) ) ], [ 'input' => 1, 'output' => 1 ] ) : null;
+        return $rows ? array_diff_key(
+            $rows[ max( array_keys( $rows ) ) ],
+            [
+                'input'  => 1,
+                'output' => 1,
+            ]
+        ) : null;
     }
 
     public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {

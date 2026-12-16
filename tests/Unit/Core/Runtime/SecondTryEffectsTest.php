@@ -223,7 +223,7 @@ final class SecondTryEffectsTest extends TestCase {
     public function test_the_key_filter_serves_one_note_and_is_gone_after_a_throw(): void {
         $order              = new FakeOrder( [ 'id' => 12 ] );
         $order->note_throws = new \RuntimeException( 'The customer mail crashed.' );
-        $step  = new AddOrderNote();
+        $step               = new AddOrderNote();
         try {
             $step->run( $this->scope( null, '', $order ), $step->sanitize( [ 'note' => 'Hi' ] ) );
             $this->fail( 'the throw should pass through' );

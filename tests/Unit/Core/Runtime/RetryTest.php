@@ -265,7 +265,17 @@ final class RetryTest extends TestCase {
         $this->graph( 0 );
         $id = $this->new_run();
         $this->assertSame( 'failed', $this->slice( $id ) );
-        $this->assertTrue( $this->runs->requeue_run( $id, [ 'retry' => [ 'row' => $this->row( $id, 'a' )['id'], 'replay' => true ] ] ) );
+        $this->assertTrue(
+            $this->runs->requeue_run(
+                $id,
+                [
+                    'retry' => [
+                        'row'    => $this->row( $id, 'a' )['id'],
+                        'replay' => true,
+                    ],
+                ]
+            )
+        );
         $this->lose_pro();
 
         $this->assertSame( 'cancelled', $this->slice( $id ) );

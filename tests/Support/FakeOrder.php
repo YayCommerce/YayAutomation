@@ -30,7 +30,7 @@ final class FakeOrder extends \WC_Order {
     }
 
     public function add_order_note( $note, $is_customer_note = 0 ) {
-        $this->notes[]      = [ $note, $is_customer_note ];
+        $this->notes[]     = [ $note, $is_customer_note ];
         $this->note_data[] = apply_filters(
             'woocommerce_new_order_note_data',
             [
