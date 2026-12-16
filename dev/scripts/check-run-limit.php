@@ -40,7 +40,8 @@ $node     = fn( string $id, string $kind, string $block, array $config ) => [
         'config' => $config,
     ],
 ];
-$flow     = function ( string $name, array $trigger, array $config = [] ) use ( $node ) {
+$flows    = [];
+$flow     = function ( string $name, array $trigger, array $config = [] ) use ( $node, &$flows ) {
     $created = WorkflowStore::create(
         CHECK_RUN_LIMIT . ' ' . $name,
         [
