@@ -114,6 +114,24 @@ final class ReplayTest extends TestCase {
         $this->assertSame( 1, $this->steps['act']->runs );
     }
 
+    public function test_a_replay_and_a_retry_work_while_the_workflow_is_at_its_run_limit(): void {
+        $this->workflows->workflows[9]['settings'] = [
+            'runLimit' => [
+                'perHour' => 1,
+                'perDay'  => 1,
+            ],
+        ];
+        $this->plain();
+        $id = $this->new_run();
+        $this->assertSame( 'failed', $this->slice( $id ) );
+
+        $this->assertNull( $this->replay()->run( $this->runs->find_run( $id ) ) );
+        $this->breaks = false;
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( [], $this->runs->started_queries, 'neither counts a start' );
+        $this->assertSame( [], $this->runs->refused_starts );
+    }
+
     public function test_a_second_click_starts_nothing_more(): void {
         $this->plain();
         $id = $this->new_run();

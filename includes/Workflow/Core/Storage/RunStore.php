@@ -210,6 +210,22 @@ final class RunStore {
     }
 
     /**
+     * Runs a workflow started in the last `$seconds`, counted up to `$cap`; skipped rows never started.
+     *
+     * @param int $workflow_id
+     * @param int $seconds
+     * @param int $cap
+     * @throws \RuntimeException When the query fails.
+     */
+    public static function started_since( int $workflow_id, int $seconds, int $cap ): int {
+        global $wpdb;
+        $cutoff = gmdate( 'Y-m-d H:i:s', time() - $seconds );
+        $count  = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ( SELECT 1 FROM %i WHERE workflow_id = %d AND status <> %s AND started_at >= %s LIMIT %d ) started', self::table(), $workflow_id, self::STATUS_SKIPPED, $cutoff, $cap ) );
+        self::fail_on_error( $count );
+        return (int) $count;
+    }
+
+    /**
      * Runs in a root run's tree, the root included.
      *
      * @param int $root_run_id

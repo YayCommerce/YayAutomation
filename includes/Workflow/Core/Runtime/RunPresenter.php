@@ -436,8 +436,9 @@ final class RunPresenter {
      *
      * @param array|null $stats From `RunStore::stats()`.
      * @param array|null $skips From `IntervalJob::skips()`.
+     * @param array|null $refused From `RefusedStarts::of()`.
      */
-    public static function stats( ?array $stats, ?array $skips ): array {
+    public static function stats( ?array $stats, ?array $skips, ?array $refused ): array {
         return [
             'runs30d'       => (int) ( $stats['recent'] ?? 0 ),
             'lastRunAt'     => self::iso( $stats['last_run'] ?? null ),
@@ -446,6 +447,8 @@ final class RunPresenter {
             'waitingRuns'   => (int) ( $stats['waiting'] ?? 0 ),
             'skippedTicks'  => (int) ( $skips['count'] ?? 0 ),
             'lastSkippedAt' => $skips ? gmdate( 'c', $skips['last'] ) : null,
+            'refusedRuns'   => (int) ( $refused['count'] ?? 0 ),
+            'lastRefusedAt' => $refused ? gmdate( 'c', $refused['last'] ) : null,
         ];
     }
 

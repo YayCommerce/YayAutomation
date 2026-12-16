@@ -263,6 +263,32 @@ final class IntervalJobTest extends TestCase {
         $this->assertSame( [ [ [ 4 ], self::TOMORROW ] ], self::pending() );
     }
 
+    public function test_a_tick_over_the_run_limit_is_consumed_and_counted_as_refused_not_as_a_skipped_tick(): void {
+        $this->add( 4 );
+        $this->workflows->workflows[4]['settings'] = [
+            'runLimit' => [
+                'perHour' => 1,
+                'perDay'  => null,
+            ],
+        ];
+        $this->runs->create_run(
+            [
+                'workflow_id' => 4,
+                'version_id'  => 14,
+                'subject'     => 'interval:1',
+            ]
+        );
+        $this->runs->runs[1]['status'] = RunStore::STATUS_COMPLETED;
+
+        $this->job->tick( 4 );
+
+        $this->assertCount( 1, $this->runs->runs, 'no run for the refused tick' );
+        $this->assertSame( [], $this->queue->jobs );
+        $this->assertNull( IntervalJob::skips( $this->workflows->workflows[4] ) );
+        $this->assertSame( [ [ 4, (int) strtotime( '2026-10-01T08:00:00Z' ), 1 ] ], array_map( fn( array $note ) => array_slice( $note, 0, 3 ), $this->runs->refused_starts ) );
+        $this->assertSame( [ [ [ 4 ], self::TOMORROW ] ], self::pending() );
+    }
+
     /**
      * @dataProvider unfinished_statuses
      * @param string $status

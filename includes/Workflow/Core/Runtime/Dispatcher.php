@@ -20,6 +20,12 @@ final class Dispatcher {
     public const RATE_WINDOW = 60;
     public const LOOP_LIMIT  = 100;
 
+    // The run limit's windows slide: the last hour and the last 24 hours, not clock hours or days.
+    private const RUN_WINDOWS = [
+        'perHour' => 3600,
+        'perDay'  => 86400,
+    ];
+
     // CEILING turns a workflow off; CHAINED_CEILING and TREE_LIMIT only refuse starts by other runs.
     public const CEILING         = 1000;
     public const CHAINED_CEILING = 5000;
@@ -66,6 +72,9 @@ final class Dispatcher {
 
     /** @var array[] Root run id => workflow id => [ name, starts refused ], for one `flush()`. */
     private $refused = [];
+
+    /** @var array[] Workflow id => [ since, count, last ] of the starts its run limit refused, until written. */
+    private $limited = [];
 
     /**
      * @param RunRepository $runs
@@ -142,6 +151,7 @@ final class Dispatcher {
             }
         }
         $this->note_refused();
+        $this->note_limited();
         // Per flush, not per process: one long Action Scheduler process would miss a workflow activated meanwhile.
         $this->active  = [];
         $this->counts  = [];
@@ -206,6 +216,11 @@ final class Dispatcher {
             return 0;
         }
 
+        // Last, so a start that would not have happened anyway is never counted as refused.
+        if ( $this->over_run_limit( $workflow, $counts ) ) {
+            return 0;
+        }
+
         $run_id = $this->runs->create_run(
             [
                 'workflow_id'   => $workflow_id,
@@ -227,8 +242,83 @@ final class Dispatcher {
             } else {
                 ++$counts['direct'];
             }
+            foreach ( array_keys( $counts['started'] ?? [] ) as $window ) {
+                ++$counts['started'][ $window ];
+            }
         }
         return $run_id;
+    }
+
+    /**
+     * Whether the workflow's run limit refuses this start; counts the refusal.
+     *
+     * @param array $workflow
+     * @param array $counts   From `counts_of()`.
+     */
+    private function over_run_limit( array $workflow, array &$counts ): bool {
+        $workflow_id = (int) $workflow['id'];
+        foreach ( self::RUN_WINDOWS as $key => $seconds ) {
+            $max = (int) ( $workflow['settings']['runLimit'][ $key ] ?? 0 );
+            if ( $max < 1 ) {
+                continue;
+            }
+            // Keyed by the limit too: a count stops at it, so a raised limit must read again.
+            $window = "{$key}:{$max}";
+            if ( ! isset( $counts['started'][ $window ] ) ) {
+                $counts['started'][ $window ] = $this->started_since( $workflow_id, $seconds, $max );
+            }
+            if ( $counts['started'][ $window ] >= $max ) {
+                $this->refuse_over_limit( $workflow );
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Fails open: a query that fails starts the run.
+     *
+     * @param int $workflow_id
+     * @param int $seconds
+     * @param int $cap
+     */
+    private function started_since( int $workflow_id, int $seconds, int $cap ): int {
+        try {
+            return $this->runs->started_since( $workflow_id, $seconds, $cap );
+        } catch ( \Throwable $e ) {
+            Logger::error( "Workflow {$workflow_id}: its runs could not be counted for the run limit: " . $e->getMessage(), [ 'workflow_id' => $workflow_id ] );
+            return 0;
+        }
+    }
+
+    /**
+     * Counted in memory until the counter is written; a refusal is the setting at work, so it is not logged.
+     *
+     * @param array $workflow
+     */
+    private function refuse_over_limit( array $workflow ): void {
+        $id = (int) $workflow['id'];
+        if ( ! isset( $this->limited[ $id ] ) ) {
+            $this->limited[ $id ] = [
+                'since' => (int) strtotime( (string) ( $workflow['activatedAt'] ?? '' ) ),
+                'count' => 0,
+                'last'  => 0,
+            ];
+        }
+        ++$this->limited[ $id ]['count'];
+        $this->limited[ $id ]['last'] = time();
+    }
+
+    /** One write per workflow, never a throw into the host request. */
+    private function note_limited(): void {
+        foreach ( $this->limited as $id => $note ) {
+            try {
+                $this->runs->note_refused_starts( $id, $note['since'], $note['count'], $note['last'] );
+            } catch ( \Throwable $e ) {
+                Logger::error( "Workflow {$id}: refused starts not counted: " . $e->getMessage(), [ 'workflow_id' => $id ] );
+            }
+        }
+        $this->limited = [];
     }
 
     /**
@@ -302,6 +392,8 @@ final class Dispatcher {
      */
     public function start( array $workflow, Trigger $trigger, array $args ): int {
         $run_id = $this->start_run( $workflow, $trigger, $args );
+        // Outside `flush()` (an Interval tick), nothing writes the counter later.
+        $this->note_limited();
         if ( $run_id ) {
             $this->queue_run( $run_id );
         }

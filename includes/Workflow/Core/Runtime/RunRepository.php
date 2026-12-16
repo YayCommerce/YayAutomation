@@ -3,7 +3,7 @@ namespace YayMatik\Workflow\Core\Runtime;
 
 defined( 'ABSPATH' ) || exit;
 
-/** The `runs`, `run_steps` and `trigger_claims` operations of the runtime, over `RunStore`, `RunStepStore` and `TriggerClaimStore`. */
+/** The `runs`, `run_steps` and `trigger_claims` operations of the runtime, over `RunStore`, `RunStepStore` and `TriggerClaimStore`, and the refused-starts counter. */
 interface RunRepository {
 
     /**
@@ -48,6 +48,26 @@ interface RunRepository {
      * @return array `direct` (depth 0), `chained` (depth > 0), `subjects` (subject => its chained runs).
      */
     public function recent_counts( int $workflow_id, int $seconds ): array;
+
+    /**
+     * Runs the workflow started in the last `$seconds`, counted up to `$cap`; skipped rows are no starts.
+     *
+     * @param int $workflow_id
+     * @param int $seconds
+     * @param int $cap
+     * @throws \RuntimeException When the query fails.
+     */
+    public function started_since( int $workflow_id, int $seconds, int $cap ): int;
+
+    /**
+     * Adds starts refused over the workflow's run limit to its counter.
+     *
+     * @param int $workflow_id
+     * @param int $since       Unix time the workflow was turned on.
+     * @param int $count
+     * @param int $last        Unix time of the latest refusal.
+     */
+    public function note_refused_starts( int $workflow_id, int $since, int $count, int $last ): void;
 
     /**
      * Runs in a root run's tree, the root included.

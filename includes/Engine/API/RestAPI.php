@@ -10,6 +10,7 @@ use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Runtime\Cancellation;
 use YayMatik\Workflow\Core\Runtime\IntervalJob;
+use YayMatik\Workflow\Core\Runtime\RefusedStarts;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
 use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Runtime\VersionGraphSource;
@@ -358,7 +359,7 @@ class RestAPI {
                 fn( array $workflow ) => $workflow + [
                     'issues'   => Validator::list_issues( $workflow ),
                     'warnings' => Validator::list_warnings( $workflow ),
-                ] + RunPresenter::stats( $stats[ (int) $workflow['id'] ] ?? null, IntervalJob::skips( $workflow ) ),
+                ] + RunPresenter::stats( $stats[ (int) $workflow['id'] ] ?? null, IntervalJob::skips( $workflow ), RefusedStarts::of( $workflow ) ),
                 $workflows
             )
         );
@@ -395,7 +396,7 @@ class RestAPI {
     }
 
     /**
-     * `{ name?, graph? }`, issues allowed.
+     * `{ name?, graph?, settings? }`, issues allowed; `settings` applies at once, like a rename.
      *
      * @param \WP_REST_Request $request
      */
@@ -437,7 +438,13 @@ class RestAPI {
                     }
                 }
                 if ( null !== $name || null !== $live_graph ) {
-                    return WorkflowStore::update_live( $id, $name, $live_graph );
+                    $saved = WorkflowStore::update_live( $id, $name, $live_graph );
+                    if ( is_wp_error( $saved ) ) {
+                        return $saved;
+                    }
+                }
+                if ( isset( $changes['runLimit'] ) && $changes['runLimit'] !== $current['settings']['runLimit'] ) {
+                    return WorkflowStore::save_run_limit( $id, $changes['runLimit'] );
                 }
                 return true;
             }
@@ -740,7 +747,7 @@ class RestAPI {
      */
     private static function stats( array $workflow ): array {
         $id = (int) $workflow['id'];
-        return RunPresenter::stats( RunStore::stats( [ $id ] )[ $id ] ?? null, IntervalJob::skips( $workflow ) );
+        return RunPresenter::stats( RunStore::stats( [ $id ] )[ $id ] ?? null, IntervalJob::skips( $workflow ), RefusedStarts::of( $workflow ) );
     }
 
     /**

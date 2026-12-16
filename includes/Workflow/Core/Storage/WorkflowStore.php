@@ -4,6 +4,7 @@ namespace YayMatik\Workflow\Core\Storage;
 use YayMatik\Utils\Logger;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
+use YayMatik\Workflow\Core\Definition\WorkflowSettings;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 
 defined( 'ABSPATH' ) || exit;
@@ -232,6 +233,17 @@ final class WorkflowStore {
                 return self::touch( $id, $fields );
             }
         );
+    }
+
+    /**
+     * Saves the run limit alone: no draft, no version, `updated_at` stays; every other key of the column is kept.
+     *
+     * @param int   $id
+     * @param array $run_limit `perHour`, `perDay`.
+     * @return true|\WP_Error
+     */
+    public static function save_run_limit( int $id, array $run_limit ) {
+        return self::transaction( fn() => self::write( $id, [ 'settings' => WorkflowSettings::with_run_limit( self::row( $id )['settings'] ?? null, $run_limit ) ] ) );
     }
 
     /**
@@ -542,6 +554,8 @@ final class WorkflowStore {
             'updatedAt'      => $updated_at,
             'draftUpdatedAt' => isset( $row['draft_updated_at'] ) ? VersionStore::to_iso( $row['draft_updated_at'] ) : null,
             'lastVersionAt'  => isset( $row['last_version_at'] ) ? VersionStore::to_iso( $row['last_version_at'] ) : $updated_at,
+            // A column missing before the upgrade ran reads as no limit.
+            'settings'       => WorkflowSettings::read( $row['settings'] ?? null ),
             'everActivated'  => null !== $row['activated_at'],
             'activatedAt'    => $active && null !== $row['activated_at'] ? VersionStore::to_iso( $row['activated_at'] ) : null,
         ];

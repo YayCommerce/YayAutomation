@@ -26,6 +26,15 @@ class FakeRunRepository implements RunRepository {
     /** @var string "Now" for claim_run(), GMT `Y-m-d H:i:s`. */
     public $now = '2026-10-12 10:00:00';
 
+    /** @var array[] Each started_since() call: [ workflow id, seconds, cap ]. */
+    public $started_queries = [];
+
+    /** @var bool started_since() throws, as a failing query does. */
+    public $started_fails = false;
+
+    /** @var array[] Each note_refused_starts() call: [ workflow id, since, count, last ]. */
+    public $refused_starts = [];
+
     /** @var int How many save_run() calls were made. */
     public $saves = 0;
 
@@ -125,6 +134,23 @@ class FakeRunRepository implements RunRepository {
             'chained'  => count( $chained ) + ( $extra['chained'] ?? 0 ),
             'subjects' => $subjects,
         ];
+    }
+
+    public function started_since( int $workflow_id, int $seconds, int $cap ): int {
+        $this->started_queries[] = [ $workflow_id, $seconds, $cap ];
+        if ( $this->started_fails ) {
+            throw new \RuntimeException( 'Could not read the runs' );
+        }
+        $cutoff  = strtotime( $this->now . ' UTC' ) - $seconds;
+        $started = array_filter(
+            $this->runs,
+            fn( array $run ) => $run['workflow_id'] === $workflow_id && RunStore::STATUS_SKIPPED !== $run['status'] && strtotime( $run['started_at'] . ' UTC' ) >= $cutoff
+        );
+        return min( $cap, count( $started ) );
+    }
+
+    public function note_refused_starts( int $workflow_id, int $since, int $count, int $last ): void {
+        $this->refused_starts[] = [ $workflow_id, $since, $count, $last ];
     }
 
     public function tree_size( int $root_run_id ): int {

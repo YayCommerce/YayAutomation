@@ -42,6 +42,7 @@ final class Runtime {
             [ StepRegistry::class, 'triggers' ]
         );
         $worker->register();
+        add_action( 'yaymatik_workflow_deleted', [ RefusedStarts::class, 'forget' ] );
         DeliveryStatus::register();
         ( new Fire( $workflows, self::$dispatcher, [ StepRegistry::class, 'get' ] ) )->register();
         // Not on plugins_loaded: the trigger list reads the modules, and a plugin loaded after this one adds its own then.

@@ -201,6 +201,30 @@ final class RunStepStoreTest extends TestCase {
         $this->assertNull( RunStepStore::row( 7, 5 ) );
     }
 
+    public function test_started_since_counts_up_to_the_cap_over_a_sliding_window_and_skips_no_run(): void {
+        $this->db->result = '2';
+
+        $this->assertSame( 2, RunStore::started_since( 5, 3600, 3 ) );
+        $this->assertMatchesRegularExpression(
+            "/^SELECT COUNT\\(\\*\\) FROM \\( SELECT 1 FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND status <> 'skipped' AND started_at >= '(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)' LIMIT 3 \\) started$/",
+            $this->db->last_sql(),
+            'the subquery stops at the cap'
+        );
+        preg_match( "/started_at >= '([^']+)'/", $this->db->last_sql(), $found );
+        $this->assertEqualsWithDelta( time() - 3600, strtotime( $found[1] . ' UTC' ), 2, 'a run 59 minutes old is inside, one 61 minutes old outside' );
+        RunStore::started_since( 5, 86400, 9 );
+        preg_match( "/started_at >= '([^']+)'/", $this->db->last_sql(), $found );
+        $this->assertEqualsWithDelta( time() - 86400, strtotime( $found[1] . ' UTC' ), 2 );
+    }
+
+    public function test_started_since_throws_when_the_query_fails(): void {
+        $this->db->result     = null;
+        $this->db->last_error = 'gone away';
+
+        $this->expectException( \RuntimeException::class );
+        RunStore::started_since( 5, 3600, 3 );
+    }
+
     public function test_recent_counts_splits_a_workflows_runs_since_the_cutoff_into_direct_and_chained_ones(): void {
         $this->db->results = [
             [
