@@ -302,7 +302,7 @@ Twelve plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)),
 - **V11.4 Call workflow** *(call-workflow)* — action + "Called by workflow" trigger with typed inputs; async, no return value; depth limit. *(§3)*
 - **V11.5 Manual runs** *(manual-runs)* — Manual trigger, Run now, Test run on a picked order or customer; dry run with `is_test()` true (D27).
 - ✅ **V11.6 More control steps** *(control-steps)* — Switch, Set variable, Stop, A/B split (Pro).
-- **V11.7 Retries** *(retries-replay)* — backoff; replay a failed run from the failed step (button in run detail). `fail( $reason, retry: true )` for passing errors; a replay keeps the step's key (D28, D29).
+- **V11.7 Retries** *(retries-replay)* — built (PR A); the run limit and DB 11 follow in their own plan. Backoff 1 min to 3 h, 0–5 tries; replay a failed run from the failed step (button in run detail). `fail( $reason, $retry = false )` for passing errors; a replay keeps the step's key (D28, D29). Workflow run failed trigger (Free).
 - **V11.8 Product items** *(template-registry)* — one template registry; the v1.1 templates in ROADMAP-v1.0: Branched post-purchase, Nth order reward, Negative review alert, Unusual quantity alert.
 - **V11.9 Yay ecosystem** *(pro-combo-templates)* — six Yay plugins add their steps and templates through the Extension API; each product releases its extension when it is ready ([extensions-roadmap.md](extensions-roadmap.md)). The API side is done (plan 034); YayMatik builds each plugin's extension scaffold and copies it to the plugin's repo; the plugin's team fills it in. YayMatik's part in v1.1: Pro templates 19–21 (D7). *(§5, §8)*
 - **V11.10 Customer tags** *(tags-consent)* (Free) — Add tag / Remove tag actions, a Tag added trigger, `customer.tags` in conditions, a small manage page, privacy export / erase; accounts and guests by email; stored so segments can query them later (D16). Order tags on the same table: Add / Remove order tag, `order.tags`, shown on the order edit screen. Consent per channel. Template 8 joins.
@@ -313,7 +313,7 @@ Twelve plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)),
   - Warn on Activate when another copy of the same template workflow is active, or claim per template workflow (e.g. win_back) instead of per workflow *(template-registry)*.
   - Run limit per workflow *(retries-replay)*.
   - Stock triggers: low stock, out of stock, back in stock *(template-registry)*.
-  - Workflow run failed trigger *(retries-replay)*.
+  - ✅ Workflow run failed trigger *(retries-replay)*.
   - Random split: the A/B split step *(control-steps)*.
   - Multi-currency totals *(query-get-data)*.
   - Milestones: one claim key for a guest who later makes an account *(template-registry)*.

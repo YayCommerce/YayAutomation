@@ -101,25 +101,111 @@ final class RunStepStore {
     }
 
     /**
+     * A running row waits for its next try; one already closed stays as it is.
+     *
+     * @param int    $id
+     * @param string $error
+     */
+    public static function wait_retry( int $id, string $error ): bool {
+        global $wpdb;
+        $done = $wpdb->update(
+            self::table(),
+            [
+                'status' => self::STATUS_WAITING,
+                'error'  => $error,
+            ],
+            [
+                'id'     => $id,
+                'status' => self::STATUS_RUNNING,
+            ]
+        ); // phpcs:ignore Universal.Arrays.MultiLineArrayItemPerLine -- one statement.
+        if ( false === $done ) {
+            Logger::error( 'Could not save a step: ' . $wpdb->last_error, [ 'run_step_id' => $id ] );
+        } elseif ( $done ) {
+            RunStore::index_emails( [], [ $error ], 'SELECT run_id FROM %i WHERE id = %d', [ self::table(), $id ] );
+        }
+        return 1 === $done;
+    }
+
+    /**
+     * The row's next try: running, no error, not finished; its output stays.
+     *
+     * @param int $id
+     * @param int $attempt
+     */
+    public static function reopen( int $id, int $attempt ): bool {
+        global $wpdb;
+        $done = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = %s, attempt = %d, error = NULL, finished_at = NULL WHERE id = %d', self::table(), self::STATUS_RUNNING, $attempt, $id ) );
+        if ( false === $done ) {
+            Logger::error( 'Could not reopen a step: ' . $wpdb->last_error, [ 'run_step_id' => $id ] );
+        }
+        return false !== $done;
+    }
+
+    /**
      * Puts a finished email step's delivery status, `{ status, at, reason? }`, in its output as `delivery`.
      *
      * @param string $key
      * @param array  $delivery
      */
     public static function set_delivery( string $key, array $delivery ): bool {
+        $found = self::by_key( $key );
+        // Still running, or not an email step: every finished email step outputs `to`.
+        if ( ! $found || ! isset( $found['output']['to'] ) || ! DeliveryStatus::replaces( $delivery['status'], $found['output']['delivery'] ?? null ) ) {
+            return false;
+        }
+        $found['output']['delivery'] = $delivery;
+        return self::save_output( $found['id'], $found['output'] );
+    }
+
+    /**
+     * Writes "the mail was accepted" on the row of a step still running, so a crash or a second try knows it went; a failed mark is replaced.
+     *
+     * @param string               $key
+     * @param string|string[]|null $to Recipients as the step outputs them; null = not known yet.
+     */
+    public static function mark_sent( string $key, $to ): bool {
+        $found = self::by_key( $key );
+        if ( ! $found ) {
+            return false;
+        }
+        $output = $found['output'];
+        $was    = $output['delivery']['status'] ?? null;
+        if ( null === $was || in_array( $was, [ DeliveryStatus::FAILED, DeliveryStatus::BOUNCED ], true ) ) {
+            $output['delivery'] = [
+                'status' => DeliveryStatus::SENT,
+                'at'     => gmdate( 'c' ),
+            ];
+        }
+        if ( null !== $to ) {
+            $output['to'] = $to;
+        }
+        return $output === $found['output'] || self::save_output( $found['id'], $output );
+    }
+
+    /**
+     * The row a step key names and its decoded output; null when the key is of an older run that reused the id.
+     *
+     * @param string $key
+     * @return array{id: int, output: array}|null
+     */
+    private static function by_key( string $key ): ?array {
         global $wpdb;
         $id   = StepKey::row( $key );
         $step = $wpdb->get_row( $wpdb->prepare( 'SELECT s.output, r.started_at FROM %i s INNER JOIN %i r ON r.id = s.run_id WHERE s.id = %d', self::table(), RunStore::table(), $id ), ARRAY_A );
         // A row id reused after the tables started over belongs to a newer run: the key holds its run's start.
         if ( ! $step || StepKey::of( $id, (string) $step['started_at'] ) !== $key ) {
-            return false;
+            return null;
         }
         $output = json_decode( (string) $step['output'], true );
-        // Still running, or not an email step: every email step outputs `to`.
-        if ( ! is_array( $output ) || ! isset( $output['to'] ) || ! DeliveryStatus::replaces( $delivery['status'], $output['delivery'] ?? null ) ) {
-            return false;
-        }
-        $output['delivery'] = $delivery;
+        return [
+            'id'     => $id,
+            'output' => is_array( $output ) ? $output : [],
+        ];
+    }
+
+    private static function save_output( int $id, array $output ): bool {
+        global $wpdb;
         if ( false === $wpdb->update( self::table(), [ 'output' => wp_json_encode( $output ) ], [ 'id' => $id ] ) ) {
             Logger::error( 'Could not save an email status: ' . $wpdb->last_error, [ 'run_step_id' => $id ] );
             return false;
@@ -269,6 +355,24 @@ final class RunStepStore {
         global $wpdb;
         $row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE run_id = %d AND step_id = %s AND iteration = %d ORDER BY id DESC LIMIT 1', self::table(), $run_id, $step_id, $iteration ), ARRAY_A );
         return is_array( $row ) ? self::decode( $row ) : null;
+    }
+
+    /**
+     * The step a run failed at: its last failed row with the run's error, without input and output; a failed row that went on (`continue`) has another error. Null when none.
+     *
+     * @param int    $run_id
+     * @param string $error
+     */
+    public static function failed_at( int $run_id, string $error ): ?array {
+        global $wpdb;
+        $row = $wpdb->get_row( $wpdb->prepare( "SELECT id, run_id, step_id, iteration, attempt, status, error FROM %i WHERE run_id = %d AND status = 'failed' AND error = %s ORDER BY id DESC LIMIT 1", self::table(), $run_id, $error ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the status is a literal.
+        if ( ! is_array( $row ) ) {
+            return null;
+        }
+        foreach ( [ 'id', 'run_id', 'iteration', 'attempt' ] as $key ) {
+            $row[ $key ] = (int) $row[ $key ];
+        }
+        return $row;
     }
 
     /**

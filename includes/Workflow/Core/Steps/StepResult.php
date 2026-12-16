@@ -28,6 +28,9 @@ final class StepResult {
     /** @var int Unix time to resume at, when waiting. */
     private $until = 0;
 
+    /** @var bool A failure that may pass: the step may be tried again. */
+    private $retry = false;
+
     private function __construct( string $status ) {
         $this->status = $status;
     }
@@ -49,9 +52,14 @@ final class StepResult {
         return $result;
     }
 
-    public static function failed( string $message ): self {
+    /**
+     * @param string $message
+     * @param bool   $retry
+     */
+    public static function failed( string $message, bool $retry = false ): self {
         $result          = new self( self::FAILED );
         $result->message = $message;
+        $result->retry   = $retry;
         return $result;
     }
 
@@ -93,6 +101,11 @@ final class StepResult {
     /** Why the step was skipped or failed; '' otherwise. */
     public function message(): string {
         return $this->message;
+    }
+
+    /** Whether a failure may pass. */
+    public function retry(): bool {
+        return $this->retry;
     }
 
     /** The chosen handle; null unless ok on a step with handles. */

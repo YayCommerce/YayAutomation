@@ -288,6 +288,20 @@ final class RunStore {
     }
 
     /**
+     * Failed → queued in one UPDATE, so two calls start one run: the error, `finished_at` and `wait_until` go, `position` is as given.
+     *
+     * @param int        $id
+     * @param array|null $position
+     */
+    public static function requeue( int $id, ?array $position ): bool {
+        global $wpdb;
+        $sql  = 'UPDATE %i SET status = %s, error = NULL, finished_at = NULL, wait_until = NULL, position = ' . ( null === $position ? 'NULL' : '%s' ) . ' WHERE id = %d AND status = %s';
+        $args = array_merge( [ self::table(), self::STATUS_QUEUED ], null === $position ? [] : [ wp_json_encode( $position ) ], [ $id, self::STATUS_FAILED ] );
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- only the position's placeholder varies.
+        return 1 === $wpdb->query( $wpdb->prepare( $sql, $args ) );
+    }
+
+    /**
      * Ids of a workflow's waiting runs.
      *
      * @param int $workflow_id
@@ -383,6 +397,61 @@ final class RunStore {
      */
     public static function save( int $id, array $fields ): bool {
         global $wpdb;
+        $row = self::row( $fields );
+        if ( null === $row ) {
+            return false;
+        }
+        if ( ! $row ) {
+            return true;
+        }
+        if ( false === $wpdb->update( self::table(), $row, [ 'id' => $id ] ) ) {
+            Logger::error( 'Could not save a run: ' . $wpdb->last_error, [ 'run_id' => $id ] );
+            return false;
+        }
+        self::index_emails( array_filter( [ $row['scope'] ?? null ] ), array_filter( [ $row['error'] ?? null ] ), 'SELECT id AS run_id FROM %i WHERE id = %d', [ self::table(), $id ] );
+        return true;
+    }
+
+    /**
+     * Saves the fields with the status `failed` in one UPDATE that only takes a run still going (queued, running, waiting), so a failure counts once and a run another request cancelled or finished stays as it is.
+     *
+     * @param int   $id
+     * @param array $fields As for `save()`, without `status`.
+     * @return bool True when this call failed the run.
+     */
+    public static function fail( int $id, array $fields ): bool {
+        global $wpdb;
+        $row = self::row( [ 'status' => self::STATUS_FAILED ] + $fields );
+        if ( null === $row ) {
+            return false;
+        }
+        $sets = [];
+        $args = [ self::table() ];
+        foreach ( $row as $column => $value ) {
+            $sets[] = null === $value ? "{$column} = NULL" : "{$column} = %s";
+            if ( null !== $value ) {
+                $args[] = $value;
+            }
+        }
+        array_push( $args, $id, self::STATUS_QUEUED, self::STATUS_RUNNING, self::STATUS_WAITING );
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the columns are this method's own.
+        $done = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE id = %d AND status IN (%s, %s, %s)', $args ) );
+        if ( false === $done ) {
+            Logger::error( 'Could not fail a run: ' . $wpdb->last_error, [ 'run_id' => $id ] );
+            return false;
+        }
+        if ( 1 === $done ) {
+            self::index_emails( array_filter( [ $row['scope'] ?? null ] ), array_filter( [ $row['error'] ?? null ] ), 'SELECT id AS run_id FROM %i WHERE id = %d', [ self::table(), $id ] );
+        }
+        return 1 === $done;
+    }
+
+    /**
+     * The columns a save writes; null for a status that doesn't exist.
+     *
+     * @param array $fields
+     */
+    private static function row( array $fields ): ?array {
         $row = [];
         foreach ( [ 'position', 'scope' ] as $key ) {
             if ( array_key_exists( $key, $fields ) ) {
@@ -396,22 +465,14 @@ final class RunStore {
         }
         if ( isset( $fields['status'] ) ) {
             if ( ! in_array( $fields['status'], self::STATUSES, true ) ) {
-                return false;
+                return null;
             }
             $row['status'] = $fields['status'];
             if ( in_array( $fields['status'], self::FINISHED, true ) ) {
                 $row['finished_at'] = current_time( 'mysql', true );
             }
         }
-        if ( ! $row ) {
-            return true;
-        }
-        if ( false === $wpdb->update( self::table(), $row, [ 'id' => $id ] ) ) {
-            Logger::error( 'Could not save a run: ' . $wpdb->last_error, [ 'run_id' => $id ] );
-            return false;
-        }
-        self::index_emails( array_filter( [ $row['scope'] ?? null ] ), array_filter( [ $row['error'] ?? null ] ), 'SELECT id AS run_id FROM %i WHERE id = %d', [ self::table(), $id ] );
-        return true;
+        return $row;
     }
 
     /**

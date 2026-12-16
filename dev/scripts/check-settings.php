@@ -70,7 +70,7 @@ register_shutdown_function( $cleanup );
 
 echo "--- settings\n";
 $res = $call( 'GET', 'settings' );
-$ok( 200 === $res->get_status() && [ 'cartTracking', 'abandonMinutes', 'captureGuestEmail', 'cartRetentionDays', 'runRetentionDays', 'unsubscribeText', 'unsubscribeDefault' ] === array_keys( $res->get_data() ), 'GET: every setting, camelCase, plus unsubscribeDefault' );
+$ok( 200 === $res->get_status() && [ 'cartTracking', 'abandonMinutes', 'captureGuestEmail', 'cartRetentionDays', 'runRetentionDays', 'loopItemLimit', 'unsubscribeText', 'unsubscribeDefault' ] === array_keys( $res->get_data() ), 'GET: every setting, camelCase, plus unsubscribeDefault' );
 $before = $res->get_data();
 
 $res = $call( 'PUT', 'settings', [ 'abandonMinutes' => 30 ] );

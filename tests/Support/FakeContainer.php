@@ -7,11 +7,17 @@ use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\StepResult;
 
-/** A container with `items` items (config) and handles `body` and `done`; `invalid` fails it, `fail` fails it after its first item; the run goes on. */
+/** A container with `items` items (config) and handles `body` and `done`; `invalid` fails it, `fail` fails it after its first item, `fail_entry` at once, while `failing`; the run goes on. */
 final class FakeContainer extends Action implements Container {
 
     /** @var array[]|null[] The state each next() call got. */
     public $calls = [];
+
+    /** @var bool False lets the `fail` and `fail_entry` configs pass. */
+    public $failing = true;
+
+    /** @var string */
+    public $on_error = self::ON_ERROR_CONTINUE;
 
     public function id(): string {
         return 'fake_container';
@@ -46,7 +52,7 @@ final class FakeContainer extends Action implements Container {
     }
 
     public function on_error(): string {
-        return self::ON_ERROR_CONTINUE;
+        return $this->on_error;
     }
 
     /**
@@ -70,8 +76,11 @@ final class FakeContainer extends Action implements Container {
 
     public function next( Scope $scope, array $config, ?array $state ): ?array {
         $this->calls[] = $state;
-        if ( null !== $state && ! empty( $config['fail'] ) ) {
+        if ( null !== $state && ! empty( $config['fail'] ) && $this->failing ) {
             throw new \RuntimeException( 'Page 2 failed.' );
+        }
+        if ( null === $state && ! empty( $config['fail_entry'] ) && $this->failing ) {
+            throw new \RuntimeException( 'Entry failed.' );
         }
         $index = null === $state ? 0 : $state['index'] + 1;
         return $index < (int) ( $config['items'] ?? 0 ) ? [ 'index' => $index ] : null;

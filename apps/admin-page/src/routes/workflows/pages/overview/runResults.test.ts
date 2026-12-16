@@ -1,7 +1,7 @@
 import type { RunDetail, WorkflowGraph } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 
-import { stepResult } from './runResults';
+import { retryNote, stepResult } from './runResults';
 
 type Row = RunDetail['steps'][number];
 
@@ -20,6 +20,8 @@ const row = (over: Partial<Row>): Row => ({
   finishedAt: '2026-10-09T15:00:01+00:00',
   stepType: null,
   handleLabel: null,
+  retries: 0,
+  nextTryAt: null,
   ...over,
 });
 
@@ -241,5 +243,28 @@ describe('stepResult', () => {
       expect(get('get_orders', { count: 1, orders })).toBe('Found 1 order');
       expect(get('get_customers', { count: 1, customers: orders })).not.toMatch(/total|\[object/);
     });
+  });
+});
+
+describe('retryNote', () => {
+  it('says nothing for a step with no retries, or a first try that did not fail into a wait', () => {
+    expect(retryNote(row({ retries: 0, attempt: 3 }))).toBeUndefined();
+    expect(retryNote(row({ retries: 3, attempt: 1 }))).toBeUndefined();
+  });
+
+  it('counts the tries made against the tries allowed, with the next try while the run waits for it', () => {
+    expect(retryNote(row({ retries: 3, attempt: 4, status: 'failed', error: 'Couldn’t send the email.' }))).toBe(
+      'Tried 4 of 4 times.',
+    );
+    expect(retryNote(row({ retries: 3, attempt: 2, status: 'completed' }))).toBe('Tried 2 of 4 times.');
+    const waiting = row({
+      retries: 3,
+      attempt: 1,
+      status: 'waiting',
+      error: 'Couldn’t send the email.',
+      nextTryAt: '2026-10-09T15:01:00+00:00',
+    });
+    expect(retryNote(waiting)).toMatch(/^Tried 1 of 4 times\. Next try at .+\.$/);
+    expect(stepResult(waiting, run)).toBe('Couldn’t send the email.');
   });
 });

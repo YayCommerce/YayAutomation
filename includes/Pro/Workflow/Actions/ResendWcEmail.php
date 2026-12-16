@@ -2,6 +2,8 @@
 namespace YayMatik\Pro\Workflow\Actions;
 
 use YayMatik\Workflow\Core\Data\Scope;
+use YayMatik\Workflow\Core\Email\DeliveryStatus;
+use YayMatik\Workflow\Core\Email\EmailDelivery;
 use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
@@ -96,7 +98,17 @@ class ResendWcEmail extends Action {
         if ( '' === (string) $order->get_billing_email() ) {
             return StepResult::skipped( __( 'This order has no billing email.', 'yaymatik-automation-for-woocommerce' ) );
         }
-        $email->trigger( $order->get_id() );
+        if ( EmailDelivery::went( $scope ) ) {
+            return StepResult::ok( [ 'email' => $id ] );
+        }
+        // The mark rides on the email's headers, so `wp_mail_succeeded` can tell the row the mail went; where WooCommerce doesn't pass them to `wp_mail()` there is no mark and a second try may send again.
+        $mark = fn( $headers ) => (string) $headers . DeliveryStatus::header( $scope->step_key() );
+        add_filter( 'woocommerce_email_headers', $mark );
+        try {
+            $email->trigger( $order->get_id() );
+        } finally {
+            remove_filter( 'woocommerce_email_headers', $mark );
+        }
         return StepResult::ok( [ 'email' => $id ] );
     }
 

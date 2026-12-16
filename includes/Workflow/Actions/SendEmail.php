@@ -117,6 +117,11 @@ class SendEmail extends Action implements EmailStep {
         return $this->delivery->deliver( $this, $config, $scope );
     }
 
+    /** A send or a save that fails may pass. */
+    public function retryable(): bool {
+        return true;
+    }
+
     public function email_audience(): string {
         return self::AUDIENCE_CUSTOMER;
     }

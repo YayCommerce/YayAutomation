@@ -705,6 +705,19 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **For devs.** Anything not in extension-api.md is internal. A change to a core step id, config key, output key, operator or data field key fails the core-steps snapshot: it's a MAJOR change of the API.
 
+## RR. Retries and replay
+
+**Decision.** Confirmed 2026-12-15. Plan: `.claude/plans/v11/retries-replay.md`.
+
+- **Only `fail( …, true )` retries.** "Interrupted" never retries by itself: the step may have acted, or the old worker may be alive. A replay by hand can run it.
+- **A retry wait is a normal wait** (run `waiting`, `wait_until`) plus a marker `position.retry = { row }`. Deactivate, Apply and a cart's order cancel it with no new code. The marker means "this step has not started its next try": it is dropped from the saved position before the step runs, so a crash in the try reads as "Interrupted".
+- **Backoff 1 min, 5 min, 15 min, 1 h, 3 h; 0–5 tries.** The first wait is short enough to test by hand; the cap keeps a run from waiting a day. No jitter: the queue spreads jobs already.
+- **The count is beside `config`** (`data.retries`), absent = 0, so 1.0 graphs behave the same and show no draft.
+- **Second try, not first.** Keys and marks are looked up only on a reopened row, so a first try costs nothing. Mail marks go on the row, not in a ledger table: the row is what run detail and the privacy tools already read.
+- **Replay reopens, never resets.** Finished rows stay; only the failed row (and its containers) reopen. One conditional UPDATE decides who wins a double click.
+- **The failed trigger is chained.** The loop guards (`in_chain`, `MAX_DEPTH`) already stop an alert that fails; `context()` also stops runs of any workflow on the trigger. The `error` fact is redacted at event time because a run's scope is kept long after the failed run is erased.
+- **Rejected:** retrying "Interrupted" (a second mail); a ledger table for effects (a second place to erase); one event per run id (a replay that fails again would be silent).
+
 ## VS. v1.1 scope
 
 **Decision.** Confirmed 2026-12-08. Plans: `.claude/plans/v11/README.md`; v1.2 is the leader's list of Dec 7 (template library + extensions, connectors, segments + broadcasts, AI).

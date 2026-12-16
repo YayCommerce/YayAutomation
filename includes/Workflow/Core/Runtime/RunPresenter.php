@@ -13,6 +13,7 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\WorkflowStore;
 use YayMatik\Workflow\DataItems\CouponData;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\DataItems\OrderData;
@@ -108,6 +109,22 @@ final class RunPresenter {
                 'subjectUrl'   => null,
             ];
         }
+        if ( 'run' === $type && (int) $id > 0 ) {
+            $failed   = RunStore::find( (int) $id );
+            $workflow = $failed ? WorkflowStore::find( (int) $failed['workflow_id'] ) : null;
+            if ( ! $workflow ) {
+                return [
+                    /* translators: %d: run id */
+                    'subjectLabel' => sprintf( __( 'Run #%d (deleted)', 'yaymatik-automation-for-woocommerce' ), (int) $id ),
+                    'subjectUrl'   => null,
+                ];
+            }
+            return [
+                /* translators: 1: run id, 2: workflow name */
+                'subjectLabel' => sprintf( __( 'Run #%1$d of “%2$s”', 'yaymatik-automation-for-woocommerce' ), (int) $id, $workflow['name'] ),
+                'subjectUrl'   => admin_url( 'admin.php?page=yaymatik#/workflows/' . (int) $failed['workflow_id'] . '?run=' . (int) $id ),
+            ];
+        }
         if ( 'order' !== $type || (int) $id <= 0 ) {
             return [
                 'subjectLabel' => $subject,
@@ -165,6 +182,7 @@ final class RunPresenter {
     private static function context( array $run, ?array $graph, callable $page ): array {
         $types   = [];
         $configs = [];
+        $retries = [];
         $body    = [];
         foreach ( (array) ( $graph['nodes'] ?? [] ) as $node ) {
             $id    = (string) ( $node['id'] ?? '' );
@@ -172,6 +190,7 @@ final class RunPresenter {
             if ( is_string( $block ) && '' !== $block ) {
                 $types[ $id ]   = $block;
                 $configs[ $id ] = (array) ( $node['data']['config'] ?? [] );
+                $retries[ $id ] = (int) ( $node['data']['retries'] ?? 0 );
             }
             if ( isset( $node['parentId'] ) ) {
                 $body[ (string) $node['parentId'] ][] = $id;
@@ -180,6 +199,10 @@ final class RunPresenter {
         return [
             'types'   => $types,
             'configs' => $configs,
+            'retries' => $retries,
+            // The row waiting for its next try, and when.
+            'retry'   => 'waiting' === ( $run['status'] ?? '' ) ? (int) ( $run['position']['retry']['row'] ?? 0 ) : 0,
+            'next'    => self::iso( $run['wait_until'] ?? null ),
             'body'    => $body,
             'frames'  => (array) ( $run['position']['frames'] ?? [] ),
             'page'    => $page,
@@ -203,6 +226,8 @@ final class RunPresenter {
                 $shaped  = self::step( $row, $def, $context['configs'][ $step_id ] ?? [] ) + [
                     'stepType'    => $type,
                     'handleLabel' => self::handle_label( $row, $def, $context ),
+                    'retries'     => $context['retries'][ $step_id ] ?? 0,
+                    'nextTryAt'   => $context['retry'] && (int) $row['id'] === $context['retry'] ? $context['next'] : null,
                 ];
                 if ( ! $def instanceof Container ) {
                     return $shaped;

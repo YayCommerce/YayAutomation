@@ -20,6 +20,8 @@ const row = (over: Partial<Row>): Row => ({
   finishedAt: '2026-10-09T15:00:01+00:00',
   stepType: null,
   handleLabel: null,
+  retries: 0,
+  nextTryAt: null,
   ...over,
 });
 

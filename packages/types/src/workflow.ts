@@ -45,6 +45,8 @@ export type WorkflowNodeData = {
   block: StepId | null;
   /** Step settings; may be incomplete while inactive. */
   config: Record<string, unknown>;
+  /** Tries again after a failure that may pass (1–5); absent = none. */
+  retries?: number;
 };
 
 export interface WorkflowNode {
@@ -312,6 +314,10 @@ export interface RunDetail extends Run, RunSubject {
   stoppedByOrderUrl: string | null;
   /** The pinned version's graph; null when that version is gone. */
   graph: WorkflowGraph | null;
+  /** A failed run that can be run again from its failed step. */
+  canReplay: boolean;
+  /** Why a failed run can't be run again now; null when it can, or when it hasn't failed. */
+  replayBlocked: string | null;
   steps: RunStepRow[];
 }
 
@@ -321,6 +327,10 @@ export interface RunStepRow extends RunStep {
   stepType: StepId | null;
   /** The name of the path it took; null without one, or when this site can't read the step. */
   handleLabel: string | null;
+  /** How many more tries the step has been given (its Retries setting); 0 = none. */
+  retries: number;
+  /** When the step's next try is due; null unless the run is waiting for it. */
+  nextTryAt: string | null;
   /** A loop's first page of items; null on a loop inside an item, which reads its own by page. */
   items?: RunItemsPage | null;
   /** The item a running loop is on; null when it isn't running. */

@@ -83,10 +83,11 @@ interface Step {
     public function skip( string $reason );
 
     /**
-     * Return this from `handle` on an error. The step's `on_error` setting decides what happens next.
+     * Return this from `handle` on an error. The step's `on_error` setting decides what happens next; `$retry` marks an error that may pass (a timeout): with `retry` declared on the action and Retries set on the step, it is tried again later.
      *
      * @param string $reason
+     * @param bool   $retry
      * @return mixed
      */
-    public function fail( string $reason );
+    public function fail( string $reason, bool $retry = false );
 }

@@ -36,14 +36,15 @@ describe('StepPicker', () => {
     expect(reviews.textContent).toContain('A product review is approved');
   });
 
-  it('lists Interval under Schedule', () => {
+  it('lists Interval under Schedule and Workflow run failed under Flow', () => {
     act(() => root.render(<StepPicker kind="trigger" onPick={vi.fn()} />));
     const yaymatik = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('YayMatik'),
     )!;
     act(() => yaymatik.click());
-    expect([...container.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual(['Schedule']);
+    expect([...container.querySelectorAll('h3')].map((heading) => heading.textContent)).toEqual(['Schedule', 'Flow']);
     expect(container.textContent).toContain('Interval');
+    expect(container.textContent).toContain('Workflow run failed');
   });
 
   it('dims what needs an order when the trigger gives none', () => {

@@ -27,7 +27,8 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 4 | [query-get-data](query-get-data.md) | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | ✅ c60108d |
 | 5 | [interval-trigger](interval-trigger.md) | V11.3 Interval trigger | Free | 4 | Jack | ✅ 40cc2f5 |
 | 5b | [loop-actions](loop-actions.md) | Order / customer actions on `loop.item` inside For each | Free | 5 | Jack | ✅ 1a6e13e |
-| 6 | retries-replay | V11.7 retries, replay, run limit per workflow, Workflow run failed trigger | Free | 2 | Jack | — |
+| 6 | [retries-replay](retries-replay.md) | V11.7 retries, replay, Workflow run failed trigger | Free | 2 | Jack | ✅ d5c8f01 |
+| 6b | [run-limit](run-limit.md) | Run limit per workflow, `workflows.settings`, DB 11 | Free | 6 | Jack | — |
 | 7 | call-workflow | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | — |
 | 8 | manual-runs | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | — |
 | 9 | tags-consent | V11.10 customer tags, order tags, consent per channel, opt-in mode, transactional-only workflows | Free | 4 | Jack | — |
@@ -76,12 +77,14 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Inside a For each body, `order` / `customer` data resolve to `loop.item` when its type matches, and a step's `requires` is met by the loop's item type: Add note, Change status, Add tag act on each item of Get orders / Get customers. Core change (`Scope`, `Validator`, TS `availableData` / `fieldsAt`) that plan 9's tag actions and v1.2 segments need to act on each loop item. Independent of plan 9 (its tag actions work on the trigger's customer / order); tagging each loop item works once both have landed, in either order. It lands before v1.2 segments.
 
 ### 6 retries-replay
-- Per-step retries (0–5) with backoff. Only `fail( $reason, retry: true )` and timeouts retry (D29). Same row, `attempt` + 1, run waiting until the next try; the step key stays.
+- Per-step retries (0–5) with backoff. Only `fail( $reason, true )` retries (D29); an interrupted step never retries by itself (it may have acted, or the old worker may be alive) but can be replayed. Same row, `attempt` + 1, run waiting until the next try; the step key stays.
 - Core actions with effects (Generate coupon, Send email) check their key before acting again.
 - Replay a failed run from the failed step on its pinned version; `started_at` stays.
-- Run limit per workflow: runs per hour / day as a workflow setting, beside the rate-limit pause.
 - Workflow run failed trigger: fires after a run's last attempt fails; never for runs of workflows on this trigger.
 - Extension API 1.1.0: `fail( $reason, $retry = false )`, docs, stubs, `SurfaceTest`.
+
+### 6b run-limit
+- Run limit per workflow: runs per hour / day as a workflow setting (`workflows.settings`, DB 11), beside the rate-limit pause. Over it a start is refused and counted.
 
 ### 7 call-workflow
 - Called by workflow trigger with typed inputs (the same declaration a v1.2 webhook-in trigger reuses).

@@ -92,6 +92,25 @@ class FakeRunRepository implements RunRepository {
         return true;
     }
 
+    public function fail_run( int $id, array $fields ): bool {
+        if ( ! isset( $this->runs[ $id ] ) || RunStore::STATUS_FAILED === $this->runs[ $id ]['status'] || in_array( $this->runs[ $id ]['status'], RunStore::FINISHED, true ) ) {
+            return false;
+        }
+        return $this->save_run( $id, [ 'status' => RunStore::STATUS_FAILED ] + $fields );
+    }
+
+    public function requeue_run( int $id, ?array $position ): bool {
+        if ( ! isset( $this->runs[ $id ] ) || RunStore::STATUS_FAILED !== $this->runs[ $id ]['status'] ) {
+            return false;
+        }
+        $this->runs[ $id ]['status']      = RunStore::STATUS_QUEUED;
+        $this->runs[ $id ]['error']       = null;
+        $this->runs[ $id ]['finished_at'] = null;
+        $this->runs[ $id ]['wait_until']  = null;
+        $this->runs[ $id ]['position']    = null === $position ? null : json_decode( (string) wp_json_encode( $position ), true );
+        return true;
+    }
+
     public function recent_counts( int $workflow_id, int $seconds ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- interface signature.
         ++$this->count_queries;
         $stored   = array_filter( $this->runs, fn( array $run ) => $run['workflow_id'] === $workflow_id );
@@ -165,6 +184,26 @@ class FakeRunRepository implements RunRepository {
         return true;
     }
 
+    public function wait_step( int $id, string $error ): bool {
+        if ( RunStepStore::STATUS_RUNNING !== ( $this->steps[ $id ]['status'] ?? '' ) ) {
+            return false;
+        }
+        $this->steps[ $id ]['status'] = RunStepStore::STATUS_WAITING;
+        $this->steps[ $id ]['error']  = $error;
+        return true;
+    }
+
+    public function reopen_step( int $id, int $attempt ): bool {
+        if ( ! isset( $this->steps[ $id ] ) ) {
+            return false;
+        }
+        $this->steps[ $id ]['status']      = RunStepStore::STATUS_RUNNING;
+        $this->steps[ $id ]['attempt']     = $attempt;
+        $this->steps[ $id ]['error']       = null;
+        $this->steps[ $id ]['finished_at'] = null;
+        return true;
+    }
+
     public function close_steps( int $run_id, string $status, string $error ): bool {
         foreach ( $this->steps as $id => $row ) {
             if ( $row['run_id'] === $run_id && in_array( $row['status'], RunStepStore::OPEN, true ) ) {
@@ -181,6 +220,17 @@ class FakeRunRepository implements RunRepository {
     public function step( int $run_id, string $step_id, int $iteration ): ?array {
         $rows = array_filter( $this->steps, fn( array $row ) => $row['run_id'] === $run_id && $row['step_id'] === $step_id && $row['iteration'] === $iteration );
         return $rows ? $rows[ max( array_keys( $rows ) ) ] : null;
+    }
+
+    public function failed_step( int $run_id, string $error ): ?array {
+        $rows = array_filter( $this->steps, fn( array $row ) => $row['run_id'] === $run_id && 'failed' === $row['status'] && (string) $row['error'] === $error );
+        return $rows ? array_diff_key(
+            $rows[ max( array_keys( $rows ) ) ],
+            [
+                'input'  => 1,
+                'output' => 1,
+            ]
+        ) : null;
     }
 
     public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {

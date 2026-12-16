@@ -186,12 +186,32 @@ class GenerateCoupon extends Action {
         return true;
     }
 
+    /** A send or a save that fails may pass. */
+    public function retryable(): bool {
+        return true;
+    }
+
     public function run( Scope $scope, array $config ): StepResult {
         $email = '';
         if ( $config['limit_to_customer'] ) {
             $email = strtolower( trim( (string) $scope->get( CustomerData::ID . '.email' ) ) );
             if ( '' === $email ) {
                 return StepResult::failed( __( 'The customer has no email address to limit the coupon to.', 'yaymatik-automation-for-woocommerce' ) );
+            }
+        }
+
+        if ( null !== $scope->reopened() ) {
+            $made = $this->coupons->find( $scope->step_key(), (int) $scope->get( 'run.id' ), (string) $scope->get( 'run.step' ), '' !== (string) $scope->get( 'run.path' ) );
+            if ( $made ) {
+                $expires = null === $made['expires'] ? '' : ( new \DateTimeImmutable( '@' . $made['expires'] ) )->setTimezone( $this->timezone ?? wp_timezone() )->format( 'Y-m-d' );
+                return StepResult::ok(
+                    [
+                        // WooCommerce stores codes in lower case; ours are upper case.
+                        'code'       => strtoupper( $made['code'] ),
+                        'amount'     => self::amount_text( $made['free_shipping'] ? self::FREE_SHIPPING : $made['discount_type'], $made['amount'] ),
+                        'expires_at' => $expires,
+                    ]
+                );
             }
         }
 
@@ -216,6 +236,7 @@ class GenerateCoupon extends Action {
                 'email'          => $email,
                 'run_id'         => (int) $scope->get( 'run.id' ),
                 'node_id'        => (string) $scope->get( 'run.step' ),
+                'step_key'       => $scope->step_key(),
                 'description'    => '' === $email
                     ? __( 'Made by a YayMatik workflow.', 'yaymatik-automation-for-woocommerce' )
                     /* translators: %s: customer email */
@@ -223,7 +244,7 @@ class GenerateCoupon extends Action {
             ]
         );
         if ( ! $id ) {
-            return StepResult::failed( __( 'Couldn’t save the coupon.', 'yaymatik-automation-for-woocommerce' ) );
+            return StepResult::failed( __( 'Couldn’t save the coupon.', 'yaymatik-automation-for-woocommerce' ), true );
         }
 
         return StepResult::ok(

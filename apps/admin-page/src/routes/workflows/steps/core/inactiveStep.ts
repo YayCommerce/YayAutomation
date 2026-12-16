@@ -20,6 +20,7 @@ export function inactiveSteps(): Record<string, Step> {
         // A saved condition's paths come from its edges (`handlesOf()`).
         handles: () => [],
         container: false,
+        retryable: false,
         ends: false,
         defaults: () => ({}),
         normalize: (config) => config,

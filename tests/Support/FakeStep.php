@@ -21,6 +21,9 @@ final class FakeStep extends Action {
     /** @var int */
     public $runs = 0;
 
+    /** @var bool */
+    public $retryable = false;
+
     public function __construct( string $id, ?callable $runner = null, string $on_error = self::ON_ERROR_STOP ) {
         $this->id       = $id;
         $this->runner   = $runner;
@@ -66,6 +69,10 @@ final class FakeStep extends Action {
                 'type'  => Type::string(),
             ],
         ];
+    }
+
+    public function retryable(): bool {
+        return $this->retryable;
     }
 
     public function on_error(): string {

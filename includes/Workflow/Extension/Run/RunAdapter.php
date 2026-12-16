@@ -165,8 +165,9 @@ final class RunAdapter implements Step {
 
     /**
      * @param string $reason
+     * @param bool   $retry
      */
-    public function fail( string $reason ) {
-        return StepResult::failed( $reason );
+    public function fail( string $reason, bool $retry = false ) {
+        return StepResult::failed( $reason, $retry );
     }
 }

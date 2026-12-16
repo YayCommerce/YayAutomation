@@ -294,6 +294,19 @@ final class ExtensionActionTest extends TestCase {
         $this->assertSame( 'Create a design in Acme first.', $action->setup_issue() );
     }
 
+    public function test_an_action_retries_only_when_it_declares_it(): void {
+        $handle = fn( array $config, $step ) => $step->done();
+        $this->assertFalse( self::action( [ 'handle' => $handle ] )->retryable() );
+        $this->assertTrue(
+            self::action(
+                [
+                    'handle' => $handle,
+                    'retry'  => true,
+                ]
+            )->retryable()
+        );
+    }
+
     public function test_declared_keys_reach_the_core_action(): void {
         $action = self::action(
             [

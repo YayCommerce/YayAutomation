@@ -107,6 +107,8 @@ export interface CatalogStepMeta extends StepMeta {
   /** Card text with `%field key%` placeholders. */
   summary: string;
   onError: 'stop' | 'continue';
+  /** A failure of this step may pass: the editor offers Retries. */
+  retryable: boolean;
   /** The paths out of the step with its default settings, in order; none = one unnamed path. */
   handles: { id: string; label: string }[];
   /** Its `body` handle leads to steps it runs once per item. */

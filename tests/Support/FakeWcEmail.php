@@ -19,6 +19,9 @@ final class FakeWcEmail {
     /** @var int[] */
     public $triggered = [];
 
+    /** @var string[] The headers `woocommerce_email_headers` gave for each trigger. */
+    public $headers = [];
+
     /**
      * @param string $id
      * @param string $title
@@ -44,5 +47,6 @@ final class FakeWcEmail {
 
     public function trigger( $order_id ) {
         $this->triggered[] = $order_id;
+        $this->headers[]   = (string) apply_filters( 'woocommerce_email_headers', "Content-Type: text/html\r\n", $this->id, null, $this );
     }
 }

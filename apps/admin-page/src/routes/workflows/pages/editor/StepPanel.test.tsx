@@ -6,7 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { addNode, updateNodeConfig } from '../../model/graph';
+import { addNode, updateNodeConfig, updateNodeRetries } from '../../model/graph';
 import { sameIssues, validateWorkflow, withServerIssues } from '../../model/validation';
 import type { Feedback } from '../../steps/core/fields/feedback';
 import highValueOrderAlert from '../../templates/high-value-order-alert';
@@ -120,6 +120,29 @@ const mount = (
   act(() => editor.panel!.setPanel({ nodeId, picking: false }));
   return editor as Editor;
 };
+
+describe('Retries', () => {
+  const retries = () => container.querySelector<HTMLElement>('#step-retries');
+
+  it('is offered for a step that can be tried again, and not for the others', () => {
+    mount(live(), 'email');
+    expect(retries()).not.toBeNull();
+    expect(container.textContent).toContain('Retries');
+    act(() => root.unmount());
+    root = createRoot(container);
+    mount(live(), 'condition');
+    expect(retries()).toBeNull();
+  });
+
+  it('shows the saved count and writes a change into the node, 0 removing it', () => {
+    const editor = mount(updateNodeRetries(live(), 'email', 2), 'email');
+    expect(retries()!.textContent).toBe('2 times');
+
+    const node = () => editor.form.state.values.graph.nodes.find((each) => each.id === 'email')!;
+    act(() => editor.form.setFieldValue('graph', (graph) => updateNodeRetries(graph, 'email', 0)));
+    expect(node().data).not.toHaveProperty('retries');
+  });
+});
 
 describe('discarding draft changes with a step panel open', () => {
   it('shows the discarded step’s saved values in a field form', () => {

@@ -73,7 +73,8 @@ final class GetDataRunTest extends TestCase {
     }
 
     protected function tearDown(): void {
-        unset( $GLOBALS['wpdb'], $GLOBALS['yaymatik_test_options'] );
+        $GLOBALS['wpdb'] = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        unset( $GLOBALS['yaymatik_test_options'] );
         $built = new \ReflectionProperty( Settings::class, 'all' );
         $built->setAccessible( true );
         $built->setValue( null, null );

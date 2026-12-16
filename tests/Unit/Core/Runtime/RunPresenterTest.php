@@ -115,6 +115,51 @@ final class RunPresenterTest extends TestCase {
         $this->assertSame( 'interval:0', RunPresenter::item( [ 'subject' => 'interval:0' ] + self::run_row(), 0 )['subjectLabel'] );
     }
 
+    public function test_an_alert_run_is_labelled_by_the_failed_run_and_its_workflow(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $failed        = [
+            'position' => null,
+            'scope'    => null,
+        ] + self::run_row();
+        $workflow      = [
+            'id'               => 1695,
+            'name'             => 'Order follow-up',
+            'status'           => 'active',
+            'live_graph'       => '{"nodes":[],"edges":[]}',
+            'live_layout'      => null,
+            'draft_graph'      => null,
+            'draft_layout'     => null,
+            'draft_updated_at' => null,
+            'last_version_at'  => '2026-10-12 08:00:00',
+            'updated_at'       => '2026-10-12 08:00:00',
+            'activated_at'     => null,
+        ];
+        $wpdb->results = [ $failed, [ $workflow ] ];
+
+        $item = RunPresenter::item( [ 'subject' => 'run:19' ] + self::run_row(), 0 );
+
+        $this->assertSame( 'Run #19 of “Order follow-up”', $item['subjectLabel'] );
+        $this->assertStringEndsWith( 'admin.php?page=yaymatik#/workflows/1695?run=19', (string) $item['subjectUrl'] );
+    }
+
+    public function test_an_alert_run_of_a_deleted_workflow_has_no_link(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = [
+            [
+                'position' => null,
+                'scope'    => null,
+            ] + self::run_row(),
+            [],
+        ];
+
+        $item = RunPresenter::item( [ 'subject' => 'run:19' ] + self::run_row(), 0 );
+
+        $this->assertSame( 'Run #19 (deleted)', $item['subjectLabel'] );
+        $this->assertNull( $item['subjectUrl'] );
+    }
+
     public function test_a_review_run_links_the_review_until_it_is_gone(): void {
         $GLOBALS['yaymatik_test_comment_rows'][8] = new \WP_Comment( [ 'comment_ID' => '8' ] );
         $found                                    = RunPresenter::item( [ 'subject' => 'review:8' ] + self::run_row(), 0 );
@@ -240,6 +285,35 @@ final class RunPresenterTest extends TestCase {
         $this->assertNull( $url( $cancelled ), 'the order is gone' );
     }
 
+    public function test_a_step_shows_its_retries_and_the_next_try_only_while_the_run_waits_for_it(): void {
+        $graph = [
+            'nodes' => [
+                [
+                    'id'   => 'email',
+                    'data' => [
+                        'block'   => 'send_email',
+                        'retries' => 3,
+                    ],
+                ],
+            ],
+        ];
+        $row   = self::run_row();
+        $step  = [ 'status' => 'waiting' ] + self::step_row();
+
+        $none = RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0];
+        $this->assertSame( [ 3, null ], [ $none['retries'], $none['nextTryAt'] ], 'no marker: not waiting for a try' );
+
+        $row['position']['retry'] = [ 'row' => 3 ];
+        $waits                    = RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0];
+        $this->assertSame( [ 3, '2026-10-13T08:00:00+00:00' ], [ $waits['retries'], $waits['nextTryAt'] ] );
+
+        $other = RunPresenter::detail( $row, [ [ 'id' => 4 ] + $step ], $graph, self::no_items() )['steps'][0];
+        $this->assertNull( $other['nextTryAt'], 'the marker names another row' );
+
+        $row['status'] = 'failed';
+        $this->assertNull( RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0]['nextTryAt'], 'a stale marker on a finished run' );
+    }
+
     public function test_detail_adds_the_subject_and_steps_in_the_rest_shape_with_their_step_type(): void {
         $row                  = self::run_row();
         $row['parent_run_id'] = 7;
@@ -266,7 +340,7 @@ final class RunPresenterTest extends TestCase {
         $this->assertArrayNotHasKey( 'scope', $detail );
         $step = $detail['steps'][0];
         $this->assertSame(
-            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'handle', 'attempt', 'startedAt', 'finishedAt', 'stepType', 'handleLabel' ],
+            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'handle', 'attempt', 'startedAt', 'finishedAt', 'stepType', 'handleLabel', 'retries', 'nextTryAt' ],
             array_keys( $step )
         );
         $this->assertSame( '19', $step['runId'] );

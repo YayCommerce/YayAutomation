@@ -30,6 +30,14 @@ final class DbRunRepository implements RunRepository {
         return RunStore::recent_counts( $workflow_id, $seconds );
     }
 
+    public function fail_run( int $id, array $fields ): bool {
+        return RunStore::fail( $id, $fields );
+    }
+
+    public function requeue_run( int $id, ?array $position ): bool {
+        return RunStore::requeue( $id, $position );
+    }
+
     public function tree_size( int $root_run_id ): int {
         return RunStore::tree_size( $root_run_id );
     }
@@ -50,8 +58,20 @@ final class DbRunRepository implements RunRepository {
         return RunStepStore::finish( $id, $status, $output, $error, $handle );
     }
 
+    public function wait_step( int $id, string $error ): bool {
+        return RunStepStore::wait_retry( $id, $error );
+    }
+
+    public function reopen_step( int $id, int $attempt ): bool {
+        return RunStepStore::reopen( $id, $attempt );
+    }
+
     public function step( int $run_id, string $step_id, int $iteration ): ?array {
         return RunStepStore::find( $run_id, $step_id, $iteration );
+    }
+
+    public function failed_step( int $run_id, string $error ): ?array {
+        return RunStepStore::failed_at( $run_id, $error );
     }
 
     public function close_steps( int $run_id, string $status, string $error ): bool {
