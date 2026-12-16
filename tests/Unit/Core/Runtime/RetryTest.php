@@ -237,6 +237,42 @@ final class RetryTest extends TestCase {
         $this->assertSame( 6, $this->row( $id, 'a' )['attempt'] );
     }
 
+    /** The graph's step `a` becomes one this site can't run: Pro is gone since the first try. */
+    private function lose_pro(): void {
+        $missing = \YayMatik\Workflow\Core\Definition\ProCatalog::missing();
+        if ( ! $missing['steps'] ) {
+            $this->markTestSkipped( 'Pro is here: nothing needs it.' );
+        }
+        $this->graphs->graphs[ self::VERSION ]['nodes'][1]['data']['block'] = $missing['steps'][0];
+    }
+
+    public function test_a_retry_wake_without_pro_cancels_the_run_and_the_step_does_not_run(): void {
+        $this->steps['flaky'] = $this->flaky( 1 );
+        $this->graph( 2 );
+        $id = $this->new_run();
+        $this->assertSame( 'waiting', $this->slice( $id ) );
+        $this->lose_pro();
+        $this->wake( $id );
+
+        $this->assertSame( 'cancelled', $this->slice( $id ) );
+        $this->assertSame( 'Needs YayMatik Pro.', $this->runs->find_run( $id )['error'] );
+        $this->assertSame( 1, count( $this->keys ), 'the step ran once, on its first try' );
+        $this->assertSame( 1, $this->row( $id, 'a' )['attempt'], 'the row was not reopened' );
+    }
+
+    public function test_a_replayed_row_without_pro_cancels_the_run_and_the_step_does_not_run(): void {
+        $this->steps['flaky'] = $this->flaky( 9 );
+        $this->graph( 0 );
+        $id = $this->new_run();
+        $this->assertSame( 'failed', $this->slice( $id ) );
+        $this->assertTrue( $this->runs->requeue_run( $id, [ 'retry' => [ 'row' => $this->row( $id, 'a' )['id'], 'replay' => true ] ] ) );
+        $this->lose_pro();
+
+        $this->assertSame( 'cancelled', $this->slice( $id ) );
+        $this->assertSame( 'Needs YayMatik Pro.', $this->runs->find_run( $id )['error'] );
+        $this->assertSame( 1, count( $this->keys ), 'the step did not run again' );
+    }
+
     public function test_the_last_failure_follows_on_error_stop(): void {
         $this->steps['flaky'] = $this->flaky( 9 );
         $this->graph( 1 );
