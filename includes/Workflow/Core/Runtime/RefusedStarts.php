@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Utils\Logger;
+use YayMatik\Utils\OptionCache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -60,6 +61,8 @@ final class RefusedStarts {
             return;
         }
         try {
+            // Another request may have written since this one cached the option: update_option() would compare with the old copy.
+            OptionCache::forget( self::OPTION . $workflow_id );
             $stored = get_option( self::OPTION . $workflow_id );
             $before = is_array( $stored ) && (int) ( $stored['since'] ?? 0 ) === $since ? (int) ( $stored['count'] ?? 0 ) : 0;
             update_option(

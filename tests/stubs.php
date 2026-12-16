@@ -353,6 +353,9 @@ if ( ! function_exists( 'get_term_field' ) ) {
 if ( ! function_exists( 'update_option' ) ) {
     function update_option( $option, $value, $autoload = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as WordPress.
         $GLOBALS['yaymatik_test_options'][ $option ] = $value;
+        if ( isset( $GLOBALS['yaymatik_test_db'] ) ) {
+            $GLOBALS['yaymatik_test_db'][ $option ] = $value;
+        }
         return true;
     }
 }
@@ -543,7 +546,15 @@ if ( ! function_exists( 'restore_current_blog' ) ) {
 }
 
 if ( ! function_exists( 'wp_cache_delete' ) ) {
-    function wp_cache_delete( $key, $group = '' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as WordPress.
+    // With `$GLOBALS['yaymatik_test_db']` set (the options table, shared by simulated processes), dropping an option from the cache reads it from there again.
+    function wp_cache_delete( $key, $group = '' ) {
+        if ( 'options' === $group && isset( $GLOBALS['yaymatik_test_db'] ) ) {
+            if ( array_key_exists( $key, $GLOBALS['yaymatik_test_db'] ) ) {
+                $GLOBALS['yaymatik_test_options'][ $key ] = $GLOBALS['yaymatik_test_db'][ $key ];
+            } else {
+                unset( $GLOBALS['yaymatik_test_options'][ $key ] );
+            }
+        }
         return true;
     }
 }

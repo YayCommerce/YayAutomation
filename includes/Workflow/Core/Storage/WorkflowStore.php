@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Storage;
 
 use YayMatik\Utils\Logger;
+use YayMatik\Utils\OptionCache;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Definition\WorkflowSettings;
@@ -132,7 +133,7 @@ final class WorkflowStore {
                 maybe_serialize( $ids )
             )
         );
-        self::forget_cached_option();
+        OptionCache::forget( self::ACTIVE_TRIGGERS_OPTION );
         return $ids;
     }
 
@@ -147,7 +148,7 @@ final class WorkflowStore {
                 $ids = self::query_active_trigger_ids();
                 if ( null !== $ids ) {
                     // update_option() skips the write when the value matches this request's cached copy, which another request may have outdated.
-                    self::forget_cached_option();
+                    OptionCache::forget( self::ACTIVE_TRIGGERS_OPTION );
                     update_option( self::ACTIVE_TRIGGERS_OPTION, $ids, true );
                     // update_option() also returns false when nothing changed, so only the error tells.
                     $ids = '' === $wpdb->last_error ? $ids : null;
@@ -168,12 +169,6 @@ final class WorkflowStore {
         global $wpdb;
         $ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT trigger_id FROM %i WHERE status = 'active' ORDER BY trigger_id", self::table() ) );
         return '' === $wpdb->last_error ? $ids : null;
-    }
-
-    private static function forget_cached_option(): void {
-        wp_cache_delete( 'alloptions', 'options' );
-        wp_cache_delete( 'notoptions', 'options' );
-        wp_cache_delete( self::ACTIVE_TRIGGERS_OPTION, 'options' );
     }
 
     /**

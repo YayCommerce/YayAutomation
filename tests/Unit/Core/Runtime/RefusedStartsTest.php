@@ -19,7 +19,7 @@ final class RefusedStartsTest extends TestCase {
     }
 
     protected function tearDown(): void {
-        unset( $GLOBALS['yaymatik_test_options'] );
+        unset( $GLOBALS['yaymatik_test_options'], $GLOBALS['yaymatik_test_db'] );
     }
 
     private function workflow( ?string $activated_at = '2026-10-01T08:00:00Z' ): array {
@@ -48,6 +48,23 @@ final class RefusedStartsTest extends TestCase {
         );
         $this->assertSame( [ 'yaymatik_run_limit_4', 'yaymatik_run_limit_4' ], $this->lock->taken );
         $this->assertSame( [], $this->lock->held, 'released' );
+    }
+
+    public function test_a_write_by_another_process_since_this_ones_last_is_not_lost(): void {
+        // The options table, and this process's cached copy of it.
+        $GLOBALS['yaymatik_test_db'] = [];
+        RefusedStarts::add( $this->lock, 4, self::SINCE, 1, 100 );
+        // Another request adds 50 without this process hearing of it.
+        $GLOBALS['yaymatik_test_db']['yaymatik_run_limit_refused_4'] = [
+            'since' => self::SINCE,
+            'count' => 51,
+            'last'  => 150,
+        ];
+        RefusedStarts::add( $this->lock, 4, self::SINCE, 1, 200 );
+
+        $this->assertSame( 52, $GLOBALS['yaymatik_test_db']['yaymatik_run_limit_refused_4']['count'] );
+        $this->assertSame( 52, RefusedStarts::of( $this->workflow() )['count'] );
+        unset( $GLOBALS['yaymatik_test_db'] );
     }
 
     public function test_a_new_activation_starts_the_count_again(): void {

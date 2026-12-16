@@ -304,6 +304,22 @@ try {
     );
     $ok( 1 === count( $next ), 'the next tick is scheduled' );
 
+    echo "--- the counter across processes\n";
+    $across = $flow( 'across', [ 'order_created' ] );
+    $since  = (int) strtotime( (string) WorkflowStore::find( $across )['activatedAt'] );
+    $lock   = new YayMatik\Workflow\Core\Runtime\MysqlLock();
+    RefusedStarts::add( $lock, $across, $since, 1, time() );
+    // A second wp process adds 50 while this one holds its cached copy of the option.
+    $code = sprintf( 'YayMatik\\Workflow\\Core\\Runtime\\RefusedStarts::add( new YayMatik\\Workflow\\Core\\Runtime\\MysqlLock(), %d, %d, 50, time() );', $across, $since );
+    exec( 'wp --path=' . escapeshellarg( ABSPATH ) . ' --allow-root eval ' . escapeshellarg( $code ) . ' 2>&1', $other, $status ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_exec -- a second process is the point.
+    $ok( 0 === $status, 'a second wp process wrote the counter' . ( $status ? ': ' . implode( ' ', $other ) : '' ) );
+    RefusedStarts::add( $lock, $across, $since, 1, time() );
+    $stored = $wpdb->get_var( $wpdb->prepare( 'SELECT option_value FROM %i WHERE option_name = %s', $wpdb->options, 'yaymatik_run_limit_refused_' . $across ) );
+    $ok( 52 === (int) ( maybe_unserialize( $stored )['count'] ?? 0 ), 'the write after it keeps its 50: 1 + 50 + 1 = 52 (' . ( maybe_unserialize( $stored )['count'] ?? 'none' ) . ')' );
+    WorkflowStore::deactivate( $across );
+    WorkflowStore::delete( $across );
+    array_pop( $flows );
+
     echo "--- the counter goes with the workflow\n";
     $gone = $flows[ array_key_last( $flows ) ];
     WorkflowStore::deactivate( $gone );
