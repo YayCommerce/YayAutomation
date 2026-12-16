@@ -10,9 +10,9 @@ final class RefusedStarts {
 
     private const OPTION = 'yaymatik_run_limit_refused_';
 
-    // Take() doesn't wait: a request that finds the counter busy tries again for about half a second.
-    private const TRIES = 20;
-    private const PAUSE = 25000;
+    // Take() doesn't wait: a request that finds the counter busy tries again for about 100 ms.
+    private const TRIES = 5;
+    private const PAUSE = 20000;
 
     /**
      * The starts refused since the workflow was last turned on; null when none.
