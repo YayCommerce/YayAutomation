@@ -26,9 +26,13 @@ Only a step that asks (`fail( …, true )`) retries: Send email, Send internal e
 | `check-lite-zip` | no Pro code (23 names) |
 | `check-all --wp-env` | all 20 pass (phpunit pro and lite, 18 checks incl. `check-edition`, `check-retries`) |
 
+Browser test (Jack, Dec 16): passed. A step retried to its last try, the failure alert, Replay run, replay blocked while the workflow is off, Deactivate during a retry wait, and a replay inside For each.
+
 ## Follow-ups
 
 - Resend WooCommerce email marks have no `to`, so a late delivery report for them is dropped.
 - A crash between an effect and its mark can still repeat the effect (the window in `workflow-core-design.md`).
 - `reopen_containers` runs after the replay UPDATE and its result isn't checked.
+- `check-catalog`'s "a fresh request has listeners for the active triggers only" failed once in a full `check-all` and passed in 8 later runs; occasionally flaky, cause unknown.
+- After Replay run, the overview's "Last run" still says Failed until a reload, while the runs table says Running. Fix in 6b run-limit.
 - Run limit and DB 11: [run-limit.md](run-limit.md).
