@@ -1,7 +1,7 @@
 import type { RunLimit } from '@yaymatik/types';
 import { __, sprintf } from '@wordpress/i18n';
 
-export const RUN_LIMIT_MAX = 100000;
+const RUN_LIMIT_MAX = 100000;
 
 /** Empty = no limit; otherwise a whole number from 1 to 100,000. */
 export function parseLimit(text: string): { value: number | null } | { error: string } {
