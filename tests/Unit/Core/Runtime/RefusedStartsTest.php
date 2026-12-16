@@ -66,7 +66,7 @@ final class RefusedStartsTest extends TestCase {
 
     public function test_a_workflow_without_a_limit_shows_no_count(): void {
         RefusedStarts::add( $this->lock, 4, self::SINCE, 3, 100 );
-        $workflow = $this->workflow();
+        $workflow                                    = $this->workflow();
         $workflow['settings']['runLimit']['perHour'] = null;
 
         $this->assertNull( RefusedStarts::of( $workflow ) );

@@ -33,13 +33,13 @@ A workflow can limit its started runs per hour and per day. Over the limit a sta
 - **Docs** in `docs/workflow-core-design.md`: which triggers lose the event (Order paid, Order created, cart triggers; a refused cart is marked as having had its series, so that email is also held back for 7 days), which can start later (`claims_per_workflow`), a failure alert over its own limit is skipped too, the rolling window, and the limit sits beside `CEILING`: refused starts create no run, so they don't count toward the pause.
 
 ## Checkpoints
-1. **Column, API, count, `start_run()`, counter** — Risk: 3 — PHPUnit:
+1. ✅ **Column, API, count, `start_run()`, counter** (4978b84) — Risk: 3 — PHPUnit:
    - no setting: unchanged, no count query; 2 per hour → third refused, workflow still active, nothing created, claim released; hour + day together; skipped rows, retries and replays not counted; chained counted and refused, no chained-limit note on the root run; a replay and a retry work at the limit.
    - window edge: 59 minutes old counts, 61 doesn't (fake and `RunStore` cutoff); query `LIMIT` = the limit; hour and day memoised (two reads per workflow per flush), reset with `counts`; a limit changed between two flushes applies to the next; query error → logged, run starts.
    - counter once per workflow per flush; two flushes add up; written at once from `start()`; since mismatch resets; delete forgets; Interval tick refused → counted, consumed, next tick scheduled, not in skipped ticks.
    - `WorkflowStore`: shape complete and typed, `[]` never in the JSON, broken JSON and missing column read as no limit, merge keeps an unknown key, equal values write nothing; REST validation 400 with field; PATCH with only name or graph leaves settings alone; install keeps `db_version` 10 when the column is missing.
    - `FakeRunRepository`, `FakeWpdb` updated. A cart trigger refused: `start_series()` stays marked (stated, tested).
-2. **UI** — Risk: 2 — dialog, lines, `meta-fixture`, vitest (empty = none, validation, lines, replay refreshes the workflow detail).
+2. ✅ **UI** (6964f79, f8d5b36) — Risk: 2 — dialog, lines, `meta-fixture`, vitest (empty = none, validation, lines, replay refreshes the workflow detail).
 3. **Upgrade, checks, docs, summary** — Risk: 2 — `dev/scripts/check-run-limit.sh` (WP-bound, in `check-all --wp-env`): real orders over the limit, the counter, PATCH through REST, EXPLAIN uses the `workflow_id` index, an Interval tick over the limit. `check-upgrade` from `/Users/imac/yaymatik-submitted/` on three paths (DB 8 → 11) and 10 → 11 from a build of develop 9f1ca74: column exists, waiting runs, failed runs and graphs unchanged, no draft after the upgrade. Then `test:php`, `test:php:lite`, `pnpm test`, `test:lite`, lint, `lint:php`, build, `check-lite-zip`, `check-edition`, `check-all --wp-env`; docs; `run-limit-summary.md`; PR text.
 
 ## Risks for code review
@@ -52,7 +52,11 @@ Delaying runs, per-trigger limits, a limit in the graph, a copy feature, a limit
 Refuse, not delay; rolling windows; counter option under a lock, not rows and not a plain get/update; fail open; soft limit; overview not editor; DB 11 column checked at install; `settings` PATCH merges by key and never touches `updated_at`.
 
 ## Deviations
-(none yet)
+- No log line per refusal (the plan had `Logger::error` once per workflow per flush): a store at its limit would log on every request. The counter is the record; a failed count and a dropped counter write are still logged.
+- `RefusedStarts::of()` shows the count only while a limit is set, so the list reads no option for workflows without one.
+- Settings are saved after the name or graph in one PUT, so a failed rename cannot leave a changed limit behind. The client uses PUT; the route accepts PATCH too and the check script uses PATCH.
+- The install check is a PHPUnit test (`SchemaTest`, with a stub `tests/wp-admin/includes/upgrade.php`) and not only a WP-bound check.
+- An Interval action run twice for one refused tick counts the refusal twice (no run row exists to make it idempotent); rare, accepted.
 
 ## Meta
 - Target branch: feature/v11-run-limit

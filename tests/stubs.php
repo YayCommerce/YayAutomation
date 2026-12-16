@@ -357,6 +357,16 @@ if ( ! function_exists( 'update_option' ) ) {
     }
 }
 
+if ( ! function_exists( 'add_option' ) ) {
+    function add_option( $option, $value = '', $deprecated = '', $autoload = 'yes' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- same signature as WordPress.
+        if ( array_key_exists( $option, $GLOBALS['yaymatik_test_options'] ?? [] ) ) {
+            return false;
+        }
+        $GLOBALS['yaymatik_test_options'][ $option ] = $value;
+        return true;
+    }
+}
+
 if ( ! function_exists( 'delete_option' ) ) {
     function delete_option( $option ) {
         unset( $GLOBALS['yaymatik_test_options'][ $option ] );

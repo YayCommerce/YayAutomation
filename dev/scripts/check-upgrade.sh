@@ -130,6 +130,9 @@ step wpenv run cli wp plugin activate "$to_folder"
 # The next request repairs the action in Cleanup::ensure(), then the check reads it.
 wp eval 'echo 1;' >/dev/null
 report "$(phase interval-check)"
+# The run limit on a 1.0 workflow, last: it refuses the next start of the paid workflow.
+report "$(phase runlimit)"
+report "$(phase runlimit-check)"
 
 new=$(comm -13 <(echo "$baseline") <(logged))
 [[ -z $baseline ]] || echo "Logged before the replace too (not counted): $(echo "$baseline" | cut -c1-160 | paste -sd'|' -)"

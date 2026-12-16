@@ -74,12 +74,12 @@ final class WorkflowStoreTest extends TestCase {
      */
     private static function row( array $extra = [] ): array {
         return $extra + [
-            'id'          => '7',
-            'name'        => 'Workflow',
-            'status'      => 'active',
-            'live_graph'  => '{"nodes":[],"edges":[]}',
-            'live_layout' => null,
-            'updated_at'  => '2026-10-12 08:00:00',
+            'id'           => '7',
+            'name'         => 'Workflow',
+            'status'       => 'active',
+            'live_graph'   => '{"nodes":[],"edges":[]}',
+            'live_layout'  => null,
+            'updated_at'   => '2026-10-12 08:00:00',
             'activated_at' => '2026-10-01 08:00:00',
         ];
     }

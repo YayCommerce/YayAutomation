@@ -64,8 +64,8 @@ final class DispatcherRunLimitTest extends TestCase {
         FakeOrder::$found = [];
     }
 
-    private function dispatcher( ?array $parent = null ): Dispatcher {
-        return new Dispatcher( $this->runs, $this->queue, $this->workflows, function (): void {}, fn() => $parent, fn() => [ $this->trigger ] );
+    private function dispatcher(): Dispatcher {
+        return new Dispatcher( $this->runs, $this->queue, $this->workflows, function (): void {}, fn() => null, fn() => [ $this->trigger ] );
     }
 
     private static function limit( ?int $per_hour, ?int $per_day ): array {
@@ -108,16 +108,21 @@ final class DispatcherRunLimitTest extends TestCase {
         $this->dispatcher->flush();
     }
 
-    /** A finished run of the workflow, started `$seconds` ago. */
+    /**
+     * A run of the workflow, started `$seconds` ago.
+     *
+     * @param int    $seconds
+     * @param string $status
+     */
     private function old_run( int $seconds, string $status = 'completed' ): void {
-        $id                                       = $this->runs->create_run(
+        $id                                    = $this->runs->create_run(
             [
                 'workflow_id' => 1,
                 'version_id'  => 11,
             ]
         );
-        $this->runs->runs[ $id ]['status']        = $status;
-        $this->runs->runs[ $id ]['started_at']    = gmdate( 'Y-m-d H:i:s', strtotime( $this->runs->now . ' UTC' ) - $seconds );
+        $this->runs->runs[ $id ]['status']     = $status;
+        $this->runs->runs[ $id ]['started_at'] = gmdate( 'Y-m-d H:i:s', strtotime( $this->runs->now . ' UTC' ) - $seconds );
     }
 
     public function test_without_a_limit_nothing_is_counted_and_nothing_refused(): void {
@@ -324,6 +329,27 @@ final class DispatcherRunLimitTest extends TestCase {
         $this->assertSame( 0, $ids[2] );
         $this->assertGreaterThan( 0, $ids[1] );
         $this->assertNull( $this->runs->runs[ $root_id ]['error'] );
+        $this->assertSame( 1, $this->runs->refused_starts[0][2] );
+    }
+
+    public function test_a_trigger_that_marks_its_subject_first_keeps_the_mark_when_the_start_is_refused(): void {
+        $this->set_limit( 1, null );
+        $this->old_run( 60 );
+        // Order paid, Order created and the cart triggers claim in `claim()`, before any start: a refused event is not tried again.
+        $trigger = new class() extends OrderStatusChanged {
+            /** @var int[] Orders marked. */
+            public $marked = [];
+
+            public function claim( array $args ): bool {
+                $this->marked[] = $args['order_id'];
+                return true;
+            }
+        };
+        $this->dispatcher->collect( $trigger, $this->order( 100 ) );
+        $this->dispatcher->flush();
+
+        $this->assertSame( [ 100 ], $trigger->marked );
+        $this->assertCount( 1, $this->runs->runs, 'no run for it' );
         $this->assertSame( 1, $this->runs->refused_starts[0][2] );
     }
 }

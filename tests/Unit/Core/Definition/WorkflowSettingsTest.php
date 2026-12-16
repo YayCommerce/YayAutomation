@@ -69,7 +69,7 @@ final class WorkflowSettingsTest extends TestCase {
      * @dataProvider unusable_columns
      * @param mixed $column
      */
-    public function test_merging_into_nothing_or_broken_json_starts_the_column(  $column ): void {
+    public function test_merging_into_nothing_or_broken_json_starts_the_column( $column ): void {
         $this->assertSame(
             '{"runLimit":{"perHour":3,"perDay":null}}',
             WorkflowSettings::with_run_limit(
@@ -138,18 +138,27 @@ final class WorkflowSettingsTest extends TestCase {
             ],
         ];
         return [
-            'zero'            => [ $limit( 0, null ), 'settings.runLimit.perHour' ],
-            'negative'        => [ $limit( null, -1 ), 'settings.runLimit.perDay' ],
-            'over the max'    => [ $limit( 100001, null ), 'settings.runLimit.perHour' ],
-            'a float'         => [ $limit( 2.5, null ), 'settings.runLimit.perHour' ],
+            'zero'             => [ $limit( 0, null ), 'settings.runLimit.perHour' ],
+            'negative'         => [ $limit( null, -1 ), 'settings.runLimit.perDay' ],
+            'over the max'     => [ $limit( 100001, null ), 'settings.runLimit.perHour' ],
+            'a float'          => [ $limit( 2.5, null ), 'settings.runLimit.perHour' ],
             'a numeric string' => [ $limit( '5', null ), 'settings.runLimit.perHour' ],
-            'a bool'          => [ $limit( null, true ), 'settings.runLimit.perDay' ],
-            'a field missing' => [ [ 'runLimit' => [ 'perHour' => 5 ] ], 'settings.runLimit.perDay' ],
-            'not an object'   => [ 'x', 'settings' ],
-            'null'            => [ null, 'settings' ],
-            'no runLimit'     => [ [], 'settings' ],
-            'another key'     => [ $limit( 1, 1 ) + [ 'other' => 1 ], 'settings' ],
-            'a third field'   => [ [ 'runLimit' => [ 'perHour' => 1, 'perDay' => 1, 'perWeek' => 1 ] ], 'settings' ],
+            'a bool'           => [ $limit( null, true ), 'settings.runLimit.perDay' ],
+            'a field missing'  => [ [ 'runLimit' => [ 'perHour' => 5 ] ], 'settings.runLimit.perDay' ],
+            'not an object'    => [ 'x', 'settings' ],
+            'null'             => [ null, 'settings' ],
+            'no runLimit'      => [ [], 'settings' ],
+            'another key'      => [ $limit( 1, 1 ) + [ 'other' => 1 ], 'settings' ],
+            'a third field'    => [
+                [
+                    'runLimit' => [
+                        'perHour' => 1,
+                        'perDay'  => 1,
+                        'perWeek' => 1,
+                    ],
+                ],
+                'settings',
+            ],
         ];
     }
 }
