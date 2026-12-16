@@ -69,7 +69,7 @@ describe('RunLimitDialog', () => {
     await open(workflow(null, null));
     const text = document.body.textContent ?? '';
     expect(text).toContain('Runs over the limit are skipped, not delayed.');
-    expect(text).toContain("An order or cart skipped this way usually won’t start this workflow again.");
+    expect(text).toContain('An order or cart skipped this way usually won’t start this workflow again.');
     expect(text).toContain('Runs that start at the same moment may go slightly over the limit.');
     expect(text).toContain('last 60 minutes');
     expect(text).toContain('last 24 hours');

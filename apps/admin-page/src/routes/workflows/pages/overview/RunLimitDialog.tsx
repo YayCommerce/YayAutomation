@@ -104,7 +104,7 @@ export function RunLimitDialog({ workflow, onClose }: { workflow: Workflow; onCl
           />
           <p className="text-muted-foreground text-sm">
             {__(
-              "Runs over the limit are skipped, not delayed. An order or cart skipped this way usually won’t start this workflow again. Runs that start at the same moment may go slightly over the limit.",
+              'Runs over the limit are skipped, not delayed. An order or cart skipped this way usually won’t start this workflow again. Runs that start at the same moment may go slightly over the limit.',
               'yaymatik-automation-for-woocommerce',
             )}
           </p>
