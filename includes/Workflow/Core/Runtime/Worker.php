@@ -136,8 +136,11 @@ final class Worker {
         } catch ( \Throwable $e ) {
             Logger::error( "Run {$run_id} failed: " . $e->getMessage(), [ 'run_id' => $run_id ] );
             try {
-                $this->runs->close_steps( $run_id, RunStepStore::STATUS_FAILED, $e->getMessage() );
-                RunFailure::finish( $this->runs, $run_id, [ 'error' => $e->getMessage() ] );
+                try {
+                    $this->runs->close_steps( $run_id, RunStepStore::STATUS_FAILED, $e->getMessage() );
+                } finally {
+                    RunFailure::finish( $this->runs, $run_id, [ 'error' => $e->getMessage() ] );
+                }
             } catch ( \Throwable $ignored ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- already logged.
             }
             return RunStore::STATUS_FAILED;

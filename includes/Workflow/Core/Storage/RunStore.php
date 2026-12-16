@@ -413,7 +413,7 @@ final class RunStore {
     }
 
     /**
-     * Saves the fields with the status `failed` in one UPDATE that skips a run already failed, so a failure counts once.
+     * Saves the fields with the status `failed` in one UPDATE that only takes a run still going (queued, running, waiting), so a failure counts once and a run another request cancelled or finished stays as it is.
      *
      * @param int   $id
      * @param array $fields As for `save()`, without `status`.
@@ -433,9 +433,9 @@ final class RunStore {
                 $args[] = $value;
             }
         }
-        array_push( $args, $id, self::STATUS_FAILED );
+        array_push( $args, $id, self::STATUS_QUEUED, self::STATUS_RUNNING, self::STATUS_WAITING );
         // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- the columns are this method's own.
-        $done = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE id = %d AND status <> %s', $args ) );
+        $done = $wpdb->query( $wpdb->prepare( 'UPDATE %i SET ' . implode( ', ', $sets ) . ' WHERE id = %d AND status IN (%s, %s, %s)', $args ) );
         if ( false === $done ) {
             Logger::error( 'Could not fail a run: ' . $wpdb->last_error, [ 'run_id' => $id ] );
             return false;

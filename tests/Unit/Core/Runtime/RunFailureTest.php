@@ -131,6 +131,34 @@ final class RunFailureTest extends TestCase {
         $this->assertSame( 'The graph is unreadable.', $this->runs->find_run( $id )['error'] );
     }
 
+    public function test_a_throw_while_closing_the_steps_still_fails_the_run_and_announces(): void {
+        $this->runs = new class() extends \YayMatik\Tests\Support\FakeRunRepository {
+            public function close_steps( int $run_id, string $status, string $error ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the interface's signature.
+                throw new \RuntimeException( 'The steps could not be closed.' );
+            }
+        };
+        $this->plain( 'work' );
+        $id = $this->new_run();
+        try {
+            $this->slice( $id );
+        } catch ( \RuntimeException $e ) {
+            $this->assertSame( 'The steps could not be closed.', $e->getMessage() );
+        }
+
+        $this->assertSame( 'failed', $this->runs->find_run( $id )['status'] );
+        $this->assertCount( 1, $this->fired );
+    }
+
+    public function test_a_run_cancelled_meanwhile_is_not_failed_and_announces_nothing(): void {
+        $this->plain( 'work' );
+        $id = $this->new_run();
+        $this->runs->save_run( $id, [ 'status' => 'cancelled' ] );
+
+        $this->assertFalse( $this->runs->fail_run( $id, [ 'error' => 'Late.' ] ) );
+        $this->assertSame( [], $this->fired );
+        $this->assertSame( 'cancelled', $this->runs->find_run( $id )['status'] );
+    }
+
     public function test_a_run_that_is_failed_already_announces_nothing_more(): void {
         $this->plain( 'work' );
         $id = $this->new_run();

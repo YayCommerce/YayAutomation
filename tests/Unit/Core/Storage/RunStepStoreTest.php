@@ -109,14 +109,14 @@ final class RunStepStoreTest extends TestCase {
         $this->assertStringContainsString( 'position = NULL WHERE id = 7 AND status = \'failed\'', $this->db->calls[1][1] );
     }
 
-    public function test_fail_is_one_update_that_skips_a_run_already_failed(): void {
+    public function test_fail_is_one_update_that_only_takes_a_run_still_going(): void {
         $this->db->result = 1;
         $this->assertTrue( RunStore::fail( 7, [ 'error' => 'Broke.' ] ) );
         $sql = $this->db->calls[0][1];
         $this->assertStringContainsString( "status = 'failed'", $sql );
         $this->assertStringContainsString( "error = 'Broke.'", $sql );
         $this->assertStringContainsString( "finished_at = '", $sql );
-        $this->assertStringEndsWith( "WHERE id = 7 AND status <> 'failed'", $sql );
+        $this->assertStringEndsWith( "WHERE id = 7 AND status IN ('queued', 'running', 'waiting')", $sql );
 
         $this->db->result = 0;
         $this->assertFalse( RunStore::fail( 7, [ 'error' => 'Again.' ] ), 'a second failure matches nothing' );

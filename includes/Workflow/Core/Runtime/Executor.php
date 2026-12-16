@@ -106,8 +106,11 @@ final class Executor {
             return $this->slice( $run );
         } catch ( \Throwable $e ) {
             Logger::error( "Run {$id} failed: " . self::message( $e ), [ 'run_id' => $id ] );
-            $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, self::message( $e ) );
-            RunFailure::finish( $this->runs, $id, [ 'error' => self::message( $e ) ] );
+            try {
+                $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, self::message( $e ) );
+            } finally {
+                RunFailure::finish( $this->runs, $id, [ 'error' => self::message( $e ) ] );
+            }
             return RunStore::STATUS_FAILED;
         }
     }
@@ -810,9 +813,12 @@ final class Executor {
             $fields['position'] = $position;
             $fields['scope']    = $scope->to_array();
         }
-        // The steps close first: an alert for the run reads them.
-        $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, $error );
-        RunFailure::finish( $this->runs, $id, $fields );
+        // The steps close first: an alert for the run reads them. A throw while closing still fails the run.
+        try {
+            $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, $error );
+        } finally {
+            RunFailure::finish( $this->runs, $id, $fields );
+        }
         return RunStore::STATUS_FAILED;
     }
 

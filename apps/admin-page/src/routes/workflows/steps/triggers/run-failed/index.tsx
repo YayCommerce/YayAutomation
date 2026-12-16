@@ -3,7 +3,6 @@ import { __ } from '@wordpress/i18n';
 import { defineStep } from '../../core/defineStep';
 import { NoSettings } from '../core/NoSettings';
 
-/** From includes/Workflow/Triggers/RunFailed.php, which has no fields: only what to know. */
 export const runFailedStep = defineStep({
   id: 'run_failed',
   kind: 'trigger',
