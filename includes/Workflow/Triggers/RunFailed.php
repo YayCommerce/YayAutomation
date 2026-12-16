@@ -139,13 +139,12 @@ class RunFailed extends Trigger {
     }
 
     /**
-     * The name of the step the run stopped at: its last failed row.
+     * The name of the step the run stopped at: its last failed row with the run's error.
      *
      * @param array $run
      */
     private static function failed_step( array $run ): string {
-        $rows  = array_values( array_filter( RunStepStore::for_run( (int) $run['id'] ), fn( array $row ) => RunStepStore::STATUS_FAILED === $row['status'] ) );
-        $row   = $rows ? end( $rows ) : null;
+        $row   = RunStepStore::failed_at( (int) $run['id'], (string) $run['error'] );
         $graph = $row ? ( new VersionGraphSource() )->graph( (int) $run['version_id'] ) : null;
         $block = '';
         foreach ( (array) ( $graph['nodes'] ?? [] ) as $node ) {

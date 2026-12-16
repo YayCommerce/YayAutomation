@@ -98,6 +98,14 @@ interface RunRepository {
     public function reopen_step( int $id, int $attempt ): bool;
 
     /**
+     * The step a run failed at (its last failed row with the run's error), or null.
+     *
+     * @param int    $run_id
+     * @param string $error
+     */
+    public function failed_step( int $run_id, string $error ): ?array;
+
+    /**
      * The latest row of a step in one iteration, or null.
      *
      * @param int    $run_id

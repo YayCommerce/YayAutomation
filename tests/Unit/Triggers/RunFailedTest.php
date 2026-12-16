@@ -102,7 +102,7 @@ final class RunFailedTest extends TestCase {
 
     public function test_the_facts_name_the_workflow_and_link_the_run_and_hide_every_address(): void {
         global $wpdb;
-        $wpdb->results = [ self::failed_run( 'order_paid', 'Could not send to jane@example.com and "bo@x.co".' ), [ self::workflow() ], [] ];
+        $wpdb->results = [ self::failed_run( 'order_paid', 'Could not send to jane@example.com and "bo@x.co".' ), [ self::workflow() ] ];
 
         $facts = ( new RunFailed() )->refs( [ 'run_id' => 19 ] );
 
@@ -110,6 +110,58 @@ final class RunFailedTest extends TestCase {
         $this->assertSame( 'Could not send to [email] and "[email]".', $facts['error'] );
         $this->assertSame( '', $facts['step'], 'no failed row, no step name' );
         $this->assertStringEndsWith( 'admin.php?page=yaymatik#/workflows/7?run=19', $facts['run_url'] );
+    }
+
+    public function test_the_failed_step_is_the_row_with_the_runs_error_not_a_later_continued_one(): void {
+        global $wpdb;
+        $graph         = [
+            'nodes' => [
+                [
+                    'id'   => 'loop',
+                    'kind' => 'action',
+                    'data' => [
+                        'block'  => 'for_each',
+                        'config' => [],
+                    ],
+                ],
+                [
+                    'id'   => 'body',
+                    'kind' => 'action',
+                    'data' => [
+                        'block'  => 'send_email',
+                        'config' => [],
+                    ],
+                ],
+            ],
+        ];
+        $failed_row    = [
+            'id'        => '4',
+            'run_id'    => '19',
+            'step_id'   => 'loop',
+            'iteration' => '0',
+            'attempt'   => '1',
+            'status'    => 'failed',
+            'error'     => 'Could not send.',
+        ];
+        $version       = [
+            'id'          => '3',
+            'workflow_id' => '7',
+            'action'      => 'activated',
+            'graph'       => wp_json_encode( $graph ),
+            'layout'      => null,
+            'user_id'     => '1',
+            'created_at'  => '2026-10-12 08:00:00',
+            'updated_at'  => '2026-10-12 08:00:00',
+        ];
+        $wpdb->results = [ self::failed_run( 'order_paid' ), [ self::workflow() ], $failed_row, $version ];
+
+        $facts = ( new RunFailed() )->refs( [ 'run_id' => 19 ] );
+
+        $this->assertSame( 'For each', $facts['step'], 'the body step that went on is not the one the run failed at' );
+        $sql = $wpdb->calls[2][1];
+        $this->assertStringContainsString( "status = 'failed' AND error = 'Could not send.' ORDER BY id DESC LIMIT 1", $sql );
+        $this->assertStringNotContainsString( 'input', $sql );
+        $this->assertStringNotContainsString( 'output', $sql );
     }
 
     public function test_the_subject_is_the_failed_run(): void {

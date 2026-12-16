@@ -168,6 +168,33 @@ final class ReplayTest extends TestCase {
         $this->assertSame( 'Needs YayMatik Pro.', $this->replay()->blocked( $run ) );
     }
 
+    public function test_a_run_with_no_saved_queue_restarts_at_the_row_with_the_runs_error_not_a_continued_one(): void {
+        $this->loop();
+        $this->steps['body_soft'] = $this->steps['soft'];
+        $this->graph(
+            [
+                'loop' => [ 'for_each', [ 'source' => 'order.items' ] ],
+                'soft' => [ 'soft', [], 'loop' ],
+                'done' => [ 'act', [] ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'soft', 'body' ], [ 'loop', 'done', 'done' ] ]
+        );
+        $id = $this->new_run();
+        $this->slice( $id );
+        $loop = $this->row( $id, 'loop' );
+        $soft = $this->row( $id, 'soft' );
+        $this->assertGreaterThan( $loop['id'], $soft['id'], 'the body row was written after the loop row' );
+        $this->runs->runs[ $id ]['status']   = 'failed';
+        $this->runs->runs[ $id ]['position'] = null;
+        $this->runs->runs[ $id ]['error']    = 'The loop broke.';
+        $this->runs->steps[ $loop['id'] ]['status'] = 'failed';
+        $this->runs->steps[ $loop['id'] ]['error']  = 'The loop broke.';
+
+        $this->assertNull( $this->replay()->run( $this->runs->find_run( $id ) ) );
+
+        $this->assertSame( [ 'row' => $loop['id'], 'replay' => true ], $this->runs->find_run( $id )['position']['retry'] );
+    }
+
     public function test_a_run_saved_by_1_0_with_only_its_queue_goes_on_from_its_failed_step(): void {
         $this->plain();
         $id = $this->new_run();

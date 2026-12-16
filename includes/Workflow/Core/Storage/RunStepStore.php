@@ -358,6 +358,24 @@ final class RunStepStore {
     }
 
     /**
+     * The step a run failed at: its last failed row with the run's error, without input and output; a failed row that went on (`continue`) has another error. Null when none.
+     *
+     * @param int    $run_id
+     * @param string $error
+     */
+    public static function failed_at( int $run_id, string $error ): ?array {
+        global $wpdb;
+        $row = $wpdb->get_row( $wpdb->prepare( "SELECT id, run_id, step_id, iteration, attempt, status, error FROM %i WHERE run_id = %d AND status = 'failed' AND error = %s ORDER BY id DESC LIMIT 1", self::table(), $run_id, $error ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the status is a literal.
+        if ( ! is_array( $row ) ) {
+            return null;
+        }
+        foreach ( [ 'id', 'run_id', 'iteration', 'attempt' ] as $key ) {
+            $row[ $key ] = (int) $row[ $key ];
+        }
+        return $row;
+    }
+
+    /**
      * How many steps each run ran, in one grouped query.
      *
      * @param int[] $run_ids

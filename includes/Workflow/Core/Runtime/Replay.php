@@ -112,9 +112,8 @@ final class Replay {
             return $row && in_array( $row['status'], [ RunStepStore::STATUS_FAILED, RunStepStore::STATUS_RUNNING ], true ) ? self::mark( $row ) : null;
         }
         // No saved place: the run starts again from the trigger, and its finished steps give their stored results. The step that failed is the last failed row with the run's error; any other failed row went on (`continue`).
-        $failed = array_values( array_filter( $this->runs->steps( $id ), fn( array $row ) => RunStepStore::STATUS_FAILED === $row['status'] ) );
-        $last   = $failed ? end( $failed ) : null;
-        return $last && (string) $last['error'] === (string) $run['error'] ? self::mark( $last ) : null;
+        $failed = $this->runs->failed_step( $id, (string) $run['error'] );
+        return $failed ? self::mark( $failed ) : null;
     }
 
     /**
