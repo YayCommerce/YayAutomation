@@ -185,6 +185,26 @@ final class RunPresenterTest extends TestCase {
         $this->assertStringEndsWith( 'admin.php?page=yaymatik#/workflows/1695?run=19', (string) $item['subjectUrl'] );
     }
 
+    public function test_twenty_called_runs_of_one_caller_read_it_once(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = self::parent_reads();
+        $reads         = [];
+        for ( $i = 0; $i < 20; $i++ ) {
+            RunPresenter::item(
+                [
+                    'subject'       => "call:3.{$i}",
+                    'parent_run_id' => 93,
+                ] + self::run_row(),
+                0
+            );
+            $reads[] = count( $wpdb->calls );
+        }
+
+        $this->assertSame( 2, $reads[0], 'the run, then its workflow' );
+        $this->assertSame( 2, $reads[19], 'nothing more for the other 19' );
+    }
+
     public function test_a_called_run_whose_caller_was_pruned_has_no_link(): void {
         global $wpdb;
         $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
@@ -193,12 +213,12 @@ final class RunPresenterTest extends TestCase {
         $item = RunPresenter::item(
             [
                 'subject'       => 'call:3.1797561621',
-                'parent_run_id' => 19,
+                'parent_run_id' => 92,
             ] + self::run_row(),
             0
         );
 
-        $this->assertSame( 'Called by Run #19 (deleted)', $item['subjectLabel'] );
+        $this->assertSame( 'Called by Run #92 (deleted)', $item['subjectLabel'] );
         $this->assertNull( $item['subjectUrl'] );
     }
 
@@ -268,9 +288,9 @@ final class RunPresenterTest extends TestCase {
             [],
         ];
 
-        $item = RunPresenter::item( [ 'subject' => 'run:19' ] + self::run_row(), 0 );
+        $item = RunPresenter::item( [ 'subject' => 'run:91' ] + self::run_row(), 0 );
 
-        $this->assertSame( 'Run #19 (deleted)', $item['subjectLabel'] );
+        $this->assertSame( 'Run #91 (deleted)', $item['subjectLabel'] );
         $this->assertNull( $item['subjectUrl'] );
     }
 

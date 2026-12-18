@@ -149,13 +149,22 @@ final class RunPresenter {
      * @return array{workflow: string, workflow_id: int, url: string}|null
      */
     private static function run_link( int $run_id ): ?array {
+        // Kept for the request: a run list of called runs, or a Call in a For each, names one run many times. A missing run is asked again.
+        static $found = [];
+        if ( isset( $found[ $run_id ] ) ) {
+            return $found[ $run_id ];
+        }
         $run      = RunStore::find( $run_id );
         $workflow = $run ? WorkflowStore::find( (int) $run['workflow_id'] ) : null;
-        return $run && $workflow ? [
+        if ( ! $run || ! $workflow ) {
+            return null;
+        }
+        $found[ $run_id ] = [
             'workflow'    => (string) $workflow['name'],
             'workflow_id' => (int) $run['workflow_id'],
             'url'         => admin_url( 'admin.php?page=yaymatik#/workflows/' . (int) $run['workflow_id'] . '?run=' . $run_id ),
-        ] : null;
+        ];
+        return $found[ $run_id ];
     }
 
     /** Items a loop's line lists at once; the others are asked for by page. */
