@@ -118,6 +118,10 @@ final class FakeWpdb {
         return $this->results ? array_shift( $this->results ) : $this->result;
     }
 
+    public function get_charset_collate() {
+        return 'DEFAULT CHARACTER SET utf8mb4';
+    }
+
     public function get_blog_prefix() {
         return $this->prefix;
     }

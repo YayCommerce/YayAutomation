@@ -44,9 +44,9 @@ final class Validator {
     /**
      * Fields present in a PUT body; `status` is ignored (it changes only through activate / deactivate).
      *
-     * @param mixed   $input  { name?, graph? }.
+     * @param mixed   $input  { name?, graph?, settings? }.
      * @param array[] $stored The workflow's saved nodes, live then draft (`GraphSchema::prepare()`).
-     * @return array|\WP_Error [ 'name'? => string, 'graph'? => array ]
+     * @return array|\WP_Error [ 'name'? => string, 'graph'? => array, 'runLimit'? => array{perHour: int|null, perDay: int|null} ]
      */
     public static function prepare_changes( $input, array $stored = [] ) {
         if ( ! is_array( $input ) ) {
@@ -75,7 +75,56 @@ final class Validator {
             }
             $changes['graph'] = $graph;
         }
+        if ( array_key_exists( 'settings', $input ) ) {
+            $run_limit = self::prepare_run_limit( $input['settings'] );
+            if ( is_wp_error( $run_limit ) ) {
+                return $run_limit;
+            }
+            $changes['runLimit'] = $run_limit;
+        }
         return $changes;
+    }
+
+    /**
+     * `{ runLimit: { perHour, perDay } }`, each a whole number 1–100,000 or null; nothing is clamped.
+     *
+     * @param mixed $settings
+     * @return array|\WP_Error
+     */
+    private static function prepare_run_limit( $settings ) {
+        $limit = is_array( $settings ) ? ( $settings['runLimit'] ?? null ) : null;
+        if ( ! is_array( $settings ) || array_diff_key( $settings, [ 'runLimit' => true ] ) || ! is_array( $limit ) || array_diff_key(
+            $limit,
+            [
+                'perHour' => true,
+                'perDay'  => true,
+            ]
+        ) ) {
+            return new \WP_Error(
+                'yaymatik_invalid_settings',
+                __( 'Invalid settings.', 'yaymatik-automation-for-woocommerce' ),
+                [
+                    'status' => 400,
+                    'field'  => 'settings',
+                ]
+            );
+        }
+        $prepared = [];
+        foreach ( [ 'perHour', 'perDay' ] as $field ) {
+            $value = array_key_exists( $field, $limit ) ? $limit[ $field ] : false;
+            if ( null !== $value && null === WorkflowSettings::limit( $value ) ) {
+                return new \WP_Error(
+                    'yaymatik_invalid_settings',
+                    __( 'A run limit is a whole number from 1 to 100,000, or empty.', 'yaymatik-automation-for-woocommerce' ),
+                    [
+                        'status' => 400,
+                        'field'  => "settings.runLimit.{$field}",
+                    ]
+                );
+            }
+            $prepared[ $field ] = $value;
+        }
+        return $prepared;
     }
 
     /**

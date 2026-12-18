@@ -57,9 +57,10 @@ $expected = [
     'yaymatik_cart_tracking_resumed_at',
     'yaymatik_cart_tracking_licensed',
     'yaymatik_cart_tracking_paused',
-    // dbDelta adds `run_steps.handle`, `path` and their indexes, and DB 10 drops `KEY run_id`; the rows are checked below.
+    // dbDelta adds `run_steps.handle`, `path` and their indexes and `workflows.settings`, and DB 10 drops `KEY run_id`; the rows are checked below.
     'yaymatik_db_version',
     $wpdb->prefix . 'yaymatik_run_steps',
+    $wpdb->prefix . 'yaymatik_workflows',
 ];
 
 $fails = 0;
@@ -485,6 +486,11 @@ $interval_pending = fn() => count(
 
 $runs_of = fn( int $workflow_id ) => array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id = %d ORDER BY id', $workflow_id ) ) );
 
+/** A fingerprint of every step row (status included), to see that an upgrade left them as they were. */
+$steps_hash = fn(): string => md5( (string) wp_json_encode( $wpdb->get_results( 'SELECT id, run_id, step_id, iteration, status, handle, path, attempt FROM ' . Schema::table( Schema::RUN_STEPS ) . ' ORDER BY id', ARRAY_A ) ) );
+/** A run's rows as `step@iteration:handle:path`, in the order they ran: where the run went, without its status. */
+$step_sigs = fn( int $run_id ): array => array_map( fn( $row ) => "{$row['step_id']}@{$row['iteration']}:" . ( $row['handle'] ?? '-' ) . ':' . ( $row['path'] ?? '-' ), (array) $wpdb->get_results( $wpdb->prepare( 'SELECT step_id, iteration, handle, path FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d ORDER BY id', $run_id ), ARRAY_A ) );
+
 $run_of_order = function ( int $workflow_id, int $order_id ) use ( $runs_of ): ?array {
     foreach ( $runs_of( $workflow_id ) as $run_id ) {
         $run = RunStore::find( $run_id );
@@ -833,7 +839,19 @@ switch ( $phase ) {
         break;
 
     case 'snapshot':
-        file_put_contents( $args[1], (string) wp_json_encode( $snapshot() + [ 'catalog' => \YayMatik\Workflow\Core\Definition\Catalog::to_client() ], JSON_PRETTY_PRINT ) );
+        $workflows = Schema::table( Schema::WORKFLOWS );
+        $source_db = (int) get_option( 'yaymatik_db_version' );
+        $paid_run  = $source_db >= 10 ? ( $runs_of( (int) ( get_option( 'yaymatik_upgrade_check' )['paid'] ?? 0 ) )[0] ?? 0 ) : 0;
+        $counts    = [
+            'drafts'      => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$workflows} WHERE draft_version_id <> 0" ),
+            'versions'    => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( Schema::WORKFLOW_VERSIONS ) ),
+            // The DB version the site was on: a DB 8 source holds 1.0 rows, a DB 10 one holds what develop wrote.
+            'source_db'   => $source_db,
+            'steps_hash'  => $source_db >= 10 ? $steps_hash() : '',
+            'waiting_pos' => $paid_run ? RunStore::find( $paid_run )['position'] : null,
+            'paid_sigs'   => $paid_run ? $step_sigs( $paid_run ) : [],
+        ];
+        file_put_contents( $args[1], (string) wp_json_encode( $snapshot() + [ 'catalog' => \YayMatik\Workflow\Core\Definition\Catalog::to_client() ] + $counts, JSON_PRETTY_PRINT ) );
         break;
 
     case 'verify':
@@ -851,18 +869,39 @@ switch ( $phase ) {
         $unexpected = array_values( array_filter( $changed, fn( string $key ) => ! in_array( substr( $key, strpos( $key, ':' ) + 1 ), $expected, true ) ) );
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
-        $ok( '10' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 10 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $ok( '11' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 11 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $flows_table = Schema::table( Schema::WORKFLOWS );
+        $ok( null !== $wpdb->get_row( "SHOW COLUMNS FROM {$flows_table} LIKE 'settings'" ), 'workflows: the settings column exists' );
+        $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$flows_table} WHERE settings IS NOT NULL" ), 'workflows: no row has settings yet' );
+        $ok( $before['drafts'] === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$flows_table} WHERE draft_version_id <> 0" ), 'workflows: the upgrade made no draft (' . $before['drafts'] . ')' );
+        $ok( $before['versions'] === (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( Schema::WORKFLOW_VERSIONS ) ), 'workflows: the upgrade made no version (' . $before['versions'] . ')' );
+        $no_limit = array_filter(
+            WorkflowStore::all(),
+            fn( $flow ) => [
+                'runLimit' => [
+                    'perHour' => null,
+                    'perDay'  => null,
+                ],
+            ] !== $flow['settings']
+        );
+        $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit' );
         // A Lite→Pro update turns the Pro steps the Lite catalog listed as inactive or missing into live ones.
         $lost_paths = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/#', $path ) ) );
         $ok( ! $lost_paths, 'Catalog: the new build only adds to the 1.0 catalog' . ( $lost_paths ? ' (changed: ' . implode( ', ', array_slice( $lost_paths, 0, 8 ) ) . ')' : '' ) );
         $steps = Schema::table( Schema::RUN_STEPS );
         $ok( $before['tables'][ $steps ]['count'] === $after['tables'][ $steps ]['count'], 'run_steps: no row added or lost' );
-        $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$steps} WHERE handle IS NOT NULL OR iteration <> 0 OR path IS NOT NULL" ), 'run_steps: 1.0 rows have no handle, iteration 0 and no path' );
+        // 1.0 (DB 8) rows have no handle, iteration 0 and no path; a DB 10 site wrote its own, which the upgrade must leave alone.
+        if ( $before['source_db'] >= 10 ) {
+            $ok( $steps_hash() === $before['steps_hash'], 'run_steps: the rows the DB ' . $before['source_db'] . ' site wrote are unchanged by the upgrade' );
+        } else {
+            $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$steps} WHERE handle IS NOT NULL OR iteration <> 0 OR path IS NOT NULL" ), 'run_steps: 1.0 rows have no handle, iteration 0 and no path' );
+        }
         $ok( 3 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$steps} WHERE Key_name = 'step'" ) ), 'run_steps: index on run, step and iteration' );
         $ok( 2 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$steps} WHERE Key_name = 'item'" ) ) && null !== $wpdb->get_row( "SHOW COLUMNS FROM {$steps} LIKE 'path'" ), 'run_steps: the path column and its index on run and path' );
         $ok( ! $wpdb->get_results( "SHOW INDEX FROM {$steps} WHERE Key_name = 'run_id'" ), 'run_steps: KEY run_id is gone' );
         $waiting = RunStore::find( $runs_of( (int) get_option( 'yaymatik_upgrade_check' )['paid'] )[0] );
-        $ok( [ 'queue' => [ 'wait' ] ] === $waiting['position'], 'The waiting run keeps its 1.0 position (' . wp_json_encode( $waiting['position'] ) . ')' );
+        $kept    = $before['source_db'] >= 10 ? $before['waiting_pos'] : [ 'queue' => [ 'wait' ] ];
+        $ok( $kept === $waiting['position'], 'The waiting run keeps its ' . ( $before['source_db'] >= 10 ? 'DB ' . $before['source_db'] : '1.0' ) . ' position (' . wp_json_encode( $waiting['position'] ) . ')' );
 
         $flows = get_option( 'yaymatik_upgrade_check' );
         // The review again: unapproved, then approved, is a new event for the held claim.
@@ -888,6 +927,7 @@ switch ( $phase ) {
         break;
 
     case 'finish':
+        $source = json_decode( (string) file_get_contents( $args[1] ), true );
         // The waiting run's time is up: it goes on to its email.
         $flows = get_option( 'yaymatik_upgrade_check' );
         $past  = gmdate( 'Y-m-d H:i:s', time() - MINUTE_IN_SECONDS );
@@ -898,7 +938,12 @@ switch ( $phase ) {
         $ok( RunStore::STATUS_COMPLETED === $first['status'], "The waiting run finishes after its due action runs ({$first['status']})" );
         $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT step_id, iteration, status, handle FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d ORDER BY id', $first['id'] ), ARRAY_A );
         $seen = implode( ' ', array_map( fn( $row ) => "{$row['step_id']}@{$row['iteration']}:{$row['status']}:" . ( $row['handle'] ?? '-' ), $rows ) );
-        $ok( 'before@0:completed:- wait@0:completed:- after@0:completed:then email@0:completed:-' === $seen, "… one row per step, its condition after the wait on Yes ({$seen})" );
+        if ( $source['source_db'] >= 10 ) {
+            $sigs = $step_sigs( (int) $first['id'] );
+            $ok( array_slice( $sigs, 0, count( $source['paid_sigs'] ) ) === $source['paid_sigs'], "… the rows written before the upgrade are as they were, the rest follow ({$seen})" );
+        } else {
+            $ok( 'before@0:completed:- wait@0:completed:- after@0:completed:then email@0:completed:-' === $seen, "… one row per step, its condition after the wait on Yes ({$seen})" );
+        }
         if ( ! empty( $flows['until'] ) ) {
             $wpdb->query( $wpdb->prepare( 'UPDATE ' . RunStore::table() . ' SET wait_until = %s WHERE workflow_id = %d AND wait_until IS NOT NULL', $past, $flows['until'] ) );
             $wpdb->query( $wpdb->prepare( "UPDATE {$wpdb->prefix}actionscheduler_actions SET scheduled_date_gmt = %s, scheduled_date_local = %s WHERE hook = %s AND status = 'pending'", $past, $past, ActionSchedulerQueue::HOOK ) );
@@ -1441,6 +1486,38 @@ switch ( $phase ) {
         $ok( true === $done, 'Interval: a workflow activates' . ( is_wp_error( $done ) ? ': ' . $done->get_error_message() : '' ) );
         update_option( 'yaymatik_upgrade_interval', is_array( $created ) ? (int) $created['id'] : 0, false );
         $ok( 1 === $interval_pending(), 'Interval: activating it schedules exactly one tick action (' . $interval_pending() . ')' );
+        break;
+
+    case 'runlimit':
+        // A limit equal to the 1.0 paid workflow's runs of the last hour: the next order is refused. The run starts at the end of this
+        // process, so `runlimit-check` reads the result.
+        $flow  = (int) get_option( 'yaymatik_upgrade_check' )['paid'];
+        $count = RunStore::started_since( $flow, HOUR_IN_SECONDS, 100000 );
+        $saved = WorkflowStore::save_run_limit(
+            $flow,
+            [
+                'perHour' => $count,
+                'perDay'  => null,
+            ]
+        );
+        $ok( true === $saved && $count > 0, "Run limit: {$count} per hour saved on a 1.0 workflow" );
+        update_option( 'yaymatik_upgrade_runlimit', $count, false );
+        $paid_order( 'limited@upgrade.test' );
+        break;
+
+    case 'runlimit-check':
+        $flow = (int) get_option( 'yaymatik_upgrade_check' )['paid'];
+        $ok( count( $runs_of( $flow ) ) === (int) get_option( 'yaymatik_upgrade_runlimit' ), 'Run limit: the next start of the 1.0 workflow was refused (' . count( $runs_of( $flow ) ) . ' runs)' );
+        $workflow = WorkflowStore::find( $flow );
+        $ok( 'active' === $workflow['status'] && null === $workflow['draft'], 'Run limit: it stays active, and saving the limit made no draft' );
+        $ok( 1 === ( \YayMatik\Workflow\Core\Runtime\RefusedStarts::of( $workflow )['count'] ?? 0 ), 'Run limit: one refusal counted' );
+        WorkflowStore::save_run_limit(
+            $flow,
+            [
+                'perHour' => null,
+                'perDay'  => null,
+            ]
+        );
         break;
 
     case 'interval-check':

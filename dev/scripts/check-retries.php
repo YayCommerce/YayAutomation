@@ -383,7 +383,7 @@ try {
     list( $code ) = $rest( 'POST', "runs/{$run_id}/replay" );
     $ok( 409 === $code && 'failed' === RunStore::find( $run_id )['status'], 'and the POST changes nothing' );
     // 6. A failed run starts the alert workflow once; a replay that fails again starts it again; the alert's own run starts none.
-    $alert_flow    = WorkflowStore::create(
+    $alert_flow = WorkflowStore::create(
         CHECK_RETRIES_PREFIX . ' alert',
         [
             'nodes' => [
@@ -409,19 +409,20 @@ try {
             ],
         ]
     );
-    $flows[]       = is_array( $alert_flow ) ? (int) $alert_flow['id'] : 0;
-    $alert_id      = is_array( $alert_flow ) && true === WorkflowStore::activate( (int) $alert_flow['id'] ) ? (int) $alert_flow['id'] : 0;
-    $failing       = $create( 'failing', 0 );
-    $alert_runs    = fn() => $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE workflow_id = %d ORDER BY id', RunStore::table(), $alert_id ), ARRAY_A );
+    $flows[]    = is_array( $alert_flow ) ? (int) $alert_flow['id'] : 0;
+    $alert_id   = is_array( $alert_flow ) && true === WorkflowStore::activate( (int) $alert_flow['id'] ) ? (int) $alert_flow['id'] : 0;
+    $failing    = $create( 'failing', 0 );
+    // The alerts of one failed run: another active Run failed workflow makes the Dispatcher listen from the start, so the failures of the sections above are collected until a flush.
+    $alert_runs = fn( int $failed ) => $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE workflow_id = %d AND subject = %s ORDER BY id', RunStore::table(), $alert_id, 'run:' . $failed ), ARRAY_A );
     $ok( $alert_id && $failing, 'the alert and the failing workflow activate' );
-    $alerts_before = count( $alert_runs() );
+    Runtime::dispatcher()->flush();
     update_option( 'yaymatik_dev_mail_fail', 'all' );
     $failed_id = $start( $failing, $order );
     update_option( 'yaymatik_dev_mail_fail', 0 );
     Runtime::dispatcher()->flush();
-    $alerts = $alert_runs();
+    $alerts = $alert_runs( $failed_id );
     $ok( 'failed' === RunStore::find( $failed_id )['status'], 'the run failed' );
-    $ok( count( $alerts ) === $alerts_before + 1, 'one alert run was started' );
+    $ok( 1 === count( $alerts ), 'one alert run was started' );
     $alert = $alerts ? end( $alerts ) : null;
     $ok( $alert && 'run:' . $failed_id === $alert['subject'], 'its subject is run:<id> of the failed run' );
     if ( $alert ) {
@@ -438,7 +439,7 @@ try {
     update_option( 'yaymatik_dev_mail_fail', 0 );
     Runtime::dispatcher()->flush();
     $ok( 200 === $code && 'failed' === RunStore::find( $failed_id )['status'], 'the replay fails again' );
-    $ok( count( $alert_runs() ) === $alerts_before + 2, 'and starts a second alert run' );
+    $ok( 2 === count( $alert_runs( $failed_id ) ), 'and starts a second alert run' );
     // 7. A customer note whose mail crashes: the note is kept with its key, the run fails, a replay adds no second note and no second mail.
     $note_flow = WorkflowStore::create(
         CHECK_RETRIES_PREFIX . ' note',

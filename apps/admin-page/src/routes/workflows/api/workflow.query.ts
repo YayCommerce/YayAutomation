@@ -145,7 +145,8 @@ export const useCreateWorkflowMutation = (callbacks?: MutationCallbacks) =>
 
 export const useUpdateWorkflowMutation = (callbacks?: MutationCallbacks) =>
   useWorkflowMutation(
-    ({ id, ...changes }: { id: string } & Partial<Pick<Workflow, 'name' | 'graph'>>) => updateWorkflow(id, changes),
+    ({ id, ...changes }: { id: string } & Partial<Pick<Workflow, 'name' | 'graph' | 'settings'>>) =>
+      updateWorkflow(id, changes),
     callbacks,
   );
 
@@ -178,7 +179,7 @@ export function useWorkflowActionMutation(action: keyof typeof workflowActions, 
   });
 }
 
-/** Runs a failed run again; the run and the workflow's run lists are read again. */
+/** Runs a failed run again; the run, the workflow ("Last run") and the run lists are read again. */
 export function useReplayRunMutation(workflowId: string) {
   const queryClient = useQueryClient();
 
@@ -186,6 +187,7 @@ export function useReplayRunMutation(workflowId: string) {
     mutationFn: (runId: string) => replayRun(runId),
     onSuccess: (run) => {
       queryClient.setQueryData(workflowKeys.run(workflowId, run.id), run);
+      void queryClient.invalidateQueries({ queryKey: workflowKeys.detail(workflowId) });
       void queryClient.invalidateQueries({ queryKey: workflowKeys.runs(workflowId) });
       void queryClient.invalidateQueries({ queryKey: workflowKeys.list() });
     },

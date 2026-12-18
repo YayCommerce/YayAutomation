@@ -718,6 +718,28 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - **The failed trigger is chained.** The loop guards (`in_chain`, `MAX_DEPTH`) already stop an alert that fails; `context()` also stops runs of any workflow on the trigger. The `error` fact is redacted at event time because a run's scope is kept long after the failed run is erased.
 - **Rejected:** retrying "Interrupted" (a second mail); a ledger table for effects (a second place to erase); one event per run id (a replay that fails again would be silent).
 
+## RL. Run limit
+
+**Decision.** Confirmed 2026-12-16. Plan: `.claude/plans/v11/run-limit.md`.
+
+- **Refuse, not delay.** Over the limit a start creates no run. The workflow stays on, and the overview counts the refusals.
+- **Sliding windows:** the last 60 minutes and the last 24 hours, not clock hours or store days; a burst at 09:59 and one at 10:01 are two bursts under a clock hour, one under a sliding hour.
+- **Only counted when a limit is set, and only up to the limit** (`COUNT(*)` over a `LIMIT` subquery on the `workflow_id` index): a limit of 100 reads at most 100 rows, never the day's.
+- **The check is last, before `create_run()`**, so a start that would not have happened is never counted as refused.
+- **Fail open:** a count that fails is logged and the run starts; a limit must not stop a store because of a database error.
+- **The refusal counter is one option under a named lock.** A plain `get_option` + `update_option` loses counts when requests overlap; one SQL statement is atomic only for a bare integer, and `since`, `count` and `last` would need three rows or JSON functions old MySQL lacks. Written once per workflow per flush.
+- **`workflows.settings` is JSON text, merged by key** (`runLimit` today), so a later setting adds a key without a column or a migration. Saved at once like a rename: no draft, no version, no cancelled runs, Interval's pending action stays.
+- **The limit is soft.** Two requests at the same moment may both read the count before either creates its run; a lock per start would cost every start.
+
+**Why.**
+- Delaying needs a queued state, a cap on the backlog, a rule for data that ages while a run waits, and a choice between counting at creation and at start: new core. Refusing needs none and matches the existing pause.
+- A limit is a safety valve (a runaway trigger, a flood of orders), not a quota to the last run.
+
+**Rejected.**
+- Delaying runs; a row per refusal (a flood would write the rows the limit exists to avoid); a limit in the graph (it would make a draft and a version for a setting that applies at once); clock-hour windows.
+
+**Cost.** A refused order or cart usually never starts that workflow again (Order paid, Order created and the cart triggers mark their subject first; a refused cart also holds that shopper's email back for the 7-day series rule). The dialog says so.
+
 ## VS. v1.1 scope
 
 **Decision.** Confirmed 2026-12-08. Plans: `.claude/plans/v11/README.md`; v1.2 is the leader's list of Dec 7 (template library + extensions, connectors, segments + broadcasts, AI).

@@ -94,7 +94,7 @@ out=$(phase verify wp-content/yaymatik-upgrade/before.json "$edition")
 report "$out"
 echo "Changed keys: $(sed -n 's/^CHANGED //p' <<<"$out")"
 report "$(phase opens)"
-report "$(phase finish)"
+report "$(phase finish wp-content/yaymatik-upgrade/before.json)"
 before=$(phase starts | sed -n 's/^BEFORE //p' | tr -d '\r')
 report "$(phase started "$before")"
 [[ $edition == pro ]] && report "$(phase pro wp-content/yaymatik-upgrade/login-no-cart.json)"
@@ -130,6 +130,9 @@ step wpenv run cli wp plugin activate "$to_folder"
 # The next request repairs the action in Cleanup::ensure(), then the check reads it.
 wp eval 'echo 1;' >/dev/null
 report "$(phase interval-check)"
+# The run limit on a 1.0 workflow, last: it refuses the next start of the paid workflow.
+report "$(phase runlimit)"
+report "$(phase runlimit-check)"
 
 new=$(comm -13 <(echo "$baseline") <(logged))
 [[ -z $baseline ]] || echo "Logged before the replace too (not counted): $(echo "$baseline" | cut -c1-160 | paste -sd'|' -)"

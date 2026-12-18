@@ -81,7 +81,7 @@ export const createWorkflow = (workflow: Partial<Pick<Workflow, 'name' | 'graph'
  */
 export const updateWorkflow = (
   id: string,
-  changes: Partial<Pick<Workflow, 'name' | 'graph'>>,
+  changes: Partial<Pick<Workflow, 'name' | 'graph' | 'settings'>>,
   options?: Pick<Options, 'retry'>,
 ) => request<Workflow>(api.put(`workflows/${id}`, { ...options, json: changes }));
 

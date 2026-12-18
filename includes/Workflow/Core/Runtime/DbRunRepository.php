@@ -38,6 +38,14 @@ final class DbRunRepository implements RunRepository {
         return RunStore::requeue( $id, $position );
     }
 
+    public function started_since( int $workflow_id, int $seconds, int $cap ): int {
+        return RunStore::started_since( $workflow_id, $seconds, $cap );
+    }
+
+    public function note_refused_starts( int $workflow_id, int $since, int $count, int $last ): void {
+        RefusedStarts::add( new MysqlLock(), $workflow_id, $since, $count, $last );
+    }
+
     public function tree_size( int $root_run_id ): int {
         return RunStore::tree_size( $root_run_id );
     }
