@@ -11,7 +11,7 @@ Plan: [call-workflow.md](call-workflow.md). Branch `feature/v11-call-workflow`.
 | 5 | 1d755ed | Editor: config-aware trigger facts (`factsOf`), Called by form, shared key cases |
 | 6 | 3c256ad | Editor: Call workflow form |
 | 7 | 8270a2e | Run detail both ways, erase check |
-| 8 | see README | `check-upgrade` call phase, docs, summary |
+| 8 | dab85e6 | `check-upgrade` call phase, docs, summary |
 | Fixes | 0c8fbdf | phpcs on the new tests and check script |
 
 A free "Called by workflow" trigger declares up to 10 typed inputs; a "Call workflow" action starts such a workflow with mapped values and goes on without waiting. The child run has the subject `call:<caller step key>`, so a replayed Call finds its child and starts none, and a For each of calls is never paused by the per-subject loop limit. No DB change (stays 11).
