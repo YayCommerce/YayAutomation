@@ -421,6 +421,10 @@ final class Dispatcher {
      */
     public function call( int $workflow_id, array $inputs, int $caller_run_id, string $key, bool $reopened ): CallResult {
         try {
+            // An empty key would make the subject `call:`, which is the count bucket and matches every call in a lookup.
+            if ( '' === $key ) {
+                return CallResult::failed( __( 'The call has no step key.', 'yaymatik-automation-for-woocommerce' ) );
+            }
             $caller = $this->runs->find_run( $caller_run_id );
             if ( ! $caller ) {
                 return CallResult::skipped( __( 'The calling run is gone.', 'yaymatik-automation-for-woocommerce' ) );

@@ -208,6 +208,13 @@ final class DispatcherCallTest extends TestCase {
         $this->assertSame( 'The called workflow needs YayMatik Pro.', $this->call()->reason() );
     }
 
+    public function test_an_empty_step_key_fails_and_starts_nothing(): void {
+        $result = $this->call( '', [], true );
+
+        $this->assertTrue( $result->is_failed() );
+        $this->assertArrayNotHasKey( 2, $this->runs->runs );
+    }
+
     public function test_a_missing_calling_run_is_skipped(): void {
         $this->assertSame( 'The calling run is gone.', $this->call( '5.1', [], false, self::TARGET, 99 )->reason() );
     }
