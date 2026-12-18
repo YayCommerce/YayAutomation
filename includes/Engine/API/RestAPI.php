@@ -354,11 +354,13 @@ class RestAPI {
     public function list_workflows() {
         $workflows = WorkflowStore::all();
         $stats     = RunStore::stats( array_column( $workflows, 'id' ) );
+        $by_id     = array_column( $workflows, null, 'id' );
+        $find      = fn( int $id ) => $by_id[ $id ] ?? null;
         return rest_ensure_response(
             array_map(
                 fn( array $workflow ) => $workflow + [
                     'issues'   => Validator::list_issues( $workflow ),
-                    'warnings' => Validator::list_warnings( $workflow ),
+                    'warnings' => Validator::list_warnings( $workflow, $find ),
                 ] + RunPresenter::stats( $stats[ (int) $workflow['id'] ] ?? null, IntervalJob::skips( $workflow ), RefusedStarts::of( $workflow ) ),
                 $workflows
             )
@@ -374,7 +376,7 @@ class RestAPI {
         $workflow = WorkflowStore::find( (int) $request['id'] );
         return $workflow ? $workflow + [
             'issues'   => Validator::list_issues( $workflow ),
-            'warnings' => Validator::list_warnings( $workflow ),
+            'warnings' => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
         ] + self::stats( $workflow ) : $this->not_found();
     }
 
@@ -736,7 +738,7 @@ class RestAPI {
     private static function with_issues( $workflow ) {
         return is_array( $workflow ) ? $workflow + [
             'issues'   => Validator::issues( $workflow ),
-            'warnings' => Validator::list_warnings( $workflow ),
+            'warnings' => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
         ] + self::stats( $workflow ) : $workflow;
     }
 

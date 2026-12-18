@@ -718,6 +718,7 @@
                         "key": "inputs",
                         "type": "input_values",
                         "label": "Inputs",
+                        "variables": true,
                         "default": []
                     }
                 ],
@@ -5794,6 +5795,11 @@
             "missingData": "%s data isn’t available at this step.",
             "missingDataIn": "%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.",
             "mayRefire": "This step can set off this workflow’s own trigger. The workflow won’t start again from it.",
+            "callSelf": "This step calls its own workflow.",
+            "callTargetGone": "The called workflow was deleted. This step will be skipped.",
+            "callTargetOff": "The called workflow is off. This step will be skipped until it is turned on.",
+            "callNotCalledBy": "The called workflow no longer starts with “Called by workflow”. This step will be skipped.",
+            "callInputsChanged": "The called workflow’s inputs changed. Check the values this step sends.",
             "unknownVariable": "%s isn’t an available variable.",
             "unknownFilter": "%1$s isn’t a filter. Available filters: %2$s.",
             "stepGone": "%s comes from a step that isn’t in this workflow anymore. Add that step above this one, or remove the variable.",

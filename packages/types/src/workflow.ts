@@ -74,7 +74,7 @@ export interface WorkflowGraph {
 export type WorkflowStatus = 'inactive' | 'active';
 
 export interface WorkflowWarning {
-  code: 'may_refire';
+  code: 'may_refire' | 'call_self' | 'call_target_gone' | 'call_target_off' | 'call_not_called_by' | 'call_inputs_changed';
   nodeId: string;
   message: string;
 }

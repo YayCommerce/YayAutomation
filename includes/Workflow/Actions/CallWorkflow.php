@@ -10,6 +10,7 @@ use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
+use YayMatik\Workflow\Triggers\CalledBy;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -47,7 +48,7 @@ class CallWorkflow extends Action {
             Field::text( 'workflow', __( 'Workflow', 'yaymatik-automation-for-woocommerce' ) )
                 /* translators: {{ step }}: step name, e.g. "Call workflow"; keep {{ … }} as it is. */
                 ->required( __( '{{ step }} needs a workflow.', 'yaymatik-automation-for-woocommerce' ) ),
-            Field::input_values( 'inputs', __( 'Inputs', 'yaymatik-automation-for-woocommerce' ) ),
+            Field::input_values( 'inputs', __( 'Inputs', 'yaymatik-automation-for-woocommerce' ) )->variables(),
         ];
     }
 
@@ -76,7 +77,7 @@ class CallWorkflow extends Action {
     public function sanitize( $config ): array {
         $config = parent::sanitize( $config );
         $values = [];
-        foreach ( $config['inputs'] as $key => $text ) {
+        foreach ( array_slice( $config['inputs'], 0, CalledBy::MAX_INPUTS, true ) as $key => $text ) {
             if ( is_string( $key ) && preg_match( '/^[a-z][a-z0-9_]*$/D', $key ) && is_scalar( $text ) ) {
                 $values[ $key ] = Field::single_line( (string) $text );
             }

@@ -32,6 +32,23 @@ export const messages = {
     'This step can set off this workflow’s own trigger. The workflow won’t start again from it.',
     'yaymatik-automation-for-woocommerce',
   ),
+  callSelf: __('This step calls its own workflow.', 'yaymatik-automation-for-woocommerce'),
+  callTargetGone: __(
+    'The called workflow was deleted. This step will be skipped.',
+    'yaymatik-automation-for-woocommerce',
+  ),
+  callTargetOff: __(
+    'The called workflow is off. This step will be skipped until it is turned on.',
+    'yaymatik-automation-for-woocommerce',
+  ),
+  callNotCalledBy: __(
+    'The called workflow no longer starts with “Called by workflow”. This step will be skipped.',
+    'yaymatik-automation-for-woocommerce',
+  ),
+  callInputsChanged: __(
+    'The called workflow’s inputs changed. Check the values this step sends.',
+    'yaymatik-automation-for-woocommerce',
+  ),
   // Merge tags.
   /* translators: %s: merge tag, e.g. {{ order.foo }} */
   unknownVariable: __('%s isn’t an available variable.', 'yaymatik-automation-for-woocommerce'),
