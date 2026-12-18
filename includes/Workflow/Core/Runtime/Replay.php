@@ -43,6 +43,10 @@ final class Replay {
      * @param array|null $graph The run's version when the caller has it read already.
      */
     public function blocked( array $run, ?array $graph = null ): ?string {
+        // A test run's workflow is usually off, and its draft may have changed since.
+        if ( RunStore::MODE_TEST === ( $run['mode'] ?? '' ) ) {
+            return __( 'Start a new test run.', 'yaymatik-automation-for-woocommerce' );
+        }
         if ( RunStore::STATUS_FAILED !== $run['status'] ) {
             return __( 'Only a failed run can be run again.', 'yaymatik-automation-for-woocommerce' );
         }

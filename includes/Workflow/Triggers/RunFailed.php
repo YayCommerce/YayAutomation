@@ -103,13 +103,13 @@ class RunFailed extends Trigger {
     }
 
     /**
-     * Null for a failed run of a workflow on this trigger (an alert that fails must not start another), and for a run that is gone.
+     * Null for a failed run of a workflow on this trigger (an alert that fails must not start another), for a test run, and for a run that is gone.
      *
      * @param array $args
      */
     public function context( array $args ): ?array {
         $run = RunStore::find( (int) ( $args['run_id'] ?? 0 ) );
-        return $run && self::ID !== $run['trigger_id'] ? [ 'run_id' => (int) $run['id'] ] : null;
+        return $run && self::ID !== $run['trigger_id'] && RunStore::MODE_TEST !== ( $run['mode'] ?? '' ) ? [ 'run_id' => (int) $run['id'] ] : null;
     }
 
     /**

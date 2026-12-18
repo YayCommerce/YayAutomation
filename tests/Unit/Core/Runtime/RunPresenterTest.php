@@ -89,7 +89,7 @@ final class RunPresenterTest extends TestCase {
         $item = RunPresenter::item( self::run_row(), 3 );
 
         $this->assertSame(
-            [ 'id', 'workflowId', 'versionId', 'triggerId', 'subject', 'status', 'error', 'waitUntil', 'parentRunId', 'rootRunId', 'depth', 'startedAt', 'finishedAt', 'subjectLabel', 'subjectUrl', 'stepsRun' ],
+            [ 'id', 'workflowId', 'versionId', 'triggerId', 'subject', 'status', 'error', 'waitUntil', 'parentRunId', 'rootRunId', 'depth', 'mode', 'startedAt', 'finishedAt', 'subjectLabel', 'subjectUrl', 'stepsRun' ],
             array_keys( $item )
         );
         $this->assertSame( '1695', $item['workflowId'] );

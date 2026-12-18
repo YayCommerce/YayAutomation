@@ -175,6 +175,20 @@ final class ReplayTest extends TestCase {
         $this->assertNull( $this->replay()->blocked( $run ) );
     }
 
+    public function test_a_failed_test_run_is_never_replayed_even_with_the_workflow_on(): void {
+        $this->plain();
+        $id = $this->new_run();
+        $this->slice( $id );
+        $this->runs->runs[ $id ]['mode'] = 'test';
+        $run                             = $this->runs->find_run( $id );
+
+        $this->assertSame( 'active', $this->workflows->workflows[9]['status'] );
+        $this->assertSame( 'Start a new test run.', $this->replay()->blocked( $run ) );
+        $this->assertSame( 'Start a new test run.', $this->replay()->run( $run ) );
+        $this->assertSame( 'failed', $this->runs->find_run( $id )['status'] );
+        $this->assertSame( [], $this->queue->jobs );
+    }
+
     public function test_a_run_that_needs_pro_on_this_site_is_refused(): void {
         $missing = \YayMatik\Workflow\Core\Definition\ProCatalog::missing();
         if ( ! $missing['steps'] ) {

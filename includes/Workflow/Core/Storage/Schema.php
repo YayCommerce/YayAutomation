@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '11';
+    private const DB_VERSION        = '12';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
@@ -150,6 +150,7 @@ final class Schema {
                 KEY workflow_id (workflow_id)
             )",
             // One per workflow match. Pins the version it started on; `subject` is what it's about (`order:12`).
+            // `mode` `test`: a test run, which no count, limit or guard reads.
             "CREATE TABLE {$runs} (
                 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
                 workflow_id bigint(20) unsigned NOT NULL,
@@ -164,6 +165,7 @@ final class Schema {
                 parent_run_id bigint(20) unsigned NOT NULL DEFAULT 0,
                 root_run_id bigint(20) unsigned NOT NULL DEFAULT 0,
                 depth smallint(5) unsigned NOT NULL DEFAULT 0,
+                mode varchar(10) NOT NULL DEFAULT 'live',
                 started_at datetime NOT NULL,
                 finished_at datetime NULL,
                 PRIMARY KEY  (id),

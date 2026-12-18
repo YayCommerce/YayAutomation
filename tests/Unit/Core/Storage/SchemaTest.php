@@ -52,10 +52,18 @@ final class SchemaTest extends TestCase {
         $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_workflows` LIKE 'settings'", $this->db->last_sql() );
     }
 
-    public function test_with_the_column_the_version_moves_to_11(): void {
+    public function test_with_the_column_the_version_moves_to_12(): void {
         $this->found( 'settings' );
         Schema::maybe_install();
 
-        $this->assertSame( '11', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '12', get_option( 'yaymatik_db_version' ) );
+    }
+
+    public function test_runs_get_a_mode_column_that_reads_live_for_old_rows(): void {
+        $this->found( 'settings' );
+        Schema::maybe_install();
+
+        $runs = implode( "\n", array_filter( $GLOBALS['yaymatik_test_dbdelta'][0], fn( string $sql ) => false !== strpos( $sql, 'wp_yaymatik_runs (' ) ) );
+        $this->assertStringContainsString( "mode varchar(10) NOT NULL DEFAULT 'live',", $runs );
     }
 }

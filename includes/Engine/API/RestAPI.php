@@ -141,6 +141,12 @@ class RestAPI {
                         'minimum' => 1,
                         'default' => 1,
                     ],
+                    // Empty = live and test runs.
+                    'mode'   => [
+                        'type'    => 'string',
+                        'enum'    => [ '', RunStore::MODE_LIVE, RunStore::MODE_TEST ],
+                        'default' => '',
+                    ],
                 ],
             ]
         );
@@ -580,6 +586,7 @@ class RestAPI {
         $filter = [
             'workflow_id' => $id,
             'status'      => self::statuses( (string) $request['status'] ),
+            'mode'        => (string) $request['mode'],
         ];
         $rows   = RunStore::list( $filter + [ 'page' => (int) $request['page'] ] );
         $steps  = RunStepStore::counts( array_column( $rows, 'id' ) );

@@ -44,6 +44,7 @@ final class RunPresenter {
             'parentRunId' => (int) $run['parent_run_id'] ? (string) $run['parent_run_id'] : null,
             'rootRunId'   => (string) $run['root_run_id'],
             'depth'       => (int) $run['depth'],
+            'mode'        => RunStore::MODE_TEST === ( $run['mode'] ?? '' ) ? RunStore::MODE_TEST : RunStore::MODE_LIVE,
             'startedAt'   => self::iso( $run['started_at'] ?? null ),
             'finishedAt'  => self::iso( $run['finished_at'] ?? null ),
         ];

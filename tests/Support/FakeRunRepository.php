@@ -61,6 +61,7 @@ class FakeRunRepository implements RunRepository {
             'parent_run_id' => (int) ( $run['parent_run_id'] ?? 0 ),
             'root_run_id'   => (int) ( $run['root_run_id'] ?? 0 ) ? (int) $run['root_run_id'] : $id,
             'depth'         => (int) ( $run['depth'] ?? 0 ),
+            'mode'          => RunStore::MODE_TEST === ( $run['mode'] ?? '' ) ? RunStore::MODE_TEST : RunStore::MODE_LIVE,
             'started_at'    => '2026-10-12 10:00:00',
             'finished_at'   => $skipped ? '2026-10-12 10:00:00' : null,
         ];
@@ -122,7 +123,7 @@ class FakeRunRepository implements RunRepository {
 
     public function recent_counts( int $workflow_id, int $seconds ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- interface signature.
         ++$this->count_queries;
-        $stored   = array_filter( $this->runs, fn( array $run ) => $run['workflow_id'] === $workflow_id );
+        $stored   = array_filter( $this->live(), fn( array $run ) => $run['workflow_id'] === $workflow_id );
         $extra    = $this->recent[ $workflow_id ] ?? [];
         $chained  = array_filter( $stored, fn( array $run ) => $run['depth'] > 0 );
         $subjects = $extra['subjects'] ?? [];
@@ -145,7 +146,7 @@ class FakeRunRepository implements RunRepository {
         }
         $cutoff  = strtotime( $this->now . ' UTC' ) - $seconds;
         $started = array_filter(
-            $this->runs,
+            $this->live(),
             fn( array $run ) => $run['workflow_id'] === $workflow_id && RunStore::STATUS_SKIPPED !== $run['status'] && strtotime( $run['started_at'] . ' UTC' ) >= $cutoff
         );
         return min( $cap, count( $started ) );
@@ -161,7 +162,7 @@ class FakeRunRepository implements RunRepository {
     }
 
     public function run_by_subject( int $workflow_id, string $subject ): int {
-        foreach ( $this->runs as $run ) {
+        foreach ( $this->live() as $run ) {
             if ( $run['workflow_id'] === $workflow_id && $run['subject'] === $subject ) {
                 return $run['id'];
             }
@@ -170,7 +171,7 @@ class FakeRunRepository implements RunRepository {
     }
 
     public function has_unfinished( int $workflow_id ): bool {
-        foreach ( $this->runs as $run ) {
+        foreach ( $this->live() as $run ) {
             if ( $run['workflow_id'] === $workflow_id && in_array( $run['status'], [ RunStore::STATUS_QUEUED, RunStore::STATUS_RUNNING, RunStore::STATUS_WAITING ], true ) ) {
                 return true;
             }
@@ -271,6 +272,11 @@ class FakeRunRepository implements RunRepository {
         $this->claims[ $key ]     = true;
         $this->claimed_at[ $key ] = $this->now;
         return true;
+    }
+
+    /** Like RunStore: counts and lookups read live runs only. */
+    private function live(): array {
+        return array_filter( $this->runs, fn( array $run ) => RunStore::MODE_TEST !== $run['mode'] );
     }
 
     public function release_subject( int $workflow_id, string $subject ): void {
