@@ -16,6 +16,8 @@ A workflow can limit its started runs per hour (last 60 minutes) and per day (la
 
 `test:php` 1802, `test:php:lite` 1542, `pnpm test` 743, `test:lite` 622; lint, lint:php, build, `check-lite-zip` clean. `check-run-limit`, `check-retries`, `check-catalog`, `check-upgrade` (Lite→Lite, Pro→Pro, Lite→Pro, 10 → 11) and `check-all --wp-env` pass. No check is red.
 
+Browser test (Jack, Dec 18): passed. A limit saves at once, with no draft and no version; 0 and 100001 are refused; a second order over 1 per hour is skipped and counted; clearing the limit removes both lines; the button works on inactive and draft workflows.
+
 ## Follow-ups
 
 - An Interval action run twice for one refused tick counts the refusal twice.
