@@ -56,6 +56,18 @@ final class Template {
     }
 
     /**
+     * The one well-formed tag a value is made of (so its raw value can be read, not its text), or null.
+     *
+     * @param string $value
+     */
+    public static function sole_tag( string $value ): ?array {
+        static $template = null;
+        $template        = $template ?? new self();
+        $tokens          = $template->parse( trim( $value ) );
+        return 1 === count( $tokens ) && 'tag' === $tokens[0]['type'] && null === $tokens[0]['error'] ? $tokens[0] : null;
+    }
+
+    /**
      * Paths of the well-formed tags, in order, without duplicates.
      *
      * @param string $text

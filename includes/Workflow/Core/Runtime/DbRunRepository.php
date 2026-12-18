@@ -50,8 +50,8 @@ final class DbRunRepository implements RunRepository {
         return RunStore::tree_size( $root_run_id );
     }
 
-    public function has_subject( int $workflow_id, string $subject ): bool {
-        return RunStore::has_subject( $workflow_id, $subject );
+    public function run_by_subject( int $workflow_id, string $subject ): int {
+        return RunStore::run_by_subject( $workflow_id, $subject );
     }
 
     public function has_unfinished( int $workflow_id ): bool {

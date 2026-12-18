@@ -4,7 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import type * as v from 'valibot';
 
 import type { CatalogStepMeta, StepMeta, StepOutputMeta } from '@/types/localize';
-import type { FieldSource } from './data';
+import type { DataField, FieldSource } from './data';
 import type { SummaryValues } from './summary';
 
 export type Config = Record<string, unknown>;
@@ -48,6 +48,8 @@ export interface StepSpec<TConfig extends Config> {
   handles?: (config: TConfig) => StepHandleMeta[];
   /** Outputs that depend on the settings. Mirrors the PHP step's `outputs( $config )`. */
   outputs?: (config: TConfig) => StepOutputMeta[];
+  /** A trigger's facts that depend on the settings, keyed `trigger.<key>`. Mirrors the PHP trigger's `configured()` and `facts()`. */
+  facts?: (config: TConfig) => DataField[];
   /** The plugin, off now, whose data the settings read. Mirrors the PHP step's `inactive_plugin()`. */
   inactivePlugin?: (config: TConfig) => string | null;
   /** A container's item type (`order_item`). Mirrors the PHP step's `item_type()`. */
@@ -69,6 +71,8 @@ export interface Step {
   requires: string[];
   /** What later steps can read at `steps.<id>.<key>`. */
   outputs: (config: Config) => StepOutputMeta[];
+  /** The trigger's facts its settings define; null when its catalog entry lists them all. */
+  facts: (config: Config) => DataField[] | null;
   /** Its paths out, in order; none = one unnamed path. */
   handles: (config: Config) => StepHandleMeta[];
   container: boolean;

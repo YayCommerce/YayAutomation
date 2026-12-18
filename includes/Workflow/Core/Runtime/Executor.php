@@ -170,7 +170,7 @@ final class Executor {
         $edges   = is_array( $graph['edges'] ?? null ) ? $graph['edges'] : [];
         $scope   = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
         $trigger = ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) );
-        $scope->set_trigger( $trigger instanceof Trigger ? $trigger : null );
+        $scope->set_trigger( $trigger instanceof Trigger ? $trigger->configured( (array) ( GraphSchema::trigger( $graph['nodes'] )['data']['config'] ?? [] ) ) : null );
         $scope->set_output_display( self::output_display( $nodes, $this->steps ) );
         // A run with no saved queue walks from its trigger, so its marker waits for the step it names.
         $saved     = is_array( $run['position']['queue'] ?? null );

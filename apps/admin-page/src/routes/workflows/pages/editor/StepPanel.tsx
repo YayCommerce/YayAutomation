@@ -25,7 +25,7 @@ import { availableData, sameItems } from '../../model/validation';
 import { kindMeta } from '../../shared/canvas/NodeCardView';
 import { StepEyebrow } from '../../shared/ui/StepTile';
 import { WarningBadge } from '../../shared/ui/WarningBadge';
-import { loopItemOf, outputsOf, steps as stepDefs, stepOf } from '../../steps';
+import { factsOf, loopItemOf, outputsOf, steps as stepDefs, stepOf } from '../../steps';
 import { alwaysAvailable } from '../../steps/core/data';
 import { EditorToolsContext, type EditorTools } from '../../steps/core/fields/editorTools';
 import { EmailToolsContext, type EmailTools } from '../../steps/core/fields/emailTools';
@@ -127,7 +127,7 @@ export function StepPanel({
   );
   const variables = useStore(
     form.store,
-    (state) => availableVariables(state.values.graph, nodeId, outputsOf, loopItemOf),
+    (state) => availableVariables(state.values.graph, nodeId, outputsOf, loopItemOf, factsOf),
     sameVariables,
   );
   // Each step's tile and card summary: not positions, so moving cards doesn't rebuild the scope.
@@ -143,7 +143,7 @@ export function StepPanel({
             kind: n.kind,
             icon: def.icon,
             summary: plainSummary(
-              def.summary(n.data.config, fieldsAt(state.values.graph, n.id, outputsOf, loopItemOf)),
+              def.summary(n.data.config, fieldsAt(state.values.graph, n.id, outputsOf, loopItemOf, factsOf)),
             ),
           };
         }
@@ -161,7 +161,7 @@ export function StepPanel({
       provides: triggerStep.provides,
     };
     // What `variables` reads: rebuilt with it, not on every move of a card.
-    const fields = fieldsAt(form.store.state.values.graph, nodeId, outputsOf, loopItemOf);
+    const fields = fieldsAt(form.store.state.values.graph, nodeId, outputsOf, loopItemOf, factsOf);
     const lists = availableLists(form.store.state.values.graph, nodeId, outputsOf);
     return { variables, fields, lists, trigger: trigger ?? null, steps };
   }, [form.store, nodeId, steps, triggerStep, variables]);

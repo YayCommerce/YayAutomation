@@ -130,6 +130,9 @@ step wpenv run cli wp plugin activate "$to_folder"
 # The next request repairs the action in Cleanup::ensure(), then the check reads it.
 wp eval 'echo 1;' >/dev/null
 report "$(phase interval-check)"
+# A Called by workflow and a caller saved after the update: one child run, the typed input, and no schema change.
+report "$(phase call)"
+report "$(phase call-check)"
 # The run limit on a 1.0 workflow, last: it refuses the next start of the paid workflow.
 report "$(phase runlimit)"
 report "$(phase runlimit-check)"

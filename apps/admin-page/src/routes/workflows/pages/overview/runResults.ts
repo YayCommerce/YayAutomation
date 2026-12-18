@@ -2,7 +2,7 @@ import type { RunStepRow, StepId, WorkflowGraph } from '@yaymatik/types';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { shortDayTime } from '@/lib/helpers/date.helper';
-import { loopItemOf, outputsOf, plainSummary, steps } from '../../steps';
+import { factsOf, loopItemOf, outputsOf, plainSummary, steps } from '../../steps';
 import { fieldSource, type FieldSource } from '../../steps/core/data';
 import { catalogLabel, optionLabel } from '../../steps/core/summary';
 import { fillTemplate } from '../../steps/core/template';
@@ -21,7 +21,7 @@ const fieldsOfRow = (step: RunStepRow, run: RunContext): FieldSource => {
   let fields = known.get(step.stepId);
   if (!fields) {
     fields = run.graph.nodes.some((node) => node.id === step.stepId)
-      ? fieldsAt(run.graph, step.stepId, outputsOf, loopItemOf)
+      ? fieldsAt(run.graph, step.stepId, outputsOf, loopItemOf, factsOf)
       : fieldSource(run.triggerId);
     known.set(step.stepId, fields);
   }

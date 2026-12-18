@@ -653,7 +653,7 @@ final class ValidatorTest extends TestCase {
                     'message' => Messages::get( 'mayRefire' ),
                 ],
             ],
-            Validator::warnings( $graph )
+            Validator::warnings( $graph, self::no_workflows() )
         );
         $errors = Validator::errors(
             [
@@ -904,10 +904,164 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( Messages::get( 'ruleVariable' ), $issues[1]['c'], 'a fact of another trigger' );
     }
 
+    /** A `$find` that knows no workflow. */
+    private static function no_workflows(): callable {
+        return fn() => null;
+    }
+
+    /**
+     * @param array  $inputs   Declared inputs of the target's Called by trigger.
+     * @param string $status
+     * @param string $block
+     */
+    private static function target( array $inputs, string $status = 'active', string $block = 'called_by' ): array {
+        return [
+            'id'     => 7,
+            'status' => $status,
+            'graph'  => GraphSchema::prepare(
+                [
+                    'nodes' => [ self::node( 't', 'trigger', $block, [ 'inputs' => $inputs ] ) ],
+                    'edges' => [],
+                ]
+            ),
+        ];
+    }
+
+    /**
+     * The codes of the Call step's warnings.
+     *
+     * @param array      $config
+     * @param array|null $target
+     * @param int        $self_id
+     */
+    private static function call_codes( array $config, ?array $target, int $self_id = 1 ): array {
+        $calls  = 0;
+        $graph  = GraphSchema::prepare(
+            [
+                'nodes' => [
+                    self::node( 't', 'trigger', 'order_created' ),
+                    self::node( 'c', 'action', 'call_workflow', $config ),
+                ],
+                'edges' => [ self::edge( 't', 'c' ) ],
+            ]
+        );
+        $find   = function ( int $id ) use ( $target, &$calls ) {
+            ++$calls;
+            return $target;
+        };
+        $result = Validator::warnings( $graph, $find, $self_id );
+        self::assertLessThanOrEqual( 1, $calls );
+        return array_column( $result, 'code' );
+    }
+
+    public function test_call_warnings(): void {
+        $qty = [
+            [
+                'label'    => 'Qty',
+                'key'      => 'qty',
+                'type'     => 'number',
+                'required' => true,
+            ],
+        ];
+        $ok  = [
+            'workflow' => '7',
+            'inputs'   => [ 'qty' => '{{ order.total }}' ],
+        ];
+
+        $this->assertSame( [], self::call_codes( $ok, self::target( $qty ) ) );
+        $this->assertSame( [ 'call_self' ], self::call_codes( [ 'workflow' => '1' ] + $ok, null, 1 ) );
+        $this->assertSame( [ 'call_target_gone' ], self::call_codes( $ok, null ) );
+        $this->assertSame( [ 'call_target_off' ], self::call_codes( $ok, self::target( $qty, 'inactive' ) ) );
+        $this->assertSame( [ 'call_not_called_by' ], self::call_codes( $ok, self::target( $qty, 'active', 'order_paid' ) ) );
+        $this->assertSame( [ 'call_inputs_changed' ], self::call_codes( [ 'workflow' => '7' ], self::target( $qty ) ), 'a required input is not mapped' );
+        $this->assertSame( [ 'call_inputs_changed' ], self::call_codes( $ok, self::target( [] ) ), 'a mapped key is not declared any more' );
+        $this->assertSame(
+            [],
+            self::call_codes(
+                [ 'workflow' => '7' ],
+                self::target(
+                    [
+                        [
+                            'label'    => 'Qty',
+                            'key'      => 'qty',
+                            'type'     => 'number',
+                            'required' => true,
+                            'default'  => '1',
+                        ],
+                    ]
+                )
+            ),
+            'a default covers an unmapped required input'
+        );
+        $this->assertSame( [], self::call_codes( [ 'workflow' => '' ], null ), 'no workflow chosen is an error, not a warning' );
+    }
+
+    public function test_list_warnings_checks_the_live_graph_and_the_draft_against_its_own_id(): void {
+        $graph    = GraphSchema::prepare(
+            [
+                'nodes' => [
+                    self::node( 't', 'trigger', 'called_by' ),
+                    self::node( 'c', 'action', 'call_workflow', [ 'workflow' => '4' ] ),
+                ],
+                'edges' => [ self::edge( 't', 'c' ) ],
+            ]
+        );
+        $warnings = Validator::list_warnings(
+            [
+                'id'    => 4,
+                'graph' => $graph,
+                'draft' => $graph,
+            ],
+            self::no_workflows()
+        );
+
+        $this->assertSame( [ 'call_self' ], array_column( $warnings['live'], 'code' ) );
+        $this->assertSame( [ 'call_self' ], array_column( $warnings['draft'], 'code' ) );
+    }
+
+    public function test_a_graph_without_a_call_step_never_asks_for_a_workflow(): void {
+        $graph = GraphSchema::prepare(
+            [
+                'nodes' => [ self::node( 't', 'trigger', 'order_created' ), self::node( 'n', 'action', 'add_order_note', [ 'note' => 'Hi' ] ) ],
+                'edges' => [ self::edge( 't', 'n' ) ],
+            ]
+        );
+        $asked = 0;
+
+        Validator::warnings(
+            $graph,
+            function () use ( &$asked ) {
+                ++$asked;
+                return null;
+            }
+        );
+
+        $this->assertSame( 0, $asked );
+    }
+
+    public function test_a_call_step_mapping_gets_the_merge_tag_checks(): void {
+        $graph = fn( string $text ) => [
+            self::trigger(),
+            self::node(
+                'c',
+                'action',
+                'call_workflow',
+                [
+                    'workflow' => '7',
+                    'inputs'   => [ 'qty' => $text ],
+                ]
+            ),
+        ];
+
+        $this->assertSame( [], array_column( self::issues( $graph( '{{ order.total }}' ), [ self::edge( 't', 'c' ) ] ), 'code' ) );
+        $this->assertNotSame( [], self::issues( $graph( '{{ order.nope }}' ), [ self::edge( 't', 'c' ) ] ) );
+        $this->assertNotSame( [], self::issues( $graph( '{{ order.total | nofilter }}' ), [ self::edge( 't', 'c' ) ] ) );
+    }
+
     public function test_emits_drives_the_may_refire_warning(): void {
         $warnings = self::with_acme(
             [ 'emits' => [ 'acme_points' ] ],
-            fn() => [ Validator::warnings( self::acme_graph( 'acme_points' ) ), Validator::warnings( self::acme_graph( 'order_created' ) ) ]
+            fn() => [ Validator::warnings( self::acme_graph( 'acme_points' ), self::no_workflows() ), Validator::warnings( self::acme_graph( 'order_created' ), self::no_workflows() ) ]
         );
 
         $this->assertSame( [ 'may_refire' ], array_column( $warnings[0], 'code' ) );
@@ -926,8 +1080,8 @@ final class ValidatorTest extends TestCase {
             ]
         );
 
-        $this->assertSame( [], Validator::warnings( $graph( true ) ) );
-        $this->assertSame( [ 'a', 'n' ], array_column( Validator::warnings( $graph( false ) ), 'nodeId' ) );
+        $this->assertSame( [], Validator::warnings( $graph( true ), self::no_workflows() ) );
+        $this->assertSame( [ 'a', 'n' ], array_column( Validator::warnings( $graph( false ), self::no_workflows() ), 'nodeId' ) );
     }
 
     public function test_change_order_status_can_set_off_order_refunded(): void {
@@ -941,7 +1095,7 @@ final class ValidatorTest extends TestCase {
             ]
         );
 
-        $this->assertSame( [ 'a' ], array_column( Validator::warnings( $graph ), 'nodeId' ) );
+        $this->assertSame( [ 'a' ], array_column( Validator::warnings( $graph, self::no_workflows() ), 'nodeId' ) );
     }
 
     public function test_no_warning_on_order_paid_whose_order_cant_start_it_again(): void {
@@ -955,7 +1109,7 @@ final class ValidatorTest extends TestCase {
             ]
         );
 
-        $this->assertSame( [], Validator::warnings( $graph ) );
+        $this->assertSame( [], Validator::warnings( $graph, self::no_workflows() ) );
     }
 
     public function test_no_warning_on_another_trigger_or_a_graph_without_a_trigger(): void {
@@ -966,7 +1120,7 @@ final class ValidatorTest extends TestCase {
                 'edges' => [ self::edge( 't', 'a' ) ],
             ]
         );
-        $this->assertSame( [], Validator::warnings( $graph ) );
+        $this->assertSame( [], Validator::warnings( $graph, self::no_workflows() ) );
 
         $no_step = GraphSchema::prepare(
             [
@@ -974,7 +1128,7 @@ final class ValidatorTest extends TestCase {
                 'edges' => [ self::edge( 't', 'a' ) ],
             ]
         );
-        $this->assertSame( [], Validator::warnings( $no_step ) );
+        $this->assertSame( [], Validator::warnings( $no_step, self::no_workflows() ) );
     }
 
     public function test_a_custom_field_is_not_a_known_merge_tag(): void {

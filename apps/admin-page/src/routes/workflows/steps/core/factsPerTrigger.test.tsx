@@ -101,6 +101,7 @@ const scopeOn = (mod: Awaited<ReturnType<typeof load>>, block: StepId) => ({
     'c',
     () => [],
     () => null,
+    () => null,
   ),
   fields: mod.fieldSource(block),
   lists: [],

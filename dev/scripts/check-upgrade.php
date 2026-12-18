@@ -1530,6 +1530,115 @@ switch ( $phase ) {
         $ok( 0 === $interval_pending(), 'Interval: deleting it leaves none (' . $interval_pending() . ')' );
         break;
 
+    case 'call':
+        $node      = fn( string $id, string $kind, string $block, array $config ) => [
+            'id'       => $id,
+            'kind'     => $kind,
+            'type'     => $kind,
+            'position' => [
+                'x' => 0,
+                'y' => 0,
+            ],
+            'data'     => [
+                'block'  => $block,
+                'config' => $config,
+            ],
+        ];
+        $child     = WorkflowStore::create(
+            'upgrade child',
+            [
+                'nodes' => [
+                    $node(
+                        't',
+                        'trigger',
+                        'called_by',
+                        [
+                            'inputs' => [
+                                [
+                                    'label'    => 'Qty',
+                                    'key'      => 'qty',
+                                    'type'     => 'number',
+                                    'required' => true,
+                                ],
+                            ],
+                        ]
+                    ),
+                    $node(
+                        'seen',
+                        'action',
+                        'set_variable',
+                        [
+                            'name'  => 'seen',
+                            'value' => '{{ trigger.qty }}',
+                        ]
+                    ),
+                ],
+                'edges' => [
+                    [
+                        'id'           => 'e1',
+                        'source'       => 't',
+                        'target'       => 'seen',
+                        'sourceHandle' => null,
+                    ],
+                ],
+            ]
+        );
+        $child_id  = is_array( $child ) ? (int) $child['id'] : 0;
+        $caller    = WorkflowStore::create(
+            'upgrade caller',
+            [
+                'nodes' => [
+                    $node( 't', 'trigger', 'order_paid', [] ),
+                    $node(
+                        'call',
+                        'action',
+                        'call_workflow',
+                        [
+                            'workflow' => (string) $child_id,
+                            'inputs'   => [ 'qty' => '{{ order.total }}' ],
+                        ]
+                    ),
+                ],
+                'edges' => [
+                    [
+                        'id'           => 'e1',
+                        'source'       => 't',
+                        'target'       => 'call',
+                        'sourceHandle' => null,
+                    ],
+                ],
+            ]
+        );
+        $caller_id = is_array( $caller ) ? (int) $caller['id'] : 0;
+        $ok( $child_id && $caller_id && true === WorkflowStore::activate( $child_id ) && true === WorkflowStore::activate( $caller_id ), 'Call: a Called by workflow and its caller activate' );
+        update_option(
+            'yaymatik_upgrade_call',
+            [
+                'child'  => $child_id,
+                'caller' => $caller_id,
+            ],
+            false
+        );
+        $paid_order( 'call@upgrade.test', 42.5 );
+        break;
+
+    case 'call-check':
+        $run_queue();
+        $run_queue();
+        $call   = get_option( 'yaymatik_upgrade_call' );
+        $caller = $runs_of( (int) $call['caller'] );
+        $child  = $runs_of( (int) $call['child'] );
+        $ok( 1 === count( $caller ) && RunStore::STATUS_COMPLETED === ( RunStore::find( $caller[0] )['status'] ?? '' ), 'Call: the caller run completes' );
+        $kid = $child ? RunStore::find( $child[0] ) : null;
+        $ok( 1 === count( $child ) && $kid && 0 === strpos( (string) $kid['subject'], 'call:' ) && ( $caller[0] ?? 0 ) === (int) $kid['parent_run_id'], 'Call: one child run, on a call: subject, with the caller as parent' );
+        $ok( $kid && RunStore::STATUS_COMPLETED === $kid['status'] && 42.5 === (float) ( $kid['scope']['trigger']['qty'] ?? 0 ), 'Call: the child completes with the typed input (' . wp_json_encode( $kid['scope']['trigger'] ?? null ) . ')' );
+        $ok( '11' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 11' );
+        foreach ( [ (int) $call['caller'], (int) $call['child'] ] as $flow_id ) {
+            WorkflowStore::deactivate( $flow_id );
+            WorkflowStore::delete( $flow_id );
+        }
+        break;
+
     default:
         WP_CLI::error( "Unknown phase: {$phase}" );
 }

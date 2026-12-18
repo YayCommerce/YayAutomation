@@ -10,6 +10,8 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 |---|---|---|---|---|---|
 | `ab_split` | condition | — | `variants` | — | pro |
 | `add_order_note` | action | `order` | `type`, `note` | `type` | lite |
+| `call_workflow` | action | `flow` | `workflow`, `inputs` | `run_id` | lite |
+| `called_by` | trigger | `flow` | `inputs` | — | lite |
 | `cart_abandoned` | trigger | `cart` | — | — | lite |
 | `change_customer_role` | action | `customer` | `mode`, `role` | `from`, `to` | pro |
 | `change_order_status` | action | `order` | `status` | `from`, `to` | lite |

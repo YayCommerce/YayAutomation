@@ -5,15 +5,19 @@ import type { StepId, WorkflowGraph } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 import { sprintf } from '@wordpress/i18n';
 
-import { loopItemOf, outputsOf } from '..';
+import { factsOf, loopItemOf, outputsOf } from '..';
 import { messages } from '../../model/messages';
+import { inputKey } from '../triggers/called-by/schema';
 import { fieldByPath, tagError } from './data';
 import { availableVariables, groupVariables, ruleOnlyVariables } from './variables';
 
 /** Shared with PHP `ValidatorTest::test_variables_a_step_can_use`. */
-const { cases } = JSON.parse(
+const { cases, inputKeys } = JSON.parse(
   readFileSync(resolve(__dirname, '../../../../../../../tests/fixtures/variables.json'), 'utf8'),
-) as { cases: { name: string; graph: WorkflowGraph; nodeId: string; keys: string[] }[] };
+) as {
+  cases: { name: string; graph: WorkflowGraph; nodeId: string; keys: string[] }[];
+  inputKeys: { name: string; labels: string[]; keys: string[] }[];
+};
 
 /** The keys this edition has: the free one has none of Pro's data fields. */
 const inEdition = (keys: string[]) =>
@@ -23,14 +27,21 @@ const inEdition = (keys: string[]) =>
 
 describe('availableVariables', () => {
   it.each(cases.map((c) => [c.name, c] as const))('%s', (_name, { graph, nodeId, keys }) => {
-    expect(availableVariables(graph, nodeId, outputsOf, loopItemOf).map((variable) => variable.key)).toEqual(
+    expect(availableVariables(graph, nodeId, outputsOf, loopItemOf, factsOf).map((variable) => variable.key)).toEqual(
       inEdition(keys),
     );
   });
 
+  // Shared with PHP `CalledByTest::key_cases()`.
+  it.each(inputKeys.map((c) => [c.name, c] as const))('input keys: %s', (_name, { labels, keys }) => {
+    const made: string[] = [];
+    for (const label of labels) made.push(inputKey(label, made));
+    expect(made).toEqual(keys);
+  });
+
   it('carries label and type', () => {
     const { graph } = cases.find((c) => c.nodeId === 'status')!;
-    const variables = availableVariables(graph, 'status', outputsOf, loopItemOf);
+    const variables = availableVariables(graph, 'status', outputsOf, loopItemOf, factsOf);
     expect(variables).toContainEqual({
       key: 'order.total',
       label: 'Order total',
@@ -57,15 +68,15 @@ describe('availableVariables', () => {
         n.id === 'sv' ? { ...n, data: { ...n.data, config: { ...n.data.config, type } } } : n,
       ),
     };
-    expect(availableVariables(withType, 'note', outputsOf, loopItemOf).at(-1)).toEqual({
+    expect(availableVariables(withType, 'note', outputsOf, loopItemOf, factsOf).at(-1)).toEqual({
       key: 'steps.sv.value',
       label: 'Bonus',
       type: expected,
       block: false,
     });
-    expect(availableVariables(withType, 'sv', outputsOf, loopItemOf).map((variable) => variable.key)).not.toContain(
-      'steps.sv.value',
-    );
+    expect(
+      availableVariables(withType, 'sv', outputsOf, loopItemOf, factsOf).map((variable) => variable.key),
+    ).not.toContain('steps.sv.value');
   });
 
   it('flags block data fields and block outputs, e.g. the product grids and the coupon box of a Generate coupon above', () => {
@@ -86,7 +97,7 @@ describe('availableVariables', () => {
         { id: 'c-m', source: 'c', target: 'm' },
       ],
     };
-    const variables = availableVariables(graph, 'm', outputsOf, loopItemOf);
+    const variables = availableVariables(graph, 'm', outputsOf, loopItemOf, factsOf);
     expect(variables.filter((variable) => variable.block).map((variable) => variable.key)).toEqual(
       inEdition([
         'order.cross_sell_products',
@@ -121,6 +132,7 @@ describe('custom fields', () => {
       't',
       outputsOf,
       loopItemOf,
+      factsOf,
     ).map((variable) => variable.key);
     expect(keys).not.toContain('order.meta');
     expect(keys).not.toContain('customer.meta');
@@ -150,7 +162,7 @@ describe.runIf(criteriaFeatures.groups)('ruleOnlyVariables', () => {
 describe('groupVariables', () => {
   it('groups by data item, relations as labelled sections, then one group per step above', () => {
     const { graph } = cases.find((c) => c.nodeId === 'status')!;
-    const groups = groupVariables(availableVariables(graph, 'status', outputsOf, loopItemOf));
+    const groups = groupVariables(availableVariables(graph, 'status', outputsOf, loopItemOf, factsOf));
     const order = groups.find((g) => g.id === 'order')!;
 
     expect(order.source).toBe('data');

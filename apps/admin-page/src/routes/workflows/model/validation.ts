@@ -1,7 +1,7 @@
 import type { Workflow, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowWarning } from '@yaymatik/types';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { loopItemOf, outputsOf, stepOf } from '../steps';
+import { factsOf, loopItemOf, outputsOf, stepOf } from '../steps';
 import {
   alwaysAvailable,
   fieldByKey,
@@ -203,7 +203,7 @@ function stepIssue(
   }
   if (stepDef.inactive) return null;
 
-  const fields = fieldsAt(graph, node.id, outputsOf, loopItemOf);
+  const fields = fieldsAt(graph, node.id, outputsOf, loopItemOf, factsOf);
   const readable = readableInOrder(graph, node.id);
   // Like PHP `context_error()`: only with a trigger whose plugin is active.
   const error = stepDef.firstIssue(node.data.config, available === null ? undefined : fields);
@@ -266,7 +266,7 @@ function reachProblem(
     // A trigger that needs YayMatik Pro defines its facts there; the workflow already says it needs Pro.
     const trigger = graph.nodes.find((node) => node.kind === 'trigger');
     if (trigger && needsPro(trigger)) return null;
-    return fieldByKey(path, triggerOf(graph))
+    return fieldByKey(path, triggerOf(graph), trigger ? factsOf(trigger.data) : null)
       ? null
       : { code: 'invalid_config', message: sprintf(messages.unknownVariable, tag) };
   }

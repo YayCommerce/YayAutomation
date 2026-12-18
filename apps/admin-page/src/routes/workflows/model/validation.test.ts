@@ -39,6 +39,14 @@ describe('validateWorkflow', () => {
     edges: [{ id: 't-email', source: 't', target: 'email' }],
   });
 
+  it("reads a Called by workflow's declared inputs as trigger facts", () => {
+    const inputs = [{ key: 'qty', label: 'Qty', type: 'number', required: true, default: '' }];
+    const graph = (message: string) => emailing('called_by', { inputs }, message);
+
+    expect(codes(graph('{{ trigger.qty }}'))).not.toContain('invalid_config');
+    expect(codes(graph('{{ trigger.nope }}'))).toContain('invalid_config');
+  });
+
   it('takes a fact of a trigger that needs YayMatik Pro: the free edition reports only that', () => {
     const lite = window.yayMatikMeta.automation.proMissing.steps.includes('user_logged_in');
     const graph = emailing(

@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Modules;
 
+use YayMatik\Workflow\Actions\CallWorkflow;
 use YayMatik\Workflow\Actions\ForEachItem;
 use YayMatik\Workflow\Actions\SetVariable;
 use YayMatik\Workflow\Actions\Stop;
@@ -8,6 +9,7 @@ use YayMatik\Workflow\Actions\Wait;
 use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\DataItems\SiteData;
+use YayMatik\Workflow\Triggers\CalledBy;
 use YayMatik\Workflow\Triggers\Interval;
 use YayMatik\Workflow\Triggers\RunFailed;
 
@@ -38,7 +40,7 @@ class YayMatikModule extends Module {
     }
 
     public function triggers(): array {
-        return [ Interval::class, RunFailed::class ];
+        return [ Interval::class, RunFailed::class, CalledBy::class ];
     }
 
     public function conditions(): array {
@@ -46,7 +48,7 @@ class YayMatikModule extends Module {
     }
 
     public function actions(): array {
-        return [ Wait::class, SetVariable::class, Stop::class, ForEachItem::class ];
+        return [ Wait::class, SetVariable::class, Stop::class, ForEachItem::class, CallWorkflow::class ];
     }
 
     public function data_items(): array {

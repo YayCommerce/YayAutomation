@@ -29,7 +29,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 5b | [loop-actions](loop-actions.md) | Order / customer actions on `loop.item` inside For each | Free | 5 | Jack | ✅ 1a6e13e |
 | 6 | [retries-replay](retries-replay.md) | V11.7 retries, replay, Workflow run failed trigger | Free | 2 | Jack | ✅ d5c8f01 |
 | 6b | [run-limit](run-limit.md) | Run limit per workflow, `workflows.settings`, DB 11 | Free | 6 | Jack | ✅ 7fc56fe |
-| 7 | call-workflow | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | — |
+| 7 | [call-workflow](call-workflow.md) | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | ✅ 4ae4c75 |
 | 8 | manual-runs | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | — |
 | 9 | tags-consent | V11.10 customer tags, order tags, consent per channel, opt-in mode, transactional-only workflows | Free | 4 | Jack | — |
 | 10 | template-registry | One template registry; V11.8 templates; backlog items | Free / Pro | 2–9 | Jack | — |
@@ -102,7 +102,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Consent per channel: the unsubscribe store gets a channel (`email` today); 1.0 unsubscribes become `email`.
 - Opt-in mode: a setting, off by default; a consent checkbox at classic and block checkout; with it on, marketing email goes only to customers who opted in.
 - Transactional-only workflows: a workflow flag whose emails skip the marketing consent check.
-- Privacy erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email). Follow-up from control-steps (decisions doc SV).
+- Privacy erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email), and the same text in Call workflow children (`call:` runs, found through `root_run_id`; no schema change). Follow-up from control-steps (decisions doc SV) and call-workflow (decisions doc CW).
 - Privacy index holds ref keys (`order:12`, `user:5`) so export / erase find loop rows and Get data descriptors (follow-up from loop-actions).
 
 ### 10 template-registry

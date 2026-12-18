@@ -12,18 +12,20 @@ defined( 'ABSPATH' ) || exit;
  */
 final class Field {
 
-    public const TEXT        = 'text';
-    public const TEXTAREA    = 'textarea';
-    public const HTML        = 'html';
-    public const EMAILS      = 'emails';
-    public const SELECT      = 'select';
-    public const MULTISELECT = 'multiselect';
-    public const TOGGLE      = 'toggle';
-    public const NUMBER      = 'number';
-    public const NUMBER_UNIT = 'number_unit';
-    public const NOTICE      = 'notice';
-    public const RULES       = 'rules';
-    public const PATHS       = 'paths';
+    public const TEXT         = 'text';
+    public const TEXTAREA     = 'textarea';
+    public const HTML         = 'html';
+    public const EMAILS       = 'emails';
+    public const SELECT       = 'select';
+    public const MULTISELECT  = 'multiselect';
+    public const TOGGLE       = 'toggle';
+    public const NUMBER       = 'number';
+    public const NUMBER_UNIT  = 'number_unit';
+    public const NOTICE       = 'notice';
+    public const RULES        = 'rules';
+    public const PATHS        = 'paths';
+    public const INPUTS       = 'inputs';
+    public const INPUT_VALUES = 'input_values';
 
     /** @var string */
     private $key;
@@ -209,6 +211,26 @@ final class Field {
     }
 
     /**
+     * The inputs a workflow declares for the workflows that call it; the step cleans the entries.
+     *
+     * @param string $key
+     * @param string $label
+     */
+    public static function inputs( string $key, string $label ): self {
+        return ( new self( self::INPUTS, $key, $label ) )->default( [] );
+    }
+
+    /**
+     * Text per input key, for the workflow a Call workflow step names; the step cleans the entries.
+     *
+     * @param string $key
+     * @param string $label
+     */
+    public static function input_values( string $key, string $label ): self {
+        return ( new self( self::INPUT_VALUES, $key, $label ) )->default( [] );
+    }
+
+    /**
      * Must not be blank.
      *
      * @param string $message `{{ step }}` is the step's label, filled when shown so a renamed step never leaves a stale name; '' = a generic one.
@@ -342,7 +364,10 @@ final class Field {
                 return $this->sanitize_number_unit( $raw );
             case self::RULES:
             case self::PATHS:
+            case self::INPUTS:
                 return is_array( $raw ) ? array_values( $raw ) : $this->default;
+            case self::INPUT_VALUES:
+                return is_array( $raw ) ? $raw : $this->default;
         }
         return null;
     }

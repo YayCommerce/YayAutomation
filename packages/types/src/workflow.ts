@@ -74,7 +74,7 @@ export interface WorkflowGraph {
 export type WorkflowStatus = 'inactive' | 'active';
 
 export interface WorkflowWarning {
-  code: 'may_refire';
+  code: 'may_refire' | 'call_self' | 'call_target_gone' | 'call_target_off' | 'call_not_called_by' | 'call_inputs_changed';
   nodeId: string;
   message: string;
 }
@@ -347,6 +347,8 @@ export interface RunStepRow extends RunStep {
   retries: number;
   /** When the step's next try is due; null unless the run is waiting for it. */
   nextTryAt: string | null;
+  /** A Call workflow row: the run it started, for people; null when it started none. */
+  calledRun?: { id: string; workflowId: string | null; label: string; url: string | null } | null;
   /** A loop's first page of items; null on a loop inside an item, which reads its own by page. */
   items?: RunItemsPage | null;
   /** The item a running loop is on; null when it isn't running. */

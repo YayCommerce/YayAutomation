@@ -191,7 +191,7 @@ final class EmailPreview {
         foreach ( Validator::steps_above( $graph, $node_id ) as $id ) {
             $step = $nodes[ $id ]['data']['block'] ? StepRegistry::get( $nodes[ $id ]['data']['block'] ) : null;
             if ( $step instanceof Trigger ) {
-                $trigger = $step;
+                $trigger = $step->configured( (array) $nodes[ $id ]['data']['config'] );
             } elseif ( $step instanceof Step ) {
                 $outputs[ $id ] = $step->sample_outputs( $step->sanitize( $nodes[ $id ]['data']['config'] ) );
             }

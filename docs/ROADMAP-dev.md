@@ -299,7 +299,7 @@ Twelve plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)),
 - ✅ **V11.1 For each** *(for-each)* — body / done handles, saved cursor per item, a limit per run, a Wait inside the body; container card in the editor. *(§3, §7)*
 - ✅ **V11.2 Get data** *(query-get-data)* — Get orders / customers (accounts) / products / coupons with filters, returning lists; coupon becomes an entity (D33). Extension fields that declare their meta key are filterable (D10 in [extensions-roadmap.md](extensions-roadmap.md)).
 - ✅ **V11.3 Interval trigger** *(interval-trigger)* — every N minutes / hours / days, at a time, on weekdays; reuses M6.1; schedule UI.
-- **V11.4 Call workflow** *(call-workflow)* — action + "Called by workflow" trigger with typed inputs; async, no return value; depth limit. *(§3)*
+- ✅ **V11.4 Call workflow** *(call-workflow)* — action + "Called by workflow" trigger with typed inputs; async, no return value; depth limit. *(§3)*
 - **V11.5 Manual runs** *(manual-runs)* — Manual trigger, Run now, Test run on a picked order or customer; dry run with `is_test()` true (D27).
 - ✅ **V11.6 More control steps** *(control-steps)* — Switch, Set variable, Stop, A/B split (Pro).
 - **V11.7 Retries** *(retries-replay)* — built (PR A); the run limit and DB 11 follow in their own plan. Backoff 1 min to 3 h, 0–5 tries; replay a failed run from the failed step (button in run detail). `fail( $reason, $retry = false )` for passing errors; a replay keeps the step's key (D28, D29). Workflow run failed trigger (Free).

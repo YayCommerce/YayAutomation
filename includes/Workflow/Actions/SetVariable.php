@@ -102,7 +102,7 @@ class SetVariable extends Action {
             /* translators: %d: most characters allowed */
             return $this->invalid( sprintf( __( 'Use at most %d characters for the name.', 'yaymatik-automation-for-woocommerce' ), self::NAME_MAX ), 'name' );
         }
-        $tag = self::tag( $config['value'] );
+        $tag = Template::sole_tag( $config['value'] );
         // A filter gives text (a formatted amount, a date), never the raw number.
         if ( 'text' !== $config['type'] && ( $tag ? $tag['filters'] : ! is_numeric( trim( $config['value'] ) ) ) ) {
             return $this->invalid( __( 'Enter a number or one variable.', 'yaymatik-automation-for-woocommerce' ), 'value' );
@@ -114,7 +114,7 @@ class SetVariable extends Action {
         if ( 'text' === $config['type'] ) {
             return StepResult::ok( [ 'value' => mb_substr( self::render( $config['value'], $scope ), 0, self::TEXT_MAX ) ] );
         }
-        $tag = self::tag( $config['value'] );
+        $tag = Template::sole_tag( $config['value'] );
         // Raw, not as text: a money tag prints through wc_price(), in the store's separators and currency.
         $value = $tag ? $scope->get( $tag['path'] ) : trim( $config['value'] );
         if ( ! is_numeric( $value ) ) {
@@ -122,18 +122,6 @@ class SetVariable extends Action {
             return StepResult::failed( sprintf( __( '“%s” isn’t a number here.', 'yaymatik-automation-for-woocommerce' ), trim( $config['value'] ) ) );
         }
         return StepResult::ok( [ 'value' => 'money' === $config['type'] ? (float) $value : $value + 0 ] );
-    }
-
-    /**
-     * The one well-formed tag a value is made of, or null.
-     *
-     * @param string $value
-     */
-    private static function tag( string $value ): ?array {
-        static $template = null;
-        $template        = $template ?? new Template();
-        $tokens          = $template->parse( trim( $value ) );
-        return 1 === count( $tokens ) && 'tag' === $tokens[0]['type'] && null === $tokens[0]['error'] ? $tokens[0] : null;
     }
 
     private static function types(): array {

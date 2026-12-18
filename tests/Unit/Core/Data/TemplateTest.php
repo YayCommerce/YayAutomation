@@ -23,8 +23,9 @@ final class TemplateTest extends TestCase {
 
     /** @return array[] Cases shared with the admin app's parser (tests/fixtures/template-cases.json). */
     public function shared_cases(): array {
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local fixture.
         $cases = json_decode( (string) file_get_contents( dirname( __DIR__, 3 ) . '/fixtures/template-cases.json' ), true )['cases'];
-        $sets = [];
+        $sets  = [];
         foreach ( $cases as $case ) {
             if ( isset( $sets[ $case['text'] ] ) ) {
                 throw new \LogicException( 'Two template cases with the same text: ' . $case['text'] );
@@ -43,6 +44,15 @@ final class TemplateTest extends TestCase {
     public function test_shared_cases( string $text, array $errors, array $paths ): void {
         $this->assertSame( $errors, $this->template->errors( $text ) );
         $this->assertSame( $paths, $this->template->paths( $text ) );
+    }
+
+    public function test_a_value_made_of_one_tag_gives_that_tag(): void {
+        $this->assertSame( 'order.total', Template::sole_tag( ' {{ order.total }} ' )['path'] );
+        $this->assertSame( 'money', Template::sole_tag( '{{ order.total | money }}' )['filters'][0]['name'] );
+        $this->assertNull( Template::sole_tag( 'Total {{ order.total }}' ) );
+        $this->assertNull( Template::sole_tag( '{{ order.total }}{{ order.number }}' ) );
+        $this->assertNull( Template::sole_tag( '{{ nope }}' ) );
+        $this->assertNull( Template::sole_tag( '12' ) );
     }
 
     public function test_a_quoted_argument_keeps_its_no_break_space_and_html(): void {

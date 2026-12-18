@@ -202,7 +202,7 @@ final class RunStore {
             'subjects' => [],
         ];
         if ( $counts['chained'] ) {
-            foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT subject, COUNT(*) AS runs FROM %i WHERE workflow_id = %d AND depth > 0 AND started_at >= %s GROUP BY subject', $table, $workflow_id, $cutoff ), ARRAY_A ) as $group ) {
+            foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT IF(LEFT(subject, 5) = \'call:\', \'call:\', subject) AS subject, COUNT(*) AS runs FROM %i WHERE workflow_id = %d AND depth > 0 AND started_at >= %s GROUP BY 1', $table, $workflow_id, $cutoff ), ARRAY_A ) as $group ) {
                 $counts['subjects'][ (string) $group['subject'] ] = (int) $group['runs'];
             }
         }
@@ -240,11 +240,11 @@ final class RunStore {
      * @param string $subject
      * @throws \RuntimeException When the query fails.
      */
-    public static function has_subject( int $workflow_id, string $subject ): bool {
+    public static function run_by_subject( int $workflow_id, string $subject ): int {
         global $wpdb;
         $found = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE subject = %s AND workflow_id = %d LIMIT 1', self::table(), $subject, $workflow_id ) );
         self::fail_on_error( $found );
-        return null !== $found;
+        return (int) $found;
     }
 
     /**

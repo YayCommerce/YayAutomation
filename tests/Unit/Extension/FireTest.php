@@ -354,6 +354,15 @@ final class FireTest extends TestCase {
         $this->assertSame( [], $this->runs->runs );
     }
 
+    public function test_called_by_cannot_be_fired_and_an_extension_trigger_is_its_own_configured_copy(): void {
+        $this->triggers['called_by'] = new \YayMatik\Workflow\Triggers\CalledBy();
+        $this->add_workflow( 6, 'called_by' );
+        $this->fire( 'called_by', [ 'inputs' => [ 'x' => 1 ] ] );
+
+        $this->assertSame( [], $this->runs->runs );
+        $this->assertSame( $this->triggers['acme_points'], $this->triggers['acme_points']->configured( [ 'min' => 3 ] ) );
+    }
+
     public function test_matches_gets_the_payload_and_the_workflow_config(): void {
         $this->add_workflow( 3, 'acme_points', [ 'min' => 10 ] );
         $this->fire( 'acme_points', [ 'user_id' => 5 ] );

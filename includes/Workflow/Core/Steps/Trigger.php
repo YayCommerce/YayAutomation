@@ -32,6 +32,15 @@ abstract class Trigger extends Step {
         return [];
     }
 
+    /**
+     * This trigger as one workflow's trigger node sets it up, for a trigger whose facts follow its settings; any other is itself.
+     *
+     * @param array $config
+     */
+    public function configured( array $config ): self { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers whose facts depend on their settings.
+        return $this;
+    }
+
     /** @return array Fact key => preview value. */
     public function sample_facts(): array {
         return [];
