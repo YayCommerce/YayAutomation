@@ -534,15 +534,12 @@ final class TestRunTest extends TestCase {
         $this->extension();
         $this->one_action( 'acme_act', [] );
         $id = $this->new_run();
-        // Every check is past the time budget: the run yields after each step, and the next slice reads the row back.
-        $this->clock->elapsed = Executor::SLICE_SECONDS + 1;
-        $this->slice( $id );
-        while ( 'completed' !== $this->runs->find_run( $id )['status'] ) {
-            $this->slice( $id );
-        }
+        // Finished by a slice that died before it saved the run: the next slice reads the row back.
+        $row = $this->runs->start_step( $id, 'act', 0, [] );
+        $this->runs->finish_step( $row, RunStepStore::STATUS_COMPLETED, [ 'test' => 'kept' ] );
 
-        $this->assertSame( [ false ], $this->handled );
-        $this->assertNotEmpty( $this->queue->jobs, 'it did yield' );
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( [], $this->handled, 'it never runs twice' );
         $this->assertSame( 'kept', $this->seen[0]['test'] ?? null );
     }
 
