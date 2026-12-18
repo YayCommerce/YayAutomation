@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Triggers;
 
 use YayMatik\Workflow\DataItems\OrderData;
+use YayMatik\Workflow\Core\Runtime\TestSubject;
 use YayMatik\Workflow\Core\Steps\Field;
 
 defined( 'ABSPATH' ) || exit;
@@ -38,6 +39,24 @@ class OrderStatusChanged extends OrderTrigger {
                 ->help( __( 'Leave empty for any new status.', 'yaymatik-automation-for-woocommerce' ) ),
             Field::toggle( 'only_checkout', __( 'Only run for checkout orders', 'yaymatik-automation-for-woocommerce' ) )
                 ->help( __( 'Skips orders created by admin, REST API, import tools, and other non-checkout sources.', 'yaymatik-automation-for-woocommerce' ) ),
+        ];
+    }
+
+    public function test_pick(): ?string {
+        return 'order';
+    }
+
+    /**
+     * The order's status now as `to`; the status before is lost, so `from` is empty.
+     *
+     * @param int $id
+     */
+    public function test_args( int $id ): array {
+        $order = TestSubject::order( $id );
+        return [
+            'order_id' => $order ? $id : 0,
+            'from'     => '',
+            'to'       => $order ? $order->get_status() : '',
         ];
     }
 

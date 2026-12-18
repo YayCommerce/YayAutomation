@@ -31,6 +31,10 @@ class OrderCreated extends OrderTrigger {
         return [];
     }
 
+    public function test_pick(): ?string {
+        return 'order';
+    }
+
     public function summary(): string {
         return __( 'When a new order is created', 'yaymatik-automation-for-woocommerce' );
     }

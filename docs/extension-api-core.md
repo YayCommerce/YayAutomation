@@ -29,6 +29,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `get_orders` | action | `flow` | `match`, `rules`, `sort` | `count`, `total`, `orders` | lite |
 | `get_products` | action | `flow` | `match`, `rules`, `sort` | `count`, `products` | lite |
 | `interval` | trigger | `schedule` | `unit`, `every_minutes`, `every_hours`, `every_days`, `time`, `weekdays` | — | lite |
+| `manual` | trigger | `flow` | — | — | lite |
 | `order_created` | trigger | `order` | — | — | lite |
 | `order_note_added` | trigger | `order` | `note_type`, `contains`, `skip_yaymatik` | — | lite |
 | `order_paid` | trigger | `order` | — | — | lite |

@@ -32,6 +32,17 @@ class CustomerAccountCreated extends Trigger {
         return 'user-plus';
     }
 
+    public function test_pick(): ?string {
+        return 'customer';
+    }
+
+    /**
+     * @param int $id
+     */
+    public function test_args( int $id ): array {
+        return [ 'customer_id' => $id ];
+    }
+
     public function summary(): string {
         return __( 'When a customer creates an account', 'yaymatik-automation-for-woocommerce' );
     }

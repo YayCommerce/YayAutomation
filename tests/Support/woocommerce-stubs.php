@@ -340,6 +340,27 @@ if ( ! function_exists( 'wc_get_order_statuses' ) ) {
     }
 }
 
+if ( ! function_exists( 'wc_get_orders' ) ) {
+    /**
+     * Records the query in `$GLOBALS['yaymatik_test_order_queries']`; finds `$GLOBALS['yaymatik_test_order_ids']`.
+     *
+     * @param array $args
+     */
+    function wc_get_orders( $args ) {
+        $GLOBALS['yaymatik_test_order_queries'][] = $args;
+        return $GLOBALS['yaymatik_test_order_ids'] ?? [];
+    }
+}
+
+if ( ! function_exists( 'wc_get_order_status_name' ) ) {
+    /**
+     * @param string $status
+     */
+    function wc_get_order_status_name( $status ) {
+        return wc_get_order_statuses()[ 'wc-' . $status ] ?? $status;
+    }
+}
+
 if ( ! function_exists( 'wc_get_order' ) ) {
     function wc_get_order( $order_id ) {
         return \YayMatik\Tests\Support\FakeOrder::$found[ (int) $order_id ] ?? false;

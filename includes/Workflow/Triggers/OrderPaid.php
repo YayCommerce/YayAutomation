@@ -31,6 +31,10 @@ class OrderPaid extends OrderPaidTrigger {
         return [];
     }
 
+    public function test_pick(): ?string {
+        return 'order';
+    }
+
     public function summary(): string {
         return __( 'When an order is paid', 'yaymatik-automation-for-woocommerce' );
     }

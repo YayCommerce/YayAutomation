@@ -71,6 +71,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "",
                 "fields": [
                     {
                         "key": "unit",
@@ -387,6 +388,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -404,6 +406,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "",
                 "fields": [
                     {
                         "key": "inputs",
@@ -412,6 +415,40 @@
                         "default": []
                     }
                 ],
+                "outputs": []
+            },
+            "manual": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "flow",
+                "facts": [
+                    {
+                        "key": "trigger.started_by",
+                        "label": "Started by",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.started_at",
+                        "label": "Started at",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    }
+                ],
+                "label": "Manual",
+                "description": "Run when you click Run now",
+                "icon": "zap",
+                "summary": "When you click Run now",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": "",
+                "fields": [],
                 "outputs": []
             },
             "condition": {
@@ -864,6 +901,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "order",
                 "fields": [],
                 "outputs": []
             },
@@ -884,6 +922,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "order",
                 "fields": [
                     {
                         "key": "from",
@@ -996,6 +1035,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "order",
                 "fields": [],
                 "outputs": []
             },
@@ -1017,6 +1057,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -1037,6 +1078,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "note_type",
@@ -1093,6 +1135,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -1113,6 +1156,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -1132,6 +1176,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "customer",
                 "fields": [],
                 "outputs": []
             },
@@ -1152,6 +1197,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -1172,6 +1218,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "days",
@@ -1202,6 +1249,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "count",
@@ -1232,6 +1280,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "amount",
@@ -1270,6 +1319,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "when",
@@ -1484,6 +1534,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "when",

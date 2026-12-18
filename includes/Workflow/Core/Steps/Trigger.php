@@ -183,6 +183,20 @@ abstract class Trigger extends Step {
      * @param Scope $scope
      * @param array $config
      */
+    /** What a test run starts on: `order` or `customer` (an id the user picks), '' for nothing to pick, null when this trigger offers no test run. */
+    public function test_pick(): ?string {
+        return null;
+    }
+
+    /**
+     * The event a test run starts from, on the picked id (0 when nothing is picked).
+     *
+     * @param int $id
+     */
+    public function test_args( int $id ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers that offer a test run.
+        return [];
+    }
+
     public function run( Scope $scope, array $config ): StepResult { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the contract every step shares.
         return StepResult::ok();
     }

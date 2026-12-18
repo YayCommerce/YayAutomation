@@ -54,6 +54,16 @@ final class WorkflowStore {
     }
 
     /**
+     * Version row of the latest saved graph, which a test run pins: the draft, else the live one; 0 when the workflow doesn't exist.
+     *
+     * @param int $id
+     */
+    public static function latest_version_id( int $id ): int {
+        $row = self::row( $id );
+        return (int) ( $row['draft_version_id'] ?? 0 ) ? (int) $row['draft_version_id'] : (int) ( $row['live_version_id'] ?? 0 );
+    }
+
+    /**
      * One page of versions, newest first, shaped like the TS `WorkflowVersion`.
      *
      * @param int $id

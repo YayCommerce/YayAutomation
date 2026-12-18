@@ -13,6 +13,7 @@ use YayMatik\Workflow\Core\Steps\EndsRun;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\Extension\Register\TemplateBuilder;
 
@@ -165,7 +166,7 @@ final class Catalog {
             'handles'     => self::handles( $step ),
             'container'   => $step instanceof Container,
             'ends'        => $step instanceof EndsRun,
-        ] + ( $step instanceof Action ? [ 'effects' => $step->has_effects() ] : [] ) + [
+        ] + ( $step instanceof Action ? [ 'effects' => $step->has_effects() ] : [] ) + ( $step instanceof Trigger ? [ 'testPick' => $step->test_pick() ] : [] ) + [
             'fields'  => array_map( fn( Field $field ) => $field->to_array(), $step->fields() ),
             'outputs' => self::outputs( $step->outputs( $step->sanitize( [] ) ) ),
         ];

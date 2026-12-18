@@ -4,6 +4,7 @@ namespace YayMatik\Engine\API;
 use YayMatik\Engine\BEPages\AdminPage;
 use YayMatik\Utils\SingletonTrait;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
+use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Email\EmailPreview;
 use YayMatik\Workflow\Core\Email\TestRecipient;
 use YayMatik\Workflow\Core\Definition\Messages;
@@ -13,11 +14,14 @@ use YayMatik\Workflow\Core\Runtime\IntervalJob;
 use YayMatik\Workflow\Core\Runtime\RefusedStarts;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
 use YayMatik\Workflow\Core\Runtime\Runtime;
+use YayMatik\Workflow\Core\Runtime\TestSubject;
 use YayMatik\Workflow\Core\Runtime\VersionGraphSource;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Core\Steps\Trigger;
+use YayMatik\Workflow\Triggers\Manual;
 use YayMatik\Workflow\Extension\Register\ExtensionAction;
 
 defined( 'ABSPATH' ) || exit;
@@ -151,6 +155,45 @@ class RestAPI {
             ]
         );
 
+        register_rest_route(
+            self::REST_NAMESPACE,
+            '/workflows/(?P<id>\d+)/run-now',
+            [
+                'methods'             => \WP_REST_Server::CREATABLE,
+                'callback'            => [ $this, 'run_now' ],
+                'permission_callback' => [ $this, 'can_manage' ],
+            ]
+        );
+
+        // Body: { id } — the picked order or user id; none when the trigger picks nothing.
+        register_rest_route(
+            self::REST_NAMESPACE,
+            '/workflows/(?P<id>\d+)/test-run',
+            [
+                'methods'             => \WP_REST_Server::CREATABLE,
+                'callback'            => [ $this, 'test_run' ],
+                'permission_callback' => [ $this, 'can_test' ],
+            ]
+        );
+
+        register_rest_route(
+            self::REST_NAMESPACE,
+            '/workflows/(?P<id>\d+)/test-subject',
+            [
+                'methods'             => \WP_REST_Server::READABLE,
+                'callback'            => [ $this, 'test_subject' ],
+                'permission_callback' => [ $this, 'can_email' ],
+                'args'                => [
+                    // 0: the latest order.
+                    'subject' => [
+                        'type'    => 'integer',
+                        'minimum' => 0,
+                        'default' => 0,
+                    ],
+                ],
+            ]
+        );
+
         // Body: { nodeId, config, graph? } — the editor's unsaved step and graph; graph defaults to the
         // workflow's draft, else its live graph.
         foreach ( [
@@ -239,6 +282,117 @@ class RestAPI {
     /** Previews read store orders; a test email goes out from the store. */
     public function can_email() {
         return current_user_can( 'manage_woocommerce' );
+    }
+
+    /** A test run reads store orders and composes customer email, as a preview does. */
+    public function can_test() {
+        return $this->can_manage() && $this->can_email();
+    }
+
+    /**
+     * Starts a live run of a Manual workflow, queued like any run; answers with the run as `get_run()` does.
+     *
+     * @param \WP_REST_Request $request
+     * @return \WP_REST_Response|\WP_Error
+     */
+    public function run_now( \WP_REST_Request $request ) {
+        $workflow = WorkflowStore::find( (int) $request['id'] );
+        if ( ! $workflow ) {
+            return $this->not_found();
+        }
+        $trigger    = StepRegistry::get( Manual::ID );
+        $dispatcher = Runtime::dispatcher();
+        $refusal    = self::run_now_refusal( $workflow );
+        if ( null === $refusal && ( ! $trigger instanceof Trigger || ! $dispatcher ) ) {
+            $refusal = __( 'The workflow engine is not running.', 'yaymatik-automation-for-woocommerce' );
+        }
+        $run_id = null === $refusal ? $dispatcher->start( $workflow, $trigger, Manual::event(), $refusal ) : 0;
+        if ( ! $run_id ) {
+            return new \WP_Error( 'yaymatik_run_refused', '' !== (string) $refusal ? $refusal : __( 'The run could not be started.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 409 ] );
+        }
+        $run = RunStore::find( $run_id );
+        return $run ? rest_ensure_response( self::run_detail( $run ) ) : new \WP_Error( 'yaymatik_not_found', __( 'Run not found.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
+    }
+
+    /**
+     * Why Run now can't start this workflow; null when it can.
+     *
+     * @param array $workflow
+     */
+    public static function run_now_refusal( array $workflow ): ?string {
+        if ( Manual::ID !== ( GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] )['data']['block'] ?? '' ) ) {
+            return __( 'Only a workflow that starts with Manual can run now.', 'yaymatik-automation-for-woocommerce' );
+        }
+        if ( 'active' !== $workflow['status'] ) {
+            return __( 'Turn the workflow on to run it.', 'yaymatik-automation-for-woocommerce' );
+        }
+        return ProUsage::of( $workflow['graph'] ) ? __( 'This workflow needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) : null;
+    }
+
+    /**
+     * Runs the latest saved version in this request, with no effects: `{ run, matched }`, `run` as `get_run()` gives it.
+     *
+     * @param \WP_REST_Request $request
+     * @return \WP_REST_Response|\WP_Error
+     */
+    public function test_run( \WP_REST_Request $request ) {
+        $workflow = WorkflowStore::find( (int) $request['id'] );
+        if ( ! $workflow ) {
+            return $this->not_found();
+        }
+        $errors = Validator::errors( [ 'graph' => $workflow['draft'] ?? $workflow['graph'] ] + $workflow );
+        if ( $errors ) {
+            return Validator::issues_error( $errors, 'test' );
+        }
+        $dispatcher = Runtime::dispatcher();
+        $worker     = Runtime::worker();
+        if ( ! $dispatcher || ! $worker ) {
+            return new \WP_Error( 'yaymatik_engine_off', __( 'The workflow engine is not running.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 503 ] );
+        }
+        $refusal = '';
+        $matched = true;
+        $run_id  = $dispatcher->start_test( $workflow, (int) $request->get_param( 'subject' ), $refusal, $matched );
+        if ( ! $run_id ) {
+            return new \WP_Error( 'yaymatik_test_refused', $refusal, [ 'status' => 409 ] );
+        }
+        $worker->run( $run_id );
+        $run = RunStore::find( $run_id );
+        if ( ! $run ) {
+            return new \WP_Error( 'yaymatik_not_found', __( 'Run not found.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
+        }
+        return rest_ensure_response(
+            [
+                'run'     => self::run_detail( $run ),
+                'matched' => $matched,
+            ]
+        );
+    }
+
+    /**
+     * What a test run would start on: `{ pick, subject, line }`; `line` null when there is no such order or customer.
+     *
+     * @param \WP_REST_Request $request
+     * @return \WP_REST_Response|\WP_Error
+     */
+    public function test_subject( \WP_REST_Request $request ) {
+        $workflow = WorkflowStore::find( (int) $request['id'] );
+        if ( ! $workflow ) {
+            return $this->not_found();
+        }
+        $graph   = $workflow['draft'] ?? $workflow['graph'];
+        $trigger = StepRegistry::get( (string) ( GraphSchema::trigger( $graph['nodes'] ?? [] )['data']['block'] ?? '' ) );
+        $pick    = $trigger instanceof Trigger ? $trigger->test_pick() : null;
+        $id      = (int) $request['subject'];
+        if ( 'order' === $pick && ! $id ) {
+            $id = TestSubject::latest_order();
+        }
+        return rest_ensure_response(
+            [
+                'pick'    => $pick,
+                'subject' => $id,
+                'line'    => in_array( $pick, [ 'order', 'customer' ], true ) ? TestSubject::line( $pick, $id ) : null,
+            ]
+        );
     }
 
     /**

@@ -113,6 +113,14 @@ final class RunPresenter {
                 'subjectUrl'   => null,
             ];
         }
+        if ( 'manual' === $type ) {
+            $user = get_userdata( (int) $id );
+            return [
+                /* translators: %s: a user's display name */
+                'subjectLabel' => $user ? sprintf( __( 'Started manually by %s', 'yaymatik-automation-for-woocommerce' ), $user->display_name ) : __( 'Started manually', 'yaymatik-automation-for-woocommerce' ),
+                'subjectUrl'   => null,
+            ];
+        }
         if ( 'run' === $type && (int) $id > 0 ) {
             $found = self::run_link( (int) $id );
             return [

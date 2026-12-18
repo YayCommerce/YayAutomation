@@ -398,14 +398,71 @@ final class Dispatcher {
      * @param array   $workflow
      * @param Trigger $trigger
      * @param array   $args
+     * @param string  $refusal
      * @return int Run id; 0 when no run was started.
      */
-    public function start( array $workflow, Trigger $trigger, array $args ): int {
-        $run_id = $this->start_run( $workflow, $trigger, $args );
+    public function start( array $workflow, Trigger $trigger, array $args, string &$refusal = '' ): int {
+        $run_id = $this->start_run( $workflow, $trigger, $args, null, null, $refusal );
         // Outside `flush()` (an Interval tick), nothing writes the counter later.
         $this->note_limited();
         if ( $run_id ) {
             $this->queue_run( $run_id );
+        }
+        return $run_id;
+    }
+
+    /**
+     * A test run of the workflow's latest saved version on the picked id; it never claims, counts or reads a limit. Left queued for the caller to run.
+     *
+     * @param array  $workflow From `Workflows::find()`.
+     * @param int    $picked   The order or user id the trigger's `test_pick()` asks for; 0 when it asks for none.
+     * @param string $refusal
+     * @param bool   $matched  Whether the trigger's settings would let a live run start for this event.
+     * @return int Run id; 0 when no run was started.
+     */
+    public function start_test( array $workflow, int $picked, string &$refusal = '', bool &$matched = true ): int {
+        $workflow_id = (int) $workflow['id'];
+        $graph       = is_array( $workflow['draft'] ?? null ) ? $workflow['draft'] : $workflow['graph'];
+        if ( ProUsage::of( $graph ) ) {
+            $refusal = __( 'This workflow needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $node    = GraphSchema::trigger( $graph['nodes'] ?? [] );
+        $trigger = null;
+        foreach ( ( $this->triggers )() as $registered ) {
+            if ( $registered->id() === ( $node['data']['block'] ?? '' ) ) {
+                $trigger = $registered->configured( (array) ( $node['data']['config'] ?? [] ) );
+            }
+        }
+        if ( ! $trigger || null === $trigger->test_pick() ) {
+            $refusal = __( 'This trigger can’t start a test run.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $version_id = $this->workflows->latest_version_id( $workflow_id );
+        if ( ! $version_id ) {
+            $refusal = __( 'The workflow has no saved version.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $args = $trigger->test_args( $picked );
+        $refs = $trigger->resolved_refs( $args );
+        if ( null === $refs ) {
+            $refusal = 'customer' === $trigger->test_pick() ? __( 'No customer with this id.', 'yaymatik-automation-for-woocommerce' ) : __( 'No order with this id.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $context = $trigger->context( $args );
+        $matched = null !== $context && $trigger->matches( $context, (array) ( $node['data']['config'] ?? [] ) );
+        $run_id  = $this->runs->create_run(
+            [
+                'workflow_id' => $workflow_id,
+                'version_id'  => $version_id,
+                'trigger_id'  => $trigger->id(),
+                'subject'     => $trigger->subject( $args ),
+                'scope'       => ( new Scope( [ 'trigger' => $refs ], null, [] ) )->to_array(),
+                'mode'        => RunStore::MODE_TEST,
+            ]
+        );
+        if ( ! $run_id ) {
+            $refusal = __( 'The test run could not be saved.', 'yaymatik-automation-for-woocommerce' );
         }
         return $run_id;
     }

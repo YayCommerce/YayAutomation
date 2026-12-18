@@ -11,6 +11,7 @@ use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\DataItems\SiteData;
 use YayMatik\Workflow\Triggers\CalledBy;
 use YayMatik\Workflow\Triggers\Interval;
+use YayMatik\Workflow\Triggers\Manual;
 use YayMatik\Workflow\Triggers\RunFailed;
 
 defined( 'ABSPATH' ) || exit;
@@ -40,7 +41,7 @@ class YayMatikModule extends Module {
     }
 
     public function triggers(): array {
-        return [ Interval::class, RunFailed::class, CalledBy::class ];
+        return [ Interval::class, RunFailed::class, CalledBy::class, Manual::class ];
     }
 
     public function conditions(): array {
