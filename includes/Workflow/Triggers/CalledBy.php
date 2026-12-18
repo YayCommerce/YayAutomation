@@ -159,7 +159,7 @@ class CalledBy extends Trigger {
      * @param array $config
      */
     public function validate( array $config ) {
-        $inputs = $config['inputs'];
+        $inputs = (array) ( $config['inputs'] ?? [] );
         if ( count( $inputs ) > self::MAX_INPUTS ) {
             /* translators: %d: most inputs allowed */
             return $this->invalid( sprintf( __( 'Declare at most %d inputs.', 'yaymatik-automation-for-woocommerce' ), self::MAX_INPUTS ), 'inputs' );

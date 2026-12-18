@@ -127,7 +127,9 @@ class FakeRunRepository implements RunRepository {
         $chained  = array_filter( $stored, fn( array $run ) => $run['depth'] > 0 );
         $subjects = $extra['subjects'] ?? [];
         foreach ( $chained as $run ) {
-            $subjects[ $run['subject'] ] = ( $subjects[ $run['subject'] ] ?? 0 ) + 1;
+            // One bucket for every call, as RunStore groups them.
+            $bucket              = 0 === strpos( $run['subject'], 'call:' ) ? 'call:' : $run['subject'];
+            $subjects[ $bucket ] = ( $subjects[ $bucket ] ?? 0 ) + 1;
         }
         return [
             'direct'   => count( $stored ) - count( $chained ) + ( $extra['direct'] ?? 0 ),
@@ -158,13 +160,13 @@ class FakeRunRepository implements RunRepository {
         return count( array_filter( $this->runs, fn( array $run ) => $run['root_run_id'] === $root_run_id ) ) + ( $this->tree[ $root_run_id ] ?? 0 );
     }
 
-    public function has_subject( int $workflow_id, string $subject ): bool {
+    public function run_by_subject( int $workflow_id, string $subject ): int {
         foreach ( $this->runs as $run ) {
             if ( $run['workflow_id'] === $workflow_id && $run['subject'] === $subject ) {
-                return true;
+                return $run['id'];
             }
         }
-        return false;
+        return 0;
     }
 
     public function has_unfinished( int $workflow_id ): bool {

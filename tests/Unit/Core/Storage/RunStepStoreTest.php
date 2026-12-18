@@ -255,7 +255,7 @@ final class RunStepStoreTest extends TestCase {
             RunStore::recent_counts( 5, 60 )
         );
         $this->assertMatchesRegularExpression(
-            "/^SELECT subject, COUNT\\(\\*\\) AS runs FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND depth > 0 AND started_at >= '[0-9: -]+' GROUP BY subject$/",
+            "/^SELECT IF\\(LEFT\\(subject, 5\\) = 'call:', 'call:', subject\\) AS subject, COUNT\\(\\*\\) AS runs FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND depth > 0 AND started_at >= '[0-9: -]+' GROUP BY 1$/",
             $this->db->last_sql()
         );
         $this->assertMatchesRegularExpression(

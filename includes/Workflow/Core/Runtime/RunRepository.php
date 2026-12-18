@@ -77,10 +77,12 @@ interface RunRepository {
     public function tree_size( int $root_run_id ): int;
 
     /**
+     * The workflow's run on this subject, 0 when it has none.
+     *
      * @param int    $workflow_id
      * @param string $subject
      */
-    public function has_subject( int $workflow_id, string $subject ): bool;
+    public function run_by_subject( int $workflow_id, string $subject ): int;
 
     /**
      * Whether the workflow has a run queued, running or waiting.

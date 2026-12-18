@@ -133,7 +133,7 @@ final class IntervalJob {
     private function start( int $id, array $workflow, int $tick, int $now ): void {
         $trigger = new Interval();
         // A run of this tick exists: this action ran twice.
-        if ( $this->runs->has_subject( $id, $trigger->subject( [ 'tick' => $tick ] ) ) || ProUsage::of( $workflow['graph'] ) ) {
+        if ( 0 !== $this->runs->run_by_subject( $id, $trigger->subject( [ 'tick' => $tick ] ) ) || ProUsage::of( $workflow['graph'] ) ) {
             return;
         }
         if ( $this->runs->has_unfinished( $id ) ) {
