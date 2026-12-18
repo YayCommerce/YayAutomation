@@ -141,7 +141,7 @@ final class RunAdapter implements Step {
     }
 
     public function is_test(): bool {
-        return $this->mode['test'];
+        return $this->mode['test'] || ( $this->values instanceof Scope && $this->values->is_test() );
     }
 
     /** The step's key: what a grant is stored by, and an email's mark. */

@@ -7,6 +7,7 @@ use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\Extension\Register\ExtensionModule;
 use YayMatik\Workflow\ModuleRegistry;
 use YayMatik\Workflow\Core\Email\EmailStep;
+use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\EndsRun;
 use YayMatik\Workflow\Core\Steps\Field;
@@ -164,8 +165,9 @@ final class Catalog {
             'handles'     => self::handles( $step ),
             'container'   => $step instanceof Container,
             'ends'        => $step instanceof EndsRun,
-            'fields'      => array_map( fn( Field $field ) => $field->to_array(), $step->fields() ),
-            'outputs'     => self::outputs( $step->outputs( $step->sanitize( [] ) ) ),
+        ] + ( $step instanceof Action ? [ 'effects' => $step->has_effects() ] : [] ) + [
+            'fields'  => array_map( fn( Field $field ) => $field->to_array(), $step->fields() ),
+            'outputs' => self::outputs( $step->outputs( $step->sanitize( [] ) ) ),
         ];
     }
 

@@ -519,6 +519,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "delay",
@@ -565,6 +566,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "name",
@@ -627,6 +629,7 @@
                 "handles": [],
                 "container": false,
                 "ends": true,
+                "effects": false,
                 "fields": [
                     {
                         "key": "reason",
@@ -662,6 +665,7 @@
                 ],
                 "container": true,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "source",
@@ -669,6 +673,7 @@
                         "label": "List",
                         "required": true,
                         "requiredMessage": "{{ step }} needs a list.",
+                        "help": "For a list of orders or customers, Order and Customer inside the loop mean each item’s. To use the trigger’s order, put the step after the loop.",
                         "options": [
                             {
                                 "value": "order.items",
@@ -679,8 +684,7 @@
                                 "label": "Cart items"
                             }
                         ],
-                        "default": "",
-                        "help": "For a list of orders or customers, Order and Customer inside the loop mean each item’s. To use the trigger’s order, put the step after the loop."
+                        "default": ""
                     }
                 ],
                 "outputs": [
@@ -705,6 +709,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "workflow",
@@ -1053,6 +1058,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "from",
@@ -1120,6 +1126,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "from",
@@ -1178,6 +1185,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "status",
@@ -1320,6 +1328,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "type",
@@ -1379,6 +1388,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "discount_type",
@@ -1490,6 +1500,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -1563,6 +1574,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -1631,6 +1643,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -1699,6 +1712,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",

@@ -117,6 +117,16 @@ class SendEmail extends Action implements EmailStep {
         return $this->delivery->deliver( $this, $config, $scope );
     }
 
+    /**
+     * Builds the email and sends nothing: the delivery reads the test from the scope.
+     *
+     * @param Scope $scope
+     * @param array $config
+     */
+    public function test( Scope $scope, array $config ): StepResult {
+        return $this->run( $scope, $config );
+    }
+
     /** A send or a save that fails may pass. */
     public function retryable(): bool {
         return true;

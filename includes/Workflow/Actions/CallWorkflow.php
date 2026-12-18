@@ -98,6 +98,15 @@ class CallWorkflow extends Action {
     }
 
     /**
+     * No run is started without a real call.
+     *
+     * @param array $config
+     */
+    public function sample_outputs( array $config ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the contract every step shares.
+        return [ 'run_id' => 0 ];
+    }
+
+    /**
      * @param Scope $scope
      * @param array $config
      */

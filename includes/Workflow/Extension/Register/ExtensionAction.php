@@ -87,6 +87,16 @@ class ExtensionAction extends Action {
         );
     }
 
+    /**
+     * The plugin's `handle` with `is_test()` true: by the contract it changes nothing then.
+     *
+     * @param Scope $scope
+     * @param array $config
+     */
+    public function test( Scope $scope, array $config ): StepResult {
+        return $this->run( $scope, $config );
+    }
+
     /** No category: no picker heading. `result`: the run-detail line, '' = the summary. `editor`: its field, button and delete note. */
     public function client_meta(): array {
         $meta = array_filter( parent::client_meta(), fn( $value, string $key ) => 'category' !== $key || '' !== $value, ARRAY_FILTER_USE_BOTH )

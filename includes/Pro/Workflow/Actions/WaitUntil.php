@@ -80,6 +80,10 @@ class WaitUntil extends Action {
         return $this->field_error( $config ) ?? true;
     }
 
+    public function has_effects(): bool {
+        return false;
+    }
+
     public function run( Scope $scope, array $config ): StepResult {
         $zone                  = wp_timezone();
         list( $hour, $minute ) = array_map( 'intval', explode( ':', $config['time'] ) );

@@ -13,6 +13,7 @@ use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Email\DeliveryStatus;
+use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\EndsRun;
@@ -33,6 +34,9 @@ final class Executor {
 
     public const SLICE_SECONDS = 20;
     public const MEMORY_SHARE  = 0.8;
+
+    /** Loop body passes a test run may make, over all its loops, when the setting allows more. */
+    public const TEST_ITEMS = 20;
 
     /** Outcome of a container that has a first item: its body runs next. */
     private const ENTERED = 'entered';
@@ -166,22 +170,26 @@ final class Executor {
         if ( ! $graph || ! is_array( $graph['nodes'] ?? null ) ) {
             return $this->fail( $id, null, null, __( 'The workflow version this run started on no longer exists.', 'yaymatik-automation-for-woocommerce' ) );
         }
-        $nodes   = GraphSchema::by_id( $graph['nodes'] );
-        $edges   = is_array( $graph['edges'] ?? null ) ? $graph['edges'] : [];
-        $scope   = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
+        $nodes = GraphSchema::by_id( $graph['nodes'] );
+        $edges = is_array( $graph['edges'] ?? null ) ? $graph['edges'] : [];
+        $scope = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
+        $test  = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
+        $scope->set_test( $test );
         $trigger = ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) );
         $scope->set_trigger( $trigger instanceof Trigger ? $trigger->configured( (array) ( GraphSchema::trigger( $graph['nodes'] )['data']['config'] ?? [] ) ) : null );
         $scope->set_output_display( self::output_display( $nodes, $this->steps ) );
         // A run with no saved queue walks from its trigger, so its marker waits for the step it names.
-        $saved     = is_array( $run['position']['queue'] ?? null );
-        $position  = self::position( $run['position'] ?? null, $edges, $graph['nodes'] );
-        $can_slice = $this->queue->available();
+        $saved    = is_array( $run['position']['queue'] ?? null );
+        $position = self::position( $run['position'] ?? null, $edges, $graph['nodes'] );
+        // A test never goes on later: its pinned draft may change before a next slice.
+        $can_slice = ! $test && $this->queue->available();
 
         while ( $position['queue'] || $position['frames'] ) {
-            if ( ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
+            // A test runs whatever state its workflow is in.
+            if ( ! $test && ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
                 return $this->cancel( $id, $position, $scope, Cancellation::turned_off() );
             }
-            $reason = self::stop_reason( $run, $this->steps );
+            $reason = $test ? null : self::stop_reason( $run, $this->steps );
             if ( null !== $reason ) {
                 return $this->cancel( $id, $position, $scope, $reason );
             }
@@ -255,8 +263,8 @@ final class Executor {
                 }
 
                 $rest = array_slice( $position['queue'], 1 );
-                if ( self::ENTERED === $outcome['status'] && $position['iterations'] >= self::item_limit() ) {
-                    $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_COMPLETED, self::count_output( $step, $node, 0 ), self::limit_note(), self::exit_handle( $step, $node ) );
+                if ( self::ENTERED === $outcome['status'] && $position['iterations'] >= self::item_limit( $scope ) ) {
+                    $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_COMPLETED, self::count_output( $step, $node, 0 ) + self::cap_mark( $scope ), self::limit_note( $scope ), self::exit_handle( $step, $node ) );
                     $scope->set_step_outputs( $step_id, self::count_output( $step, $node, 0 ) );
                     $position['queue'] = array_merge( $rest, self::past( $edges, $step_id, $node, $step ) );
                 } elseif ( self::ENTERED === $outcome['status'] ) {
@@ -277,6 +285,9 @@ final class Executor {
                     $next              = $step instanceof Container ? self::past( $edges, $step_id, $node, $step ) : self::children( $edges, $step_id, $outcome['handle'] );
                     $position['queue'] = array_merge( $rest, $next );
                 } else {
+                    if ( $test && RunStepStore::STATUS_SKIPPED === $outcome['status'] ) {
+                        $this->sample_outputs( $scope, $step_id, $node, $step );
+                    }
                     $position['queue'] = array_merge( $rest, self::past( $edges, $step_id, $node, $step ) );
                 }
             }
@@ -428,14 +439,64 @@ final class Executor {
         return 1 === count( $exits ) ? $exits[0] : null;
     }
 
-    /** Body passes one run may start, over all its loops. */
-    private static function item_limit(): int {
-        return (int) Settings::get( 'loop_item_limit' );
+    /**
+     * Body passes one run may start, over all its loops.
+     *
+     * @param Scope $scope
+     */
+    private static function item_limit( Scope $scope ): int {
+        $limit = (int) Settings::get( 'loop_item_limit' );
+        return $scope->is_test() ? min( $limit, self::TEST_ITEMS ) : $limit;
     }
 
-    private static function limit_note(): string {
+    /**
+     * Whether the test cap, not the setting, is the run's limit.
+     *
+     * @param Scope $scope
+     */
+    private static function test_capped( Scope $scope ): bool {
+        return $scope->is_test() && self::TEST_ITEMS < (int) Settings::get( 'loop_item_limit' );
+    }
+
+    /**
+     * @param Scope $scope
+     */
+    private static function limit_note( Scope $scope ): string {
+        if ( self::test_capped( $scope ) ) {
+            /* translators: %d: most loop items a test run goes through */
+            return sprintf( __( 'Test run: stopped at %d loop items.', 'yaymatik-automation-for-woocommerce' ), self::TEST_ITEMS );
+        }
         /* translators: %d: most loop items one run may go through */
-        return sprintf( __( 'Stopped at %d items, the limit per run (Settings).', 'yaymatik-automation-for-woocommerce' ), self::item_limit() );
+        return sprintf( __( 'Stopped at %d items, the limit per run (Settings).', 'yaymatik-automation-for-woocommerce' ), self::item_limit( $scope ) );
+    }
+
+    /**
+     * The row mark of a loop the test cap closed.
+     *
+     * @param Scope $scope
+     */
+    private static function cap_mark( Scope $scope ): array {
+        return self::test_capped( $scope ) ? [ RunStepStore::TEST_MARK => 'items' ] : [];
+    }
+
+    /**
+     * In a test, a skipped action's made-up outputs, so later steps still read values; its row keeps none.
+     *
+     * @param Scope      $scope
+     * @param string     $step_id
+     * @param array|null $node
+     * @param Step|null  $step
+     */
+    private function sample_outputs( Scope $scope, string $step_id, ?array $node, ?Step $step ): void {
+        if ( ! $step instanceof Action || ! $step->has_effects() ) {
+            return;
+        }
+        try {
+            $config = $step->sanitize( (array) ( $node['data']['config'] ?? [] ) );
+            $scope->set_step_outputs( $step_id, array_intersect_key( $step->sample_outputs( $config ), $step->outputs( $config ) ) );
+        } catch ( \Throwable $e ) {
+            Logger::error( "Test run: no sample outputs for step {$step_id}: " . self::message( $e ) );
+        }
     }
 
     /**
@@ -480,9 +541,9 @@ final class Executor {
         }
 
         // Asked first, so a list that ends exactly at the limit isn't reported as cut short.
-        if ( null !== $state && $position['iterations'] >= self::item_limit() ) {
+        if ( null !== $state && $position['iterations'] >= self::item_limit( $scope ) ) {
             $state = null;
-            $note  = self::limit_note();
+            $note  = self::limit_note( $scope );
         }
         if ( null !== $state ) {
             $scope->forget_step_outputs( self::body_steps( $edges, (string) $frame['step'] ) );
@@ -499,7 +560,7 @@ final class Executor {
         $row    = $this->runs->step( $id, (string) $frame['step'], self::iteration( $position ) );
         $output = RunStepStore::STATUS_COMPLETED === $status ? self::count_output( $step, $nodes[ $frame['step'] ] ?? null, (int) ( $frame['index'] ?? 0 ) ) : [];
         if ( $row ) {
-            $this->runs->finish_step( (int) $row['id'], $status, $output, $error ?? $note, RunStepStore::STATUS_COMPLETED === $status ? self::exit_handle( $step, $nodes[ $frame['step'] ] ?? null ) : null );
+            $this->runs->finish_step( (int) $row['id'], $status, null === $note ? $output : $output + self::cap_mark( $scope ), $error ?? $note, RunStepStore::STATUS_COMPLETED === $status ? self::exit_handle( $step, $nodes[ $frame['step'] ] ?? null ) : null );
         }
         if ( RunStepStore::STATUS_COMPLETED === $status ) {
             $scope->set_step_outputs( (string) $frame['step'], $output );
@@ -531,8 +592,14 @@ final class Executor {
         $run_id = (int) $run['id'];
         // A step with a row already ran: its stored result applies, so a finished step never runs twice.
         if ( $row ) {
-            // An email's delivery status is run detail, not a value for later steps.
-            $output = array_diff_key( (array) $row['output'], [ 'delivery' => true ] );
+            // An email's delivery status and a test's mark are run detail, not values for later steps.
+            $output = array_diff_key(
+                (array) $row['output'],
+                [
+                    'delivery'              => true,
+                    RunStepStore::TEST_MARK => true,
+                ]
+            );
             switch ( $row['status'] ) {
                 case RunStepStore::STATUS_RUNNING:
                     // Still running from an earlier slice: it was interrupted, and its error policy applies.
@@ -589,11 +656,18 @@ final class Executor {
             // No items: the container's own result, which takes its other paths.
             return null === $state ? $step->run( $scope, $config ) : StepResult::ok();
         } : null;
+        // A test run asks an action with effects for its test instead, after the same setting checks.
+        $gated = $scope->is_test() && $step instanceof Action && $step->has_effects();
         DeliveryStatus::start( $key );
-        $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ), $enter );
+        $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ), $enter, $gated );
         $delivery = DeliveryStatus::finish( $key );
-        $tries    = $reopened ? (int) $reopened['attempt'] : 1;
-        if ( $result->is_failed() && $result->retry() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) {
+        $mark     = $gated && ! $broken && $result->is_ok() ? 'effect' : null;
+        if ( $scope->is_test() && $result->is_wait() ) {
+            $result = StepResult::ok( $result->outputs() );
+            $mark   = 'wait';
+        }
+        $tries = $reopened ? (int) $reopened['attempt'] : 1;
+        if ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) {
             $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ] );
             $outcome['row'] = $row_id;
             return $outcome;
@@ -609,7 +683,11 @@ final class Executor {
         $output   = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs( $config ) : [] ) : [];
         $error    = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
         $delivery = $delivery ?? self::kept_delivery( $reopened );
-        $this->runs->finish_step( $row_id, $status, $delivery ? $output + [ 'delivery' => $delivery ] : $output, $error, $result->handle() );
+        $stored   = $delivery ? $output + [ 'delivery' => $delivery ] : $output;
+        if ( null !== $mark ) {
+            $stored[ RunStepStore::TEST_MARK ] = $mark;
+        }
+        $this->runs->finish_step( $row_id, $status, $stored, $error, $result->handle() );
         $outcome           = self::result( $status, $output, $error, $result->until() );
         $outcome['row']    = $row_id;
         $outcome['handle'] = $result->handle();
@@ -635,8 +713,9 @@ final class Executor {
      * @param Scope         $scope
      * @param callable      $variables
      * @param callable|null $act
+     * @param bool          $test_only Calls the action's `test()` in place of `run()`.
      */
-    private static function run_step( ?array $node, ?Step $step, array $config, Scope $scope, callable $variables, ?callable $act = null ): StepResult {
+    private static function run_step( ?array $node, ?Step $step, array $config, Scope $scope, callable $variables, ?callable $act = null, bool $test_only = false ): StepResult {
         if ( ! $step ) {
             $block    = (string) ( $node['data']['block'] ?? '' );
             $inactive = StepIndex::inactive( $block );
@@ -666,7 +745,7 @@ final class Executor {
             if ( $act ) {
                 return $act();
             }
-            $result = $step->run( $scope, $config );
+            $result = $test_only && $step instanceof Action ? $step->test( $scope, $config ) : $step->run( $scope, $config );
             // A wait can't carry a handle: a step with handles finishes by choosing one.
             if ( ( $result->is_ok() || $result->is_wait() ) && ! self::declares( $step, $config, $result->handle() ) ) {
                 return StepResult::failed(

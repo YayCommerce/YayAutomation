@@ -129,6 +129,10 @@ abstract class GetData extends Action {
         return true;
     }
 
+    public function has_effects(): bool {
+        return false;
+    }
+
     public function run( Scope $scope, array $config ): StepResult {
         $compiler = Lists::compiler( $this->list_key() );
         $runner   = new WpdbRunner();

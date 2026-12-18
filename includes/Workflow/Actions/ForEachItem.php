@@ -109,6 +109,10 @@ class ForEachItem extends Action implements Container {
         return $this->invalid( Messages::missing_data( $item, $data ? $data->label() : $item ), 'source' );
     }
 
+    public function has_effects(): bool {
+        return false;
+    }
+
     /**
      * The Executor runs a container through `next()`; this is its result when the list is empty.
      *

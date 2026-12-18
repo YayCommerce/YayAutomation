@@ -48,6 +48,25 @@ abstract class Action extends Step {
         return array_values( array_diff( array_unique( $items ), DataRegistry::ALWAYS ) );
     }
 
+    /** Whether `run()` changes or sends something; false only for an action that reads or computes. A test run calls `test()` in place of `run()` when true. */
+    public function has_effects(): bool {
+        return true;
+    }
+
+    /**
+     * The result in a test run, where nothing real may happen: the sample outputs, so later steps read values.
+     *
+     * @param Scope $scope
+     * @param array $config Sanitized.
+     */
+    public function test( Scope $scope, array $config ): StepResult {
+        // Loaded so a deleted one skips the step, as run() would, with the Executor's "… no longer exists."
+        foreach ( $this->requires() as $item ) {
+            $scope->entity( $item );
+        }
+        return StepResult::ok( $this->sample_outputs( $config ) );
+    }
+
     public function client_meta(): array {
         return [
             'category' => $this->category(),

@@ -10,6 +10,8 @@ use YayMatik\Workflow\Actions\GetOrders;
 use YayMatik\Workflow\Actions\SetVariable;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\StepResult;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
+use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\Triggers\Interval;
 
@@ -132,6 +134,20 @@ final class GetDataRunTest extends TestCase {
         $this->assertSame( [ 1, 2, 3 ], array_column( $this->seen, 0 ) );
         $this->assertSame( 3, $this->row( $id, 'get' )['output']['count'] );
         $this->assertSame( [ 'count' => 3 ], $this->row( $id, 'loop' )['output'] );
+    }
+
+    public function test_a_test_run_reads_the_store_and_goes_through_the_list_in_one_slice(): void {
+        $this->get_loop();
+        $this->steps['read']->effects    = false;
+        $this->steps['wait']->effects    = false;
+        $id                              = $this->new_run();
+        $this->runs->runs[ $id ]['mode'] = RunStore::MODE_TEST;
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( [ 1, 2, 3 ], array_column( $this->seen, 0 ) );
+        $this->assertSame( 3, $this->row( $id, 'get' )['output']['count'] );
+        $this->assertArrayNotHasKey( RunStepStore::TEST_MARK, $this->row( $id, 'get' )['output'] );
+        $this->assertSame( [], $this->queue->jobs );
     }
 
     public function test_the_list_is_stored_as_a_query_with_a_frozen_bound_and_never_as_rows(): void {

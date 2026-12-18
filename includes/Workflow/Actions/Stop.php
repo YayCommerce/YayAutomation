@@ -61,6 +61,10 @@ class Stop extends Action implements EndsRun {
         return parent::validate( $config );
     }
 
+    public function has_effects(): bool {
+        return false;
+    }
+
     public function run( Scope $scope, array $config ): StepResult {
         return StepResult::ok();
     }
