@@ -22,12 +22,12 @@ require_once __DIR__ . '/check-run.php';
 const CHECK_CALL_PREFIX = 'check-call';
 
 global $wpdb;
-$fails = 0;
-$ok    = function ( $pass, string $what ) use ( &$fails ) {
+$fails      = 0;
+$ok         = function ( $pass, string $what ) use ( &$fails ) {
     echo ( $pass ? 'PASS ' : 'FAIL ' ), $what, "\n";
     $fails += $pass ? 0 : 1;
 };
-$node  = fn( string $id, string $kind, string $block, array $config ) => [
+$node       = fn( string $id, string $kind, string $block, array $config ) => [
     'id'       => $id,
     'kind'     => $kind,
     'type'     => $kind,
@@ -40,21 +40,21 @@ $node  = fn( string $id, string $kind, string $block, array $config ) => [
         'config' => $config,
     ],
 ];
-$edge  = fn( string $source, string $target ) => [
+$edge       = fn( string $source, string $target ) => [
     'id'           => "{$source}-{$target}",
     'source'       => $source,
     'target'       => $target,
     'sourceHandle' => null,
 ];
-$since = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
-$flows = [];
-$create = function ( string $name, array $graph, bool $activate = true ) use ( &$flows ) {
+$since      = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
+$flows      = [];
+$create     = function ( string $name, array $graph, bool $activate = true ) use ( &$flows ) {
     $flow    = WorkflowStore::create( CHECK_CALL_PREFIX . " {$name} (temporary)", $graph );
     $id      = is_array( $flow ) ? (int) $flow['id'] : 0;
     $flows[] = $id;
     return $id && ( ! $activate || true === WorkflowStore::activate( $id ) ) ? $id : 0;
 };
-$work = function ( int $run_id ) {
+$work       = function ( int $run_id ) {
     $status = '';
     for ( $i = 0; $i < 10; $i++ ) {
         $status = (string) Runtime::worker()->run( $run_id );
@@ -64,36 +64,83 @@ $work = function ( int $run_id ) {
     }
     return $status;
 };
-$children = fn( int $flow_id ) => array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d AND id > %d ORDER BY id', RunStore::table(), $flow_id, $since ) ) );
-$called   = fn( array $inputs, string $block = 'seen' ) => [
+$children   = fn( int $flow_id ) => array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d AND id > %d ORDER BY id', RunStore::table(), $flow_id, $since ) ) );
+$called     = fn( array $inputs, string $block = 'seen' ) => [
     'nodes' => [
         $node( 't', 'trigger', CalledBy::ID, [ 'inputs' => $inputs ] ),
-        $node( $block, 'action', 'set_variable', [ 'name' => 'seen', 'value' => '{{ trigger.qty }}|{{ trigger.ok }}|{{ trigger.who }}' ] ),
+        $node(
+            $block,
+            'action',
+            'set_variable',
+            [
+                'name'  => 'seen',
+                'value' => '{{ trigger.qty }}|{{ trigger.ok }}|{{ trigger.who }}',
+            ]
+        ),
     ],
     'edges' => [ $edge( 't', $block ) ],
 ];
-$declared = [
-    [ 'label' => 'Qty', 'key' => 'qty', 'type' => 'number', 'required' => true ],
-    [ 'label' => 'Ok', 'key' => 'ok', 'type' => 'boolean' ],
-    [ 'label' => 'Who', 'key' => 'who', 'type' => 'email' ],
+$declared   = [
+    [
+        'label'    => 'Qty',
+        'key'      => 'qty',
+        'type'     => 'number',
+        'required' => true,
+    ],
+    [
+        'label' => 'Ok',
+        'key'   => 'ok',
+        'type'  => 'boolean',
+    ],
+    [
+        'label' => 'Who',
+        'key'   => 'who',
+        'type'  => 'email',
+    ],
 ];
 $dispatcher = Runtime::dispatcher();
 $given      = fn( $qty, $ok_value, $who ) => [
-    'qty' => [ 'text' => (string) $qty, 'value' => null ],
-    'ok'  => [ 'text' => $ok_value, 'value' => null ],
-    'who' => [ 'text' => $who, 'value' => null ],
+    'qty' => [
+        'text'  => (string) $qty,
+        'value' => null,
+    ],
+    'ok'  => [
+        'text'  => $ok_value,
+        'value' => null,
+    ],
+    'who' => [
+        'text'  => $who,
+        'value' => null,
+    ],
 ];
 
 try {
     // Fixtures: a target, and a caller that calls it with inputs.
-    $target = $create( 'target', $called( $declared ) );
-    $trigger = ( new Interval() )->sanitize( [ 'unit' => 'days', 'time' => '09:00' ] );
+    $target  = $create( 'target', $called( $declared ) );
+    $trigger = ( new Interval() )->sanitize(
+        [
+            'unit' => 'days',
+            'time' => '09:00',
+        ]
+    );
     $caller  = $create(
         'caller',
         [
             'nodes' => [
                 $node( 'trigger', 'trigger', Interval::ID, $trigger ),
-                $node( 'call', 'action', 'call_workflow', [ 'workflow' => (string) $target, 'inputs' => [ 'qty' => '12', 'ok' => 'yes', 'who' => 'Ann@Example.test' ] ] ),
+                $node(
+                    'call',
+                    'action',
+                    'call_workflow',
+                    [
+                        'workflow' => (string) $target,
+                        'inputs'   => [
+                            'qty' => '12',
+                            'ok'  => 'yes',
+                            'who' => 'Ann@Example.test',
+                        ],
+                    ]
+                ),
             ],
             'edges' => [ $edge( 'trigger', 'call' ) ],
         ]
@@ -148,8 +195,8 @@ try {
     $ok( ! $dispatcher->call( $gone, $given( 1, 'no', '' ), $root, 'gone.1', false )->run_id(), 'a deleted workflow is refused' );
 
     // 150 calls from one run (For each): all start, all complete, the target stays active.
-    $before = microtime( true );
-    $q0     = $wpdb->num_queries;
+    $before  = microtime( true );
+    $q0      = $wpdb->num_queries;
     $kids150 = [];
     for ( $i = 1; $i <= 150; $i++ ) {
         $kids150[] = $dispatcher->call( $target, $given( $i, 'yes', "bulk{$i}@example.test" ), $root, "bulk.{$i}", false )->run_id();
@@ -176,7 +223,15 @@ try {
             'edges' => [],
         ];
         if ( $i < 6 ) {
-            $graph['nodes'][] = $node( 'c', 'action', 'call_workflow', [ 'workflow' => (string) $chain[ $i + 1 ], 'inputs' => [] ] );
+            $graph['nodes'][] = $node(
+                'c',
+                'action',
+                'call_workflow',
+                [
+                    'workflow' => (string) $chain[ $i + 1 ],
+                    'inputs'   => [],
+                ]
+            );
             $graph['edges'][] = $edge( 't', 'c' );
         }
         $chain[ $i ] = $create( "chain{$i}", $graph );
@@ -193,6 +248,7 @@ try {
     $ok( $total <= Dispatcher::MAX_DEPTH + 1 && $total >= 2, "a chain of 7 workflows stops by the depth limit ({$total} runs)" );
 
     // The input-key fixture against the real remove_accents.
+    // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file.
     $fixture = json_decode( (string) file_get_contents( dirname( __DIR__, 2 ) . '/tests/fixtures/variables.json' ), true )['inputKeys'] ?? [];
     $bad     = [];
     foreach ( $fixture as $case ) {

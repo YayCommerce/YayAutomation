@@ -26,10 +26,10 @@ final class CallWorkflowTest extends TestCase {
     private $step;
 
     protected function setUp(): void {
-        $this->runs      = new FakeRunRepository();
-        $this->workflows = new FakeWorkflows();
-        $dispatcher      = new Dispatcher( $this->runs, new FakeQueue(), $this->workflows, function (): void {}, fn() => null, fn() => [ new CalledBy() ] );
-        $this->step      = new class( $dispatcher ) extends CallWorkflow {
+        $this->runs                    = new FakeRunRepository();
+        $this->workflows               = new FakeWorkflows();
+        $dispatcher                    = new Dispatcher( $this->runs, new FakeQueue(), $this->workflows, function (): void {}, fn() => null, fn() => [ new CalledBy() ] );
+        $this->step                    = new class( $dispatcher ) extends CallWorkflow {
             /** @var Dispatcher|null */
             public $dispatcher;
 
@@ -45,7 +45,16 @@ final class CallWorkflowTest extends TestCase {
             'id'     => '1',
             'status' => 'active',
             'graph'  => [
-                'nodes' => [ [ 'id' => 't', 'kind' => 'trigger', 'data' => [ 'block' => 'order_paid', 'config' => [] ] ] ],
+                'nodes' => [
+                    [
+                        'id'   => 't',
+                        'kind' => 'trigger',
+                        'data' => [
+                            'block'  => 'order_paid',
+                            'config' => [],
+                        ],
+                    ],
+                ],
                 'edges' => [],
             ],
         ];
@@ -63,7 +72,10 @@ final class CallWorkflowTest extends TestCase {
                             'config' => ( new CalledBy() )->sanitize(
                                 [
                                     'inputs' => [
-                                        [ 'label' => 'Total', 'type' => 'number' ],
+                                        [
+                                            'label' => 'Total',
+                                            'type'  => 'number',
+                                        ],
                                         [ 'label' => 'Note' ],
                                     ],
                                 ]
@@ -75,12 +87,23 @@ final class CallWorkflowTest extends TestCase {
             ],
         ];
         $this->workflows->versions[2]  = 22;
-        $this->runs->create_run( [ 'workflow_id' => 1, 'version_id' => 11 ] );
+        $this->runs->create_run(
+            [
+                'workflow_id' => 1,
+                'version_id'  => 11,
+            ]
+        );
     }
 
     private function scope( ?array $reopened = null ): Scope {
         $scope = new Scope();
-        $scope->set_step_outputs( 'sum', [ 'total' => 12.5, 'name' => 'ten' ] );
+        $scope->set_step_outputs(
+            'sum',
+            [
+                'total' => 12.5,
+                'name'  => 'ten',
+            ]
+        );
         $scope->set_current_step( 1, 'call', '7.1000', '', $reopened );
         return $scope;
     }
@@ -107,7 +130,13 @@ final class CallWorkflowTest extends TestCase {
 
         $this->assertTrue( $result->is_ok() );
         $this->assertSame( [ 'run_id' => 2 ], $result->outputs() );
-        $this->assertSame( [ 'total' => 12.5, 'note' => 'Total 12.5' ], $this->runs->runs[2]['scope']['trigger'] );
+        $this->assertSame(
+            [
+                'total' => 12.5,
+                'note'  => 'Total 12.5',
+            ],
+            $this->runs->runs[2]['scope']['trigger']
+        );
         $this->assertSame( 'call:7.1000', $this->runs->runs[2]['subject'] );
     }
 

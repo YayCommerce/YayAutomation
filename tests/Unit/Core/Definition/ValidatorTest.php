@@ -927,7 +927,13 @@ final class ValidatorTest extends TestCase {
         ];
     }
 
-    /** The codes of the Call step's warnings. */
+    /**
+     * The codes of the Call step's warnings.
+     *
+     * @param array      $config
+     * @param array|null $target
+     * @param int        $self_id
+     */
     private static function call_codes( array $config, ?array $target, int $self_id = 1 ): array {
         $calls  = 0;
         $graph  = GraphSchema::prepare(
@@ -969,7 +975,24 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( [ 'call_not_called_by' ], self::call_codes( $ok, self::target( $qty, 'active', 'order_paid' ) ) );
         $this->assertSame( [ 'call_inputs_changed' ], self::call_codes( [ 'workflow' => '7' ], self::target( $qty ) ), 'a required input is not mapped' );
         $this->assertSame( [ 'call_inputs_changed' ], self::call_codes( $ok, self::target( [] ) ), 'a mapped key is not declared any more' );
-        $this->assertSame( [], self::call_codes( [ 'workflow' => '7' ], self::target( [ [ 'label' => 'Qty', 'key' => 'qty', 'type' => 'number', 'required' => true, 'default' => '1' ] ] ) ), 'a default covers an unmapped required input' );
+        $this->assertSame(
+            [],
+            self::call_codes(
+                [ 'workflow' => '7' ],
+                self::target(
+                    [
+                        [
+                            'label'    => 'Qty',
+                            'key'      => 'qty',
+                            'type'     => 'number',
+                            'required' => true,
+                            'default'  => '1',
+                        ],
+                    ]
+                )
+            ),
+            'a default covers an unmapped required input'
+        );
         $this->assertSame( [], self::call_codes( [ 'workflow' => '' ], null ), 'no workflow chosen is an error, not a warning' );
     }
 
@@ -1019,7 +1042,15 @@ final class ValidatorTest extends TestCase {
     public function test_a_call_step_mapping_gets_the_merge_tag_checks(): void {
         $graph = fn( string $text ) => [
             self::trigger(),
-            self::node( 'c', 'action', 'call_workflow', [ 'workflow' => '7', 'inputs' => [ 'qty' => $text ] ] ),
+            self::node(
+                'c',
+                'action',
+                'call_workflow',
+                [
+                    'workflow' => '7',
+                    'inputs'   => [ 'qty' => $text ],
+                ]
+            ),
         ];
 
         $this->assertSame( [], array_column( self::issues( $graph( '{{ order.total }}' ), [ self::edge( 't', 'c' ) ] ), 'code' ) );

@@ -113,7 +113,14 @@ final class CalledByTest extends TestCase {
         $this->assertSame( [ 'percent', 'ok', 'to' ], array_keys( $configured->facts() ) );
         $this->assertSame( 'number', $configured->facts()['percent']['type'] );
         $this->assertSame( 'boolean', $configured->facts()['ok']['value_type']->to_string() );
-        $this->assertSame( [ 'percent' => 10, 'ok' => true, 'to' => 'customer@example.com' ], $configured->sample_facts() );
+        $this->assertSame(
+            [
+                'percent' => 10,
+                'ok'      => true,
+                'to'      => 'customer@example.com',
+            ],
+            $configured->sample_facts()
+        );
         $this->assertSame( [], $bare->facts(), 'making the copy leaves the trigger it came from alone' );
     }
 
@@ -183,7 +190,11 @@ final class CalledByTest extends TestCase {
         $this->assertSame( 'a@b.co', $got['values']['e'] );
         $this->assertSame( 1000, strlen( $got['values']['t'] ) );
         $this->assertSame( [ 'n', 'b', 'e', 't' ], array_keys( $got['values'] ) );
-        foreach ( [ 'n' => 'abc', 'b' => 'maybe', 'e' => 'not an email' ] as $key => $bad ) {
+        foreach ( [
+            'n' => 'abc',
+            'b' => 'maybe',
+            'e' => 'not an email',
+        ] as $key => $bad ) {
             $this->assertNotNull( $step->accept( [ $key => [ 'text' => $bad ] ] )['failed'], $key );
         }
     }
@@ -195,7 +206,17 @@ final class CalledByTest extends TestCase {
     }
 
     public function test_an_explicit_key_and_a_generated_one_do_not_meet_across_case(): void {
-        $config = ( new CalledBy() )->sanitize( [ 'inputs' => [ [ 'key' => 'Name', 'label' => 'A' ], [ 'label' => 'Name' ] ] ] );
+        $config = ( new CalledBy() )->sanitize(
+            [
+                'inputs' => [
+                    [
+                        'key'   => 'Name',
+                        'label' => 'A',
+                    ],
+                    [ 'label' => 'Name' ],
+                ],
+            ]
+        );
         $this->assertSame( [ 'name', 'name_1' ], array_column( $config['inputs'], 'key' ) );
     }
 
@@ -244,7 +265,10 @@ final class CalledByTest extends TestCase {
                     [
                         'id'       => 't',
                         'kind'     => 'trigger',
-                        'position' => [ 'x' => 0, 'y' => 0 ],
+                        'position' => [
+                            'x' => 0,
+                            'y' => 0,
+                        ],
                         'data'     => [
                             'block'  => CalledBy::ID,
                             'config' => [ 'inputs' => [ self::input( 'percent', 'number' ) ] ],
@@ -253,17 +277,26 @@ final class CalledByTest extends TestCase {
                     [
                         'id'       => 'mail',
                         'kind'     => 'action',
-                        'position' => [ 'x' => 0, 'y' => 0 ],
+                        'position' => [
+                            'x' => 0,
+                            'y' => 0,
+                        ],
                         'data'     => [
                             'block'  => 'send_internal_email',
                             'config' => [],
                         ],
                     ],
                 ],
-                'edges' => [ [ 'id' => 't-mail', 'source' => 't', 'target' => 'mail' ] ],
+                'edges' => [
+                    [
+                        'id'     => 't-mail',
+                        'source' => 't',
+                        'target' => 'mail',
+                    ],
+                ],
             ]
         );
-        $keys = array_column( Validator::variables( $graph, 'mail' ), 'key' );
+        $keys  = array_column( Validator::variables( $graph, 'mail' ), 'key' );
         $this->assertSame( 'trigger.percent', $keys[0] );
         $this->assertSame( [], Validator::tag_messages( $graph, 'mail', '{{ trigger.percent }}' ) );
         $this->assertNotSame( [], Validator::tag_messages( $graph, 'mail', '{{ trigger.nope }}' ) );
@@ -301,6 +334,14 @@ final class CalledByTest extends TestCase {
             'finished_at'   => null,
         ];
         $facts = RunPresenter::detail( $run, [], $graph, fn() => [] )['facts'];
-        $this->assertSame( [ [ 'label' => 'Reason', 'value' => 'Late parcel' ] ], $facts );
+        $this->assertSame(
+            [
+                [
+                    'label' => 'Reason',
+                    'value' => 'Late parcel',
+                ],
+            ],
+            $facts
+        );
     }
 }

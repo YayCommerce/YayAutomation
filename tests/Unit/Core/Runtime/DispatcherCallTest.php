@@ -32,10 +32,10 @@ final class DispatcherCallTest extends TestCase {
     private $caller;
 
     protected function setUp(): void {
-        $this->runs       = new FakeRunRepository();
-        $this->workflows  = new FakeWorkflows();
-        $this->queue      = new FakeQueue();
-        $this->dispatcher = new Dispatcher( $this->runs, $this->queue, $this->workflows, function (): void {}, fn() => null, fn() => [ new CalledBy() ] );
+        $this->runs                    = new FakeRunRepository();
+        $this->workflows               = new FakeWorkflows();
+        $this->queue                   = new FakeQueue();
+        $this->dispatcher              = new Dispatcher( $this->runs, $this->queue, $this->workflows, function (): void {}, fn() => null, fn() => [ new CalledBy() ] );
         $this->workflows->workflows[1] = [
             'id'     => '1',
             'status' => 'active',
@@ -88,12 +88,14 @@ final class DispatcherCallTest extends TestCase {
     }
 
     /**
-     * @param string $key
-     * @param array  $inputs
-     * @param bool   $reopened
+     * @param string   $key
+     * @param array    $inputs
+     * @param bool     $reopened
+     * @param int      $target
+     * @param int|null $caller
      */
     private function call( string $key = '5.1000', array $inputs = [], bool $reopened = false, int $target = self::TARGET, ?int $caller = null ): CallResult {
-        $inputs = $inputs ?: [
+        $inputs = [] !== $inputs ? $inputs : [
             'percent' => [ 'text' => '10' ],
             'reason'  => [ 'text' => 'Late' ],
         ];
@@ -109,7 +111,13 @@ final class DispatcherCallTest extends TestCase {
         $this->assertSame( self::TARGET, $child['workflow_id'] );
         $this->assertSame( 22, $child['version_id'] );
         $this->assertSame( CalledBy::ID, $child['trigger_id'] );
-        $this->assertSame( [ 'percent' => 10, 'reason' => 'Late' ], $child['scope']['trigger'] );
+        $this->assertSame(
+            [
+                'percent' => 10,
+                'reason'  => 'Late',
+            ],
+            $child['scope']['trigger']
+        );
         $this->assertSame( [ $this->caller, 1, $this->caller, 'queued' ], [ $child['parent_run_id'], $child['depth'], $child['root_run_id'], $child['status'] ] );
         $this->assertSame( [ [ 2, null ] ], $this->queue->jobs );
     }
@@ -117,11 +125,36 @@ final class DispatcherCallTest extends TestCase {
     /** @return array[] */
     public function refusals(): array {
         return [
-            'off'     => [ fn( self $t ) => $t->workflows->workflows[ self::TARGET ]['status'] = 'inactive', 'The called workflow is off.' ],
-            'deleted' => [ fn( self $t ) => $t->workflows->workflows[ self::TARGET ] = null, 'The called workflow was deleted.' ],
-            'not a Called by workflow' => [ fn( self $t ) => $t->workflows->workflows[ self::TARGET ]['graph'] = self::graph( 'order_paid', [] ), 'The called workflow doesn’t start with “Called by workflow” any more.' ],
-            'no queue' => [ fn( self $t ) => $t->queue->available = false, 'Calling a workflow needs Action Scheduler, which WooCommerce includes.' ],
-            'no saved version' => [ fn( self $t ) => $t->workflows->versions[ self::TARGET ] = 0, 'The workflow has no saved version.' ],
+            'off'                      => [
+                function ( self $t ) {
+                            $t->workflows->workflows[ self::TARGET ]['status'] = 'inactive';
+                },
+                'The called workflow is off.',
+            ],
+            'deleted'                  => [
+                function ( self $t ) {
+                                    $t->workflows->workflows[ self::TARGET ] = null;
+                },
+                'The called workflow was deleted.',
+            ],
+            'not a Called by workflow' => [
+                function ( self $t ) {
+                                    $t->workflows->workflows[ self::TARGET ]['graph'] = self::graph( 'order_paid', [] );
+                },
+                'The called workflow doesn’t start with “Called by workflow” any more.',
+            ],
+            'no queue'                 => [
+                function ( self $t ) {
+                                    $t->queue->available = false;
+                },
+                'Calling a workflow needs Action Scheduler, which WooCommerce includes.',
+            ],
+            'no saved version'         => [
+                function ( self $t ) {
+                                    $t->workflows->versions[ self::TARGET ] = 0;
+                },
+                'The workflow has no saved version.',
+            ],
         ];
     }
 

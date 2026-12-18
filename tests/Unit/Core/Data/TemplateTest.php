@@ -23,8 +23,9 @@ final class TemplateTest extends TestCase {
 
     /** @return array[] Cases shared with the admin app's parser (tests/fixtures/template-cases.json). */
     public function shared_cases(): array {
+        // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local fixture.
         $cases = json_decode( (string) file_get_contents( dirname( __DIR__, 3 ) . '/fixtures/template-cases.json' ), true )['cases'];
-        $sets = [];
+        $sets  = [];
         foreach ( $cases as $case ) {
             if ( isset( $sets[ $case['text'] ] ) ) {
                 throw new \LogicException( 'Two template cases with the same text: ' . $case['text'] );
