@@ -137,6 +137,17 @@ call( int $workflow_id, array $inputs, int $caller_run_id, string $key, bool $re
 - Target Off is pickable and refused at run time; deleted shows in the form and warns.
 - `has_subject` becomes `run_by_subject` (one caller moves).
 
+## Deviations
+- **Mapped templates are not cut in `CallWorkflow::sanitize()`.** A cut at 1,000 characters could end inside a tag. The rendered text is cut in `CalledBy`, as the plan says.
+- **Warning codes are snake_case** (`call_self`, `call_target_gone`, `call_target_off`, `call_not_called_by`, `call_inputs_changed`) like `may_refire`; the `Messages` keys are camelCase and mirrored in `messages.ts` for the parity test.
+- **No warning for a target that needs Pro or whose Called by config is invalid.** The Call step is Skipped with the reason at run time; the Validator stays free of `ProUsage` and trigger validation.
+- **The step summary reads "Call workflow #<id>".** A summary is a plain function with no access to the workflow list; the form shows the name.
+- **A key is made when the input's name is left, not when the input is added** (the name is empty at that point). A keyless input from the API gets its key in `normalize()` / `sanitize()`, the same function on both sides.
+- **The Call form lists the workflow being edited**; choosing it gives the `call_self` warning, as the plan has it.
+- **`factsOf` is a required argument** of `availableVariables()` and `fieldsAt()`; tests that don't care pass `() => null`.
+- **`check-upgrade` has a `call` phase** (Called by workflow and a caller saved after the update: one child, typed input, DB 11); `check-catalog.php` skips `called_by` among the listener-less triggers.
+- **No memo of the target workflow**: 150 calls from one run took 0.6 s and 11 queries each. A run list with many `call:` children reads each caller (two queries a row), as `run:` rows do.
+
 ## Meta
 - Target branch: feature/v11-call-workflow
 - Base branch: develop

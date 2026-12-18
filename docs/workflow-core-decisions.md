@@ -740,6 +740,29 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **Cost.** A refused order or cart usually never starts that workflow again (Order paid, Order created and the cart triggers mark their subject first; a refused cart also holds that shopper's email back for the 7-day series rule). The dialog says so.
 
+## CW. Call workflow
+
+**Decision.** Confirmed. Plan: `.claude/plans/v11/call-workflow.md`.
+
+- **Child subject `call:<caller step key>`**, unique per call. The step key is `<row>.<unix start>`, so a replayed or recovered Call finds its child with one lookup and never starts a second; no column, no table, no DB change.
+- **The lookup runs only when the step is reopened, and before every other check.** A first run never pays for it; a replay reports the old child even if the target is off now.
+- **One public `Dispatcher::call()`**, always queued. An inline child would run inside the caller's slice, spend its time budget and clear `Worker::current()`; with no queue the step is skipped with the reason. `start_run()` keeps its callers and gains a trailing by-ref `$refusal`.
+- **Configured trigger, not config threaded through readers.** `Trigger::configured( $config )` returns a clone for Called by workflow; the alternative, `facts_for( $config )` passed to about ten readers, would change signatures that extensions override.
+- **Scalar inputs only** (text, number, yes/no, email). Refs (order, customer) need `provides()` by config, refs in the child's scope and an erase path for a `call:` subject (`PersonSubjects` finds runs by `order:` and `user:`): a privacy change in core, larger than the feature, and additive later through `configured()`.
+- **Same split as Set variable.** A sole merge tag without filters is read raw; a value of the wrong type is Failed; a required input empty at run time is Skipped; text over 1,000 characters is cut, as there, so one rule covers the same value in both steps and a long note never skips a whole call.
+- **Keys are made from the label and never refused**: accents dropped, other characters `_`, a suffix when taken or reserved (`email` → `email_1`), the same function in PHP and TS over one shared list of cases. They are stored and never renamed, so a later step's `{{ trigger.<key> }}` keeps working.
+- **No wait and no return value in 1.1.** Waiting for the child, a Return step and results are the "wait for event" work; a Call is not retryable, because a second try would start a second child.
+- **`recent_counts()` groups every `call:` subject into one bucket in SQL**, so 5,000 calls return one row, not 5,000.
+
+**Why.**
+- The unique subject is the whole idempotency story: nothing to store, nothing to clean up, and the per-subject loop limit, which exists to stop a workflow that comes back to one order, can't mistake a For each of calls for a loop.
+- The depth limit, `in_chain` and the chained and tree caps still bound a chain of calls, so a Call cannot run away.
+
+**Rejected.**
+- A `call_id` column or a lookup table (a schema change for what the step key already is); running the child inline when there is no queue; refusing text over the limit (it would skip a call over a long note); order and customer inputs in 1.1; a Call that waits.
+
+**Cost.** Each call reads the target workflow with its graph, the live version and the chain; 150 calls cost about 0.6 s and 11 queries each on the check site. Free text mapped into a text input is not blanked by erase (the Set variable gap; the tags plan finds Call children through `root_run_id`).
+
 ## VS. v1.1 scope
 
 **Decision.** Confirmed 2026-12-08. Plans: `.claude/plans/v11/README.md`; v1.2 is the leader's list of Dec 7 (template library + extensions, connectors, segments + broadcasts, AI).

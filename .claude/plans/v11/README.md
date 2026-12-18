@@ -102,7 +102,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Consent per channel: the unsubscribe store gets a channel (`email` today); 1.0 unsubscribes become `email`.
 - Opt-in mode: a setting, off by default; a consent checkbox at classic and block checkout; with it on, marketing email goes only to customers who opted in.
 - Transactional-only workflows: a workflow flag whose emails skip the marketing consent check.
-- Privacy erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email). Follow-up from control-steps (decisions doc SV).
+- Privacy erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email), and the same text in Call workflow children (`call:` runs, found through `root_run_id`; no schema change). Follow-up from control-steps (decisions doc SV) and call-workflow (decisions doc CW).
 - Privacy index holds ref keys (`order:12`, `user:5`) so export / erase find loop rows and Get data descriptors (follow-up from loop-actions).
 
 ### 10 template-registry
