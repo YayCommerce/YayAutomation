@@ -133,7 +133,9 @@ export function defineStep<TConfig extends Config>({
     // An issue about one of these shows under it; a custom form draws its own fields.
     drawsField: (key) =>
       !Form &&
-      fields.some((field) => field.key === key && !['notice', 'rules', 'number_unit', 'paths'].includes(field.type)),
+      fields.some(
+        (field) => field.key === key && !['notice', 'rules', 'number_unit', 'paths', 'inputs'].includes(field.type),
+      ),
     uses: (config) => {
       const items = uses ? uses(normalize(config)) : requires;
       return [...new Set(items)].filter((item) => !alwaysAvailable.includes(item));

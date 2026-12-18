@@ -29,7 +29,8 @@ export type FieldWidget =
   | 'number_unit'
   | 'notice'
   | 'rules'
-  | 'paths';
+  | 'paths'
+  | 'inputs';
 
 /** PHP `Field::to_array()`: one setting of a step. Optional keys are sent only when set. */
 export interface StepFieldMeta {

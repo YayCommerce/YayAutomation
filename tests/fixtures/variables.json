@@ -1394,5 +1394,79 @@
                 "site.new_products"
             ]
         }
+    ],
+    "inputKeys": [
+        {
+            "name": "Plain labels",
+            "labels": [
+                "Coupon percent",
+                "Reason"
+            ],
+            "keys": [
+                "coupon_percent",
+                "reason"
+            ]
+        },
+        {
+            "name": "Accents and đ",
+            "labels": [
+                "Đơn hàng",
+                "Mã giảm giá"
+            ],
+            "keys": [
+                "don_hang",
+                "ma_giam_gia"
+            ]
+        },
+        {
+            "name": "Symbols only, then a leading digit",
+            "labels": [
+                "***",
+                "2nd try"
+            ],
+            "keys": [
+                "input",
+                "input_2nd_try"
+            ]
+        },
+        {
+            "name": "Reserved keys get a suffix",
+            "labels": [
+                "Email",
+                "Order ID",
+                "Order",
+                "Customer id"
+            ],
+            "keys": [
+                "email_1",
+                "order_id_1",
+                "order_1",
+                "customer_id_1"
+            ]
+        },
+        {
+            "name": "Duplicates get a suffix",
+            "labels": [
+                "Name",
+                "name",
+                "NAME!"
+            ],
+            "keys": [
+                "name",
+                "name_1",
+                "name_2"
+            ]
+        },
+        {
+            "name": "A long label is cut to 30 characters",
+            "labels": [
+                "A very long label that goes on and on forever",
+                "A very long label that goes on and on and on"
+            ],
+            "keys": [
+                "a_very_long_label_that_goes_on",
+                "a_very_long_label_that_goes_1"
+            ]
+        }
     ]
 }

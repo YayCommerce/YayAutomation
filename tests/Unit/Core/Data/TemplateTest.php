@@ -45,6 +45,15 @@ final class TemplateTest extends TestCase {
         $this->assertSame( $paths, $this->template->paths( $text ) );
     }
 
+    public function test_a_value_made_of_one_tag_gives_that_tag(): void {
+        $this->assertSame( 'order.total', Template::sole_tag( ' {{ order.total }} ' )['path'] );
+        $this->assertSame( 'money', Template::sole_tag( '{{ order.total | money }}' )['filters'][0]['name'] );
+        $this->assertNull( Template::sole_tag( 'Total {{ order.total }}' ) );
+        $this->assertNull( Template::sole_tag( '{{ order.total }}{{ order.number }}' ) );
+        $this->assertNull( Template::sole_tag( '{{ nope }}' ) );
+        $this->assertNull( Template::sole_tag( '12' ) );
+    }
+
     public function test_a_quoted_argument_keeps_its_no_break_space_and_html(): void {
         $values = new FakeValues( [], [] );
 

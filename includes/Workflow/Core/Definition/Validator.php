@@ -647,8 +647,9 @@ final class Validator {
      * @param array[] $nodes
      */
     private static function trigger_step( array $nodes ): ?Step {
-        $block = GraphSchema::trigger( $nodes )['data']['block'] ?? null;
-        return $block ? StepRegistry::get( $block ) : null;
+        $node = GraphSchema::trigger( $nodes );
+        $step = ( $node['data']['block'] ?? null ) ? StepRegistry::get( $node['data']['block'] ) : null;
+        return $step instanceof Trigger ? $step->configured( (array) $node['data']['config'] ) : $step;
     }
 
     /**

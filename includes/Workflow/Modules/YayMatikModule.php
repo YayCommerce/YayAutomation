@@ -8,6 +8,7 @@ use YayMatik\Workflow\Actions\Wait;
 use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\DataItems\SiteData;
+use YayMatik\Workflow\Triggers\CalledBy;
 use YayMatik\Workflow\Triggers\Interval;
 use YayMatik\Workflow\Triggers\RunFailed;
 
@@ -38,7 +39,7 @@ class YayMatikModule extends Module {
     }
 
     public function triggers(): array {
-        return [ Interval::class, RunFailed::class ];
+        return [ Interval::class, RunFailed::class, CalledBy::class ];
     }
 
     public function conditions(): array {

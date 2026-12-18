@@ -17,6 +17,7 @@ import { switchStep } from './conditions/switch';
 import { defineStep } from './core/defineStep';
 import { editorFooter } from './core/fields/EditorFrame';
 import { createRegistry } from './core/registry';
+import { calledByStep } from './triggers/called-by';
 import { cartAbandonedStep } from './triggers/cart-abandoned';
 import { checkoutAbandonedStep } from './triggers/checkout-abandoned';
 import { customerAccountCreatedStep } from './triggers/customer-account-created';
@@ -34,6 +35,7 @@ export { plainSummary, SummaryText } from './core/defineStep';
 
 const coreSteps = [
   intervalStep,
+  calledByStep,
   orderCreatedStep,
   orderStatusChangedStep,
   orderPaidStep,

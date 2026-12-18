@@ -132,6 +132,13 @@ if ( ! function_exists( 'sanitize_textarea_field' ) ) {
     }
 }
 
+if ( ! function_exists( 'remove_accents' ) ) {
+    // As WordPress does: Latin letters lose their marks, and đ / Đ (no mark to remove) become d / D.
+    function remove_accents( $text ) {
+        return (string) preg_replace( '/\p{Mn}+/u', '', \Normalizer::normalize( strtr( $text, [ 'đ' => 'd', 'Đ' => 'D' ] ), \Normalizer::FORM_D ) );
+    }
+}
+
 if ( ! function_exists( 'is_email' ) ) {
     function is_email( $email ) {
         return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;

@@ -390,6 +390,30 @@
                 "fields": [],
                 "outputs": []
             },
+            "called_by": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "flow",
+                "label": "Called by workflow",
+                "description": "Starts when another workflow calls this one, with the inputs you declare.",
+                "icon": "arrow-right-left",
+                "summary": "When another workflow calls this one",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "inputs",
+                        "type": "inputs",
+                        "label": "Inputs",
+                        "default": []
+                    }
+                ],
+                "outputs": []
+            },
             "condition": {
                 "kind": "condition",
                 "plugin": "yaymatik",

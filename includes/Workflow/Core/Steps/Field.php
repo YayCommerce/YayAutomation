@@ -24,6 +24,7 @@ final class Field {
     public const NOTICE      = 'notice';
     public const RULES       = 'rules';
     public const PATHS       = 'paths';
+    public const INPUTS      = 'inputs';
 
     /** @var string */
     private $key;
@@ -209,6 +210,16 @@ final class Field {
     }
 
     /**
+     * The inputs a workflow declares for the workflows that call it; the step cleans the entries.
+     *
+     * @param string $key
+     * @param string $label
+     */
+    public static function inputs( string $key, string $label ): self {
+        return ( new self( self::INPUTS, $key, $label ) )->default( [] );
+    }
+
+    /**
      * Must not be blank.
      *
      * @param string $message `{{ step }}` is the step's label, filled when shown so a renamed step never leaves a stale name; '' = a generic one.
@@ -342,6 +353,7 @@ final class Field {
                 return $this->sanitize_number_unit( $raw );
             case self::RULES:
             case self::PATHS:
+            case self::INPUTS:
                 return is_array( $raw ) ? array_values( $raw ) : $this->default;
         }
         return null;

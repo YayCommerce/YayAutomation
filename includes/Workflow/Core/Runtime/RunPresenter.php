@@ -6,6 +6,7 @@ use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
+use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Steps\Container;
@@ -152,7 +153,7 @@ final class RunPresenter {
      */
     public static function detail( array $run, array $steps, ?array $graph, callable $page ): array {
         return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ) ) + [
-            'facts'             => self::facts( $run ),
+            'facts'             => self::facts( $run, $graph ),
             'stoppedByOrderUrl' => self::stopped_by_order_url( $run ),
             'graph'             => $graph,
             'steps'             => self::rows( $steps, self::context( $run, $graph, $page ), true ),
@@ -394,13 +395,17 @@ final class RunPresenter {
     /**
      * The trigger's facts as stored at event time, with their labels.
      *
-     * @param array $run
+     * @param array      $run
+     * @param array|null $graph
      * @return array[] [ [ 'label', 'value' ], … ]
      */
-    private static function facts( array $run ): array {
+    private static function facts( array $run, ?array $graph ): array {
         $trigger = StepRegistry::get( (string) $run['trigger_id'] );
-        $values  = (array) ( $run['scope']['trigger'] ?? [] );
-        $facts   = [];
+        if ( $trigger instanceof Trigger ) {
+            $trigger = $trigger->configured( (array) ( GraphSchema::trigger( (array) ( $graph['nodes'] ?? [] ) )['data']['config'] ?? [] ) );
+        }
+        $values = (array) ( $run['scope']['trigger'] ?? [] );
+        $facts  = [];
         foreach ( $trigger instanceof Trigger ? $trigger->facts() : [] as $key => $fact ) {
             if ( isset( $values[ $key ] ) && is_scalar( $values[ $key ] ) ) {
                 $facts[] = [
