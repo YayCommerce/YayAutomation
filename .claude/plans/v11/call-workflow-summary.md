@@ -16,6 +16,8 @@ Plan: [call-workflow.md](call-workflow.md). Branch `feature/v11-call-workflow`.
 
 A free "Called by workflow" trigger declares up to 10 typed inputs; a "Call workflow" action starts such a workflow with mapped values and goes on without waiting. The child run has the subject `call:<caller step key>`, so a replayed Call finds its child and starts none, and a For each of calls is never paused by the per-subject loop limit. No DB change (stays 11).
 
+An unmapped required input (no default) is a warning, `call_inputs_changed`, not refused on save; the Call step is Skipped at run time.
+
 ## Verification
 
 `test:php` 1861, `test:php:lite` 1601, `pnpm test` 764, `test:lite` 643; lint, lint:php, build, `check-lite-zip` clean. `check-call-workflow` (150 calls from one run: 0.6 s, 11 queries each), `check-upgrade` Lite→Lite, Pro→Pro, Lite→Pro (new `call` phase), `check-all --wp-env` pass.
@@ -24,4 +26,4 @@ A free "Called by workflow" trigger declares up to 10 typed inputs; a "Call work
 
 - Free text mapped into a text input is not blanked by erase (same gap as Set variable text); the tags plan covers it through `root_run_id`.
 - A run list with many `call:` children reads each caller (two queries a row), as `run:` rows do.
-- The step card reads "Call workflow #<id>", not the name.
+- The step card reads "Call workflow #<id>", not the name: `summaryValues` is a plain function with no access to the workflows query cache (the client is local to `App.tsx`). Showing the name needs that client reachable from a module.
