@@ -32,8 +32,8 @@ final class SchemaTest extends TestCase {
      *
      * @param string|null $column
      */
-    private function found( ?string $column ): void {
-        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, self::TABLES ), [ $column ] );
+    private function found( ?string $column, ?string $mode = 'mode' ): void {
+        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, self::TABLES ), [ $column, $mode ] );
     }
 
     public function test_the_workflows_table_has_the_settings_column(): void {
@@ -57,6 +57,14 @@ final class SchemaTest extends TestCase {
         Schema::maybe_install();
 
         $this->assertSame( '12', get_option( 'yaymatik_db_version' ) );
+    }
+
+    public function test_a_missing_runs_mode_column_keeps_the_old_version(): void {
+        $this->found( 'settings', null );
+        Schema::maybe_install();
+
+        $this->assertSame( '10', get_option( 'yaymatik_db_version' ) );
+        $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_runs` LIKE 'mode'", $this->db->last_sql() );
     }
 
     public function test_runs_get_a_mode_column_that_reads_live_for_old_rows(): void {

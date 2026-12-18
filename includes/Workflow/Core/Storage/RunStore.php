@@ -357,7 +357,7 @@ final class RunStore {
     }
 
     /**
-     * Runs that should have a job by now: queued since before `$queued_before`, waiting past `$waiting_before`, any running; oldest first.
+     * Live runs that should have a job by now: queued since before `$queued_before`, waiting past `$waiting_before`, any running; oldest first. A test run never has a job: recovering one would go on in the background on a draft that may have changed.
      *
      * @param string $queued_before GMT datetime.
      * @param string $waiting_before GMT datetime.
@@ -369,8 +369,9 @@ final class RunStore {
         $table = self::table();
         return (array) $wpdb->get_results(
             $wpdb->prepare(
-                'SELECT id, status, started_at, wait_until FROM %i WHERE (status = %s AND started_at < %s) OR (status = %s AND wait_until < %s) OR status = %s ORDER BY id LIMIT %d',
+                'SELECT id, status, started_at, wait_until FROM %i WHERE mode = %s AND ((status = %s AND started_at < %s) OR (status = %s AND wait_until < %s) OR status = %s) ORDER BY id LIMIT %d',
                 $table,
+                self::MODE_LIVE,
                 self::STATUS_QUEUED,
                 $queued_before,
                 self::STATUS_WAITING,

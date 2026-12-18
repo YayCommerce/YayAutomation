@@ -58,6 +58,13 @@ final class RunModeTest extends TestCase {
         $this->assertSame( "SELECT id FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND mode = 'live' AND status IN ('queued', 'running', 'waiting') LIMIT 1", $this->db->last_sql() );
     }
 
+    public function test_the_stuck_run_check_never_offers_a_test_run(): void {
+        $this->db->result = [];
+        RunStore::overdue( '2026-10-12 09:00:00', '2026-10-12 09:00:00', 50 );
+
+        $this->assertStringStartsWith( "SELECT id, status, started_at, wait_until FROM `wp_yaymatik_runs` WHERE mode = 'live' AND ((status = 'queued'", $this->db->last_sql() );
+    }
+
     public function test_the_list_shows_both_kinds_unless_asked_for_one(): void {
         $this->db->result = [];
         RunStore::list( [ 'workflow_id' => 5 ] );

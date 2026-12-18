@@ -43,7 +43,7 @@ interface RunRepository {
     public function requeue_run( int $id, ?array $position ): bool;
 
     /**
-     * Live runs only, as every count below: a test run never counts.
+     * Live runs only, as `started_since()`, `run_by_subject()` and `has_unfinished()`: a test run never counts. `tree_size()` counts every run.
      *
      * @param int $workflow_id
      * @param int $seconds
