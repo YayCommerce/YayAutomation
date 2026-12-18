@@ -79,7 +79,11 @@ class ResendWcEmail extends Action {
         return array_map( fn( $email ) => $email->get_title(), self::resendable() );
     }
 
-    public function run( Scope $scope, array $config ): StepResult {
+    /**
+     * @param Scope $scope
+     * @param array $config
+     */
+    protected function precheck( Scope $scope, array $config ): ?StepResult {
         $order = $scope->entity( OrderData::ID );
         if ( ! $order ) {
             return StepResult::skipped( __( 'There is no order to send it for.', 'yaymatik-automation-for-woocommerce' ) );
@@ -95,9 +99,17 @@ class ResendWcEmail extends Action {
             /* translators: %s: email name, e.g. "Completed order" */
             return StepResult::skipped( sprintf( __( '%s is turned off in WooCommerce.', 'yaymatik-automation-for-woocommerce' ), $email->get_title() ) );
         }
-        if ( '' === (string) $order->get_billing_email() ) {
-            return StepResult::skipped( __( 'This order has no billing email.', 'yaymatik-automation-for-woocommerce' ) );
+        return '' === (string) $order->get_billing_email() ? StepResult::skipped( __( 'This order has no billing email.', 'yaymatik-automation-for-woocommerce' ) ) : null;
+    }
+
+    public function run( Scope $scope, array $config ): StepResult {
+        $stop = $this->precheck( $scope, $config );
+        if ( $stop ) {
+            return $stop;
         }
+        $order = $scope->entity( OrderData::ID );
+        $id    = (string) $config['email'];
+        $email = self::resendable()[ $id ];
         if ( EmailDelivery::went( $scope ) ) {
             return StepResult::ok( [ 'email' => $id ] );
         }

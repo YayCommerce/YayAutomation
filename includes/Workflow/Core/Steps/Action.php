@@ -54,7 +54,7 @@ abstract class Action extends Step {
     }
 
     /**
-     * The result in a test run, where nothing real may happen: the sample outputs, so later steps read values.
+     * The result in a test run, where nothing real may happen: run()'s own skip or fail, else the sample outputs, so later steps read values.
      *
      * @param Scope $scope
      * @param array $config Sanitized.
@@ -64,7 +64,17 @@ abstract class Action extends Step {
         foreach ( $this->requires() as $item ) {
             $scope->entity( $item );
         }
-        return StepResult::ok( $this->sample_outputs( $config ) );
+        return $this->precheck( $scope, $config ) ?? StepResult::ok( $this->sample_outputs( $config ) );
+    }
+
+    /**
+     * What run() returns before it changes anything, when it won't act; null when it would.
+     *
+     * @param Scope $scope
+     * @param array $config Sanitized.
+     */
+    protected function precheck( Scope $scope, array $config ): ?StepResult { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for actions that check before they act.
+        return null;
     }
 
     public function client_meta(): array {

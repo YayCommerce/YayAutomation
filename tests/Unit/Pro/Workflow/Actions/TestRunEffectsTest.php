@@ -130,6 +130,34 @@ final class TestRunEffectsTest extends TestCase {
         $this->assertSame( [ 'customer' ], $GLOBALS['yaymatik_test_users'][7]->roles );
     }
 
+    public function test_a_guest_skips_as_in_a_live_run(): void {
+        $this->orders[5] = new FakeOrder(
+            [
+                'id'            => 5,
+                'customer_id'   => 0,
+                'billing_email' => 'ann@x.com',
+            ]
+        );
+        $this->graph(
+            [
+                'act' => [
+                    'role',
+                    [
+                        'mode' => 'add',
+                        'role' => 'wholesale',
+                    ],
+                ],
+            ],
+            [ [ 't', 'act' ] ]
+        );
+        $id = $this->run_of( RunStore::MODE_TEST );
+        $this->slice( $id );
+        $row = $this->row( $id, 'act' );
+
+        $this->assertSame( [ 'skipped', 'This customer has no account.' ], [ $row['status'], $row['error'] ] );
+        $this->assertArrayNotHasKey( RunStepStore::TEST_MARK, (array) $row['output'] );
+    }
+
     public function test_the_same_role_change_happens_in_a_live_run(): void {
         $this->graph(
             [

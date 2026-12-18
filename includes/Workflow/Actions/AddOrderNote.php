@@ -72,12 +72,21 @@ class AddOrderNote extends Action {
         ];
     }
 
+    /**
+     * @param Scope $scope
+     * @param array $config
+     */
+    protected function precheck( Scope $scope, array $config ): ?StepResult { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the contract every action shares.
+        return $scope->entity( OrderData::ID ) ? null : StepResult::skipped( __( 'There is no order to add the note to.', 'yaymatik-automation-for-woocommerce' ) );
+    }
+
     public function run( Scope $scope, array $config ): StepResult {
-        $order = $scope->entity( OrderData::ID );
-        if ( ! $order ) {
-            return StepResult::skipped( __( 'There is no order to add the note to.', 'yaymatik-automation-for-woocommerce' ) );
+        $stop = $this->precheck( $scope, $config );
+        if ( $stop ) {
+            return $stop;
         }
-        $key = $scope->step_key();
+        $order = $scope->entity( OrderData::ID );
+        $key   = $scope->step_key();
         // The note a first try saved: adding it again would repeat it, and a customer note its email.
         if ( null !== $scope->reopened() && self::saved( $order, $key ) ) {
             return StepResult::ok( [ 'type' => $config['type'] ] );

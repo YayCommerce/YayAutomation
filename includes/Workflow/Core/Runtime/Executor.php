@@ -26,6 +26,7 @@ use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\Extension\Health\StepIndex;
+use YayMatik\Workflow\Extension\Register\ExtensionAction;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -185,7 +186,7 @@ final class Executor {
         $can_slice = ! $test && $this->queue->available();
 
         while ( $position['queue'] || $position['frames'] ) {
-            // A test runs whatever state its workflow is in.
+            // A test runs the latest saved version, often of a workflow never turned on.
             if ( ! $test && ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
                 return $this->cancel( $id, $position, $scope, Cancellation::turned_off() );
             }
@@ -285,7 +286,7 @@ final class Executor {
                     $next              = $step instanceof Container ? self::past( $edges, $step_id, $node, $step ) : self::children( $edges, $step_id, $outcome['handle'] );
                     $position['queue'] = array_merge( $rest, $next );
                 } else {
-                    if ( $test && RunStepStore::STATUS_SKIPPED === $outcome['status'] ) {
+                    if ( ! empty( $outcome['sample'] ) ) {
                         $this->sample_outputs( $scope, $step_id, $node, $step );
                     }
                     $position['queue'] = array_merge( $rest, self::past( $edges, $step_id, $node, $step ) );
@@ -480,7 +481,7 @@ final class Executor {
     }
 
     /**
-     * In a test, a skipped action's made-up outputs, so later steps still read values; its row keeps none.
+     * In a test, a skipped extension action's made-up outputs, so later steps still read values; its row keeps none.
      *
      * @param Scope      $scope
      * @param string     $step_id
@@ -488,7 +489,7 @@ final class Executor {
      * @param Step|null  $step
      */
     private function sample_outputs( Scope $scope, string $step_id, ?array $node, ?Step $step ): void {
-        if ( ! $step instanceof Action || ! $step->has_effects() ) {
+        if ( ! $step instanceof Action ) {
             return;
         }
         try {
@@ -691,6 +692,8 @@ final class Executor {
         $outcome           = self::result( $status, $output, $error, $result->until() );
         $outcome['row']    = $row_id;
         $outcome['handle'] = $result->handle();
+        // An extension's handle may skip only because it is a test, and its next steps would read nothing; a core action skips for a real reason.
+        $outcome['sample'] = $gated && $result->is_skipped() && $step instanceof ExtensionAction;
         return $outcome;
     }
 

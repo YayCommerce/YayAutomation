@@ -183,7 +183,7 @@ final class Worker {
     private function start( array $run, RefResolver $resolver ): ?string {
         $workflow_id = (int) $run['workflow_id'];
         $test        = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
-        // A test runs whatever state its workflow is in, and holds no claim.
+        // A test runs the latest saved version, often of a workflow never turned on; it holds no claim to release.
         if ( ! $test && ! $this->workflows->is_active( $workflow_id ) ) {
             $this->release_claim( $run );
             $reason = $this->workflows->find( $workflow_id )

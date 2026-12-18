@@ -46,7 +46,7 @@ final class EmailDelivery {
         }
 
         $email = $step->compose_email( $config, $scope, $customer ? $this->links()->url( $to ) : '', $scope->is_test() );
-        // Built, so an error in it shows; a test run sends nothing and leaves no mark.
+        // Built, so an error in it shows; a test run sends nothing, so no delivery mark.
         if ( $scope->is_test() ) {
             return StepResult::ok( [ 'to' => $to ] );
         }

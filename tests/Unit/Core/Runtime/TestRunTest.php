@@ -171,14 +171,32 @@ final class TestRunTest extends TestCase {
         $row = $this->tested(
             'coupon',
             [
-                'discount_type' => 'percent',
-                'amount'        => 10,
+                'discount_type'     => 'percent',
+                'amount'            => 10,
+                'limit_to_customer' => false,
             ]
         );
 
         $this->assertSame( [], $this->coupons->created );
         $this->assertSame( 'effect', $row['output'][ RunStepStore::TEST_MARK ] );
         $this->assertNotEmpty( $this->seen[0]['code'] ?? '', 'a sample code' );
+    }
+
+    public function test_what_run_checks_before_it_acts_fails_the_test_too(): void {
+        $this->one_action(
+            'coupon',
+            [
+                'discount_type'     => 'percent',
+                'amount'            => 10,
+                'limit_to_customer' => true,
+            ]
+        );
+        $id = $this->test_run();
+
+        $this->assertSame( 'failed', $this->slice( $id ) );
+        $row = $this->row( $id, 'act' );
+        $this->assertSame( [ 'failed', 'The customer has no email address to limit the coupon to.' ], [ $row['status'], $row['error'] ] );
+        $this->assertSame( [], $this->coupons->created );
     }
 
     public function test_add_order_note_adds_none(): void {

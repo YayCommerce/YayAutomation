@@ -170,7 +170,7 @@ interface Step {
     /** The unsubscribe link for an email action's footer. It is `#` in Preview and Send test, and '' outside an email's `build`. */
     public function unsubscribe_url(): string;
 
-    /** Whether the step must do nothing real, as in an email's `build` during Send test. An action with a side effect then skips it. */
+    /** Whether the step must do nothing real: in a test run, and in an email's `build` during Send test. An action with a side effect then skips it. */
     public function is_test(): bool;
 
     /** The run step's key, which stays the same when the run is replayed, or '' outside a run. Store it with a grant so the grant happens once. */

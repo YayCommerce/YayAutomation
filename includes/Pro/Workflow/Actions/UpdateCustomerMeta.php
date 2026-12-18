@@ -81,20 +81,37 @@ class UpdateCustomerMeta extends Action {
         return MetaKeys::user_blocked( $config['key'] ) ? $this->invalid( self::blocked_message(), 'key' ) : true;
     }
 
-    public function run( Scope $scope, array $config ): StepResult {
-        $customer = $scope->entity( CustomerData::ID );
-        $user_id  = $customer ? CustomerData::user_id( $customer ) : 0;
+    /**
+     * @param Scope $scope
+     * @param array $config
+     */
+    protected function precheck( Scope $scope, array $config ): ?StepResult {
+        $user_id = self::user_id( $scope );
         // An order keeps the id of an account deleted since.
         if ( ! $user_id || ! get_userdata( $user_id ) ) {
             return StepResult::skipped( __( 'This customer has no account.', 'yaymatik-automation-for-woocommerce' ) );
         }
-        $key = $config['key'];
         // A stored config may never have passed `validate()`.
-        if ( MetaKeys::user_blocked( $key ) || MetaKeys::user_collides( $user_id, $key ) ) {
-            return StepResult::failed( self::blocked_message() );
+        return MetaKeys::user_blocked( $config['key'] ) || MetaKeys::user_collides( $user_id, $config['key'] ) ? StepResult::failed( self::blocked_message() ) : null;
+    }
+
+    /**
+     * @param Scope $scope
+     */
+    private static function user_id( Scope $scope ): int {
+        $customer = $scope->entity( CustomerData::ID );
+        return $customer ? CustomerData::user_id( $customer ) : 0;
+    }
+
+    public function run( Scope $scope, array $config ): StepResult {
+        $stop = $this->precheck( $scope, $config );
+        if ( $stop ) {
+            return $stop;
         }
-        $stored = get_user_meta( $user_id, $key, true );
-        $new    = self::render( $config['value'], $scope );
+        $user_id = self::user_id( $scope );
+        $key     = $config['key'];
+        $stored  = get_user_meta( $user_id, $key, true );
+        $new     = self::render( $config['value'], $scope );
         if ( metadata_exists( 'user', $user_id, $key ) && is_scalar( $stored ) && (string) $stored === $new ) {
             return StepResult::ok(
                 [
