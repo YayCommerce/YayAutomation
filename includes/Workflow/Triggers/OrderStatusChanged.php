@@ -115,7 +115,8 @@ class OrderStatusChanged extends OrderTrigger {
 
     public function matches( array $context, array $config ): bool {
         $order = $context[ OrderData::ID ];
-        return ( ! $config['from'] || in_array( $context['from'], $config['from'], true ) )
+        // A test run doesn't know the status before: '' leaves "from" out.
+        return ( ! $config['from'] || '' === $context['from'] || in_array( $context['from'], $config['from'], true ) )
             && ( ! $config['to'] || in_array( $context['to'], $config['to'], true ) )
             && ( ! $config['only_checkout'] || self::from_checkout( $order ) );
     }

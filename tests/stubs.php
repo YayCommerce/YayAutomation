@@ -637,8 +637,8 @@ if ( ! class_exists( 'WP_REST_Server' ) ) {
 }
 
 if ( ! class_exists( 'WP_REST_Request' ) ) {
-    /** A request with a JSON body. */
-    class WP_REST_Request {
+    /** A request with a JSON body; route params are read as `$request['id']`, from the same array. */
+    class WP_REST_Request implements \ArrayAccess {
 
         /** @var array */
         private $body;
@@ -659,6 +659,37 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
          */
         public function get_param( $key ) {
             return $this->body[ $key ] ?? null;
+        }
+
+        /**
+         * @param mixed $key
+         */
+        public function offsetExists( $key ): bool {
+            return isset( $this->body[ $key ] );
+        }
+
+        /**
+         * @param mixed $key
+         * @return mixed
+         */
+        #[\ReturnTypeWillChange]
+        public function offsetGet( $key ) {
+            return $this->get_param( $key );
+        }
+
+        /**
+         * @param mixed $key
+         * @param mixed $value
+         */
+        public function offsetSet( $key, $value ): void {
+            $this->body[ $key ] = $value;
+        }
+
+        /**
+         * @param mixed $key
+         */
+        public function offsetUnset( $key ): void {
+            unset( $this->body[ $key ] );
         }
     }
 }

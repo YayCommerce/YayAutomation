@@ -11,10 +11,12 @@ use YayMatik\Tests\Support\FakeRunRepository;
 use YayMatik\Tests\Support\FakeStep;
 use YayMatik\Tests\Support\FakeTrigger;
 use YayMatik\Tests\Support\FakeWorkflows;
+use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
+use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Runtime\TestSubject;
 use YayMatik\Workflow\Core\Runtime\Worker;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
@@ -313,7 +315,7 @@ final class TestStartTest extends TestCase {
 
         $this->assertTrue( $this->start( $this->workflow( self::graph( OrderStatusChanged::ID, $status->sanitize( [ 'to' => [ 'processing' ] ] ) ) ) )[2] );
         $this->assertFalse( $this->start( $this->workflow( self::graph( OrderStatusChanged::ID, $status->sanitize( [ 'to' => [ 'completed' ] ] ) ) ) )[2] );
-        $this->assertFalse( $this->start( $this->workflow( self::graph( OrderStatusChanged::ID, $status->sanitize( [ 'from' => [ 'pending' ] ] ) ) ) )[2], 'from is not known in a test' );
+        $this->assertTrue( $this->start( $this->workflow( self::graph( OrderStatusChanged::ID, $status->sanitize( [ 'from' => [ 'pending' ] ] ) ) ) )[2], 'from is not known in a test, so it is left out' );
     }
 
     public function test_each_trigger_builds_its_test_event(): void {
@@ -455,10 +457,49 @@ final class TestStartTest extends TestCase {
         $this->assertSame( '#12 — Jane Doe, $45.00, Processing', TestSubject::line( 'order', self::ORDER ) );
         $this->assertSame( '#5 — Ann Lee (ann@example.test)', TestSubject::line( 'customer', 5 ) );
         $this->assertNull( TestSubject::line( 'customer', 6 ) );
-        foreach ( [ [ 'processing', 'shop_order_refund' ], [ 'checkout-draft', 'shop_order' ], [ 'trash', 'shop_order' ] ] as list( $status, $type ) ) {
+        FakeOrder::$found[ self::ORDER ]->data['order_number'] = 'A-1012';
+        $this->assertSame( '#12 (Order #A-1012) — Jane Doe, $45.00, Processing', TestSubject::line( 'order', self::ORDER ), 'the id typed, and the number a plugin gave it' );
+        foreach ( [ [ 'processing', 'shop_order_refund' ], [ 'checkout-draft', 'shop_order' ], [ 'auto-draft', 'shop_order' ], [ 'new', 'shop_order' ], [ 'trash', 'shop_order' ] ] as list( $status, $type ) ) {
             FakeOrder::$found[ self::ORDER ] = self::order( $status, $type );
             $this->assertNull( TestSubject::line( 'order', self::ORDER ), "$type $status" );
         }
+    }
+
+    public function test_run_now_starts_a_queued_live_run_of_an_active_manual_workflow(): void {
+        $GLOBALS['yaymatik_test_user_id'] = 7;
+        $this->runs->strict               = false;
+        $wpdb                             = $GLOBALS['wpdb'] ?? null;
+        $db                               = new FakeWpdb();
+        $db->results                      = [
+            [
+                [
+                    'id'              => '1',
+                    'name'            => 'Weekly report',
+                    'status'          => 'active',
+                    'live_graph'      => wp_json_encode( self::graph( Manual::ID ) ),
+                    'live_layout'     => null,
+                    'settings'        => null,
+                    'activated_at'    => '2026-12-01 10:00:00',
+                    'updated_at'      => '2026-12-01 10:00:00',
+                    'live_version_id' => '11',
+                ],
+            ],
+        ];
+        $GLOBALS['wpdb']                  = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        $this->workflows->versions[1]     = 11;
+        $runtime                          = new \ReflectionProperty( Runtime::class, 'dispatcher' );
+        $runtime->setAccessible( true );
+        $runtime->setValue( null, $this->dispatcher );
+        try {
+            RestAPI::get_instance()->run_now( new \WP_REST_Request( [ 'id' => 1 ] ) );
+        } finally {
+            $runtime->setValue( null, null );
+            $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- puts back what this test replaced.
+        }
+        $run = array_values( $this->runs->runs )[0] ?? [];
+
+        $this->assertSame( [ RunStore::MODE_LIVE, 'manual:7', Manual::ID, 11 ], [ $run['mode'] ?? null, $run['subject'] ?? null, $run['trigger_id'] ?? null, $run['version_id'] ?? null ] );
+        $this->assertSame( [ [ (int) $run['id'], null ] ], $this->queue->jobs );
     }
 
     public function test_run_now_refusals(): void {

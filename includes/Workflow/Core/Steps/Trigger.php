@@ -177,12 +177,6 @@ abstract class Trigger extends Step {
         return null;
     }
 
-    /**
-     * Nothing to do: what the trigger supplies is already in the Scope.
-     *
-     * @param Scope $scope
-     * @param array $config
-     */
     /** What a test run starts on: `order` or `customer` (an id the user picks), '' for nothing to pick, null when this trigger offers no test run. */
     public function test_pick(): ?string {
         return null;
@@ -197,6 +191,12 @@ abstract class Trigger extends Step {
         return [];
     }
 
+    /**
+     * Nothing to do: what the trigger supplies is already in the Scope.
+     *
+     * @param Scope $scope
+     * @param array $config
+     */
     public function run( Scope $scope, array $config ): StepResult { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the contract every step shares.
         return StepResult::ok();
     }

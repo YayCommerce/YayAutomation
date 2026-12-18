@@ -6,8 +6,8 @@ defined( 'ABSPATH' ) || exit;
 /** The order or customer a test run starts on, as the picker finds and shows it. */
 final class TestSubject {
 
-    /** Statuses of an order no one placed yet, or deleted. */
-    private const HIDDEN = [ 'checkout-draft', 'trash' ];
+    /** Statuses of an order no one placed yet, as the order triggers read them, or deleted. */
+    private const HIDDEN = [ 'auto-draft', 'new', 'checkout-draft', 'trash' ];
 
     /** The newest real order's id: not a refund, a checkout draft or in the trash; 0 when there is none. */
     public static function latest_order(): int {
@@ -36,7 +36,7 @@ final class TestSubject {
     }
 
     /**
-     * "#12 — Jane Doe, $45.00, Processing" or "#5 — Jane Doe (jane@example.com)"; null when there is no such order or customer.
+     * "#12 — Jane Doe, $45.00, Processing" (by the id typed, with the order number when a plugin changed it) or "#5 — Jane Doe (jane@example.com)"; null when there is no such order or customer.
      *
      * @param string $pick `order` or `customer`.
      * @param int    $id
@@ -50,10 +50,11 @@ final class TestSubject {
         if ( ! $order ) {
             return null;
         }
-        $name = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
+        $name   = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
+        $number = (string) $order->get_order_number();
         return sprintf(
             '#%s — %s, %s, %s',
-            $order->get_order_number(),
+            (string) $id === $number || '' === $number ? $id : "{$id} (Order #{$number})",
             '' !== $name ? $name : __( 'Guest', 'yaymatik-automation-for-woocommerce' ),
             html_entity_decode( wp_strip_all_tags( wc_price( (float) $order->get_total(), [ 'currency' => $order->get_currency() ] ) ), ENT_QUOTES, 'UTF-8' ),
             wc_get_order_status_name( $order->get_status() )

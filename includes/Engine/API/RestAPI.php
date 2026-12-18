@@ -165,7 +165,6 @@ class RestAPI {
             ]
         );
 
-        // Body: { id } — the picked order or user id; none when the trigger picks nothing.
         register_rest_route(
             self::REST_NAMESPACE,
             '/workflows/(?P<id>\d+)/test-run',
@@ -173,6 +172,14 @@ class RestAPI {
                 'methods'             => \WP_REST_Server::CREATABLE,
                 'callback'            => [ $this, 'test_run' ],
                 'permission_callback' => [ $this, 'can_test' ],
+                'args'                => [
+                    // The picked order or user id; 0 when the trigger picks nothing. Not `id`: a body `id` would replace the workflow's.
+                    'subject' => [
+                        'type'    => 'integer',
+                        'minimum' => 0,
+                        'default' => 0,
+                    ],
+                ],
             ]
         );
 
@@ -302,13 +309,13 @@ class RestAPI {
         }
         $trigger    = StepRegistry::get( Manual::ID );
         $dispatcher = Runtime::dispatcher();
-        $refusal    = self::run_now_refusal( $workflow );
-        if ( null === $refusal && ( ! $trigger instanceof Trigger || ! $dispatcher ) ) {
+        $refusal    = (string) self::run_now_refusal( $workflow );
+        if ( '' === $refusal && ( ! $trigger instanceof Trigger || ! $dispatcher ) ) {
             $refusal = __( 'The workflow engine is not running.', 'yaymatik-automation-for-woocommerce' );
         }
-        $run_id = null === $refusal ? $dispatcher->start( $workflow, $trigger, Manual::event(), $refusal ) : 0;
+        $run_id = '' === $refusal ? $dispatcher->start( $workflow, $trigger, Manual::event(), $refusal ) : 0;
         if ( ! $run_id ) {
-            return new \WP_Error( 'yaymatik_run_refused', '' !== (string) $refusal ? $refusal : __( 'The run could not be started.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 409 ] );
+            return new \WP_Error( 'yaymatik_run_refused', '' !== $refusal ? $refusal : __( 'The run could not be started.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 409 ] );
         }
         $run = RunStore::find( $run_id );
         return $run ? rest_ensure_response( self::run_detail( $run ) ) : new \WP_Error( 'yaymatik_not_found', __( 'Run not found.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
