@@ -741,7 +741,7 @@
                 "label": "Call workflow",
                 "description": "Start another workflow with inputs and go on without waiting for it.",
                 "icon": "git-branch",
-                "summary": "Call {{ config.workflow }}",
+                "summary": "Call workflow #{{ config.workflow }}",
                 "onError": "stop",
                 "retryable": false,
                 "handles": [],

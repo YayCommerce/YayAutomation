@@ -289,6 +289,28 @@ describe('RunDetailSheet', () => {
     expect(sheet.textContent).not.toContain('View order');
   });
 
+  it('links the run a Call workflow step started, and the run that called this one', async () => {
+    const calledUrl = 'https://shop.test/wp-admin/admin.php?page=yaymatik#/workflows/9?run=44';
+    vi.mocked(getRun).mockResolvedValue({
+      ...run,
+      subjectLabel: 'Called by Run #12 of “Parent”',
+      subjectUrl: 'https://shop.test/wp-admin/admin.php?page=yaymatik#/workflows/3?run=12',
+      steps: [
+        {
+          ...run.steps[0],
+          stepType: 'call_workflow',
+          output: { run_id: 44 },
+          calledRun: { id: '44', workflowId: '9', label: 'Run #44 of “Child”', url: calledUrl },
+        },
+      ],
+    });
+    await open('31');
+    const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
+    await vi.waitFor(() => expect(sheet.querySelector('a')?.textContent).toBe('Called by Run #12 of “Parent”'));
+    const link = [...sheet.querySelectorAll('a')].find((each) => each.textContent === 'Run #44 of “Child”');
+    expect(link?.getAttribute('href')).toBe(calledUrl);
+  });
+
   describe('a For each', () => {
     const note = (id: string, path: string): RunStepRow => ({
       ...run.steps[0],

@@ -82,7 +82,7 @@ export function normalize(config: Record<string, unknown>): CalledByConfig {
       return {
         key,
         label,
-        type: type in inputTypeLabels ? type : 'text',
+        type: Object.hasOwn(inputTypeLabels, type) ? type : 'text',
         required: !!entry.required,
         default: [...oneLine(text(entry.default))].slice(0, DEFAULT_MAX).join(''),
       };

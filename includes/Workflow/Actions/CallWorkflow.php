@@ -53,8 +53,8 @@ class CallWorkflow extends Action {
     }
 
     public function summary(): string {
-        /* translators: {{ config.workflow }}: the called workflow, by name; keep {{ … }} as it is. */
-        return __( 'Call {{ config.workflow }}', 'yaymatik-automation-for-woocommerce' );
+        /* translators: {{ config.workflow }}: the called workflow's id; keep {{ … }} as it is. */
+        return __( 'Call workflow #{{ config.workflow }}', 'yaymatik-automation-for-woocommerce' );
     }
 
     /**

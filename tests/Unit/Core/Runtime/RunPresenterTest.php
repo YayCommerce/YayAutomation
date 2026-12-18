@@ -143,6 +143,120 @@ final class RunPresenterTest extends TestCase {
         $this->assertStringEndsWith( 'admin.php?page=yaymatik#/workflows/1695?run=19', (string) $item['subjectUrl'] );
     }
 
+    /** A parent run and its workflow, as the next two reads return them. */
+    private static function parent_reads(): array {
+        return [
+            [
+                'position' => null,
+                'scope'    => null,
+            ] + self::run_row(),
+            [
+                [
+                    'id'               => 1695,
+                    'name'             => 'Order follow-up',
+                    'status'           => 'active',
+                    'live_graph'       => '{"nodes":[],"edges":[]}',
+                    'live_layout'      => null,
+                    'draft_graph'      => null,
+                    'draft_layout'     => null,
+                    'draft_updated_at' => null,
+                    'last_version_at'  => '2026-10-12 08:00:00',
+                    'updated_at'       => '2026-10-12 08:00:00',
+                    'activated_at'     => null,
+                ],
+            ],
+        ];
+    }
+
+    public function test_a_called_run_names_the_run_that_called_it_and_links_it(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = self::parent_reads();
+
+        $item = RunPresenter::item(
+            [
+                'subject'       => 'call:3.1797561621',
+                'parent_run_id' => 19,
+            ] + self::run_row(),
+            0
+        );
+
+        $this->assertSame( 'Called by Run #19 of “Order follow-up”', $item['subjectLabel'] );
+        $this->assertStringEndsWith( 'admin.php?page=yaymatik#/workflows/1695?run=19', (string) $item['subjectUrl'] );
+    }
+
+    public function test_a_called_run_whose_caller_was_pruned_has_no_link(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = [ [] ];
+
+        $item = RunPresenter::item(
+            [
+                'subject'       => 'call:3.1797561621',
+                'parent_run_id' => 19,
+            ] + self::run_row(),
+            0
+        );
+
+        $this->assertSame( 'Called by Run #19 (deleted)', $item['subjectLabel'] );
+        $this->assertNull( $item['subjectUrl'] );
+    }
+
+    public function test_a_call_row_names_the_run_it_started_and_other_rows_have_no_such_key(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = self::parent_reads();
+        $graph         = [
+            'nodes' => [
+                [
+                    'id'   => 'call',
+                    'data' => [ 'block' => 'call_workflow' ],
+                ],
+                [
+                    'id'   => 'email',
+                    'data' => [ 'block' => 'send_email' ],
+                ],
+            ],
+        ];
+        $call          = [
+            'step_id' => 'call',
+            'output'  => [ 'run_id' => 19 ],
+        ] + self::step_row();
+
+        $detail = RunPresenter::detail( self::run_row(), [ $call, self::step_row() ], $graph, self::no_items() );
+
+        $this->assertSame(
+            [
+                'id'         => '19',
+                'workflowId' => '1695',
+                'label'      => 'Run #19 of “Order follow-up”',
+                'url'        => admin_url( 'admin.php?page=yaymatik#/workflows/1695?run=19' ),
+            ],
+            $detail['steps'][0]['calledRun']
+        );
+        $this->assertArrayNotHasKey( 'calledRun', $detail['steps'][1] );
+    }
+
+    public function test_a_call_row_without_a_started_run_has_no_called_run(): void {
+        $graph = [
+            'nodes' => [
+                [
+                    'id'   => 'call',
+                    'data' => [ 'block' => 'call_workflow' ],
+                ],
+            ],
+        ];
+        $skip  = [
+            'step_id' => 'call',
+            'status'  => 'skipped',
+            'output'  => [],
+        ] + self::step_row();
+
+        $detail = RunPresenter::detail( self::run_row(), [ $skip ], $graph, self::no_items() );
+
+        $this->assertNull( $detail['steps'][0]['calledRun'] );
+    }
+
     public function test_an_alert_run_of_a_deleted_workflow_has_no_link(): void {
         global $wpdb;
         $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.

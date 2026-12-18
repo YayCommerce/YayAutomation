@@ -347,6 +347,8 @@ export interface RunStepRow extends RunStep {
   retries: number;
   /** When the step's next try is due; null unless the run is waiting for it. */
   nextTryAt: string | null;
+  /** A Call workflow row: the run it started, for people; null when it started none. */
+  calledRun?: { id: string; workflowId: string | null; label: string; url: string | null } | null;
   /** A loop's first page of items; null on a loop inside an item, which reads its own by page. */
   items?: RunItemsPage | null;
   /** The item a running loop is on; null when it isn't running. */

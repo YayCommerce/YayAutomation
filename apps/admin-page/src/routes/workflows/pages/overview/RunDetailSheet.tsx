@@ -130,6 +130,14 @@ function StepRows({ rows, run }: { rows: RunStepRow[]; run: RunDetail }) {
         time={step.finishedAt ?? step.startedAt}
       >
         {step.items !== undefined && <LoopItems row={step} run={run} />}
+        {step.calledRun &&
+          (step.calledRun.url ? (
+            <a href={step.calledRun.url} className="text-link text-[13px] hover:underline">
+              {step.calledRun.label}
+            </a>
+          ) : (
+            <span className="text-muted-foreground text-[13px]">{step.calledRun.label}</span>
+          ))}
       </StepLine>
     );
   });

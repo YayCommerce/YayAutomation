@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Core\Runtime;
 
+use YayMatik\Workflow\Actions\CallWorkflow;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\Ref;
@@ -55,7 +56,7 @@ final class RunPresenter {
      * @param int   $steps_run
      */
     public static function item( array $run, int $steps_run ): array {
-        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ) ) + [ 'stepsRun' => $steps_run ];
+        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ), (int) $run['parent_run_id'] ) + [ 'stepsRun' => $steps_run ];
     }
 
     /**
@@ -63,9 +64,10 @@ final class RunPresenter {
      *
      * @param string $subject
      * @param array  $scope
+     * @param int    $parent_id
      * @return array `subjectLabel`, `subjectUrl`.
      */
-    private static function subject( string $subject, array $scope ): array {
+    private static function subject( string $subject, array $scope, int $parent_id ): array {
         list( $type, $id ) = array_pad( explode( ':', $subject, 2 ), 2, '' );
         if ( 'email' === $type ) {
             $customer = Ref::from_json( $scope['trigger'][ CustomerData::ID ] ?? null );
@@ -111,19 +113,19 @@ final class RunPresenter {
             ];
         }
         if ( 'run' === $type && (int) $id > 0 ) {
-            $failed   = RunStore::find( (int) $id );
-            $workflow = $failed ? WorkflowStore::find( (int) $failed['workflow_id'] ) : null;
-            if ( ! $workflow ) {
-                return [
-                    /* translators: %d: run id */
-                    'subjectLabel' => sprintf( __( 'Run #%d (deleted)', 'yaymatik-automation-for-woocommerce' ), (int) $id ),
-                    'subjectUrl'   => null,
-                ];
-            }
+            $found = self::run_link( (int) $id );
             return [
                 /* translators: 1: run id, 2: workflow name */
-                'subjectLabel' => sprintf( __( 'Run #%1$d of “%2$s”', 'yaymatik-automation-for-woocommerce' ), (int) $id, $workflow['name'] ),
-                'subjectUrl'   => admin_url( 'admin.php?page=yaymatik#/workflows/' . (int) $failed['workflow_id'] . '?run=' . (int) $id ),
+                'subjectLabel' => $found ? sprintf( __( 'Run #%1$d of “%2$s”', 'yaymatik-automation-for-woocommerce' ), (int) $id, $found['workflow'] ) : sprintf( __( 'Run #%d (deleted)', 'yaymatik-automation-for-woocommerce' ), (int) $id ),
+                'subjectUrl'   => $found['url'] ?? null,
+            ];
+        }
+        if ( 'call' === $type && $parent_id > 0 ) {
+            $found = self::run_link( $parent_id );
+            return [
+                /* translators: 1: run id, 2: workflow name */
+                'subjectLabel' => $found ? sprintf( __( 'Called by Run #%1$d of “%2$s”', 'yaymatik-automation-for-woocommerce' ), $parent_id, $found['workflow'] ) : sprintf( __( 'Called by Run #%d (deleted)', 'yaymatik-automation-for-woocommerce' ), $parent_id ),
+                'subjectUrl'   => $found['url'] ?? null,
             ];
         }
         if ( 'order' !== $type || (int) $id <= 0 ) {
@@ -140,6 +142,22 @@ final class RunPresenter {
         ];
     }
 
+    /**
+     * The workflow name and the admin URL of a run, or null once the run or its workflow is gone.
+     *
+     * @param int $run_id
+     * @return array{workflow: string, workflow_id: int, url: string}|null
+     */
+    private static function run_link( int $run_id ): ?array {
+        $run      = RunStore::find( $run_id );
+        $workflow = $run ? WorkflowStore::find( (int) $run['workflow_id'] ) : null;
+        return $run && $workflow ? [
+            'workflow'    => (string) $workflow['name'],
+            'workflow_id' => (int) $run['workflow_id'],
+            'url'         => admin_url( 'admin.php?page=yaymatik#/workflows/' . (int) $run['workflow_id'] . '?run=' . $run_id ),
+        ] : null;
+    }
+
     /** Items a loop's line lists at once; the others are asked for by page. */
     public const ITEMS_PER_PAGE = 20;
 
@@ -152,7 +170,7 @@ final class RunPresenter {
      * @param callable   $page
      */
     public static function detail( array $run, array $steps, ?array $graph, callable $page ): array {
-        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ) ) + [
+        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ), (int) $run['parent_run_id'] ) + [
             'facts'             => self::facts( $run, $graph ),
             'stoppedByOrderUrl' => self::stopped_by_order_url( $run ),
             'graph'             => $graph,
@@ -466,7 +484,7 @@ final class RunPresenter {
      */
     private static function step( array $step, ?Step $def = null, array $config = [] ): array {
         $lists = $def ? array_keys( array_filter( $def->outputs( $def->sanitize( $config ) ), fn( array $output ) => ! empty( $output['list'] ) ) ) : [];
-        return [
+        $row   = [
             'id'         => (string) $step['id'],
             'runId'      => (string) $step['run_id'],
             'stepId'     => (string) $step['step_id'],
@@ -479,6 +497,26 @@ final class RunPresenter {
             'attempt'    => (int) $step['attempt'],
             'startedAt'  => self::iso( $step['started_at'] ?? null ),
             'finishedAt' => self::iso( $step['finished_at'] ?? null ),
+        ];
+        return $def && CallWorkflow::ID === $def->id() ? $row + [ 'calledRun' => self::called_run( (int) ( $step['output']['run_id'] ?? 0 ) ) ] : $row;
+    }
+
+    /**
+     * The run a Call workflow row started, for people: `id`, `workflowId`, `label`, `url`; null without one.
+     *
+     * @param int $run_id
+     */
+    private static function called_run( int $run_id ): ?array {
+        if ( $run_id < 1 ) {
+            return null;
+        }
+        $found = self::run_link( $run_id );
+        return [
+            'id'         => (string) $run_id,
+            'workflowId' => $found ? (string) $found['workflow_id'] : null,
+            /* translators: 1: run id, 2: workflow name */
+            'label'      => $found ? sprintf( __( 'Run #%1$d of “%2$s”', 'yaymatik-automation-for-woocommerce' ), $run_id, $found['workflow'] ) : sprintf( __( 'Run #%d (deleted)', 'yaymatik-automation-for-woocommerce' ), $run_id ),
+            'url'        => $found['url'] ?? null,
         ];
     }
 
