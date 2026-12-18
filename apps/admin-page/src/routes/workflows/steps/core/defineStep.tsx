@@ -68,10 +68,17 @@ export function defineStep<TConfig extends Config>({
   const normalize = ownNormalize ?? ((config: Config) => ({ ...defaults(), ...keep(config) }) as TConfig);
 
   const variableFields = fields.filter((field) => field.variables).map((field) => field.key);
+  // A text, or the texts of a key => text mapping (Call workflow's inputs), as PHP `Validator::tag_error()` reads them.
+  const textsOf = (value: unknown) =>
+    typeof value === 'string'
+      ? [value]
+      : value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.values(value).filter((text): text is string => typeof text === 'string')
+        : [];
   const tags = (config: Config) =>
     Object.entries(config).flatMap(([field, value]) =>
-      typeof value === 'string' && variableFields.includes(field)
-        ? [...new Set(templatePaths(value))].map((path) => ({ field, path }))
+      variableFields.includes(field)
+        ? [...new Set(textsOf(value).flatMap(templatePaths))].map((path) => ({ field, path }))
         : [],
     );
 

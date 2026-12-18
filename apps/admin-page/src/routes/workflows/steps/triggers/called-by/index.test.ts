@@ -34,6 +34,7 @@ describe('called by workflow', () => {
     expect(error(input({ label: '' }))).toBe('Give every input a name.');
     expect(error(input({}), input({}))).toBe('The input “Qty” has a key that can’t be used.');
     expect(error(input({ key: 'order_id' }))).toBe('The input “Qty” has a key that can’t be used.');
+    expect(error(input({ default: '1e999' }))).toBe('The default of “Qty” doesn’t fit its type.');
     expect(error(input({ default: 'many' }))).toBe('The default of “Qty” doesn’t fit its type.');
     expect(error(...Array.from({ length: 11 }, (_, i) => input({ key: `k${i}` })))).toBe('Declare at most 10 inputs.');
   });

@@ -5,7 +5,7 @@ import { dataItems, type DataField } from '../../core/data';
 
 export const MAX_INPUTS = 10;
 export const LABEL_MAX = 60;
-export const KEY_MAX = 30;
+const KEY_MAX = 30;
 const DEFAULT_MAX = 1000;
 const KEY = /^[a-z][a-z0-9_]*$/;
 
@@ -93,7 +93,8 @@ export function normalize(config: Record<string, unknown>): CalledByConfig {
 /** Whether a default fits its type. Mirrors PHP `CalledBy::coerce()`. */
 function fits(input: CalledByInput): boolean {
   const value = input.default;
-  if (input.type === 'number') return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(value);
+  if (input.type === 'number')
+    return /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(value) && Number.isFinite(Number(value));
   if (input.type === 'boolean')
     return ['yes', 'no', 'true', 'false', '1', '0', 'on', 'off'].includes(value.toLowerCase());
   if (input.type === 'email') return /^[^\s@.-][^\s@]*@[^\s@.-][^\s@]*\.[^\s@.]+$/.test(value) && !value.includes('..');
