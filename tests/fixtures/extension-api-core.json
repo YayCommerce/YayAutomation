@@ -21,6 +21,18 @@
             ],
             "tier": "lite"
         },
+        "call_workflow": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "workflow",
+                "inputs"
+            ],
+            "outputs": [
+                "run_id"
+            ],
+            "tier": "lite"
+        },
         "called_by": {
             "kind": "trigger",
             "category": "flow",

@@ -691,6 +691,44 @@
                     }
                 ]
             },
+            "call_workflow": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Call workflow",
+                "description": "Start another workflow with inputs and go on without waiting for it.",
+                "icon": "git-branch",
+                "summary": "Call {{ config.workflow }}",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "fields": [
+                    {
+                        "key": "workflow",
+                        "type": "text",
+                        "label": "Workflow",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a workflow.",
+                        "default": ""
+                    },
+                    {
+                        "key": "inputs",
+                        "type": "input_values",
+                        "label": "Inputs",
+                        "default": []
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "run_id",
+                        "label": "Called run",
+                        "type": "number"
+                    }
+                ]
+            },
             "order_created": {
                 "kind": "trigger",
                 "plugin": "woocommerce",

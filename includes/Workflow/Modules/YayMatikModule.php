@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Modules;
 
+use YayMatik\Workflow\Actions\CallWorkflow;
 use YayMatik\Workflow\Actions\ForEachItem;
 use YayMatik\Workflow\Actions\SetVariable;
 use YayMatik\Workflow\Actions\Stop;
@@ -47,7 +48,7 @@ class YayMatikModule extends Module {
     }
 
     public function actions(): array {
-        return [ Wait::class, SetVariable::class, Stop::class, ForEachItem::class ];
+        return [ Wait::class, SetVariable::class, Stop::class, ForEachItem::class, CallWorkflow::class ];
     }
 
     public function data_items(): array {

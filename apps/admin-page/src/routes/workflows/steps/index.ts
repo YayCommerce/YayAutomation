@@ -2,6 +2,7 @@ import { steps as editionSteps } from '@edition/steps';
 import type { StepId, WorkflowNodeData } from '@yaymatik/types';
 
 import { addOrderNoteStep } from './actions/add-order-note';
+import { callWorkflowStep } from './actions/call-workflow';
 import { changeOrderStatusStep } from './actions/change-order-status';
 import { forEachStep } from './actions/for-each';
 import { generateCouponStep } from './actions/generate-coupon';
@@ -61,6 +62,7 @@ const coreSteps = [
   setVariableStep,
   stopStep,
   forEachStep,
+  callWorkflowStep,
   ...editionSteps,
 ];
 

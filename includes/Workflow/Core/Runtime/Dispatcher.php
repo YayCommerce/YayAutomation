@@ -442,11 +442,11 @@ final class Dispatcher {
             if ( ! $this->workflows->is_active( $workflow_id ) ) {
                 return CallResult::skipped( __( 'The called workflow is off.', 'yaymatik-automation-for-woocommerce' ) );
             }
-            $node    = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
-            $trigger = $calling->configured( (array) ( $node['data']['config'] ?? [] ) );
+            $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
             if ( CalledBy::ID !== ( $node['data']['block'] ?? '' ) ) {
                 return CallResult::skipped( __( 'The called workflow doesn’t start with “Called by workflow” any more.', 'yaymatik-automation-for-woocommerce' ) );
             }
+            $trigger = $calling->configured( (array) ( $node['data']['config'] ?? [] ) );
             if ( ! $this->listens( $workflow, $calling ) ) {
                 return CallResult::skipped( __( 'The called workflow’s inputs need fixing before it can be called.', 'yaymatik-automation-for-woocommerce' ) );
             }

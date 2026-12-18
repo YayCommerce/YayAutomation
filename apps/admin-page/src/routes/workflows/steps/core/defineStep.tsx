@@ -134,7 +134,9 @@ export function defineStep<TConfig extends Config>({
     drawsField: (key) =>
       !Form &&
       fields.some(
-        (field) => field.key === key && !['notice', 'rules', 'number_unit', 'paths', 'inputs'].includes(field.type),
+        (field) =>
+          field.key === key &&
+          !['notice', 'rules', 'number_unit', 'paths', 'inputs', 'input_values'].includes(field.type),
       ),
     uses: (config) => {
       const items = uses ? uses(normalize(config)) : requires;
