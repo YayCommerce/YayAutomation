@@ -22,8 +22,15 @@ An unmapped required input (no default) is a warning, `call_inputs_changed`, not
 
 `test:php` 1861, `test:php:lite` 1601, `pnpm test` 764, `test:lite` 643; lint, lint:php, build, `check-lite-zip` clean. `check-call-workflow` (150 calls from one run: 0.6 s, 11 queries each), `check-upgrade` Lite→Lite, Pro→Pro, Lite→Pro (new `call` phase), `check-all --wp-env` pass.
 
+## Browser test
+
+Passed (Jack, 10/10): typed inputs incl. raw number from `{{ order.total }}` (30, not "$30.00"), keys `coupon_percent` / `reason` / `email_1`, default 10 when the mapping is empty, target off → Skipped + panel warning, Call inside For each over 3 order items → 3 children (target stays Active), F5 keeps the picker, inputs-changed warning and a removed input dropped at run time, deleted target → "Workflow deleted" + Skipped, one `GET /workflows` on the list, `check-call-workflow` replay lines PASS.
+
 ## Follow-ups
+
 
 - Free text mapped into a text input is not blanked by erase (same gap as Set variable text); the tags plan covers it through `root_run_id`.
 - A run list with many `call:` children reads each caller (two queries a row), as `run:` rows do.
 - The step card reads "Call workflow #<id>", not the name: `summaryValues` is a plain function with no access to the workflows query cache (the client is local to `App.tsx`). Showing the name needs that client reachable from a module.
+- The Default value field in the Called by form has no visible label.
+- The card summary shows "#id" / "#Not set" instead of the workflow name.

@@ -148,6 +148,9 @@ call( int $workflow_id, array $inputs, int $caller_run_id, string $key, bool $re
 - **`check-upgrade` has a `call` phase** (Called by workflow and a caller saved after the update: one child, typed input, DB 11); `check-catalog.php` skips `called_by` among the listener-less triggers.
 - **No memo of the target workflow**: 150 calls from one run took 0.6 s and 11 queries each. A run list with many `call:` children reads each caller (two queries a row), as `run:` rows do.
 
+## Status
+Built and browser-tested (10/10, Jack). README row 7 ✅ 4ae4c75.
+
 ## Meta
 - Target branch: feature/v11-call-workflow
 - Base branch: develop
