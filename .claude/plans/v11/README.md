@@ -29,7 +29,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 5b | [loop-actions](loop-actions.md) | Order / customer actions on `loop.item` inside For each | Free | 5 | Jack | ✅ 1a6e13e |
 | 6 | [retries-replay](retries-replay.md) | V11.7 retries, replay, Workflow run failed trigger | Free | 2 | Jack | ✅ d5c8f01 |
 | 6b | [run-limit](run-limit.md) | Run limit per workflow, `workflows.settings`, DB 11 | Free | 6 | Jack | ✅ 7fc56fe |
-| 7 | call-workflow | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | — |
+| 7 | [call-workflow](call-workflow.md) | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | — |
 | 8 | manual-runs | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | — |
 | 9 | tags-consent | V11.10 customer tags, order tags, consent per channel, opt-in mode, transactional-only workflows | Free | 4 | Jack | — |
 | 10 | template-registry | One template registry; V11.8 templates; backlog items | Free / Pro | 2–9 | Jack | — |
