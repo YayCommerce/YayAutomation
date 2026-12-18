@@ -34,6 +34,7 @@ export const VariableScopeContext = createContext<VariableScope>({
     '',
     () => [],
     () => null,
+    () => null,
   ),
   fields: fieldSource(null),
   lists: [],

@@ -95,5 +95,11 @@ export const outputsOf = (data: WorkflowNodeData) => {
   return stepDef && !stepDef.inactive ? stepDef.outputs(data.config) : [];
 };
 
+/** A trigger's facts that its settings define (Called by workflow's inputs), for `availableVariables()` and `fieldsAt()`; null for the others. */
+export const factsOf = (data: WorkflowNodeData) => {
+  const stepDef = stepOf(data);
+  return stepDef && !stepDef.inactive ? stepDef.facts(data.config) : null;
+};
+
 /** The item type of a For each's list, for `availableVariables()` and `fieldsAt()`; null for other steps. */
 export const loopItemOf = (data: WorkflowNodeData) => stepOf(data)?.loopItem(data.config) ?? null;

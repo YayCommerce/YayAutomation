@@ -186,6 +186,10 @@ class CalledBy extends Trigger {
     public function facts(): array {
         $facts = [];
         foreach ( $this->inputs as $input ) {
+            // A half-filled input has no name yet, so there is nothing to read.
+            if ( '' === $input['label'] ) {
+                continue;
+            }
             $facts[ $input['key'] ] = DataItem::with_defaults(
                 [
                     'label' => $input['label'],

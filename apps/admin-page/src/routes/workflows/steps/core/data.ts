@@ -42,9 +42,19 @@ export function inactivePlugin(key: string): string | null {
   return meta.inactivePlugins[owner] ?? null;
 }
 
-/** A data field, or a fact of the workflow's trigger (its step id). */
-export const fieldByKey = (key: string, trigger?: string | null): DataField | undefined =>
-  key.startsWith('trigger.') ? (trigger ? facts.get(trigger)?.get(key) : undefined) : fields.get(key);
+/** A trigger's facts that depend on its settings (Called by workflow's inputs); null = the ones its catalog entry lists. */
+export type ConfiguredFacts = DataField[] | null;
+
+/** A data field, or a fact of the workflow's trigger (its step id, and its settings' facts when it has them). */
+export const fieldByKey = (
+  key: string,
+  trigger?: string | null,
+  configured: ConfiguredFacts = null,
+): DataField | undefined => {
+  if (!key.startsWith('trigger.')) return fields.get(key);
+  if (configured) return configured.find((fact) => fact.key === key);
+  return trigger ? facts.get(trigger)?.get(key) : undefined;
+};
 
 /** Every entity a step can read: the data items, then those read only through a list (`order_item`). */
 export const entities = [...dataItems, ...meta.entities];
@@ -77,6 +87,7 @@ export function fieldSource(
   trigger: string | null,
   loop: { item: string | null } | null = null,
   outputs: Record<string, StepOutputMeta> = {},
+  configured: ConfiguredFacts = null,
 ): FieldSource {
   const field = (key: string): DataField | undefined => {
     const segments = key.split('.');
@@ -87,7 +98,7 @@ export function fieldSource(
         ? { key, label: output.label, type, valueType: output.type, conditional: true, options: output.options }
         : undefined;
     }
-    if (segments[0] !== 'loop') return fieldByKey(key, trigger);
+    if (segments[0] !== 'loop') return fieldByKey(key, trigger, configured);
     if (!loop) return undefined;
     if (key === 'loop.index') {
       return { key, label: loopIndexLabel, type: 'number', valueType: 'number', conditional: true };
@@ -110,7 +121,7 @@ export function fieldSource(
   const label = (path: string) => {
     const first = path.split('.')[0];
     if (first === 'steps') return outputs[path]?.label;
-    return first === 'loop' ? field(path)?.label : pathLabel(path, trigger);
+    return first === 'loop' ? field(path)?.label : pathLabel(path, trigger, configured);
   };
   return {
     trigger,
@@ -203,8 +214,8 @@ export const isStepPath = (segments: string[]) => segments[0] === 'steps';
  * `customer.first_name`), a relation itself (`order.customer`), or undefined. Mirrors PHP
  * `Validator::has_field()`.
  */
-function resolvePath(path: string, trigger?: string | null) {
-  const fact = isFactPath(path) ? fieldByKey(path, trigger) : undefined;
+function resolvePath(path: string, trigger?: string | null, configured: ConfiguredFacts = null) {
+  const fact = isFactPath(path) ? fieldByKey(path, trigger, configured) : undefined;
   if (fact) return { field: fact };
   const [first, ...rest] = pathSegments(path);
   let item = dataItems.find((i) => i.id === first);
@@ -226,8 +237,12 @@ function resolvePath(path: string, trigger?: string | null) {
 export const fieldByPath = (path: string): DataField | undefined => resolvePath(path)?.field;
 
 /** The name of what a merge-tag path reads ("Customer first name"), or undefined for a path nothing defines. */
-export const pathLabel = (path: string, trigger?: string | null): string | undefined => {
-  const found = resolvePath(path, trigger);
+export const pathLabel = (
+  path: string,
+  trigger?: string | null,
+  configured: ConfiguredFacts = null,
+): string | undefined => {
+  const found = resolvePath(path, trigger, configured);
   return found?.field?.label ?? found?.relation?.label;
 };
 

@@ -4,7 +4,7 @@ import type { StepId, WorkflowGraph } from '@yaymatik/types';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { loopItemOf, outputsOf } from '../..';
+import { factsOf, loopItemOf, outputsOf } from '../..';
 import { fieldSource } from '../data';
 import { availableVariables, fieldsAt } from '../variables';
 import { VariablePicker } from './VariablePicker';
@@ -47,7 +47,7 @@ const graph: WorkflowGraph = {
   ],
 };
 const scope: VariableScope = {
-  variables: availableVariables(graph, 'm', outputsOf, loopItemOf),
+  variables: availableVariables(graph, 'm', outputsOf, loopItemOf, factsOf),
   fields: fieldSource('order_created'),
   lists: [],
   trigger: { id: 'order_created', label: 'Order created', kind: 'trigger', provides: ['order', 'customer'] },
@@ -115,8 +115,8 @@ describe('VariablePicker in a For each body', () => {
     ],
   };
   const inBody: VariableScope = {
-    variables: availableVariables(loop, 'n', outputsOf, loopItemOf),
-    fields: fieldsAt(loop, 'n', outputsOf, loopItemOf),
+    variables: availableVariables(loop, 'n', outputsOf, loopItemOf, factsOf),
+    fields: fieldsAt(loop, 'n', outputsOf, loopItemOf, factsOf),
     lists: [],
     trigger: { id: 'order_status_changed', label: 'Order status changed', kind: 'trigger', provides: ['order'] },
     steps: { sv: { label: 'Set variable', kind: 'action', summary: 'Qty' } },

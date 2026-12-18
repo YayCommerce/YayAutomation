@@ -50,6 +50,7 @@ export function defineStep<TConfig extends Config>({
   Footer,
   handles,
   outputs,
+  facts,
   inactivePlugin,
   loopItem,
   ...spec
@@ -119,6 +120,7 @@ export function defineStep<TConfig extends Config>({
     provides: catalog.provides ?? [],
     requires,
     outputs: (config) => (outputs ? outputs(normalize(config)) : catalog.outputs),
+    facts: (config) => (facts ? facts(normalize(config)) : null),
     handles: (config) => (handles ? handles(normalize(config)) : catalog.handles),
     container: catalog.container,
     retryable: catalog.retryable,

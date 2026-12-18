@@ -4,7 +4,7 @@ import type { WorkflowGraph } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 import { sprintf } from '@wordpress/i18n';
 
-import { loopItemOf, outputsOf } from '../steps';
+import { factsOf, loopItemOf, outputsOf } from '../steps';
 import { loopNote, loopProvides, missingDataText } from '../steps/core/data';
 import { availableVariables } from '../steps/core/variables';
 import { messages } from './messages';
@@ -32,7 +32,7 @@ describe('what a loop gives its body', () => {
       );
     }
     for (const [id, keys] of Object.entries(variables ?? {})) {
-      const listed = availableVariables(graph, id, outputsOf, loopItemOf).map((variable) => variable.key);
+      const listed = availableVariables(graph, id, outputsOf, loopItemOf, factsOf).map((variable) => variable.key);
       for (const key of keys.has ?? []) expect(listed, `${id} has ${key}`).toContain(key);
       for (const key of keys.hasNot ?? []) expect(listed, `${id} has no ${key}`).not.toContain(key);
     }

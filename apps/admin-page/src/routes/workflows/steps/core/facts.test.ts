@@ -60,6 +60,7 @@ describe('trigger facts', () => {
         'a',
         () => [],
         () => null,
+        () => null,
       )[0],
     ).toEqual({
       key: 'trigger.points',

@@ -300,8 +300,7 @@ final class Validator {
     }
 
     /**
-     * Things to know that never block Activate: an action that can set off its own workflow's trigger, and a Call workflow step whose target is gone, off, not a Called by workflow, out of step with its inputs, or this workflow.
-     * `$find( int $id ): ?array` is asked only for a graph with a Call workflow step.
+     * Things to know that never block Activate: a step that can refire its trigger, or a Call workflow step that will be skipped.
      *
      * @param array    $graph
      * @param callable $find

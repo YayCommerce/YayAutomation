@@ -34,6 +34,19 @@ final class CalledByTest extends TestCase {
         return $sets;
     }
 
+    public function test_an_input_without_a_name_is_not_a_fact(): void {
+        $trigger = ( new CalledBy() )->configured(
+            [
+                'inputs' => [
+                    [ 'label' => '' ],
+                    [ 'label' => 'Qty' ],
+                ],
+            ]
+        );
+
+        $this->assertSame( [ 'qty' ], array_keys( $trigger->facts() ) );
+    }
+
     /**
      * @dataProvider key_cases
      * @param string[] $labels
