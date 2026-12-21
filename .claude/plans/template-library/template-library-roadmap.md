@@ -52,17 +52,17 @@ YayReturns plans its two: exchanges in YayReturns 1.1.0, shipping one version la
 
 ### YayMatik core
 
-No plugin owns these, so YayMatik builds them.
+No plugin owns these, so YayMatik builds them. Each is a row in its area's roadmap:
 
-| Feature | Lives in | State | YayMatik adds | Workflows add | Templates waiting |
-|---|---|---|---|---|---|
-| **Segments and broadcasts** — Built on core tags and the v1.1 data queries; [segments roadmap](../segments/segments-roadmap.md) | YayMatik core | Planned, ships when ready | Data: segment membership. Action: send a broadcast. |  | VIP early access to a sale |
-| **Predicted lifetime value, churn, next order** — Read from order history; segments use them | YayMatik core | Not built | Data: predicted lifetime value, churn risk, next order date. |  | Predicted lifetime value, churn, next order |
-| **Email open and click tracking** — YayMatik sends these emails, so it tracks them | YayMatik core | Not built | Triggers: opened, clicked. Data: last open and click. |  | Sunset: no opens in 90 days, Clicked but did not buy |
-| **Preference center** — Extends core consent per channel (v1.1) | YayMatik core | Not built | Data: topics and frequency per channel. Condition: customer allows this topic. |  | Preference center |
-| **Admin decision steps** — A new kind of workflow step | YayMatik core | Not built | Step: wait for an admin to approve or reject. |  | Approval for large orders |
-| **Risk signals** — Core order triggers and conditions; the signals are the hard part | YayMatik core | Not built | Data: risk signals. Condition: order risk above a level. |  | Suspicious order → hold and alert |
-| **Google sign-in (OAuth)** — Connector work in YayMatik Pro; builds on the connection setup | YayMatik core | Not built | Connections that sign in with Google, then Google Sheets actions. |  | New order to Google Sheets |
+| Feature | Rows | Templates waiting |
+|---|---|---|
+| Segments and broadcasts | [segments](../segments/segments-roadmap.md) SG1–SG2 | VIP early access to a sale, Segment broadcasts (VIP, at risk, new) |
+| Predicted lifetime value, churn, next order | [segments](../segments/segments-roadmap.md) SG3 | Predicted lifetime value, churn, next order |
+| Email open and click tracking | [subscribers](../subscribers/subscribers-roadmap.md) SB3 | Sunset: no opens in 90 days, Clicked but did not buy |
+| Preference center | [subscribers](../subscribers/subscribers-roadmap.md) SB2 | Preference center |
+| Admin decision steps | [workflow-core](../workflow-core/workflow-core-roadmap.md) WC1 | Approval for large orders |
+| Risk signals | [mati](../mati/mati-roadmap.md) MT11 (rules first, then the model) | Suspicious order → hold and alert |
+| Google sign-in (OAuth) | [connectors](../connectors/connectors-roadmap.md) CN13 | New order to Google Sheets |
 
 ### Suggested: new Yay plugins (names and scope not yet agreed)
 
