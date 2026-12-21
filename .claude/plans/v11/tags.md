@@ -197,6 +197,7 @@ Small choices made while building:
 
 ## Reviews
 - CP1 `/code-review high` (fixed in 9b47591): the hash of a lossy key now uses the name without case, accents or punctuation ("Đại lý 日本" = "Dai ly 日本"); `ensure()` refuses a key outside `TagKey::PATTERN` (an over-long key would be cut by INSERT IGNORE); `rename()` answers 409 only for a taken name, a database error throws; a link is inserted from the tag row (`INSERT … SELECT`), so a tag deleted meanwhile gets none; `remove_user_from_blog` also drops account links (a network delete never fires `delete_user`); docblocks cut to one line, `@param` types only. Kept: punctuation-only differences ("C++", "C") are one tag, as T2 says (non-alphanumerics → `-`); the class docblock now says so and a test pins it.
+- CP4 `/code-review high` (fixed in e742ed5): the trigger card read "Not set" for any tag, now "Any tag"; two adds of one tag to one customer in one request were folded into one event by the Dispatcher (equal args), now each insert carries its own `insert` number; the trigger's `validate()` checks the name length as the form does; check-tags deletes only the runs of its own "Check tags:" workflows (with their jobs), and reports a tag it can't make instead of a fatal. Kept: `may_refire` shows for Add customer tag under Customer tag added even when the trigger names another tag (it is per step type, as for every action, and Jack's step 9 expects it); the `trigger.tag` fact is the name at event time, as T5 decides.
 
 ## Meta
 - Target branch: feature/v11-tags
