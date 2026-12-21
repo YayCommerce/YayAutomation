@@ -18,7 +18,7 @@ Find out whether Mati finds the right step, template, plugin and connector, with
   - Search alone: is the right item in the top 5 for each question (no model; cheap, repeatable, fit for CI).
   - Mati: right items, Pro and install calls, made-up ids, honest "doesn't exist", tool calls, tokens, time, cost per question, per setup.
 - **Models:** the 2–3 best E1 models that support tool calls, picked after the E1 results.
-- **Findings** go to `.claude/plans/ai/README.md` under E2: which setup, index size, search hit rate, made-up id rate, Pro accuracy, cost per question.
+- **Findings** go to `.claude/plans/mati/README.md` under E2: which setup, index size, search hit rate, made-up id rate, Pro accuracy, cost per question.
 
 ## Checkpoints
 1. Knowledge base, questions, search test, three setups, run, findings — Risk: 1 — Test: search test passes on its own; run on the chosen models; write findings.

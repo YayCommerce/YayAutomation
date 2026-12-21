@@ -1,0 +1,2105 @@
+{
+ "goals": [
+  "Prevent lost sales",
+  "Welcome and grow",
+  "After the purchase",
+  "Repeat and loyalty",
+  "Win back",
+  "Shopper intent",
+  "B2B",
+  "Store operations",
+  "On-site and audience",
+  "New families"
+ ],
+ "work": [
+  {
+   "name": "Ready now",
+   "note": "Data and events exist; templates only"
+  },
+  {
+   "name": "Small update",
+   "note": "Data exists; the plugin adds events"
+  },
+  {
+   "name": "New feature",
+   "note": "A plugin or core must build it"
+  },
+  {
+   "name": "Outside Yay",
+   "note": "Connector, third-party or new product"
+  }
+ ],
+ "demand": [
+  "High",
+  "Medium",
+  "Low"
+ ],
+ "ideas": [
+  {
+   "name": "Abandoned cart and checkout series",
+   "goal": 0,
+   "status": "y",
+   "demand": 0,
+   "work": 0,
+   "needs": "Built in core",
+   "host": "Core",
+   "why": "Top revenue flow on every platform.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1",
+   "planned": true
+  },
+  {
+   "name": "Browse abandonment",
+   "goal": 0,
+   "status": "n",
+   "demand": 0,
+   "work": 1,
+   "needs": "The YayBoost extension adds \"viewed a product\" (YayBoost already records views)",
+   "host": "YayBoost",
+   "why": "One of Klaviyo's three highest-earning flows.",
+   "size": "S",
+   "ship": "ext",
+   "waits": "YayBoost extension",
+   "feature": "views",
+   "plugin": "YayBoost"
+  },
+  {
+   "name": "Failed or pending payment → finish order",
+   "goal": 0,
+   "status": "n",
+   "demand": 0,
+   "work": 0,
+   "needs": "Order status triggers exist",
+   "host": "Core",
+   "why": "Shopify and AutomateWoo ship it by default.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1"
+  },
+  {
+   "name": "Leaving with a full cart → on-site offer",
+   "goal": 0,
+   "status": "n",
+   "demand": 1,
+   "work": 1,
+   "needs": "The YayBoost extension adds \"exit offer shown\" (YayBoost already has the popup)",
+   "host": "YayBoost",
+   "why": "Common in booster apps; lifts conversion but can annoy.",
+   "size": "S",
+   "ship": "ext",
+   "waits": "YayBoost extension",
+   "feature": "exit",
+   "plugin": "YayBoost"
+  },
+  {
+   "name": "Account created → welcome",
+   "goal": 1,
+   "status": "y",
+   "demand": 0,
+   "work": 0,
+   "needs": "Built: core template (Free and Pro); YayMagic adds a designed version",
+   "host": "Core, YayMagic",
+   "why": "Every platform's first template.",
+   "size": "S",
+   "ship": "v1.1",
+   "plugin": "YayMagic",
+   "waits": "YayMagic extension (v1.1)",
+   "planned": true
+  },
+  {
+   "name": "Lead captured → welcome with coupon",
+   "goal": 1,
+   "status": "p",
+   "demand": 0,
+   "work": 1,
+   "needs": "Leads are stored; needs a \"lead captured\" event",
+   "host": "YayBoost",
+   "why": "Popup and spin-to-win leads go cold within days.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayBoost",
+   "waits": "YayBoost extension"
+  },
+  {
+   "name": "Double opt-in and consent",
+   "goal": 1,
+   "status": "n",
+   "demand": 0,
+   "work": 2,
+   "needs": "Confirmation step on consent",
+   "host": "Core",
+   "why": "Required in parts of the EU; expected by email platforms.",
+   "size": "S",
+   "ship": "v1.2",
+   "waits": "Double opt-in (core v1.2)",
+   "newcore": true
+  },
+  {
+   "name": "Preference center",
+   "goal": 1,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "Customer picks topics and frequency",
+   "host": "Core",
+   "why": "Klaviyo and Mailchimp standard; cuts unsubscribes.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Customer picks topics and frequency",
+   "feature": "prefs"
+  },
+  {
+   "name": "Signed up, never bought → first-order nudge",
+   "goal": 1,
+   "status": "n",
+   "demand": 0,
+   "work": 0,
+   "needs": "Account created + wait + order count",
+   "host": "Core",
+   "why": "Cheap win; converts dormant accounts.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1"
+  },
+  {
+   "name": "Thank you, first-time vs repeat",
+   "goal": 2,
+   "status": "p",
+   "demand": 0,
+   "work": 0,
+   "needs": "First-order thank you shipped in 1.0; the first-time vs repeat branch is a v1.1 template",
+   "host": "Core, YayMail",
+   "why": "Standard post-purchase opener.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1",
+   "planned": true
+  },
+  {
+   "name": "Review request",
+   "goal": 2,
+   "status": "y",
+   "demand": 0,
+   "work": 0,
+   "needs": "Built: core template (Free and Pro)",
+   "host": "Core; YayReviews adds Q&A and photo reviews",
+   "why": "Every platform's post-purchase flow.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1",
+   "planned": true
+  },
+  {
+   "name": "Review reward coupon",
+   "goal": 2,
+   "status": "p",
+   "demand": 0,
+   "work": 0,
+   "size": "S",
+   "needs": "YayReviews already issues reward coupons and fires reward events",
+   "host": "YayReviews",
+   "why": "Turns reviews into a second order.",
+   "ship": "ext",
+   "plugin": "YayReviews",
+   "waits": "YayReviews extension"
+  },
+  {
+   "name": "Shipped, delivered, delayed notices",
+   "goal": 2,
+   "status": "p",
+   "demand": 0,
+   "work": 2,
+   "needs": "Shipping and tracking come in YayReturns' version after 1.1.0; the YayReturns extension adds shipped, delivered and delayed steps",
+   "host": "YayReturns",
+   "why": "Shopify sends these by default; shoppers expect them.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Shipping and tracking come in YayReturns' version after 1.1.0; the YayReturns extension adds shipped, delivered and delayed steps",
+   "feature": "shipping"
+  },
+  {
+   "name": "Review request on delivery",
+   "goal": 2,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "The \"delivered\" step from the YayReturns extension",
+   "host": "YayReturns",
+   "why": "Better timing than \"order completed\".",
+   "size": "B",
+   "ship": "big",
+   "waits": "The \"delivered\" step from the YayReturns extension",
+   "feature": "shipping"
+  },
+  {
+   "name": "Return requested, received, refunded",
+   "goal": 2,
+   "status": "p",
+   "demand": 0,
+   "work": 1,
+   "needs": "Return actions exist; needs status events",
+   "host": "YayReturns",
+   "why": "Keeps the shopper informed; cuts support mail.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayReturns",
+   "waits": "YayReturns extension"
+  },
+  {
+   "name": "Exchange instead of refund",
+   "goal": 2,
+   "status": "p",
+   "demand": 1,
+   "work": 2,
+   "needs": "Exchange flow (YayReturns 1.1.0)",
+   "host": "YayReturns",
+   "why": "Saves revenue on a return.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Exchange flow (YayReturns 1.1.0)",
+   "feature": "exchange"
+  },
+  {
+   "name": "Return reason → targeted follow-up",
+   "goal": 2,
+   "status": "n",
+   "demand": 1,
+   "work": 1,
+   "needs": "Reason on the return event",
+   "host": "YayReturns",
+   "why": "A size guide after \"too small\" prevents the next return.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayReturns",
+   "waits": "YayReturns extension"
+  },
+  {
+   "name": "Cross-sell and upsell after purchase",
+   "goal": 2,
+   "status": "y",
+   "demand": 0,
+   "work": 0,
+   "size": "S",
+   "needs": "Built: core Pro templates (first-time, repeat, with coupon, upsell after 30 days)",
+   "host": "Core",
+   "why": "The standard second step after a thank you.",
+   "ship": "v1.1",
+   "waits": "Core v1.1",
+   "planned": true
+  },
+  {
+   "name": "Product how-to per product or category",
+   "goal": 2,
+   "status": "n",
+   "demand": 1,
+   "work": 0,
+   "needs": "Order paid + product condition",
+   "host": "Core",
+   "why": "Fewer support tickets, more repeat buys.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1"
+  },
+  {
+   "name": "Download not used → reminder",
+   "goal": 2,
+   "status": "n",
+   "demand": 2,
+   "work": 1,
+   "needs": "Download log check",
+   "host": "Core",
+   "why": "AutomateWoo has it; niche to digital goods.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1"
+  },
+  {
+   "name": "Points earned, tier reached, expiring",
+   "goal": 3,
+   "status": "p",
+   "demand": 0,
+   "work": 0,
+   "needs": "Loyalty events exist; expiring needs one event",
+   "host": "YayLoyalty",
+   "why": "Loyalty apps treat these as standard.",
+   "size": "S",
+   "ship": "v1.1",
+   "plugin": "YayLoyalty",
+   "waits": "YayLoyalty extension (v1.1)",
+   "planned": true
+  },
+  {
+   "name": "Nth order milestone",
+   "goal": 3,
+   "status": "p",
+   "demand": 1,
+   "work": 0,
+   "needs": "Trigger shipped in 1.0; the reward template is v1.1",
+   "host": "Core",
+   "why": "Nice touch; moderate use.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1",
+   "planned": true
+  },
+  {
+   "name": "Replenishment timed per product",
+   "goal": 3,
+   "status": "n",
+   "demand": 0,
+   "work": 2,
+   "needs": "A reorder interval per product",
+   "host": "Core",
+   "why": "Klaviyo flagship for consumables.",
+   "size": "S",
+   "ship": "v1.2",
+   "waits": "Replenishment (core v1.2)",
+   "newcore": true
+  },
+  {
+   "name": "Second-order nudge at 30–45 days",
+   "goal": 3,
+   "status": "n",
+   "demand": 0,
+   "work": 0,
+   "needs": "Order count + wait",
+   "host": "Core",
+   "why": "The second order is the biggest jump in lifetime value.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1"
+  },
+  {
+   "name": "Birthday or anniversary coupon",
+   "goal": 3,
+   "status": "p",
+   "demand": 0,
+   "work": 1,
+   "needs": "A birthday from whichever plugin collects it (YayLoyalty, a YayCheckout field, others)",
+   "host": "YayLoyalty or core",
+   "why": "Among the highest open rates of any email.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayLoyalty",
+   "waits": "YayLoyalty extension"
+  },
+  {
+   "name": "Referral sent, signed up, rewarded",
+   "goal": 3,
+   "status": "n",
+   "demand": 1,
+   "work": 1,
+   "needs": "Referrals exist; need events",
+   "host": "YayLoyalty",
+   "why": "Smile and LoyaltyLion standard.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayLoyalty",
+   "waits": "YayLoyalty extension"
+  },
+  {
+   "name": "Points for actions (review, photo, share)",
+   "goal": 3,
+   "status": "n",
+   "demand": 2,
+   "work": 1,
+   "needs": "The YayLoyalty extension adds \"earned for an action\"; Award points is built",
+   "host": "YayLoyalty",
+   "why": "Nice to have; few stores use many.",
+   "size": "S",
+   "ship": "ext",
+   "waits": "YayLoyalty extension",
+   "feature": "earning",
+   "plugin": "YayLoyalty"
+  },
+  {
+   "name": "VIP early access to a sale",
+   "goal": 3,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "Segments (big feature, YayMatik core), plus a YayPricing rule for the segment",
+   "host": "Core, YayPricing",
+   "why": "Good for VIP tiers; needs segments first.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Segments (YayMatik core, v1.1), plus a YayPricing rule for the segment",
+   "feature": "segments"
+  },
+  {
+   "name": "Inactive → escalating offer",
+   "goal": 4,
+   "status": "y",
+   "demand": 0,
+   "work": 0,
+   "needs": "Built: core win-back template (Pro); YayMagic adds a designed version",
+   "host": "Core, YayMagic",
+   "why": "Standard win-back.",
+   "size": "S",
+   "ship": "v1.1",
+   "plugin": "YayMagic",
+   "waits": "YayMagic extension (v1.1)",
+   "planned": true
+  },
+  {
+   "name": "\"Your N points are waiting\"",
+   "goal": 4,
+   "status": "p",
+   "demand": 1,
+   "work": 0,
+   "needs": "Loyalty fields exist",
+   "host": "YayLoyalty",
+   "why": "Strong for loyalty stores.",
+   "size": "S",
+   "ship": "v1.1",
+   "plugin": "YayLoyalty",
+   "waits": "YayLoyalty extension (v1.1)",
+   "planned": true
+  },
+  {
+   "name": "Lapsed VIP → personal note to owner",
+   "goal": 4,
+   "status": "n",
+   "demand": 1,
+   "work": 0,
+   "needs": "Inactive + spend condition + team email",
+   "host": "Core",
+   "why": "Small effort, saves big customers.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1"
+  },
+  {
+   "name": "Sunset: no opens in 90 days",
+   "goal": 4,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "Email open tracking",
+   "host": "Core",
+   "why": "Protects deliverability; Klaviyo standard.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Email open tracking",
+   "feature": "tracking"
+  },
+  {
+   "name": "Clicked but did not buy",
+   "goal": 4,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "Email click tracking",
+   "host": "Core",
+   "why": "High intent; needs tracking first.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Email click tracking",
+   "feature": "tracking"
+  },
+  {
+   "name": "Back in stock → notify the people waiting",
+   "goal": 5,
+   "status": "n",
+   "demand": 0,
+   "work": 2,
+   "needs": "A waitlist: a YayBoost \"Notify me\" button or YayWishlist (open)",
+   "host": "YayBoost or suggested new plugin YayWishlist (open)",
+   "why": "A top-5 flow on Klaviyo; nothing in Yay covers it.",
+   "size": "B",
+   "ship": "big",
+   "waits": "A waitlist: a YayBoost \"Notify me\" button or YayWishlist (open)",
+   "feature": "waitlist"
+  },
+  {
+   "name": "Price drop on a wished or viewed item",
+   "goal": 5,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "Wishlist \"price dropped\" event (YayWishlist); views later",
+   "host": "Suggested new plugin: YayWishlist, with YayPricing",
+   "why": "Klaviyo standard; needs intent data.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Wishlist \"price dropped\" event (YayWishlist); views later",
+   "feature": "waitlist"
+  },
+  {
+   "name": "Wishlist item on sale or low in stock",
+   "goal": 5,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "A wishlist",
+   "host": "Suggested new plugin: YayWishlist",
+   "why": "AutomateWoo has it.",
+   "size": "B",
+   "ship": "big",
+   "waits": "A wishlist",
+   "feature": "waitlist"
+  },
+  {
+   "name": "\"Sale ends tonight\" to viewers",
+   "goal": 5,
+   "status": "n",
+   "demand": 2,
+   "work": 1,
+   "needs": "\"Viewed a product\" from the YayBoost extension, plus a YayPricing sale-ends event",
+   "host": "YayBoost, YayPricing",
+   "why": "Works but needs two other features.",
+   "size": "S",
+   "ship": "ext",
+   "waits": "YayBoost extension",
+   "feature": "views",
+   "plugin": "YayBoost"
+  },
+  {
+   "name": "New arrival in a category they bought",
+   "goal": 5,
+   "status": "n",
+   "demand": 2,
+   "work": 1,
+   "needs": "Product published trigger",
+   "host": "Core",
+   "why": "Low effort, modest use.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1"
+  },
+  {
+   "name": "Wholesale request, approval, role",
+   "goal": 6,
+   "status": "y",
+   "demand": 0,
+   "work": 0,
+   "needs": "Built in the plugin",
+   "host": "YayWholesale",
+   "why": "Core B2B flow.",
+   "size": "S",
+   "ship": "v1.1",
+   "plugin": "YayWholesale",
+   "waits": "YayWholesale extension (v1.1)",
+   "planned": true
+  },
+  {
+   "name": "Quote requested, offered, expiring, accepted",
+   "goal": 6,
+   "status": "p",
+   "demand": 0,
+   "work": 1,
+   "needs": "Quote data exists; needs events, offer step extracted",
+   "host": "YayRAQ",
+   "why": "Quotes go cold without follow-up.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayRAQ",
+   "waits": "YayRAQ extension"
+  },
+  {
+   "name": "Invoice due or overdue reminders",
+   "goal": 6,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "Payment terms",
+   "host": "YayWholesale",
+   "why": "Standard in B2B tools; cash flow.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Payment terms",
+   "feature": "terms"
+  },
+  {
+   "name": "Regular reorder reminder",
+   "goal": 6,
+   "status": "n",
+   "demand": 1,
+   "work": 0,
+   "needs": "Order paid + wait + role",
+   "host": "Core",
+   "why": "B2B buyers reorder on a rhythm.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1"
+  },
+  {
+   "name": "Approval for large orders",
+   "goal": 6,
+   "status": "n",
+   "demand": 2,
+   "work": 2,
+   "needs": "Steps that wait for an admin decision (cut from core; big feature)",
+   "host": "Core",
+   "why": "Few stores need it.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Steps that wait for an admin decision (cut from core; big feature)",
+   "feature": "decision"
+  },
+  {
+   "name": "Bulk or CSV order failed → alert",
+   "goal": 6,
+   "status": "n",
+   "demand": 2,
+   "work": 1,
+   "needs": "Needs an event",
+   "host": "YayBulkOrder",
+   "why": "Small, niche.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayBulkOrder",
+   "waits": "YayBulkOrder extension"
+  },
+  {
+   "name": "Account manager alert on a big quote",
+   "goal": 6,
+   "status": "n",
+   "demand": 2,
+   "work": 1,
+   "needs": "Needs a quote event",
+   "host": "YayRAQ",
+   "why": "Small, niche.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayRAQ",
+   "waits": "YayRAQ extension"
+  },
+  {
+   "name": "High-value order alert",
+   "goal": 7,
+   "status": "y",
+   "demand": 0,
+   "work": 0,
+   "needs": "Built",
+   "host": "Core",
+   "why": "Every platform has it.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1",
+   "planned": true
+  },
+  {
+   "name": "Email delivery failure",
+   "goal": 7,
+   "status": "p",
+   "demand": 1,
+   "work": 0,
+   "needs": "Built (YaySMTP)",
+   "host": "YaySMTP",
+   "why": "Silent failures cost orders.",
+   "size": "S",
+   "ship": "v1.1",
+   "plugin": "YaySMTP",
+   "waits": "YaySMTP extension (v1.1)",
+   "planned": true
+  },
+  {
+   "name": "Large discount alert",
+   "goal": 7,
+   "status": "p",
+   "demand": 2,
+   "work": 0,
+   "needs": "Order fields exist",
+   "host": "YayPricing",
+   "why": "Useful guard; few act on it.",
+   "size": "S",
+   "ship": "v1.1",
+   "plugin": "YayPricing",
+   "waits": "YayPricing extension (v1.1)",
+   "planned": true
+  },
+  {
+   "name": "Low or out of stock → team, auto-hide",
+   "goal": 7,
+   "status": "n",
+   "demand": 0,
+   "work": 1,
+   "needs": "Stock triggers (v1.1 backlog)",
+   "host": "Core",
+   "why": "Shopify's most-installed template family.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1",
+   "planned": true
+  },
+  {
+   "name": "Daily or weekly sales digest",
+   "goal": 7,
+   "status": "y",
+   "demand": 0,
+   "work": 0,
+   "needs": "Built on develop: daily order digest (v1.1 Interval trigger)",
+   "host": "Core",
+   "why": "Owners ask for it constantly.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1",
+   "planned": true
+  },
+  {
+   "name": "New order to Google Sheets",
+   "goal": 7,
+   "status": "n",
+   "demand": 0,
+   "work": 3,
+   "needs": "Google sign-in (OAuth) for connectors; until then, webhook to Zapier or Make",
+   "host": "Core (connector, Pro)",
+   "why": "Zapier's top WooCommerce use.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Google sign-in (OAuth) for connectors; until then, webhook to Zapier or Make",
+   "feature": "oauth"
+  },
+  {
+   "name": "Suspicious order → hold and alert",
+   "goal": 7,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "Risk signals",
+   "host": "Core",
+   "why": "Shopify ships risk flows; Woo lacks scoring.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Risk signals",
+   "feature": "risk"
+  },
+  {
+   "name": "Workflow run failed → alert",
+   "goal": 7,
+   "status": "n",
+   "demand": 0,
+   "work": 1,
+   "needs": "Run failed trigger (v1.1 backlog)",
+   "host": "Core",
+   "why": "Trust in automation.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1",
+   "planned": true
+  },
+  {
+   "name": "Order stuck in processing X days",
+   "goal": 7,
+   "status": "n",
+   "demand": 1,
+   "work": 0,
+   "needs": "Interval + get orders",
+   "host": "Core",
+   "why": "Catches missed fulfilment.",
+   "size": "S",
+   "ship": "v1.1",
+   "waits": "Core v1.1"
+  },
+  {
+   "name": "Custom order → production with print file",
+   "goal": 7,
+   "status": "n",
+   "demand": 1,
+   "work": 1,
+   "needs": "Needs an event",
+   "host": "YayPersonalize",
+   "why": "Valuable but niche.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayPersonalize",
+   "waits": "YayPersonalize extension"
+  },
+  {
+   "name": "Bar or message to one customer or segment",
+   "goal": 8,
+   "status": "p",
+   "demand": 1,
+   "work": 1,
+   "needs": "Show-bar function exists",
+   "host": "Notibar",
+   "why": "A second channel beside email.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "Notibar",
+   "waits": "Notibar extension"
+  },
+  {
+   "name": "Segment broadcasts (VIP, at risk, new)",
+   "goal": 8,
+   "status": "n",
+   "demand": 0,
+   "work": 2,
+   "needs": "Segments and broadcasts (big feature, YayMatik core); open: send ourselves or sync segments to Mailchimp or Klaviyo",
+   "host": "Core",
+   "why": "Every email platform has them.",
+   "size": "B",
+   "ship": "ready",
+   "waits": "Segments SG1–SG2; open: send ourselves or sync segments to Mailchimp or Klaviyo",
+   "feature": "segments"
+  },
+  {
+   "name": "Predicted lifetime value, churn, next order",
+   "goal": 8,
+   "status": "n",
+   "demand": 1,
+   "work": 2,
+   "needs": "Prediction from order history",
+   "host": "Core",
+   "why": "Klaviyo's edge; needs data volume.",
+   "size": "B",
+   "ship": "big",
+   "waits": "Prediction from order history",
+   "feature": "predictions"
+  },
+  {
+   "name": "Expiring-coupon countdown on the site",
+   "goal": 8,
+   "status": "n",
+   "demand": 2,
+   "work": 2,
+   "needs": "A Notibar bar shown from a workflow, plus coupon expiry",
+   "host": "Notibar",
+   "why": "Nice touch.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "Notibar",
+   "waits": "Notibar extension"
+  },
+  {
+   "name": "Subscriptions: renewal, failed payment, card expiry",
+   "goal": 9,
+   "status": "n",
+   "demand": 0,
+   "work": 3,
+   "needs": "Connector batch 2 (v1.2)",
+   "host": "Connector",
+   "why": "Big for subscription stores only.",
+   "size": "S",
+   "ship": "ready",
+   "waits": "Connector, not picked yet",
+   "newcore": true
+  },
+  {
+   "name": "Surveys and NPS after delivery",
+   "goal": 9,
+   "status": "n",
+   "demand": 1,
+   "work": 1,
+   "needs": "YayReviews has surveys; needs events",
+   "host": "YayReviews",
+   "why": "Feedback loop; moderate use.",
+   "size": "S",
+   "ship": "ext",
+   "plugin": "YayReviews",
+   "waits": "YayReviews extension"
+  },
+  {
+   "name": "Team alerts to chat (Slack; Telegram, Discord later)",
+   "goal": 7,
+   "status": "n",
+   "demand": 0,
+   "work": 3,
+   "size": "S",
+   "ship": "ready",
+   "waits": "Slack (CN5); Telegram and Discord (CN11, CN12)",
+   "needs": "Existing alert triggers + a chat connector step",
+   "host": "Connectors",
+   "why": "Every alert template (new order, high value, low stock, failed email, wholesale request) gets a team channel; one of Zapier's most common uses."
+  },
+  {
+   "name": "Customers to email marketing lists (Mailchimp; Brevo later)",
+   "goal": 1,
+   "status": "n",
+   "demand": 0,
+   "work": 3,
+   "size": "S",
+   "ship": "ready",
+   "waits": "Mailchimp (CN6); Brevo (CN9)",
+   "needs": "Account created, order paid or consent given + a list connector step; tag buyers by product or category",
+   "host": "Connectors",
+   "why": "Most stores already send newsletters elsewhere; keeping lists in sync is the first thing they automate."
+  },
+  {
+   "name": "Any event to Zapier or Make (webhook out)",
+   "goal": 7,
+   "status": "n",
+   "demand": 0,
+   "work": 3,
+   "size": "S",
+   "ship": "ready",
+   "waits": "Webhook out (CN7)",
+   "needs": "Any trigger + a webhook step",
+   "host": "Connectors",
+   "why": "Covers every service we have no connector for, Google Sheets included."
+  },
+  {
+   "name": "Customers and deals to CRM (HubSpot)",
+   "goal": 6,
+   "status": "n",
+   "demand": 1,
+   "work": 3,
+   "size": "S",
+   "ship": "ready",
+   "newcore": true,
+   "waits": "HubSpot (CN8)",
+   "needs": "New customer → contact; big order or quote → deal",
+   "host": "Connectors",
+   "why": "Standard for B2B stores and stores with a sales team."
+  },
+  {
+   "name": "Text messages for cart, shipping, back in stock (SMS, WhatsApp)",
+   "goal": 0,
+   "status": "n",
+   "demand": 1,
+   "work": 3,
+   "size": "S",
+   "ship": "ready",
+   "newcore": true,
+   "waits": "SMS and WhatsApp (CN10)",
+   "needs": "Existing triggers + a text message connector step; consent per channel",
+   "host": "Connectors",
+   "why": "Klaviyo and Shopify push SMS hard; high open rates, but costs per message."
+  }
+ ],
+ "demandNote": [
+  "We add it for sure, as soon as its core prerequisites exist",
+  "We add it for sure: early if small, later or as a new plugin if big (big ones get a demand re-check)",
+  "Still considering; may skip; only small ones are planned ahead"
+ ],
+ "releases": [
+  {
+   "id": "v1.1",
+   "name": "v1.1",
+   "state": "In progress",
+   "tpl": "New templates that need only v1.1",
+   "items": [
+    [
+     "Jack",
+     "Workflow core 9–12: tags and consent, template registry, Pro combo templates, release. Then scheduling SC1–SC4"
+    ],
+    [
+     "Mike",
+     "Connectors CN1–CN4: connections, remote lists, webhook in, HTTP request. Step descriptions"
+    ]
+   ]
+  },
+  {
+   "id": "v1.2",
+   "name": "v1.2",
+   "state": "Next",
+   "tpl": "Templates that need v1.2",
+   "items": [
+    [
+     "Jack",
+     "Mati MT1–MT7 (draft): explain a run, review, draft from a prompt, welcome, knowledge base, server, metering"
+    ],
+    [
+     "Dylan",
+     "TL1–TL2: \"Install X to use this\", browse by goal"
+    ],
+    [
+     "",
+     "SB1 double opt-in; SC6 replenishment timed per product"
+    ]
+   ]
+  },
+  {
+   "id": "ready",
+   "name": "When ready",
+   "state": "Ships in the first release it is ready for",
+   "tpl": "Templates waiting on these rows",
+   "items": [
+    [
+     "Mike",
+     "Connectors CN5–CN7: Slack, Mailchimp, webhook out. Then segments SG1–SG2"
+    ],
+    [
+     "",
+     "Connectors CN8–CN13: HubSpot, Brevo, SMS and WhatsApp, Telegram, Discord, Google sign-in"
+    ]
+   ]
+  }
+ ],
+ "plugins": [
+  {
+   "name": "YayMail",
+   "core": "v1.1",
+   "state": "In v1.1",
+   "steps": [
+    {
+     "kind": "a",
+     "name": "Send YayMail design",
+     "built": "y",
+     "waits": "",
+     "purpose": "Send an email designed in YayMail, filled with workflow data",
+     "used": "Thank you"
+    },
+    {
+     "kind": "o",
+     "name": "Email editor in the workflow",
+     "built": "y",
+     "waits": "",
+     "purpose": "Pick and edit the YayMail design inside the step",
+     "used": ""
+    }
+   ],
+   "pr": {
+    "note": "Merged",
+    "stuck": false,
+    "links": [
+     [
+      "YayMail #778",
+      "https://github.com/YayCommerce/YayMail/pull/778"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "YayMagic",
+   "core": "v1.1",
+   "state": "In v1.1",
+   "steps": [
+    {
+     "kind": "a",
+     "name": "Send designed email",
+     "built": "y",
+     "waits": "",
+     "purpose": "Send a YayMagic email, filled with workflow data",
+     "used": "Account created"
+    },
+    {
+     "kind": "o",
+     "name": "Editor and live preview",
+     "built": "y",
+     "waits": "",
+     "purpose": "Edit the email with a live preview in the step",
+     "used": ""
+    }
+   ],
+   "pr": {
+    "note": "Merged, in the YayMail repo",
+    "stuck": false,
+    "links": [
+     [
+      "YayMail #777",
+      "https://github.com/YayCommerce/YayMail/pull/777"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "YaySMTP",
+   "core": "v1.1",
+   "state": "In v1.1",
+   "steps": [
+    {
+     "kind": "t",
+     "name": "Email failed",
+     "built": "y",
+     "waits": "",
+     "purpose": "An email the store sent failed to deliver",
+     "used": "Email delivery failure"
+    },
+    {
+     "kind": "c",
+     "name": "Failed email details",
+     "built": "y",
+     "waits": "",
+     "purpose": "Recipient, subject and error of the failed email",
+     "used": "Email delivery failure"
+    },
+    {
+     "kind": "t",
+     "name": "Email bounced",
+     "built": "n",
+     "waits": "Tags (v1.1)",
+     "purpose": "The address bounced; tag or stop emailing it",
+     "used": ""
+    },
+    {
+     "kind": "a",
+     "name": "Resend failed email",
+     "built": "n",
+     "waits": "",
+     "purpose": "Send the failed email again",
+     "used": ""
+    },
+    {
+     "kind": "c",
+     "name": "Delivery status",
+     "built": "n",
+     "waits": "",
+     "purpose": "Whether an email this run sent was delivered",
+     "used": ""
+    }
+   ],
+   "pr": {
+    "note": "Stuck: waiting for review since Dec 3",
+    "stuck": true,
+    "links": [
+     [
+      "YaySMTP #93 Pro",
+      "https://github.com/YayCommerce/YaySMTP/pull/93"
+     ],
+     [
+      "#94 Lite",
+      "https://github.com/YayCommerce/YaySMTP/pull/94"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "YayWholesale",
+   "core": "v1.1",
+   "state": "In v1.1; extension exists",
+   "steps": [
+    {
+     "kind": "t",
+     "name": "Request submitted",
+     "built": "y",
+     "waits": "",
+     "purpose": "A customer applied for wholesale",
+     "used": "Wholesale request"
+    },
+    {
+     "kind": "t",
+     "name": "Request approved",
+     "built": "y",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "t",
+     "name": "Request rejected",
+     "built": "y",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "a",
+     "name": "Set wholesale role",
+     "built": "y",
+     "waits": "",
+     "purpose": "Give or remove a wholesale role",
+     "used": ""
+    },
+    {
+     "kind": "c",
+     "name": "Role and status",
+     "built": "y",
+     "waits": "",
+     "purpose": "The customer's wholesale role and request status",
+     "used": ""
+    },
+    {
+     "kind": "c",
+     "name": "Cart below minimum",
+     "built": "y",
+     "waits": "",
+     "purpose": "Cart minimum and the missing amount",
+     "used": ""
+    },
+    {
+     "kind": "t",
+     "name": "Invoice due or overdue",
+     "built": "n",
+     "waits": "Payment terms",
+     "purpose": "A wholesale invoice is due or late",
+     "used": "Invoice due"
+    }
+   ],
+   "pr": {
+    "note": "Merged Dec 7",
+    "stuck": false,
+    "links": [
+     [
+      "YayWholesale #74",
+      "https://github.com/YayCommerce/YayWholesale/pull/74"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "YayLoyalty",
+   "core": "v1.1",
+   "state": "In v1.1",
+   "steps": [
+    {
+     "kind": "t",
+     "name": "Points earned",
+     "built": "y",
+     "waits": "",
+     "purpose": "",
+     "used": "Points earned"
+    },
+    {
+     "kind": "t",
+     "name": "Tier reached",
+     "built": "y",
+     "waits": "",
+     "purpose": "",
+     "used": "Points earned"
+    },
+    {
+     "kind": "t",
+     "name": "Points expiring",
+     "built": "y",
+     "waits": "",
+     "purpose": "",
+     "used": "\"Your N points"
+    },
+    {
+     "kind": "a",
+     "name": "Award points",
+     "built": "y",
+     "waits": "",
+     "purpose": "Add or remove points",
+     "used": ""
+    },
+    {
+     "kind": "c",
+     "name": "Points and tier",
+     "built": "y",
+     "waits": "",
+     "purpose": "The customer's balance and tier",
+     "used": ""
+    },
+    {
+     "kind": "t",
+     "name": "Referral sent, signed up, rewarded",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": "Referral"
+    },
+    {
+     "kind": "t",
+     "name": "Earned for an action",
+     "built": "n",
+     "waits": "",
+     "purpose": "Points for a review, photo or share",
+     "used": "Points for actions"
+    }
+   ],
+   "pr": {
+    "note": "Stuck: waiting for review since Dec 3",
+    "stuck": true,
+    "links": [
+     [
+      "YayLoyalty #263",
+      "https://github.com/YayCommerce/YayLoyalty/pull/263"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "YayPricing",
+   "core": "v1.1",
+   "state": "In v1.1",
+   "steps": [
+    {
+     "kind": "c",
+     "name": "Rules applied to an order",
+     "built": "y",
+     "waits": "",
+     "purpose": "Which pricing rules discounted the order",
+     "used": "Large discount"
+    },
+    {
+     "kind": "c",
+     "name": "Discount total",
+     "built": "y",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "t",
+     "name": "Sale started or ending",
+     "built": "n",
+     "waits": "",
+     "purpose": "A scheduled sale starts or is about to end",
+     "used": "\"Sale ends tonight"
+    },
+    {
+     "kind": "a",
+     "name": "Add customer to a rule",
+     "built": "n",
+     "waits": "Segments",
+     "purpose": "Give a customer or segment a pricing rule",
+     "used": "VIP early access"
+    }
+   ],
+   "pr": {
+    "note": "Stuck: waiting for review since Dec 7",
+    "stuck": true,
+    "links": [
+     [
+      "YayPricing #325",
+      "https://github.com/YayCommerce/YayPricing/pull/325"
+     ]
+    ]
+   }
+  },
+  {
+   "name": "YayReviews",
+   "core": "v1.1",
+   "state": "Can start after v1.1",
+   "steps": [
+    {
+     "kind": "t",
+     "name": "Review posted",
+     "built": "n",
+     "waits": "",
+     "purpose": "With rating, photo and verified flags",
+     "used": "Review reward"
+    },
+    {
+     "kind": "a",
+     "name": "Issue review reward",
+     "built": "n",
+     "waits": "",
+     "purpose": "YayReviews' own reward, tracked in its reports",
+     "used": "Review reward"
+    },
+    {
+     "kind": "a",
+     "name": "Reply to review",
+     "built": "n",
+     "waits": "",
+     "purpose": "Post a store reply",
+     "used": ""
+    },
+    {
+     "kind": "a",
+     "name": "Approve review",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "c",
+     "name": "Rating, has photo, verified buyer",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "t",
+     "name": "Survey answered",
+     "built": "n",
+     "waits": "",
+     "purpose": "An NPS or survey reply",
+     "used": "Surveys"
+    }
+   ]
+  },
+  {
+   "name": "YayReturns",
+   "core": "v1.1",
+   "state": "Mostly waits for its shipping and exchange features",
+   "steps": [
+    {
+     "kind": "t",
+     "name": "Return requested, received, refunded",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": "Return requested"
+    },
+    {
+     "kind": "a",
+     "name": "Mark received, refunded, not eligible",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "a",
+     "name": "Close or reopen return",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "c",
+     "name": "Return status and reason",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": "Return reason"
+    },
+    {
+     "kind": "t",
+     "name": "Shipped, delivered, delayed",
+     "built": "n",
+     "waits": "Shipping (YayReturns' version after 1.1.0)",
+     "purpose": "",
+     "used": "Shipped, delivered"
+    },
+    {
+     "kind": "t",
+     "name": "Exchange requested",
+     "built": "n",
+     "waits": "Exchange (YayReturns 1.1.0)",
+     "purpose": "",
+     "used": "Exchange instead"
+    }
+   ]
+  },
+  {
+   "name": "YayRAQ",
+   "core": "v1.1",
+   "state": "Can start after v1.1",
+   "steps": [
+    {
+     "kind": "t",
+     "name": "Quote requested, offered, expiring",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": "Quote requested"
+    },
+    {
+     "kind": "a",
+     "name": "Send offer",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "a",
+     "name": "Close quote",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "c",
+     "name": "Quote status and total",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": "Account manager"
+    }
+   ]
+  },
+  {
+   "name": "YayBulkOrder",
+   "core": "v1.1",
+   "state": "Can start after v1.1",
+   "steps": [
+    {
+     "kind": "t",
+     "name": "Bulk or CSV order failed",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": "Bulk or CSV"
+    },
+    {
+     "kind": "c",
+     "name": "Failed lines",
+     "built": "n",
+     "waits": "",
+     "purpose": "Which lines failed and why",
+     "used": ""
+    }
+   ]
+  },
+  {
+   "name": "YayBoost",
+   "core": "v1.1",
+   "state": "Can start after v1.1",
+   "steps": [
+    {
+     "kind": "t",
+     "name": "Lead captured",
+     "built": "n",
+     "waits": "",
+     "purpose": "From a popup, wheel or form",
+     "used": "Lead captured"
+    },
+    {
+     "kind": "t",
+     "name": "Viewed a product",
+     "built": "n",
+     "waits": "",
+     "purpose": "A visitor viewed a product; YayBoost already records it",
+     "used": "Browse abandonment, Sale ends tonight"
+    },
+    {
+     "kind": "c",
+     "name": "Lead source, wheel prize",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    },
+    {
+     "kind": "o",
+     "name": "Count as next-order coupon",
+     "built": "n",
+     "waits": "",
+     "purpose": "Tag for the core \"Give a coupon\" step, so YayBoost's reports include it",
+     "used": ""
+    },
+    {
+     "kind": "t",
+     "name": "Leaving with a full cart",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": "Leaving with a full cart"
+    }
+   ]
+  },
+  {
+   "name": "Notibar",
+   "core": "v1.1",
+   "state": "Can start after v1.1",
+   "steps": [
+    {
+     "kind": "a",
+     "name": "Show a bar to this customer",
+     "built": "n",
+     "waits": "",
+     "purpose": "A bar or message only this customer sees",
+     "used": "Bar or message"
+    },
+    {
+     "kind": "c",
+     "name": "Bar shown, clicked",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    }
+   ]
+  },
+  {
+   "name": "YayPersonalize",
+   "core": "v1.1",
+   "state": "Can start after v1.1",
+   "steps": [
+    {
+     "kind": "c",
+     "name": "Personalization on the order",
+     "built": "n",
+     "waits": "",
+     "purpose": "Text, image and options the customer entered",
+     "used": "Custom order"
+    },
+    {
+     "kind": "a",
+     "name": "Create print file",
+     "built": "n",
+     "waits": "",
+     "purpose": "",
+     "used": ""
+    }
+   ]
+  },
+  {
+   "name": "YayExtra",
+   "core": "v1.1",
+   "state": "Steps only, can start after v1.1",
+   "steps": [
+    {
+     "kind": "c",
+     "name": "Options chosen on order items",
+     "built": "n",
+     "waits": "",
+     "purpose": "Extra product options as conditions and merge tags",
+     "used": ""
+    }
+   ]
+  },
+  {
+   "name": "YayCheckout",
+   "core": "v1.1",
+   "state": "Steps only, can start after v1.1",
+   "steps": [
+    {
+     "kind": "c",
+     "name": "Extra checkout fields",
+     "built": "n",
+     "waits": "",
+     "purpose": "Custom field values, a birthday field for example",
+     "used": "Birthday"
+    }
+   ]
+  }
+ ],
+ "queues": [
+  {
+   "who": "Mike",
+   "role": "Ideas, Template Library, requirements, connectors",
+   "cells": [
+    [
+     [
+      "y",
+      "Template Library brainstorm"
+     ],
+     [
+      "y",
+      "Talk with the team"
+     ],
+     [
+      "y",
+      "Review the Template Library with each plugin's team: do the steps and templates match the plugin?"
+     ],
+     [
+      "p",
+      "Guideline: Upgrade to a workflow (link to a prefilled draft, no duplicate runs). Done when Dylan can start from it"
+     ]
+    ],
+    [
+     [
+      "n",
+      "Scheduling requirements (SC rows)"
+     ],
+     [
+      "n",
+      "Connectors CN1–CN4, then CN5–CN7"
+     ],
+     [
+      "n",
+      "Segments SG1–SG2"
+     ],
+     [
+      "n",
+      "Step descriptions, once the Template Library is confirmed"
+     ]
+    ]
+   ]
+  },
+  {
+   "who": "Jack",
+   "role": "Core",
+   "cells": [
+    [
+     [
+      "p",
+      "Workflow core 9–12: tags and consent, template registry, Pro combo templates, release"
+     ]
+    ],
+    [
+     [
+      "n",
+      "Scheduling SC1–SC4"
+     ],
+     [
+      "n",
+      "Review step descriptions and connection shape"
+     ],
+     [
+      "n",
+      "Mati (v1.2)"
+     ]
+    ]
+   ]
+  },
+  {
+   "who": "Dylan",
+   "role": "Maintains the Template Library and extensions: builds the small ones, delegates and reviews the big ones, tests how extensions work together",
+   "cells": [
+    [
+     [
+      "n",
+      "Get the stuck extension PRs reviewed and merged: YayLoyalty, YayPricing, YaySMTP (YayWholesale is merged)"
+     ]
+    ],
+    [
+     [
+      "n",
+      "First extension, YayBoost, once the Upgrade to a workflow guideline is ready"
+     ],
+     [
+      "n",
+      "TL1–TL2 (v1.2): \"Install X to use this\", browse by goal"
+     ]
+    ]
+   ]
+  }
+ ],
+ "features": [
+  {
+   "id": "views",
+   "home": "plugin",
+   "plugin": "YayBoost",
+   "conf": "sure",
+   "name": "Product views",
+   "why": "YayBoost already records the products each visitor views, for its recommendations.",
+   "state": "built",
+   "adds": "Trigger: viewed a product. Data: products viewed.",
+   "rules": "Who to remind and when: viewed twice, nothing in the cart after a day, sale on a viewed item."
+  },
+  {
+   "id": "segments",
+   "home": "core",
+   "plugin": "",
+   "conf": "sure",
+   "name": "Segments and broadcasts",
+   "why": "Built on core tags and the v1.1 data queries; segments roadmap SG1–SG2, ships when ready",
+   "state": "not",
+   "adds": "Data: segment membership. Action: send a broadcast."
+  },
+  {
+   "id": "predictions",
+   "home": "core",
+   "plugin": "",
+   "conf": "sure",
+   "name": "Predicted lifetime value, churn, next order",
+   "why": "Read from order history; segments use them",
+   "state": "not",
+   "adds": "Data: predicted lifetime value, churn risk, next order date."
+  },
+  {
+   "id": "tracking",
+   "home": "core",
+   "plugin": "",
+   "conf": "sure",
+   "name": "Email open and click tracking",
+   "why": "YayMatik sends these emails, so it tracks them",
+   "state": "not",
+   "adds": "Triggers: opened, clicked. Data: last open and click."
+  },
+  {
+   "id": "prefs",
+   "home": "core",
+   "plugin": "",
+   "conf": "sure",
+   "name": "Preference center",
+   "why": "Extends core consent per channel (v1.1)",
+   "state": "not",
+   "adds": "Data: topics and frequency per channel. Condition: customer allows this topic."
+  },
+  {
+   "id": "decision",
+   "home": "core",
+   "plugin": "",
+   "conf": "sure",
+   "name": "Admin decision steps",
+   "why": "A new kind of workflow step",
+   "state": "not",
+   "adds": "Step: wait for an admin to approve or reject."
+  },
+  {
+   "id": "risk",
+   "home": "core",
+   "plugin": "",
+   "conf": "sure",
+   "name": "Risk signals",
+   "why": "Core order triggers and conditions; the signals are the hard part",
+   "state": "not",
+   "adds": "Data: risk signals. Condition: order risk above a level."
+  },
+  {
+   "id": "oauth",
+   "home": "core",
+   "plugin": "",
+   "conf": "sure",
+   "name": "Google sign-in (OAuth)",
+   "why": "Connector work in YayMatik Pro; builds on the connection setup",
+   "state": "not",
+   "adds": "Connections that sign in with Google, then Google Sheets actions."
+  },
+  {
+   "id": "shipping",
+   "home": "plugin",
+   "plugin": "YayReturns",
+   "conf": "sure",
+   "name": "Shipping, tracking, delivered",
+   "why": "Planned in YayReturns: YayReturns' version after 1.1.0.",
+   "state": "building",
+   "adds": "Triggers: shipped, delivered, delayed. Data: carrier and tracking.",
+   "rules": "Notice and timing per carrier or region; review request a few days after delivery."
+  },
+  {
+   "id": "exchange",
+   "home": "plugin",
+   "plugin": "YayReturns",
+   "conf": "sure",
+   "name": "Exchanges",
+   "why": "Planned in YayReturns: YayReturns 1.1.0.",
+   "state": "building",
+   "adds": "Trigger: exchange requested. Data: exchange items.",
+   "rules": "Offer an exchange before a refund for chosen reasons or products."
+  },
+  {
+   "id": "terms",
+   "home": "plugin",
+   "plugin": "Plugin to decide",
+   "conf": "sure",
+   "name": "Payment terms",
+   "why": "Pay later with invoices, for wholesale buyers. Confirmed: we add it; when and in which plugin are open.",
+   "state": "not",
+   "adds": "Triggers: invoice due, overdue. Data: terms and balance.",
+   "rules": "Reminder cadence per account; hold orders when overdue."
+  },
+  {
+   "id": "earning",
+   "home": "plugin",
+   "plugin": "YayLoyalty",
+   "conf": "sure",
+   "name": "Points for actions",
+   "why": "YayLoyalty already earns points for signup, reviews, birthdays and referrals.",
+   "state": "built",
+   "adds": "Trigger: earned for an action. Action: award points (built).",
+   "rules": "Points for actions YayLoyalty does not cover, such as a photo review or a share, through Award points."
+  },
+  {
+   "id": "exit",
+   "home": "plugin",
+   "plugin": "YayBoost",
+   "conf": "sure",
+   "name": "Exit offer on site",
+   "why": "YayBoost already has an exit-intent popup with a coupon.",
+   "state": "built",
+   "adds": "Trigger: exit offer shown or coupon claimed. Data: the coupon.",
+   "rules": "Email the offer if the coupon is not used; only for carts over an amount."
+  },
+  {
+   "id": "waitlist",
+   "home": "new",
+   "plugin": "YayWishlist",
+   "conf": "open",
+   "name": "YayWishlist: wishlist, back in stock, price alerts",
+   "why": "Wishlist and \"Notify me\" buttons, guest lists, sharing, built-in back-in-stock and price-drop emails, most-wished and waitlist demand reports. Events: added to wishlist, joined waitlist, back in stock, price dropped, on sale, low stock. Back in stock may start smaller: a \"Notify me\" button and waitlist in YayBoost (open).",
+   "state": "not",
+   "adds": "Triggers from the events listed; the plugin owns the feature."
+  }
+ ],
+ "connectorSteps": [
+  [
+   "t",
+   "Webhook in",
+   "n",
+   "",
+   "Start a workflow from any outside service",
+   ""
+  ],
+  [
+   "a",
+   "HTTP request",
+   "n",
+   "",
+   "Call any outside API",
+   ""
+  ],
+  [
+   "a",
+   "Send to Slack",
+   "n",
+   "",
+   "",
+   "Team alerts"
+  ],
+  [
+   "a",
+   "Add to Mailchimp list, tag",
+   "n",
+   "",
+   "",
+   "Customers to email"
+  ],
+  [
+   "a",
+   "Webhook out",
+   "n",
+   "",
+   "",
+   "Any event to Zapier"
+  ],
+  [
+   "c",
+   "Remote lists",
+   "n",
+   "",
+   "Pick a list or channel from the connected service",
+   ""
+  ],
+  [
+   "a",
+   "Telegram, Discord, Brevo, HubSpot, SMS, WhatsApp",
+   "n",
+   "v1.2",
+   "",
+   "Customers and deals"
+  ],
+  [
+   "a",
+   "Google Sheets row",
+   "n",
+   "OAuth",
+   "",
+   "New order to Google Sheets"
+  ]
+ ],
+ "phases": [
+  "Now",
+  "Next"
+ ],
+ "pipeline": {
+  "stages": [
+   "Steps agreed",
+   "PR open",
+   "Merged",
+   "Released"
+  ],
+  "rows": [
+   {
+    "name": "YayMail",
+    "dates": [
+     "y",
+     "2026-12-02",
+     "2026-12-03",
+     null
+    ],
+    "pr": [
+     [
+      "YayMail #778",
+      "https://github.com/YayCommerce/YayMail/pull/778"
+     ]
+    ]
+   },
+   {
+    "name": "YayMagic",
+    "dates": [
+     "y",
+     "2026-12-02",
+     "2026-12-02",
+     null
+    ],
+    "pr": [
+     [
+      "YayMail #777",
+      "https://github.com/YayCommerce/YayMail/pull/777"
+     ]
+    ]
+   },
+   {
+    "name": "YayWholesale",
+    "dates": [
+     "y",
+     "2026-12-07",
+     "2026-12-07",
+     null
+    ],
+    "pr": [
+     [
+      "YayWholesale #74",
+      "https://github.com/YayCommerce/YayWholesale/pull/74"
+     ]
+    ]
+   },
+   {
+    "name": "YayLoyalty",
+    "dates": [
+     "y",
+     "2026-12-03",
+     null,
+     null
+    ],
+    "pr": [
+     [
+      "YayLoyalty #263",
+      "https://github.com/YayCommerce/YayLoyalty/pull/263"
+     ]
+    ]
+   },
+   {
+    "name": "YaySMTP",
+    "dates": [
+     "y",
+     "2026-12-03",
+     null,
+     null
+    ],
+    "pr": [
+     [
+      "#93 Pro",
+      "https://github.com/YayCommerce/YaySMTP/pull/93"
+     ],
+     [
+      "#94 Lite",
+      "https://github.com/YayCommerce/YaySMTP/pull/94"
+     ]
+    ]
+   },
+   {
+    "name": "YayPricing",
+    "dates": [
+     "y",
+     "2026-12-07",
+     null,
+     null
+    ],
+    "pr": [
+     [
+      "YayPricing #325",
+      "https://github.com/YayCommerce/YayPricing/pull/325"
+     ]
+    ]
+   }
+  ],
+  "upcoming": [
+   {
+    "name": "YayBoost",
+    "ready": "ready",
+    "note": "Triggers: lead captured, viewed a product, exit offer shown. Open for Dylan: who browse abandonment reaches, as a guest's views stay in a browser cookie"
+   },
+   {
+    "name": "YayReviews",
+    "ready": "ready",
+    "note": "Triggers: review posted, reward claimed, reward coupon used, survey answered"
+   },
+   {
+    "name": "YayRAQ",
+    "ready": "ready",
+    "note": "Triggers: quote requested, offered, expiring, accepted"
+   },
+   {
+    "name": "YayReturns",
+    "ready": "feature",
+    "note": "Returns and exchanges (YayReturns 1.1.0) first; order shipping, tracking and delivery come in YayReturns' version after 1.1.0. delegated per feature"
+   }
+  ],
+  "later": [
+   {
+    "name": "Notibar",
+    "note": "Still needs planning"
+   },
+   {
+    "name": "YayBulkOrder",
+    "note": "Still needs planning"
+   },
+   {
+    "name": "YayPersonalize",
+    "note": "Still needs planning"
+   },
+   {
+    "name": "YayExtra",
+    "note": "Still needs planning"
+   },
+   {
+    "name": "YayCheckout",
+    "note": "Still needs planning"
+   }
+  ],
+  "brainstorm": [
+   {
+    "name": "YayWishlist",
+    "feature": "waitlist",
+    "note": "Still in early brainstorm"
+   }
+  ]
+ }
+}

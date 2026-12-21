@@ -1,4 +1,4 @@
-# ai: the YayMatik AI assistant
+# Mati: the YayMatik AI assistant
 
 Exploration notes for the AI assistant (ROADMAP-dev v1.2 V20.1–V20.5). Discussion only: nothing here is decided or built. One plan per piece goes here as `<slug>.md` when it is agreed.
 

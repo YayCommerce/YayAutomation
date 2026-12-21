@@ -1,6 +1,6 @@
 # dev/ai-lab
 
-Experiments for the AI assistant (Mati). Plans and findings: `.claude/plans/ai/`. Not shipped.
+Experiments for the AI assistant (Mati). Plans and findings: `.claude/plans/mati/`. Not shipped.
 
 ## E1: draft a workflow from a request
 
