@@ -17,7 +17,7 @@ import { stepOf, type Step } from '../../steps';
 import { StepTile } from '../../steps/core/StepTile';
 import { DeliveryStatus, shownDelivery, type EmailDelivery } from './DeliveryStatus';
 import { ReplayRun } from './ReplayRun';
-import { retryNote, stepResult } from './runResults';
+import { retryNote, stepResult, testNote } from './runResults';
 
 /** One run of this workflow from the right; a missing run or another workflow's closes with "Run not found.". */
 export function RunDetailSheet({
@@ -64,11 +64,16 @@ export function RunDetailSheet({
           <SheetDescription asChild>
             <div className="flex shrink-0 items-center gap-2">
               {shown && <RunStatusBadge run={shown} />}
-              {shown?.status === 'failed' && <ReplayRun workflowId={workflowId} run={shown} />}
+              {shown?.status === 'failed' && shown.mode !== 'test' && <ReplayRun workflowId={workflowId} run={shown} />}
             </div>
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
+          {shown?.mode === 'test' && (
+            <p className="bg-muted text-muted-foreground-600 mb-4 rounded-md px-3 py-2 text-[13px]">
+              {__('Test run — nothing was sent or changed', 'yaymatik-automation-for-woocommerce')}
+            </p>
+          )}
           {shown ? (
             <RunSteps run={shown} />
           ) : error ? (
@@ -124,6 +129,7 @@ function StepRows({ rows, run }: { rows: RunStepRow[]; run: RunDetail }) {
         result={step.items !== undefined ? loopResult(step, run) : stepResult(step, run)}
         note={
           retryNote(step) ??
+          testNote(step) ??
           (step.items !== undefined && step.status === 'completed' ? (step.error ?? undefined) : undefined)
         }
         delivery={shownDelivery(step.output.delivery, step.status)}

@@ -63,6 +63,37 @@ final class CatalogTest extends TestCase {
         );
     }
 
+    public function test_each_action_says_whether_it_has_effects(): void {
+        $effects  = [
+            'send_email'           => true,
+            'send_internal_email'  => true,
+            'resend_wc_email'      => true,
+            'generate_coupon'      => true,
+            'add_order_note'       => true,
+            'change_order_status'  => true,
+            'update_order_meta'    => true,
+            'update_customer_meta' => true,
+            'change_customer_role' => true,
+            'call_workflow'        => true,
+            'get_orders'           => false,
+            'get_customers'        => false,
+            'get_products'         => false,
+            'get_coupons'          => false,
+            'set_variable'         => false,
+            'for_each'             => false,
+            'stop'                 => false,
+            'wait'                 => false,
+            'wait_until'           => false,
+        ];
+        $sent     = array_map( fn( array $step ) => $step['effects'], array_filter( $this->steps(), fn( array $step ) => array_key_exists( 'effects', $step ) ) );
+        $expected = array_intersect_key( $effects, $sent );
+        ksort( $sent );
+        ksort( $expected );
+
+        $this->assertSame( $expected, $sent, 'a new action goes in this table' );
+        $this->assertArrayNotHasKey( 'condition', $sent, 'only actions say it' );
+    }
+
     public function test_plugins_and_step_identity_match_the_app_fixture(): void {
         $fixture = json_decode( (string) file_get_contents( dirname( __DIR__, 4 ) . '/apps/admin-page/src/test/fixtures/' . ( YAYMATIK_TEST_LITE ? 'meta-lite.json' : 'meta.json' ) ), true )['automation']; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- reading a fixture in a test.
         $catalog = Catalog::to_client();

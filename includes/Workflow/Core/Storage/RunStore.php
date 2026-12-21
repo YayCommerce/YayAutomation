@@ -32,6 +32,9 @@ final class RunStore {
     /** Ended: reaching one sets `finished_at`. */
     public const FINISHED = [ self::STATUS_COMPLETED, self::STATUS_FAILED, self::STATUS_CANCELLED, self::STATUS_SKIPPED ];
 
+    public const MODE_LIVE = 'live';
+    public const MODE_TEST = 'test';
+
     public const PER_PAGE = 20;
 
     /** A worker holds the run's scope in memory; writing to it now would be undone. */
@@ -42,7 +45,7 @@ final class RunStore {
      *
      * @param array $run `workflow_id`, `version_id`, `trigger_id`, `subject`, `scope` (array), and when
      *                   another run started it `parent_run_id`, `root_run_id`, `depth`; `status` skipped
-     *                   with its `error` for a run a trigger refused.
+     *                   with its `error` for a run a trigger refused; `mode` (default live).
      * @return int Run id; 0 when the insert failed (logged).
      */
     public static function create( array $run ): int {
@@ -63,10 +66,11 @@ final class RunStore {
                 'parent_run_id' => (int) ( $run['parent_run_id'] ?? 0 ),
                 'root_run_id'   => (int) ( $run['root_run_id'] ?? 0 ),
                 'depth'         => (int) ( $run['depth'] ?? 0 ),
+                'mode'          => self::MODE_TEST === ( $run['mode'] ?? '' ) ? self::MODE_TEST : self::MODE_LIVE,
                 'started_at'    => $now,
                 'finished_at'   => $skipped ? $now : null,
             ],
-            [ '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s' ]
+            [ '%d', '%d', '%s', '%s', '%s', '%s', '%s', '%d', '%d', '%d', '%s', '%s', '%s' ]
         );
         if ( ! $ok ) {
             Logger::error( 'Could not create a run: ' . $wpdb->last_error, [ 'workflow_id' => (int) $run['workflow_id'] ] );
@@ -97,7 +101,7 @@ final class RunStore {
     /**
      * One page, newest first. `scope` (it can be large) only for `email:` runs, whose list label is the guest's email in it; [] for the rest.
      *
-     * @param array $args Optional `workflow_id`, `status` (string or list), `page` (1-based).
+     * @param array $args Optional `workflow_id`, `status` (string or list), `mode`, `page` (1-based).
      * @return array[]
      */
     public static function list( array $args = [] ): array {
@@ -109,7 +113,7 @@ final class RunStore {
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $filter has placeholders for $params.
         $rows = $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $filter has placeholders for $params.
-            $wpdb->prepare( "SELECT id, workflow_id, version_id, trigger_id, subject, status, position, wait_until, error, parent_run_id, root_run_id, depth, started_at, finished_at, IF(LEFT(subject, 6) = 'email:', scope, NULL) AS scope FROM %i {$filter} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge( [ self::table() ], $params ) ),
+            $wpdb->prepare( "SELECT id, workflow_id, version_id, trigger_id, subject, status, position, wait_until, error, parent_run_id, root_run_id, depth, mode, started_at, finished_at, IF(LEFT(subject, 6) = 'email:', scope, NULL) AS scope FROM %i {$filter} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge( [ self::table() ], $params ) ),
             ARRAY_A
         );
         return array_map( [ self::class, 'decode' ], (array) $rows );
@@ -118,7 +122,7 @@ final class RunStore {
     /**
      * How many runs `list()` pages through.
      *
-     * @param array $args Optional `workflow_id`, `status` (string or list).
+     * @param array $args Optional `workflow_id`, `status` (string or list), `mode`.
      */
     public static function count( array $args = [] ): int {
         global $wpdb;
@@ -128,7 +132,7 @@ final class RunStore {
     }
 
     /**
-     * Per workflow, in one query: runs started in the last 30 days, waiting runs, and the newest run by id.
+     * Per workflow, in one query: live runs started in the last 30 days, waiting runs, and the newest live run by id.
      *
      * @param int[] $workflow_ids
      * @return array[] Workflow id => `recent`, `waiting`, `last_id`, `last_run` (GMT), `last_status`; workflows
@@ -145,8 +149,8 @@ final class RunStore {
             // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %d per workflow.
             $wpdb->prepare(
                 // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-                'SELECT s.workflow_id, s.recent, s.waiting, s.last_id, r.started_at AS last_run, r.status AS last_status FROM (SELECT workflow_id, SUM(started_at >= %s) AS recent, SUM(status = %s) AS waiting, MAX(id) AS last_id FROM %i WHERE workflow_id IN (' . Schema::in( count( $ids ) ) . ') GROUP BY workflow_id) s INNER JOIN %i r ON r.id = s.last_id',
-                array_merge( [ gmdate( 'Y-m-d H:i:s', time() - 30 * 86400 ), self::STATUS_WAITING, self::table() ], array_values( $ids ), [ self::table() ] )
+                'SELECT s.workflow_id, s.recent, s.waiting, s.last_id, r.started_at AS last_run, r.status AS last_status FROM (SELECT workflow_id, SUM(started_at >= %s) AS recent, SUM(status = %s) AS waiting, MAX(id) AS last_id FROM %i WHERE workflow_id IN (' . Schema::in( count( $ids ) ) . ') AND mode = %s GROUP BY workflow_id) s INNER JOIN %i r ON r.id = s.last_id',
+                array_merge( [ gmdate( 'Y-m-d H:i:s', time() - 30 * 86400 ), self::STATUS_WAITING, self::table() ], array_values( $ids ), [ self::MODE_LIVE, self::table() ] )
             ),
             ARRAY_A
         );
@@ -176,6 +180,10 @@ final class RunStore {
             $where[]  = 'workflow_id = %d';
             $params[] = (int) $args['workflow_id'];
         }
+        if ( in_array( $args['mode'] ?? '', [ self::MODE_LIVE, self::MODE_TEST ], true ) ) {
+            $where[]  = 'mode = %s';
+            $params[] = $args['mode'];
+        }
         $statuses = array_values( array_intersect( (array) ( $args['status'] ?? [] ), self::STATUSES ) );
         if ( $statuses ) {
             $where[] = 'status IN (' . Schema::in( count( $statuses ), '%s' ) . ')';
@@ -185,7 +193,7 @@ final class RunStore {
     }
 
     /**
-     * Runs of a workflow started in the last `$seconds`.
+     * Live runs of a workflow started in the last `$seconds`.
      *
      * @param int $workflow_id
      * @param int $seconds
@@ -195,14 +203,14 @@ final class RunStore {
         global $wpdb;
         $table  = self::table();
         $cutoff = gmdate( 'Y-m-d H:i:s', time() - $seconds );
-        $row    = $wpdb->get_row( $wpdb->prepare( 'SELECT COALESCE(SUM(depth = 0), 0) AS direct, COALESCE(SUM(depth > 0), 0) AS chained FROM %i WHERE workflow_id = %d AND started_at >= %s', $table, $workflow_id, $cutoff ), ARRAY_A );
+        $row    = $wpdb->get_row( $wpdb->prepare( 'SELECT COALESCE(SUM(depth = 0), 0) AS direct, COALESCE(SUM(depth > 0), 0) AS chained FROM %i WHERE workflow_id = %d AND mode = %s AND started_at >= %s', $table, $workflow_id, self::MODE_LIVE, $cutoff ), ARRAY_A );
         $counts = [
             'direct'   => (int) ( $row['direct'] ?? 0 ),
             'chained'  => (int) ( $row['chained'] ?? 0 ),
             'subjects' => [],
         ];
         if ( $counts['chained'] ) {
-            foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT IF(LEFT(subject, 5) = \'call:\', \'call:\', subject) AS subject, COUNT(*) AS runs FROM %i WHERE workflow_id = %d AND depth > 0 AND started_at >= %s GROUP BY 1', $table, $workflow_id, $cutoff ), ARRAY_A ) as $group ) {
+            foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT IF(LEFT(subject, 5) = \'call:\', \'call:\', subject) AS subject, COUNT(*) AS runs FROM %i WHERE workflow_id = %d AND mode = %s AND depth > 0 AND started_at >= %s GROUP BY 1', $table, $workflow_id, self::MODE_LIVE, $cutoff ), ARRAY_A ) as $group ) {
                 $counts['subjects'][ (string) $group['subject'] ] = (int) $group['runs'];
             }
         }
@@ -210,7 +218,7 @@ final class RunStore {
     }
 
     /**
-     * Runs a workflow started in the last `$seconds`, counted up to `$cap`; skipped rows never started.
+     * Live runs a workflow started in the last `$seconds`, counted up to `$cap`; skipped rows never started.
      *
      * @param int $workflow_id
      * @param int $seconds
@@ -220,7 +228,7 @@ final class RunStore {
     public static function started_since( int $workflow_id, int $seconds, int $cap ): int {
         global $wpdb;
         $cutoff = gmdate( 'Y-m-d H:i:s', time() - $seconds );
-        $count  = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ( SELECT 1 FROM %i WHERE workflow_id = %d AND status <> %s AND started_at >= %s LIMIT %d ) started', self::table(), $workflow_id, self::STATUS_SKIPPED, $cutoff, $cap ) );
+        $count  = $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ( SELECT 1 FROM %i WHERE workflow_id = %d AND mode = %s AND status <> %s AND started_at >= %s LIMIT %d ) started', self::table(), $workflow_id, self::MODE_LIVE, self::STATUS_SKIPPED, $cutoff, $cap ) );
         self::fail_on_error( $count );
         return (int) $count;
     }
@@ -236,26 +244,28 @@ final class RunStore {
     }
 
     /**
+     * The workflow's live run on this subject, 0 when it has none.
+     *
      * @param int    $workflow_id
      * @param string $subject
      * @throws \RuntimeException When the query fails.
      */
     public static function run_by_subject( int $workflow_id, string $subject ): int {
         global $wpdb;
-        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE subject = %s AND workflow_id = %d LIMIT 1', self::table(), $subject, $workflow_id ) );
+        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE subject = %s AND workflow_id = %d AND mode = %s LIMIT 1', self::table(), $subject, $workflow_id, self::MODE_LIVE ) );
         self::fail_on_error( $found );
         return (int) $found;
     }
 
     /**
-     * Whether the workflow has a run queued, running or waiting.
+     * Whether the workflow has a live run queued, running or waiting.
      *
      * @param int $workflow_id
      * @throws \RuntimeException When the query fails.
      */
     public static function has_unfinished( int $workflow_id ): bool {
         global $wpdb;
-        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d AND status IN (%s, %s, %s) LIMIT 1', self::table(), $workflow_id, self::STATUS_QUEUED, self::STATUS_RUNNING, self::STATUS_WAITING ) );
+        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d AND mode = %s AND status IN (%s, %s, %s) LIMIT 1', self::table(), $workflow_id, self::MODE_LIVE, self::STATUS_QUEUED, self::STATUS_RUNNING, self::STATUS_WAITING ) );
         self::fail_on_error( $found );
         return null !== $found;
     }
@@ -347,7 +357,7 @@ final class RunStore {
     }
 
     /**
-     * Runs that should have a job by now: queued since before `$queued_before`, waiting past `$waiting_before`, any running; oldest first.
+     * Live runs that should have a job by now: queued since before `$queued_before`, waiting past `$waiting_before`, any running; oldest first. A test run never has a job: recovering one would go on in the background on a draft that may have changed.
      *
      * @param string $queued_before GMT datetime.
      * @param string $waiting_before GMT datetime.
@@ -359,8 +369,9 @@ final class RunStore {
         $table = self::table();
         return (array) $wpdb->get_results(
             $wpdb->prepare(
-                'SELECT id, status, started_at, wait_until FROM %i WHERE (status = %s AND started_at < %s) OR (status = %s AND wait_until < %s) OR status = %s ORDER BY id LIMIT %d',
+                'SELECT id, status, started_at, wait_until FROM %i WHERE mode = %s AND ((status = %s AND started_at < %s) OR (status = %s AND wait_until < %s) OR status = %s) ORDER BY id LIMIT %d',
                 $table,
+                self::MODE_LIVE,
                 self::STATUS_QUEUED,
                 $queued_before,
                 self::STATUS_WAITING,

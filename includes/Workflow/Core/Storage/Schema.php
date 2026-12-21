@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '11';
+    private const DB_VERSION        = '12';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
@@ -79,12 +79,14 @@ final class Schema {
                 return;
             }
         }
-        // dbDelta() can leave an added column out without an error, and the run limit would then read as none.
-        $workflows = self::table( self::WORKFLOWS );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
-        if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $workflows, 'settings' ) ) ) {
-            Logger::error( 'Install left a column missing: ' . $wpdb->last_error, [ 'column' => $workflows . '.settings' ] );
-            return;
+        // dbDelta() can leave an added column out without an error: the run limit would read as none, and every run insert would fail.
+        foreach ( [ [ self::WORKFLOWS, 'settings' ], [ self::RUNS, 'mode' ] ] as list( $name, $column ) ) {
+            $table = self::table( $name );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
+            if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column ) ) ) {
+                Logger::error( 'Install left a column missing: ' . $wpdb->last_error, [ 'column' => $table . '.' . $column ] );
+                return;
+            }
         }
         self::drop_index( self::RUN_STEPS, 'run_id' );
         update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
@@ -150,6 +152,7 @@ final class Schema {
                 KEY workflow_id (workflow_id)
             )",
             // One per workflow match. Pins the version it started on; `subject` is what it's about (`order:12`).
+            // `mode` `test`: a test run, which no count, limit, guard or stuck-run check reads.
             "CREATE TABLE {$runs} (
                 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
                 workflow_id bigint(20) unsigned NOT NULL,
@@ -164,6 +167,7 @@ final class Schema {
                 parent_run_id bigint(20) unsigned NOT NULL DEFAULT 0,
                 root_run_id bigint(20) unsigned NOT NULL DEFAULT 0,
                 depth smallint(5) unsigned NOT NULL DEFAULT 0,
+                mode varchar(10) NOT NULL DEFAULT 'live',
                 started_at datetime NOT NULL,
                 finished_at datetime NULL,
                 PRIMARY KEY  (id),

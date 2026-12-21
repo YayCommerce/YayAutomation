@@ -45,7 +45,11 @@ final class EmailDelivery {
             return StepResult::skipped( __( 'The customer unsubscribed from these emails.', 'yaymatik-automation-for-woocommerce' ) );
         }
 
-        $email = $step->compose_email( $config, $scope, $customer ? $this->links()->url( $to ) : '' );
+        $email = $step->compose_email( $config, $scope, $customer ? $this->links()->url( $to ) : '', $scope->is_test() );
+        // Built, so an error in it shows; a test run sends nothing, so no delivery mark.
+        if ( $scope->is_test() ) {
+            return StepResult::ok( [ 'to' => $to ] );
+        }
         if ( ! self::send( $to, $email, $scope->step_key() ) ) {
             return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }

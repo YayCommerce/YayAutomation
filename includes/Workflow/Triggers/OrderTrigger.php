@@ -4,6 +4,7 @@ namespace YayMatik\Workflow\Triggers;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\Core\Data\Ref;
+use YayMatik\Workflow\Core\Runtime\TestSubject;
 use YayMatik\Workflow\Core\Steps\Trigger;
 
 defined( 'ABSPATH' ) || exit;
@@ -54,6 +55,15 @@ abstract class OrderTrigger extends Trigger {
             OrderData::ID    => new Ref( OrderData::ID, $id ),
             CustomerData::ID => new Ref( CustomerData::ID, OrderData::ID . ':' . $id ),
         ];
+    }
+
+    /**
+     * A draft or trashed order is no order to test on: no id, so no refs.
+     *
+     * @param int $id
+     */
+    public function test_args( int $id ): array {
+        return [ 'order_id' => TestSubject::order( $id ) ? $id : 0 ];
     }
 
     /**

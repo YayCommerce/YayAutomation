@@ -303,8 +303,8 @@ if ( ! $posts_store ) {
     $code = 'global $wp_filter; $found = []; foreach ( $wp_filter as $hook ) { foreach ( $hook->callbacks as $callbacks ) { foreach ( $callbacks as $callback ) { if ( $callback["function"] instanceof Closure ) { $owner = ( new ReflectionFunction( $callback["function"] ) )->getClosureThis(); if ( $owner instanceof ' . Trigger::class . ' ) { $found[ $owner->id() ] = true; } } } } } echo wp_json_encode( array_keys( $found ) );';
     // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.system_calls_shell_exec -- a dev script on the local site.
     $listeners = (array) json_decode( (string) shell_exec( 'wp --path=' . escapeshellarg( ABSPATH ) . ' eval ' . escapeshellarg( $code ) . ' 2>/dev/null' ), true );
-    // Interval and Called by hook nothing: `IntervalJob` and `Dispatcher::call` start their runs, and their `listen()` is empty.
-    $ok( $same( $listeners, array_merge( array_diff( $site, [ 'interval', 'called_by' ] ), [ 'order_created' ] ) ), 'a fresh request has listeners for the active triggers only (' . implode( ', ', $listeners ) . ')' );
+    // Interval, Called by and Manual hook nothing: `IntervalJob`, `Dispatcher::call` and Run now start their runs, and their `listen()` is empty.
+    $ok( $same( $listeners, array_merge( array_diff( $site, [ 'interval', 'called_by', 'manual' ] ), [ 'order_created' ] ) ), 'a fresh request has listeners for the active triggers only (' . implode( ', ', $listeners ) . ')' );
     WorkflowStore::deactivate( $flow_a );
 
     // Activated in this process, after init: the listener is added, and an order starts a run.

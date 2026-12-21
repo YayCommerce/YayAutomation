@@ -49,6 +49,9 @@ final class Scope implements Values {
     /** @var array|null The stored output of the step's row on a second try or replay; not stored. */
     private $reopened;
 
+    /** @var bool A test run: steps do nothing real. Set from the run's `mode`; not stored. */
+    private $test = false;
+
     /**
      * @param array            $data     Section => values; values may hold Refs.
      * @param RefResolver|null $resolver Null = a new one (one per slice).
@@ -191,6 +194,18 @@ final class Scope implements Values {
         $this->data['run']['path'] = $path;
         $this->key                 = $key;
         $this->reopened            = $reopened;
+    }
+
+    /**
+     * @param bool $test
+     */
+    public function set_test( bool $test ): void {
+        $this->test = $test;
+    }
+
+    /** Whether this is a test run: what a step changes or sends must not happen. */
+    public function is_test(): bool {
+        return $this->test;
     }
 
     /** What the step's row held when this try began; null when this is its first try. */

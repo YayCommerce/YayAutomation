@@ -133,15 +133,23 @@ final class Validator {
      * 400 listing everything `errors()` found.
      *
      * @param array[] $errors
-     * @param string  $action `activate` or `apply`.
+     * @param string  $action `activate`, `apply` or `test`.
      */
     public static function issues_error( array $errors, string $action ): \WP_Error {
-        $count   = count( $errors );
-        $message = 'apply' === $action
-            /* translators: %d: number of issues */
-            ? _n( 'Fix %d issue before you update this workflow.', 'Fix %d issues before you update this workflow.', $count, 'yaymatik-automation-for-woocommerce' )
-            /* translators: %d: number of issues */
-            : _n( 'Fix %d issue before you activate this workflow.', 'Fix %d issues before you activate this workflow.', $count, 'yaymatik-automation-for-woocommerce' );
+        $count = count( $errors );
+        switch ( $action ) {
+            case 'apply':
+                /* translators: %d: number of issues */
+                $message = _n( 'Fix %d issue before you update this workflow.', 'Fix %d issues before you update this workflow.', $count, 'yaymatik-automation-for-woocommerce' );
+                break;
+            case 'test':
+                /* translators: %d: number of issues */
+                $message = _n( 'Fix %d issue before you test this workflow.', 'Fix %d issues before you test this workflow.', $count, 'yaymatik-automation-for-woocommerce' );
+                break;
+            default:
+                /* translators: %d: number of issues */
+                $message = _n( 'Fix %d issue before you activate this workflow.', 'Fix %d issues before you activate this workflow.', $count, 'yaymatik-automation-for-woocommerce' );
+        }
         return new \WP_Error(
             'yaymatik_invalid_workflow',
             sprintf( $message, $count ),

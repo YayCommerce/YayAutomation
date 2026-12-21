@@ -253,6 +253,23 @@ final class ExtensionEmailTest extends TestCase {
         $this->assertCount( 1, FakeMailer::$current->sent );
     }
 
+    public function test_in_a_test_run_build_sees_is_test_and_nothing_is_sent(): void {
+        $action = $this->action(
+            [
+                'subject' => 'S',
+                'html'    => '<body>Hi</body>',
+            ]
+        );
+        $scope  = self::scope();
+        $scope->set_test( true );
+
+        $result = $action->test( $scope, [] );
+
+        $this->assertSame( [ 'to' => 'ann@example.test' ], $result->outputs() );
+        $this->assertTrue( $this->built[1]->is_test() );
+        $this->assertSame( [], FakeMailer::$current->sent );
+    }
+
     public function test_a_build_that_throws_or_returns_no_html_fails_with_a_diagnostic(): void {
         $throws = $this->action(
             function () {

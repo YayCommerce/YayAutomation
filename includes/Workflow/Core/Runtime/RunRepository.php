@@ -43,6 +43,8 @@ interface RunRepository {
     public function requeue_run( int $id, ?array $position ): bool;
 
     /**
+     * Live runs only, as `started_since()`, `run_by_subject()` and `has_unfinished()`: a test run never counts. `tree_size()` counts every run.
+     *
      * @param int $workflow_id
      * @param int $seconds
      * @return array `direct` (depth 0), `chained` (depth > 0), `subjects` (subject => its chained runs).
@@ -77,7 +79,7 @@ interface RunRepository {
     public function tree_size( int $root_run_id ): int;
 
     /**
-     * The workflow's run on this subject, 0 when it has none.
+     * The workflow's live run on this subject, 0 when it has none.
      *
      * @param int    $workflow_id
      * @param string $subject
@@ -85,7 +87,7 @@ interface RunRepository {
     public function run_by_subject( int $workflow_id, string $subject ): int;
 
     /**
-     * Whether the workflow has a run queued, running or waiting.
+     * Whether the workflow has a live run queued, running or waiting.
      *
      * @param int $workflow_id
      */

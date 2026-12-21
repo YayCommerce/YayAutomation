@@ -398,14 +398,71 @@ final class Dispatcher {
      * @param array   $workflow
      * @param Trigger $trigger
      * @param array   $args
+     * @param string  $refusal
      * @return int Run id; 0 when no run was started.
      */
-    public function start( array $workflow, Trigger $trigger, array $args ): int {
-        $run_id = $this->start_run( $workflow, $trigger, $args );
+    public function start( array $workflow, Trigger $trigger, array $args, string &$refusal = '' ): int {
+        $run_id = $this->start_run( $workflow, $trigger, $args, null, null, $refusal );
         // Outside `flush()` (an Interval tick), nothing writes the counter later.
         $this->note_limited();
         if ( $run_id ) {
             $this->queue_run( $run_id );
+        }
+        return $run_id;
+    }
+
+    /**
+     * A test run of the workflow's latest saved version on the picked id; it never claims, counts or reads a limit. Left queued for the caller to run.
+     *
+     * @param array  $workflow From `Workflows::find()`.
+     * @param int    $picked   The order or user id the trigger's `test_pick()` asks for; 0 when it asks for none.
+     * @param string $refusal
+     * @param bool   $matched  Whether the trigger's settings would let a live run start for this event.
+     * @return int Run id; 0 when no run was started.
+     */
+    public function start_test( array $workflow, int $picked, string &$refusal = '', bool &$matched = true ): int {
+        $workflow_id = (int) $workflow['id'];
+        $graph       = is_array( $workflow['draft'] ?? null ) ? $workflow['draft'] : $workflow['graph'];
+        if ( ProUsage::of( $graph ) ) {
+            $refusal = __( 'This workflow needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $node    = GraphSchema::trigger( $graph['nodes'] ?? [] );
+        $trigger = null;
+        foreach ( ( $this->triggers )() as $registered ) {
+            if ( $registered->id() === ( $node['data']['block'] ?? '' ) ) {
+                $trigger = $registered->configured( (array) ( $node['data']['config'] ?? [] ) );
+            }
+        }
+        if ( ! $trigger || null === $trigger->test_pick() ) {
+            $refusal = __( 'This trigger can’t start a test run.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $version_id = $this->workflows->latest_version_id( $workflow_id );
+        if ( ! $version_id ) {
+            $refusal = __( 'The workflow has no saved version.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $args = $trigger->test_args( $picked );
+        $refs = $trigger->resolved_refs( $args );
+        if ( null === $refs ) {
+            $refusal = 'customer' === $trigger->test_pick() ? __( 'No customer with this id.', 'yaymatik-automation-for-woocommerce' ) : __( 'No order with this id.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $context = $trigger->context( $args );
+        $matched = null !== $context && $trigger->matches( $context, (array) ( $node['data']['config'] ?? [] ) );
+        $run_id  = $this->runs->create_run(
+            [
+                'workflow_id' => $workflow_id,
+                'version_id'  => $version_id,
+                'trigger_id'  => $trigger->id(),
+                'subject'     => $trigger->subject( $args ),
+                'scope'       => ( new Scope( [ 'trigger' => $refs ], null, [] ) )->to_array(),
+                'mode'        => RunStore::MODE_TEST,
+            ]
+        );
+        if ( ! $run_id ) {
+            $refusal = __( 'The test run could not be saved.', 'yaymatik-automation-for-woocommerce' );
         }
         return $run_id;
     }
@@ -439,33 +496,15 @@ final class Dispatcher {
             if ( ! $this->queue->available() ) {
                 return CallResult::skipped( __( 'Calling a workflow needs Action Scheduler, which WooCommerce includes.', 'yaymatik-automation-for-woocommerce' ) );
             }
-            $workflow = $this->workflows->find( $workflow_id );
-            if ( ! $workflow ) {
-                return CallResult::skipped( __( 'The called workflow was deleted.', 'yaymatik-automation-for-woocommerce' ) );
+            $checked = $this->checked_call( $workflow_id, $inputs );
+            if ( $checked['refused'] ) {
+                return $checked['refused'];
             }
-            if ( ! $this->workflows->is_active( $workflow_id ) ) {
-                return CallResult::skipped( __( 'The called workflow is off.', 'yaymatik-automation-for-woocommerce' ) );
-            }
-            $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
-            if ( CalledBy::ID !== ( $node['data']['block'] ?? '' ) ) {
-                return CallResult::skipped( __( 'The called workflow doesn’t start with “Called by workflow” any more.', 'yaymatik-automation-for-woocommerce' ) );
-            }
-            $trigger = $calling->configured( (array) ( $node['data']['config'] ?? [] ) );
-            if ( ! $this->listens( $workflow, $calling ) ) {
-                return CallResult::skipped( __( 'The called workflow’s inputs need fixing before it can be called.', 'yaymatik-automation-for-woocommerce' ) );
-            }
-            if ( ProUsage::of( $workflow['graph'] ) ) {
-                return CallResult::skipped( __( 'The called workflow needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) );
-            }
-            $accepted = $trigger->accept( $inputs );
-            if ( null !== $accepted['skipped'] ) {
-                return CallResult::skipped( $accepted['skipped'] );
-            }
-            if ( null !== $accepted['failed'] ) {
-                return CallResult::failed( $accepted['failed'] );
-            }
-            $refusal = '';
-            $run_id  = $this->start_run(
+            $workflow = $checked['workflow'];
+            $trigger  = $checked['trigger'];
+            $accepted = $checked['accepted'];
+            $refusal  = '';
+            $run_id   = $this->start_run(
                 $workflow,
                 $trigger,
                 [
@@ -488,6 +527,64 @@ final class Dispatcher {
             Logger::error( "Could not call workflow {$workflow_id}: " . $e->getMessage(), [ 'run_id' => $caller_run_id ] );
             return CallResult::failed( __( 'The called workflow could not be started.', 'yaymatik-automation-for-woocommerce' ) );
         }
+    }
+
+    /**
+     * Why a call of this workflow with these inputs would not start a run, or null when it would; writes nothing.
+     *
+     * @param int   $workflow_id
+     * @param array $given       Input key => `[ 'text' => string, 'value' => scalar|null ]`.
+     */
+    public function call_check( int $workflow_id, array $given ): ?CallResult {
+        return $this->checked_call( $workflow_id, $given )['refused'];
+    }
+
+    /**
+     * The checks a call makes before its run is created, and what it starts with when they pass.
+     *
+     * @param int   $workflow_id
+     * @param array $given
+     * @return array{refused: ?CallResult, workflow: ?array, trigger: ?Trigger, accepted: array}
+     */
+    private function checked_call( int $workflow_id, array $given ): array {
+        $refuse   = fn( CallResult $result ) => [
+            'refused'  => $result,
+            'workflow' => null,
+            'trigger'  => null,
+            'accepted' => [],
+        ];
+        $workflow = $this->workflows->find( $workflow_id );
+        if ( ! $workflow ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow was deleted.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        if ( ! $this->workflows->is_active( $workflow_id ) ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow is off.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
+        if ( CalledBy::ID !== ( $node['data']['block'] ?? '' ) ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow doesn’t start with “Called by workflow” any more.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        $calling = new CalledBy();
+        $trigger = $calling->configured( (array) ( $node['data']['config'] ?? [] ) );
+        if ( ! $this->listens( $workflow, $calling ) ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow’s inputs need fixing before it can be called.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        if ( ProUsage::of( $workflow['graph'] ) ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        $accepted = $trigger->accept( $given );
+        if ( null !== $accepted['skipped'] ) {
+            return $refuse( CallResult::skipped( $accepted['skipped'] ) );
+        }
+        if ( null !== $accepted['failed'] ) {
+            return $refuse( CallResult::failed( $accepted['failed'] ) );
+        }
+        return [
+            'refused'  => null,
+            'workflow' => $workflow,
+            'trigger'  => $trigger,
+            'accepted' => $accepted,
+        ];
     }
 
     private function dispatch( Trigger $trigger, array $args, ?array $parent_run ): void {

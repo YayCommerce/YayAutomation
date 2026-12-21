@@ -25,6 +25,7 @@
  *   actions / actions-check  order steps in a loop over three orders (Pro: also Update order meta) act on each item, a 1.0 Order created workflow
  *                          without a loop still notes the trigger's order
  *   limit / limit-check    item limit 10 and an order of 12 items: the loop stops at 10 with its note, the run completes
+ *   manual                 the 1.0 paid workflow test-runs on its order without moving its stats; a new Manual workflow runs now
  *   interval / interval-check  an active Interval workflow has exactly one pending tick action; after the plugin was deactivated and
  *                          activated again, still exactly one; the workflow is deleted at the end of the check
  * Prints PASS / FAIL lines. Run through check-upgrade.sh.
@@ -57,8 +58,9 @@ $expected = [
     'yaymatik_cart_tracking_resumed_at',
     'yaymatik_cart_tracking_licensed',
     'yaymatik_cart_tracking_paused',
-    // dbDelta adds `run_steps.handle`, `path` and their indexes and `workflows.settings`, and DB 10 drops `KEY run_id`; the rows are checked below.
+    // dbDelta adds `run_steps.handle`, `path` and their indexes, `workflows.settings` and `runs.mode`, and DB 10 drops `KEY run_id`; the rows are checked below.
     'yaymatik_db_version',
+    $wpdb->prefix . 'yaymatik_runs',
     $wpdb->prefix . 'yaymatik_run_steps',
     $wpdb->prefix . 'yaymatik_workflows',
 ];
@@ -869,7 +871,12 @@ switch ( $phase ) {
         $unexpected = array_values( array_filter( $changed, fn( string $key ) => ! in_array( substr( $key, strpos( $key, ':' ) + 1 ), $expected, true ) ) );
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
-        $ok( '11' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 11 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $ok( '12' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 12 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $runs_table  = RunStore::table();
+        $mode_column = $wpdb->get_row( "SHOW COLUMNS FROM {$runs_table} LIKE 'mode'", ARRAY_A );
+        $ok( $mode_column && RunStore::MODE_LIVE === $mode_column['Default'], 'runs: the mode column exists, default live' );
+        $ok( 0 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$runs_table} WHERE mode <> %s", RunStore::MODE_LIVE ) ), 'runs: every row from before the update is live' );
+        $ok( $before['tables'][ $runs_table ]['count'] === $after['tables'][ $runs_table ]['count'], 'runs: no row added or lost' );
         $flows_table = Schema::table( Schema::WORKFLOWS );
         $ok( null !== $wpdb->get_row( "SHOW COLUMNS FROM {$flows_table} LIKE 'settings'" ), 'workflows: the settings column exists' );
         $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$flows_table} WHERE settings IS NOT NULL" ), 'workflows: no row has settings yet' );
@@ -1622,6 +1629,58 @@ switch ( $phase ) {
         $paid_order( 'call@upgrade.test', 42.5 );
         break;
 
+    case 'manual':
+        // A test run of the 1.0 paid workflow on its own order, and a Manual workflow saved after the update.
+        wp_set_current_user( 1 );
+        $rest    = function ( string $route, array $body = [] ) {
+            $request = new WP_REST_Request( 'POST', '/yaymatik/v1/' . $route );
+            $request->set_header( 'content-type', 'application/json' );
+            $request->set_body( (string) wp_json_encode( (object) $body ) );
+            return rest_do_request( $request );
+        };
+        $paid    = (int) get_option( 'yaymatik_upgrade_check' )['paid'];
+        $first   = RunStore::find( $runs_of( $paid )[0] );
+        $paid_id = (int) substr( (string) $first['subject'], 6 );
+        $stats   = RunStore::stats( [ $paid ] );
+        $tested  = $rest( "workflows/{$paid}/test-run", [ 'subject' => $paid_id ] );
+        $run     = $tested->get_data()['run'] ?? [];
+        $ok( 200 === $tested->get_status() && 'test' === ( $run['mode'] ?? '' ) && RunStore::STATUS_COMPLETED === ( $run['status'] ?? '' ), 'Test run: the 1.0 paid workflow tests to the end in the request (' . ( $run['status'] ?? $tested->get_status() ) . ')' );
+        $ok( RunStore::stats( [ $paid ] ) === $stats, 'Test run: the overview stats of the paid workflow are unchanged' );
+        $manual    = WorkflowStore::create(
+            'upgrade manual',
+            [
+                'nodes' => [
+                    [
+                        'id'       => 't',
+                        'kind'     => 'trigger',
+                        'position' => [
+                            'x' => 0,
+                            'y' => 0,
+                        ],
+                        'data'     => [
+                            'block'  => 'manual',
+                            'config' => (object) [],
+                        ],
+                    ],
+                ],
+                'edges' => [],
+            ]
+        );
+        $manual_id = is_array( $manual ) ? (int) $manual['id'] : 0;
+        $ok( $manual_id && true === WorkflowStore::activate( $manual_id ), 'Run now: a Manual workflow activates' );
+        $started = $rest( "workflows/{$manual_id}/run-now" );
+        $run_id  = (int) ( $started->get_data()['id'] ?? 0 );
+        $run_queue();
+        $ok( 200 === $started->get_status() && RunStore::STATUS_COMPLETED === ( RunStore::find( $run_id )['status'] ?? '' ), 'Run now: the run is queued and completes' );
+        $ids = array_filter( [ (int) ( $run['id'] ?? 0 ), $run_id ] );
+        if ( $ids ) {
+            $wpdb->query( 'DELETE FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id IN (' . implode( ',', $ids ) . ')' );
+            $wpdb->query( 'DELETE FROM ' . RunStore::table() . ' WHERE id IN (' . implode( ',', $ids ) . ')' );
+        }
+        WorkflowStore::deactivate( $manual_id );
+        WorkflowStore::delete( $manual_id );
+        break;
+
     case 'call-check':
         $run_queue();
         $run_queue();
@@ -1632,7 +1691,7 @@ switch ( $phase ) {
         $kid = $child ? RunStore::find( $child[0] ) : null;
         $ok( 1 === count( $child ) && $kid && 0 === strpos( (string) $kid['subject'], 'call:' ) && ( $caller[0] ?? 0 ) === (int) $kid['parent_run_id'], 'Call: one child run, on a call: subject, with the caller as parent' );
         $ok( $kid && RunStore::STATUS_COMPLETED === $kid['status'] && 42.5 === (float) ( $kid['scope']['trigger']['qty'] ?? 0 ), 'Call: the child completes with the typed input (' . wp_json_encode( $kid['scope']['trigger'] ?? null ) . ')' );
-        $ok( '11' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 11' );
+        $ok( '12' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 12' );
         foreach ( [ (int) $call['caller'], (int) $call['child'] ] as $flow_id ) {
             WorkflowStore::deactivate( $flow_id );
             WorkflowStore::delete( $flow_id );

@@ -206,7 +206,7 @@ final class RunStepStoreTest extends TestCase {
 
         $this->assertSame( 2, RunStore::started_since( 5, 3600, 3 ) );
         $this->assertMatchesRegularExpression(
-            "/^SELECT COUNT\\(\\*\\) FROM \\( SELECT 1 FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND status <> 'skipped' AND started_at >= '(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)' LIMIT 3 \\) started$/",
+            "/^SELECT COUNT\\(\\*\\) FROM \\( SELECT 1 FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND mode = 'live' AND status <> 'skipped' AND started_at >= '(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)' LIMIT 3 \\) started$/",
             $this->db->last_sql(),
             'the subquery stops at the cap'
         );
@@ -255,11 +255,11 @@ final class RunStepStoreTest extends TestCase {
             RunStore::recent_counts( 5, 60 )
         );
         $this->assertMatchesRegularExpression(
-            "/^SELECT IF\\(LEFT\\(subject, 5\\) = 'call:', 'call:', subject\\) AS subject, COUNT\\(\\*\\) AS runs FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND depth > 0 AND started_at >= '[0-9: -]+' GROUP BY 1$/",
+            "/^SELECT IF\\(LEFT\\(subject, 5\\) = 'call:', 'call:', subject\\) AS subject, COUNT\\(\\*\\) AS runs FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND mode = 'live' AND depth > 0 AND started_at >= '[0-9: -]+' GROUP BY 1$/",
             $this->db->last_sql()
         );
         $this->assertMatchesRegularExpression(
-            "/^SELECT COALESCE\(SUM\(depth = 0\), 0\) AS direct, COALESCE\(SUM\(depth > 0\), 0\) AS chained FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND started_at >= '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'$/",
+            "/^SELECT COALESCE\(SUM\(depth = 0\), 0\) AS direct, COALESCE\(SUM\(depth > 0\), 0\) AS chained FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND mode = 'live' AND started_at >= '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'$/",
             $this->db->calls[0][1]
         );
     }
@@ -522,8 +522,9 @@ final class RunStepStoreTest extends TestCase {
             RunStore::stats( [ '9', 12 ] )
         );
         $this->assertMatchesRegularExpression(
-            "/^SELECT s.workflow_id, s.recent, s.waiting, s.last_id, r.started_at AS last_run, r.status AS last_status FROM \\(SELECT workflow_id, SUM\\(started_at >= '[0-9: -]+'\\) AS recent, SUM\\(status = 'waiting'\\) AS waiting, MAX\\(id\\) AS last_id FROM `wp_yaymatik_runs` WHERE workflow_id IN \\(9,12\\) GROUP BY workflow_id\\) s INNER JOIN `wp_yaymatik_runs` r ON r.id = s.last_id$/",
-            $this->db->last_sql()
+            "/^SELECT s.workflow_id, s.recent, s.waiting, s.last_id, r.started_at AS last_run, r.status AS last_status FROM \\(SELECT workflow_id, SUM\\(started_at >= '[0-9: -]+'\\) AS recent, SUM\\(status = 'waiting'\\) AS waiting, MAX\\(id\\) AS last_id FROM `wp_yaymatik_runs` WHERE workflow_id IN \\(9,12\\) AND mode = 'live' GROUP BY workflow_id\\) s INNER JOIN `wp_yaymatik_runs` r ON r.id = s.last_id$/",
+            $this->db->last_sql(),
+            'the last run, recent and waiting are live: the filter is inside the MAX(id) subquery, so a newer test run is never the last run'
         );
 
         $this->db->result = [

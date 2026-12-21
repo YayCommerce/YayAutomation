@@ -29,6 +29,10 @@ final class RepositoryWorkflows implements Workflows {
         return WorkflowStore::live_version_id( $id );
     }
 
+    public function latest_version_id( int $id ): int {
+        return WorkflowStore::latest_version_id( $id );
+    }
+
     public function deactivate( int $id ): void {
         try {
             $result = WorkflowStore::locked(

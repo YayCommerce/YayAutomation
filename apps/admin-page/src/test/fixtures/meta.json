@@ -71,6 +71,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "",
                 "fields": [
                     {
                         "key": "unit",
@@ -387,6 +388,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -404,6 +406,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "",
                 "fields": [
                     {
                         "key": "inputs",
@@ -412,6 +415,40 @@
                         "default": []
                     }
                 ],
+                "outputs": []
+            },
+            "manual": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "flow",
+                "facts": [
+                    {
+                        "key": "trigger.started_by",
+                        "label": "Started by",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.started_at",
+                        "label": "Started at",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    }
+                ],
+                "label": "Manual",
+                "description": "Run when you click Run now",
+                "icon": "zap",
+                "summary": "When you click Run now",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": "",
+                "fields": [],
                 "outputs": []
             },
             "condition": {
@@ -561,6 +598,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "delay",
@@ -607,6 +645,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "name",
@@ -669,6 +708,7 @@
                 "handles": [],
                 "container": false,
                 "ends": true,
+                "effects": false,
                 "fields": [
                     {
                         "key": "reason",
@@ -704,6 +744,7 @@
                 ],
                 "container": true,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "source",
@@ -711,6 +752,7 @@
                         "label": "List",
                         "required": true,
                         "requiredMessage": "{{ step }} needs a list.",
+                        "help": "For a list of orders or customers, Order and Customer inside the loop mean each item’s. To use the trigger’s order, put the step after the loop.",
                         "options": [
                             {
                                 "value": "order.items",
@@ -721,8 +763,7 @@
                                 "label": "Cart items"
                             }
                         ],
-                        "default": "",
-                        "help": "For a list of orders or customers, Order and Customer inside the loop mean each item’s. To use the trigger’s order, put the step after the loop."
+                        "default": ""
                     }
                 ],
                 "outputs": [
@@ -747,6 +788,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "workflow",
@@ -786,6 +828,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "time",
@@ -858,6 +901,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "order",
                 "fields": [],
                 "outputs": []
             },
@@ -878,6 +922,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "order",
                 "fields": [
                     {
                         "key": "from",
@@ -990,6 +1035,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "order",
                 "fields": [],
                 "outputs": []
             },
@@ -1011,6 +1057,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -1031,6 +1078,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "note_type",
@@ -1087,6 +1135,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -1107,6 +1156,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -1126,6 +1176,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "customer",
                 "fields": [],
                 "outputs": []
             },
@@ -1146,6 +1197,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -1166,6 +1218,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "days",
@@ -1196,6 +1249,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "count",
@@ -1226,6 +1280,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "amount",
@@ -1264,6 +1319,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "when",
@@ -1478,6 +1534,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "when",
@@ -1530,6 +1587,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "from",
@@ -1597,6 +1655,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "from",
@@ -1655,6 +1714,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "status",
@@ -1797,6 +1857,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "type",
@@ -1856,6 +1917,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "discount_type",
@@ -1967,6 +2029,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -2040,6 +2103,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -2108,6 +2172,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -2176,6 +2241,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -2246,6 +2312,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "email",
@@ -2306,6 +2373,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "key",
@@ -2353,6 +2421,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "key",
@@ -2400,6 +2469,7 @@
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "mode",

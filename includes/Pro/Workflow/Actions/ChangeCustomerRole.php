@@ -88,9 +88,12 @@ class ChangeCustomerRole extends Action {
         return $names;
     }
 
-    public function run( Scope $scope, array $config ): StepResult {
-        $customer = $scope->entity( CustomerData::ID );
-        $user     = $customer ? get_userdata( CustomerData::user_id( $customer ) ) : false;
+    /**
+     * @param Scope $scope
+     * @param array $config
+     */
+    protected function precheck( Scope $scope, array $config ): ?StepResult {
+        $user = self::user( $scope );
         if ( ! $user ) {
             return StepResult::skipped( __( 'This customer has no account.', 'yaymatik-automation-for-woocommerce' ) );
         }
@@ -100,7 +103,6 @@ class ChangeCustomerRole extends Action {
             return StepResult::skipped( __( 'This customer has a protected role.', 'yaymatik-automation-for-woocommerce' ) );
         }
         $role   = (string) $config['role'];
-        $before = array_values( $user->roles );
         $giving = 'remove' !== $config['mode'];
         // Removing a role that is gone or now protected is harmless: this user can't hold it unless the filter allows it.
         if ( $giving && ! isset( wp_roles()->roles[ $role ] ) ) {
@@ -111,10 +113,34 @@ class ChangeCustomerRole extends Action {
             /* translators: %s: role name */
             return StepResult::failed( sprintf( __( '%s can now manage the site, so it can’t be given.', 'yaymatik-automation-for-woocommerce' ), self::names( [ $role ] ) ) );
         }
-        if ( ! $giving && [ $role ] === $before ) {
+        if ( ! $giving && array_values( $user->roles ) === [ $role ] ) {
             /* translators: %s: role name */
             return StepResult::skipped( sprintf( __( '%s is their only role.', 'yaymatik-automation-for-woocommerce' ), self::names( [ $role ] ) ) );
         }
+        return null;
+    }
+
+    /**
+     * The customer's account, or false.
+     *
+     * @param Scope $scope
+     * @return \WP_User|false
+     */
+    private static function user( Scope $scope ) {
+        $customer = $scope->entity( CustomerData::ID );
+        return $customer ? get_userdata( CustomerData::user_id( $customer ) ) : false;
+    }
+
+    public function run( Scope $scope, array $config ): StepResult {
+        $stop = $this->precheck( $scope, $config );
+        if ( $stop ) {
+            return $stop;
+        }
+        $user      = self::user( $scope );
+        $allow_all = self::allow_all();
+        $role      = (string) $config['role'];
+        $before    = array_values( $user->roles );
+        $giving    = 'remove' !== $config['mode'];
         // Added first, so the account is never left without a role.
         if ( $giving && ! in_array( $role, $before, true ) ) {
             $user->add_role( $role );

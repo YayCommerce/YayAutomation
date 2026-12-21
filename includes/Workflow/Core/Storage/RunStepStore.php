@@ -31,6 +31,11 @@ final class RunStepStore {
     /** Not finished yet. */
     public const OPEN = [ self::STATUS_RUNNING, self::STATUS_WAITING ];
 
+    /**
+     * Output key of a row a test run left undone: `effect`, `wait` or `items`. A hyphen, so no step can declare it as an output.
+     */
+    public const TEST_MARK = 'test-run';
+
     /** Input key of a row in a loop body: the item's ref key, written with the row so it outlives every status the row ends in. */
     public const ITEM_KEY = '__item';
 

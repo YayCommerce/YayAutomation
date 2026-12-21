@@ -323,6 +323,32 @@ class CalledBy extends Trigger {
         return $out;
     }
 
+    public function test_pick(): ?string {
+        return '';
+    }
+
+    /**
+     * A call that gives each input its default, else its sample, through the same coercion as a real call.
+     *
+     * @param int $id
+     */
+    public function test_args( int $id ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- nothing is picked.
+        $samples = $this->sample_facts();
+        $given   = [];
+        foreach ( $this->inputs as $input ) {
+            $sample = $samples[ $input['key'] ];
+            // Empty takes the default in accept().
+            $given[ $input['key'] ] = [
+                'text'  => '' !== $input['default'] ? '' : ( is_bool( $sample ) ? ( $sample ? 'yes' : 'no' ) : (string) $sample ),
+                'value' => null,
+            ];
+        }
+        return [
+            'call'   => 'test',
+            'inputs' => $this->accept( $given )['values'],
+        ];
+    }
+
     public function listen( callable $emit ): void {} // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- `Dispatcher::call()` starts the runs, nothing hooks this trigger.
 
     /**

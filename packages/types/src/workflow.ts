@@ -259,6 +259,9 @@ export interface EmailTestResult {
 
 export type RunStatus = 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled' | 'skipped';
 
+/** `test`: a test run of the latest saved version, which sent and changed nothing. */
+export type RunMode = 'live' | 'test';
+
 /** One run of a workflow, as `GET /workflows/{id}/runs` lists it. Dates are ISO 8601 in UTC. */
 export interface Run {
   id: string;
@@ -276,6 +279,7 @@ export interface Run {
   parentRunId: string | null;
   rootRunId: string;
   depth: number;
+  mode: RunMode;
   startedAt: string | null;
   finishedAt: string | null;
 }
@@ -321,6 +325,26 @@ export interface WorkflowRunsPage {
   total: number;
   perPage: number;
 }
+
+/** `POST /workflows/{id}/test-run`: the finished test run. */
+export interface TestRunResult {
+  run: RunDetail;
+  /** False: the trigger's settings would not start a live run for this order. */
+  matched: boolean;
+}
+
+/** `GET /workflows/{id}/test-subject?subject=`: what a test run would start on. */
+export interface TestSubjectLookup {
+  /** What the trigger asks for; '' = nothing to pick, null = it offers no test run. */
+  pick: TestPick | null;
+  /** The id looked up; the newest order's when none was asked for. */
+  subject: number;
+  /** "#12 — Jane Doe, $45.00, Processing"; null when there is no such order or customer. */
+  line: string | null;
+}
+
+/** What a trigger's test run starts on: an order or customer id the user picks, or '' for nothing to pick. */
+export type TestPick = 'order' | 'customer' | '';
 
 /** `GET /runs/{id}`. */
 export interface RunDetail extends Run, RunSubject {

@@ -187,6 +187,22 @@ class Interval extends Trigger {
         ];
     }
 
+    public function test_pick(): ?string {
+        return '';
+    }
+
+    /**
+     * A tick now.
+     *
+     * @param int $id
+     */
+    public function test_args( int $id ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- nothing is picked.
+        return [
+            'tick' => time(),
+            'at'   => time(),
+        ];
+    }
+
     public function listen( callable $emit ): void {} // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- `IntervalJob` starts the runs, nothing hooks this trigger.
 
     /**

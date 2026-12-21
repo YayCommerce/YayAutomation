@@ -239,6 +239,13 @@
             "outputs": [],
             "tier": "lite"
         },
+        "manual": {
+            "kind": "trigger",
+            "category": "flow",
+            "config": [],
+            "outputs": [],
+            "tier": "lite"
+        },
         "order_created": {
             "kind": "trigger",
             "category": "order",

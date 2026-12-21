@@ -1,4 +1,4 @@
-import type { StepId, WorkflowNodeKind, WorkflowPlugin, WorkflowTemplate } from '@yaymatik/types';
+import type { StepId, TestPick, WorkflowNodeKind, WorkflowPlugin, WorkflowTemplate } from '@yaymatik/types';
 
 /** PHP `Workflow\ModuleRegistry::to_client()`. */
 export interface PluginMeta {
@@ -117,6 +117,10 @@ export interface CatalogStepMeta extends StepMeta {
   container: boolean;
   /** Ends the run when it completes: no path leaves it. */
   ends: boolean;
+  /** Actions: whether it sends or changes something, which a test run then doesn't do. */
+  effects?: boolean;
+  /** Triggers: what a test run starts on; null when the trigger offers none. */
+  testPick?: TestPick | null;
   /** In form order. */
   fields: StepFieldMeta[];
   outputs: StepOutputMeta[];

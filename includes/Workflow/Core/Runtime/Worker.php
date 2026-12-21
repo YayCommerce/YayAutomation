@@ -182,7 +182,9 @@ final class Worker {
      */
     private function start( array $run, RefResolver $resolver ): ?string {
         $workflow_id = (int) $run['workflow_id'];
-        if ( ! $this->workflows->is_active( $workflow_id ) ) {
+        $test        = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
+        // A test runs the latest saved version, often of a workflow never turned on; it holds no claim to release.
+        if ( ! $test && ! $this->workflows->is_active( $workflow_id ) ) {
             $this->release_claim( $run );
             $reason = $this->workflows->find( $workflow_id )
                 ? Cancellation::turned_off()
@@ -190,7 +192,7 @@ final class Worker {
             return $this->end( (int) $run['id'], RunStore::STATUS_CANCELLED, $reason );
         }
         // Before the refs: a gone cart ends cancelled, not skipped.
-        $reason = Executor::stop_reason( $run, $this->steps ?? [ StepRegistry::class, 'get' ] );
+        $reason = $test ? null : Executor::stop_reason( $run, $this->steps ?? [ StepRegistry::class, 'get' ] );
         if ( null !== $reason ) {
             return $this->end( (int) $run['id'], RunStore::STATUS_CANCELLED, $reason );
         }

@@ -27,6 +27,7 @@ final class ModuleRegistryTest extends TestCase {
         'interval',
         'run_failed',
         'called_by',
+        'manual',
         'order_created',
         'order_status_changed',
         'order_paid',
@@ -73,7 +74,7 @@ final class ModuleRegistryTest extends TestCase {
         $this->assertSame( 'yaymatik', $plugins['condition'] );
         $this->assertSame(
             [
-                'yaymatik'    => 10,
+                'yaymatik'    => 11,
                 'woocommerce' => 18,
             ],
             array_count_values( $plugins )

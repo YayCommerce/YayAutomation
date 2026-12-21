@@ -110,6 +110,10 @@ class SetVariable extends Action {
         return true;
     }
 
+    public function has_effects(): bool {
+        return false;
+    }
+
     public function run( Scope $scope, array $config ): StepResult {
         if ( 'text' === $config['type'] ) {
             return StepResult::ok( [ 'value' => mb_substr( self::render( $config['value'], $scope ), 0, self::TEXT_MAX ) ] );

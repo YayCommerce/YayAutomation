@@ -44,6 +44,7 @@ final class RunPresenter {
             'parentRunId' => (int) $run['parent_run_id'] ? (string) $run['parent_run_id'] : null,
             'rootRunId'   => (string) $run['root_run_id'],
             'depth'       => (int) $run['depth'],
+            'mode'        => RunStore::MODE_TEST === ( $run['mode'] ?? '' ) ? RunStore::MODE_TEST : RunStore::MODE_LIVE,
             'startedAt'   => self::iso( $run['started_at'] ?? null ),
             'finishedAt'  => self::iso( $run['finished_at'] ?? null ),
         ];
@@ -109,6 +110,14 @@ final class RunPresenter {
             return [
                 /* translators: %s: date and time of a scheduled run, e.g. "Dec 14, 9:00 AM" */
                 'subjectLabel' => sprintf( __( 'Scheduled %s', 'yaymatik-automation-for-woocommerce' ), wp_date( 'M j, ' . get_option( 'time_format', 'g:i A' ), (int) $id ) ),
+                'subjectUrl'   => null,
+            ];
+        }
+        if ( 'manual' === $type ) {
+            $user = get_userdata( (int) $id );
+            return [
+                /* translators: %s: a user's display name */
+                'subjectLabel' => $user ? sprintf( __( 'Started manually by %s', 'yaymatik-automation-for-woocommerce' ), $user->display_name ) : __( 'Started manually', 'yaymatik-automation-for-woocommerce' ),
                 'subjectUrl'   => null,
             ];
         }

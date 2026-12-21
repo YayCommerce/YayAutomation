@@ -763,6 +763,30 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **Cost.** Each call reads the target workflow with its graph, the live version and the chain; 150 calls cost about 0.6 s and 11 queries each on the check site. Free text mapped into a text input is not blanked by erase (the Set variable gap; the tags plan finds Call children through `root_run_id`).
 
+## MR. Manual runs
+
+**Decision.** Confirmed. Plan: `.claude/plans/v11/manual-runs.md`.
+
+- **Two modes, not three.** Run now is a live run of a Manual workflow that is on; Test run runs the latest saved version once on a picked order or customer (or on nothing), reading real data and doing nothing real. A sample-entity dry run would need `Scope` rewritten; real picked data is better evidence.
+- **One column, `runs.mode`** (DB 12), read by every reader of live state: stats, the run limit, the loop guard, Interval's unfinished check, the health check. Export, erase and retention read every run.
+- **The gate is in the Executor**, not in each action: an `Action` with `has_effects()` true goes through `test()` in a test. A new action is safe by default; one that says `false` must really be read-only (a table test lists the flag per action). `precheck()` keeps a test from reading Completed where a live run would skip or fail.
+- **The mark lives on the step row** as `test-run`. The hyphen is outside the keys an extension may declare, so no output is lost when the mark is dropped on read-back.
+- **Inline, whole and capped.** A test runs in the request through `Worker::run`, never yields, and stops all loops of the run at 20 body passes in total. Run now is queued: a live run can mail many people and must not sit in an admin request.
+- **No claims.** Neither start calls a claim function; an Order paid test never writes the order's claim meta.
+- **A dead test ends where it is read.** A test run queued or running past 5 minutes ends Failed when its detail or the runs list reads it. A recovery job would go on in the background on a draft that may have changed; a cron sweep would add a job for something only those two screens show.
+- **Call workflow in a test asks the Dispatcher's checks** (`call_check()`, no writes), so a test of a caller shows an off target or a bad input as a live call would.
+- **Picker: an id field with a lookup line, pre-filled with the newest real order** (not a refund, a checkout draft or the trash), on both order stores. A "latest N" list hides the order you mean; a search picker is D11.
+- **Manual subject `manual:<user id>`**, labelled "Started manually by …"; `user:` would read as a customer to privacy. `started_by` holds the staff member's display name, so an erase by email does not find it; it goes with retention.
+
+**Why.**
+- The test must prove the workflow without touching the store: every effect is held back where it would happen, and the rows say so.
+- A test is often of a workflow that is off or never turned on, so it reads no on-check, limit or claim, and Replay (which reruns an edited draft on a workflow that is off) is not offered.
+
+**Rejected.**
+- A per-action `if ( is_test )` (each new action could forget it); a separate test-runs table (two places for run detail, export and erase); a queued test (the admin waits on a job they can't see); Run now for non-Manual triggers (a live run needs a real event).
+
+**Cost.** A test of a For each over 150 orders runs 20 passes in about 0.1 s and under 200 queries on the check site.
+
 ## VS. v1.1 scope
 
 **Decision.** Confirmed 2026-12-08. Plans: `.claude/plans/v11/README.md`; v1.2 is the leader's list of Dec 7 (template library + extensions, connectors, segments + broadcasts, AI).

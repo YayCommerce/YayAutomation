@@ -96,6 +96,13 @@ final class RunFailedTest extends TestCase {
         $this->assertNull( ( new RunFailed() )->context( [ 'run_id' => 19 ] ) );
     }
 
+    public function test_a_failed_test_run_starts_no_alert(): void {
+        global $wpdb;
+        $wpdb->results = [ [ 'mode' => 'test' ] + self::failed_run( 'order_paid' ) ];
+
+        $this->assertNull( ( new RunFailed() )->context( [ 'run_id' => 19 ] ) );
+    }
+
     public function test_a_run_that_is_gone_starts_nothing(): void {
         $this->assertNull( ( new RunFailed() )->context( [ 'run_id' => 19 ] ) );
     }

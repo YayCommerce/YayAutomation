@@ -191,14 +191,27 @@ class GenerateCoupon extends Action {
         return true;
     }
 
+    /**
+     * @param Scope $scope
+     * @param array $config
+     */
+    protected function precheck( Scope $scope, array $config ): ?StepResult {
+        return $config['limit_to_customer'] && '' === self::customer_email( $scope ) ? StepResult::failed( __( 'The customer has no email address to limit the coupon to.', 'yaymatik-automation-for-woocommerce' ) ) : null;
+    }
+
+    /**
+     * @param Scope $scope
+     */
+    private static function customer_email( Scope $scope ): string {
+        return strtolower( trim( (string) $scope->get( CustomerData::ID . '.email' ) ) );
+    }
+
     public function run( Scope $scope, array $config ): StepResult {
-        $email = '';
-        if ( $config['limit_to_customer'] ) {
-            $email = strtolower( trim( (string) $scope->get( CustomerData::ID . '.email' ) ) );
-            if ( '' === $email ) {
-                return StepResult::failed( __( 'The customer has no email address to limit the coupon to.', 'yaymatik-automation-for-woocommerce' ) );
-            }
+        $stop = $this->precheck( $scope, $config );
+        if ( $stop ) {
+            return $stop;
         }
+        $email = $config['limit_to_customer'] ? self::customer_email( $scope ) : '';
 
         if ( null !== $scope->reopened() ) {
             $made = $this->coupons->find( $scope->step_key(), (int) $scope->get( 'run.id' ), (string) $scope->get( 'run.step' ), '' !== (string) $scope->get( 'run.path' ) );

@@ -89,17 +89,26 @@ class ChangeOrderStatus extends Action {
     }
 
     /**
+     * @param Scope $scope
+     * @param array $config
+     */
+    protected function precheck( Scope $scope, array $config ): ?StepResult { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the contract every action shares.
+        return $scope->entity( OrderData::ID ) ? null : StepResult::skipped( __( 'There is no order to change.', 'yaymatik-automation-for-woocommerce' ) );
+    }
+
+    /**
      * Setting the status the order already has changes nothing.
      *
      * @param Scope $scope
      * @param array $config
      */
     public function run( Scope $scope, array $config ): StepResult {
-        $order = $scope->entity( OrderData::ID );
-        if ( ! $order ) {
-            return StepResult::skipped( __( 'There is no order to change.', 'yaymatik-automation-for-woocommerce' ) );
+        $stop = $this->precheck( $scope, $config );
+        if ( $stop ) {
+            return $stop;
         }
-        $from = $order->get_status();
+        $order = $scope->entity( OrderData::ID );
+        $from  = $order->get_status();
         if ( $from !== $config['status'] ) {
             $order->update_status( $config['status'], __( 'Status changed by a YayMatik workflow.', 'yaymatik-automation-for-woocommerce' ) );
         }

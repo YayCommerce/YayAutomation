@@ -82,10 +82,7 @@ class SendInternalEmail extends Action implements EmailStep {
      * @param array $config
      */
     public function run( Scope $scope, array $config ): StepResult {
-        $recipients = Field::split_emails( $config['recipients'] );
-        if ( ! $recipients ) {
-            $recipients = [ (string) get_option( 'admin_email' ) ];
-        }
+        $recipients = self::recipients( $config );
 
         if ( EmailDelivery::went( $scope ) ) {
             return StepResult::ok( [ 'to' => $recipients ] );
@@ -94,6 +91,28 @@ class SendInternalEmail extends Action implements EmailStep {
             return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }
         return StepResult::ok( [ 'to' => $recipients ] );
+    }
+
+    /**
+     * Builds the email, so an error in it shows, and sends nothing.
+     *
+     * @param Scope $scope
+     * @param array $config
+     */
+    public function test( Scope $scope, array $config ): StepResult {
+        $recipients = self::recipients( $config );
+        $this->compose_email( $config, $scope, null );
+        return StepResult::ok( [ 'to' => $recipients ] );
+    }
+
+    /**
+     * The configured addresses, else the site's admin address.
+     *
+     * @param array $config
+     */
+    private static function recipients( array $config ): array {
+        $recipients = Field::split_emails( $config['recipients'] );
+        return $recipients ? $recipients : [ (string) get_option( 'admin_email' ) ];
     }
 
     /** A send or a save that fails may pass. */

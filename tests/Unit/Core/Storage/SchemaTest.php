@@ -31,9 +31,10 @@ final class SchemaTest extends TestCase {
      * What the install's checks read: every table, then the column.
      *
      * @param string|null $column
+     * @param string|null $mode
      */
-    private function found( ?string $column ): void {
-        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, self::TABLES ), [ $column ] );
+    private function found( ?string $column, ?string $mode = 'mode' ): void {
+        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, self::TABLES ), [ $column, $mode ] );
     }
 
     public function test_the_workflows_table_has_the_settings_column(): void {
@@ -52,10 +53,26 @@ final class SchemaTest extends TestCase {
         $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_workflows` LIKE 'settings'", $this->db->last_sql() );
     }
 
-    public function test_with_the_column_the_version_moves_to_11(): void {
+    public function test_with_the_column_the_version_moves_to_12(): void {
         $this->found( 'settings' );
         Schema::maybe_install();
 
-        $this->assertSame( '11', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '12', get_option( 'yaymatik_db_version' ) );
+    }
+
+    public function test_a_missing_runs_mode_column_keeps_the_old_version(): void {
+        $this->found( 'settings', null );
+        Schema::maybe_install();
+
+        $this->assertSame( '10', get_option( 'yaymatik_db_version' ) );
+        $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_runs` LIKE 'mode'", $this->db->last_sql() );
+    }
+
+    public function test_runs_get_a_mode_column_that_reads_live_for_old_rows(): void {
+        $this->found( 'settings' );
+        Schema::maybe_install();
+
+        $runs = implode( "\n", array_filter( $GLOBALS['yaymatik_test_dbdelta'][0], fn( string $sql ) => false !== strpos( $sql, 'wp_yaymatik_runs (' ) ) );
+        $this->assertStringContainsString( "mode varchar(10) NOT NULL DEFAULT 'live',", $runs );
     }
 }
