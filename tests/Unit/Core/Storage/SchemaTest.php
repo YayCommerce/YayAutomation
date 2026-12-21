@@ -31,6 +31,7 @@ final class SchemaTest extends TestCase {
      * What the install's checks read: every table, then the column.
      *
      * @param string|null $column
+     * @param string|null $mode
      */
     private function found( ?string $column, ?string $mode = 'mode' ): void {
         $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, self::TABLES ), [ $column, $mode ] );
