@@ -31,7 +31,8 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 6b | [run-limit](run-limit.md) | Run limit per workflow, `workflows.settings`, DB 11 | Free | 6 | Jack | ✅ 7fc56fe |
 | 7 | [call-workflow](call-workflow.md) | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | ✅ 4ae4c75 |
 | 8 | [manual-runs](manual-runs.md) | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | ✅ 1cf44ce |
-| 9 | tags-consent | V11.10 customer tags, order tags, consent per channel, opt-in mode, transactional-only workflows | Free | 4 | Jack | — |
+| 9 | [tags](tags.md) | V11.10 customer tags, order tags, Tags page, tag filters in Get data, Template 8 | Free | 4 | Jack | — |
+| 9b | consent | Consent per channel, opt-in mode, transactional-only workflows, the privacy follow-ups | Free | 9 | Jack | — |
 | 10 | template-registry | One template registry; V11.8 templates; backlog items | Free / Pro | 2–9 | Jack | — |
 | 11 | pro-combo-templates (plan in `../ecosystem/`) | V11.9 YayMatik's part: Pro templates 19–21 (D7) on the scaffolds; asks from product teams | Pro | 10 | Jack | Adapters: YayLoyalty, YayPricing, YayWholesale done here; YayMail, YayMagic, YaySMTP by their own team |
 | 12 | release-1.1.0 | Upgrade test from 1.0, checks, build (plan 044), Lite + Pro 1.1.0 | — | all | Jack | — |
@@ -95,15 +96,17 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Manual trigger; Run now; Test run on a picked order or customer.
 - Dry run: every step with `is_test()` true (D27), side effects skipped, outputs from samples; test runs kept out of stats.
 
-### 9 tags-consent
-- Tags table for customers (user id, or lowercased email for a guest) and orders (order id); unique per tag and object; queryable for segments (D16).
-- Customer: Add tag, Remove tag, Tag added trigger, `customer.tags` in conditions. Order: Add order tag, Remove order tag, `order.tags` in conditions, tags shown on the order edit screen.
-- Tags page (counts, rename, delete); privacy export and erase; uninstall drops the table. Template 8 (YaySMTP bounce → tag) joins. Test runs hold real order and customer data and are exported and erased like live runs; a Manual run's `started_by` (a staff display name) is not found by an erase by email and goes with retention (manual-runs §8).
-- Consent per channel: the unsubscribe store gets a channel (`email` today); 1.0 unsubscribes become `email`.
+### 9 tags
+- Two tables (DB 13): `tags` (immutable ASCII `tag_key`, display `name`) and `tag_links` for customers (user id, or lowercased email for a guest) and orders (order id); unique per tag and object; queryable for segments (D16).
+- Customer: Add customer tag, Remove customer tag, Customer tag added trigger, `customer.tags` in conditions. Order: Add order tag, Remove order tag, `order.tags` in conditions, tags shown and edited on the order edit screen.
+- Get orders / Get customers filter by tags (matches any / all / none) through one compiler path that v1.2 segments reuse.
+- Tags page (counts, where used, rename, delete); privacy export and erase of tags; uninstall drops both tables. Template 8 (YaySMTP bounce → tag) joins.
+
+### 9b consent
+- Consent per channel: the unsubscribe store gets a channel (`email` today); 1.0 unsubscribes become `email`. An Unsubscribe action (template 8's "stop marketing", plan 9 decision T10).
 - Opt-in mode: a setting, off by default; a consent checkbox at classic and block checkout; with it on, marketing email goes only to customers who opted in.
 - Transactional-only workflows: a workflow flag whose emails skip the marketing consent check.
-- Privacy erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email), and the same text in Call workflow children (`call:` runs, found through `root_run_id`; no schema change). Follow-up from control-steps (decisions doc SV) and call-workflow (decisions doc CW).
-- Privacy index holds ref keys (`order:12`, `user:5`) so export / erase find loop rows and Get data descriptors (follow-up from loop-actions).
+- Privacy follow-ups: test runs hold real order and customer data and are exported and erased like live runs; a Manual run's `started_by` (a staff display name) is not found by an erase by email and goes with retention (manual-runs §8). Erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email), and the same text in Call workflow children (`call:` runs, found through `root_run_id`; no schema change), and filter values saved in a Get data descriptor (query-get-data). The privacy index holds ref keys (`order:12`, `user:5`) so export / erase find loop rows and Get data descriptors (follow-up from loop-actions). Follow-ups from control-steps (decisions doc SV) and call-workflow (decisions doc CW).
 
 ### 10 template-registry
 - One PHP registry for core, Pro and extension templates; the 8 core TS templates move to it; template graphs may hold handles and containers; a workflow keeps its template id. The admin app reads templates from the catalog only.
@@ -126,7 +129,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Runtime Free; A/B split and combo templates Pro.
 - Wait inside For each: allowed.
 - Call workflow: async in 1.1; waiting for a result and a Return step come later with "wait for event" (D14), as new files.
-- Consent per channel, opt-in mode and transactional-only workflows come with tags.
+- Consent per channel, opt-in mode and transactional-only workflows come right after tags, as plan 9b.
 - Slack message moves to v1.2 Connectors (leader, Dec 7; D30). Retries stay in 1.1: Send email and extensions use them now, connectors in v1.2.
 - Order tags stay in 1.1, on the tags table.
 - Waiting runs on Update (design §10 P3): still cancelled in 1.1.
