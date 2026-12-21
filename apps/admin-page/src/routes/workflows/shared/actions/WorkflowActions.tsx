@@ -273,7 +273,6 @@ export function ActivateDialog({
   onConfirm: (handOver: string[]) => void;
 }) {
   const offers = handovers.filter((handover) => handover.overlaps && !handover.handedOver);
-  // Checked by default: sending the plugin's email and the workflow's both is rarely what the owner wants.
   const [declined, setDeclined] = useState<string[]>([]);
   const [wasOpen, setWasOpen] = useState(props.open);
   if (wasOpen !== props.open) {

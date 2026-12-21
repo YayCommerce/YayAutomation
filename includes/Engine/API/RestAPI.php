@@ -677,10 +677,9 @@ class RestAPI {
                     if ( $errors ) {
                         return Validator::issues_error( $errors, 'activate' );
                     }
-                    $done = WorkflowStore::activate( $id );
-                    // Only what the live graph sends: a stale choice from the dialog is dropped, not refused, since the workflow is on now.
+                    // Only what the live graph sends: a stale choice from the dialog is dropped, not refused.
                     $hand_over = array_diff( array_intersect( $hand_over, Handovers::overlaps( $current['graph'] ) ), $current['settings']['replaces'] );
-                    return true === $done && $hand_over ? WorkflowStore::save_replaces( $id, array_merge( $current['settings']['replaces'], $hand_over ) ) : $done;
+                    return WorkflowStore::activate( $id, $hand_over ? array_merge( $current['settings']['replaces'], $hand_over ) : null );
                 }
             )
         );

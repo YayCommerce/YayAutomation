@@ -31,7 +31,10 @@ $acme_designs = Acme_Rewards::instance()->design_options();
                 <?php if ( $acme_handover['workflows'] ) : ?>
                     <?php esc_html_e( 'Its YayMatik workflow is off, so Acme Rewards sends the points earned email again.', 'acme-rewards' ); ?>
                 <?php endif; ?>
-                <a href="<?php echo esc_url( \YayMatik\Extension\YayMatik::upgrade_url( 'acme_rewards_points_email' ) ); ?>"><?php esc_html_e( 'Use a YayMatik workflow for the points earned email', 'acme-rewards' ); ?></a>
+                <?php $acme_upgrade = \YayMatik\Extension\YayMatik::upgrade_url( 'acme_rewards_points_email' ); ?>
+                <?php if ( $acme_upgrade ) : ?>
+                    <a href="<?php echo esc_url( $acme_upgrade ); ?>"><?php esc_html_e( 'Use a YayMatik workflow for the points earned email', 'acme-rewards' ); ?></a>
+                <?php endif; ?>
             <?php endif; ?>
         </p></div>
     <?php endif; ?>

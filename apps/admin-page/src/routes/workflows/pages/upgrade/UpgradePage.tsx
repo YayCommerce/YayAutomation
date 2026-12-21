@@ -12,11 +12,11 @@ export default function UpgradePage() {
   const navigate = useNavigate();
   const upgrade = useUpgradeMutation();
   // StrictMode runs effects twice in development: one click must make one workflow.
-  const started = useRef(false);
+  const started = useRef('');
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
+    if (started.current === featureId) return;
+    started.current = featureId;
     upgrade.mutate(
       { feature: featureId },
       { onSuccess: (workflow) => navigate(`/workflows/${workflow.id}/edit`, { replace: true }) },

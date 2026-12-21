@@ -7,7 +7,6 @@ use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProCatalog;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Email\EmailStep;
-use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\Extension\Register\TemplateBuilder;
@@ -34,6 +33,12 @@ final class Handovers {
 
     /** @var bool */
     private static $rebuilt = false;
+
+    /** @var array[]|null */
+    private static $features = null;
+
+    /** @var string[]|null */
+    private static $emails = null;
 
     /** @var int When this process last read the map from the database. */
     private static $read_at = 0;
@@ -106,7 +111,7 @@ final class Handovers {
      * The features a workflow sends or was handed, for its editor.
      *
      * @param array $workflow
-     * @return array[] `feature`, `label`, `plugin`, `settingsUrl`, `overlaps` (its live graph sends it too), `handedOver`, `alsoSentBy` (other workflows that send it now: `id`, `name`).
+     * @return array[] As the TS `WorkflowHandover`.
      */
     public static function of_workflow( array $workflow ): array {
         $features = self::features();
@@ -210,9 +215,12 @@ final class Handovers {
     /**
      * Every declared feature with the module's label.
      *
-     * @return array[] Key => `label`, `triggers`, `settings_url`, `plugin`.
+     * @return array[] Key => the declared args, `plugin` (label), `module` (id).
      */
     public static function features(): array {
+        if ( null !== self::$features ) {
+            return self::$features;
+        }
         $features = [];
         foreach ( ModuleRegistry::modules() as $module ) {
             if ( $module instanceof ExtensionModule ) {
@@ -223,6 +231,10 @@ final class Handovers {
                     ];
                 }
             }
+        }
+        // During `yaymatik_register` the list is incomplete, so it isn't kept.
+        if ( ! Extensions::registering() ) {
+            self::$features = $features;
         }
         return $features;
     }
@@ -238,8 +250,12 @@ final class Handovers {
         if ( ! $feature || ! $feature['draft'] ) {
             return 'unknown';
         }
-        $steps = Guard::call( $feature['module'], 'draft', fn() => ( $feature['draft'] )(), fn() => null );
+        $steps = Guard::call( $feature['module'], 'draft', fn() => ( $feature['draft'] )(), fn() => false );
         if ( ! is_array( $steps ) ) {
+            // A throw is recorded by Guard; a wrong return isn't.
+            if ( false !== $steps ) {
+                Diagnostics::record( $feature['module'], 'draft', '"draft" must return a list of steps.' );
+            }
             return 'failed';
         }
         $graph = TemplateBuilder::graph( $steps );
@@ -273,8 +289,10 @@ final class Handovers {
             }
             $out  = $next[ $id ] ?? [];
             $step = StepRegistry::get( $block );
-            if ( Step::KIND_CONDITION === ( $node['kind'] ?? '' ) && $step ) {
-                foreach ( array_keys( $step->handles( is_array( $node['data']['config'] ?? null ) ? $node['data']['config'] : [] ) ) as $handle ) {
+            // Branches (a condition) and a For each body reach only some runs: each handle must reach an email.
+            $handles = $step ? array_keys( $step->handles( is_array( $node['data']['config'] ?? null ) ? $node['data']['config'] : [] ) ) : [];
+            if ( $handles ) {
+                foreach ( $handles as $handle ) {
                     $targets = $out[ (string) $handle ] ?? [];
                     if ( ! $targets || ! array_filter( $targets, fn( $target ) => $covered( $target, $seen ) ) ) {
                         return false;
@@ -329,6 +347,9 @@ final class Handovers {
 
     /** @return string[] Ids of the steps that email the run's customer. */
     private static function customer_emails(): array {
+        if ( null !== self::$emails ) {
+            return self::$emails;
+        }
         $ids = [];
         foreach ( StepRegistry::all() as $id => $step ) {
             if ( $step instanceof EmailStep && EmailStep::AUDIENCE_CUSTOMER === $step->email_audience() ) {
@@ -336,6 +357,9 @@ final class Handovers {
             }
         }
         sort( $ids );
+        if ( ! Extensions::registering() ) {
+            self::$emails = $ids;
+        }
         return $ids;
     }
 }

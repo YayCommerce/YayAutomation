@@ -21,7 +21,7 @@ final class HandoversTest extends TestCase {
     private $saved = [
         ModuleRegistry::class => [ 'modules', 'built' ],
         StepRegistry::class   => [ 'steps' ],
-        Handovers::class      => [ 'hash', 'rebuilt' ],
+        Handovers::class      => [ 'hash', 'rebuilt', 'features', 'emails' ],
     ];
 
     /** @var mixed */
@@ -47,6 +47,8 @@ final class HandoversTest extends TestCase {
         self::set( StepRegistry::class, 'steps', null );
         self::set( Handovers::class, 'hash', null );
         self::set( Handovers::class, 'rebuilt', false );
+        self::set( Handovers::class, 'features', null );
+        self::set( Handovers::class, 'emails', null );
     }
 
     protected function tearDown(): void {

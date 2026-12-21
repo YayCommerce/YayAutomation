@@ -347,13 +347,16 @@ final class WorkflowStore {
     }
 
     /**
-     * @param int $id
+     * Turns on; `$replaces` (null keeps them) are the plugin features it takes over, written with it.
+     *
+     * @param int           $id
+     * @param string[]|null $replaces
      * @return true|\WP_Error
      */
-    public static function activate( int $id ) {
+    public static function activate( int $id, ?array $replaces = null ) {
         return self::refreshing_triggers(
             self::transaction(
-                function () use ( $id ) {
+                function () use ( $id, $replaces ) {
                     $version = self::copy_live( $id, VersionStore::ACTION_ACTIVATED );
                     return $version && self::touch(
                         $id,
@@ -361,7 +364,7 @@ final class WorkflowStore {
                             'status'          => 'active',
                             'activated_at'    => current_time( 'mysql', true ),
                             'live_version_id' => $version,
-                        ]
+                        ] + ( null === $replaces ? [] : [ 'settings' => WorkflowSettings::with_replaces( self::row( $id )['settings'] ?? null, $replaces ) ] )
                     );
                 }
             ),
