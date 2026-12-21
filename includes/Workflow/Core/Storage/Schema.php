@@ -10,8 +10,11 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '12';
+    private const DB_VERSION        = '13';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
+
+    /** The DB version that added the tag tables; any later one has them too. */
+    private const TAGS_SINCE = 13;
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
     private const INSTALLING_OPTION = 'yaymatik_db_installing';
@@ -25,6 +28,8 @@ final class Schema {
     public const CARTS             = 'carts';
     public const TRIGGER_CLAIMS    = 'trigger_claims';
     public const RUN_EMAILS        = 'run_emails';
+    public const TAGS              = 'tags';
+    public const TAG_LINKS         = 'tag_links';
 
     /**
      * @param string $name One of the table constants.
@@ -42,6 +47,14 @@ final class Schema {
      */
     public static function in( int $count, string $placeholder = '%d' ): string {
         return $count > 0 ? implode( ',', array_fill( 0, $count, $placeholder ) ) : '';
+    }
+
+    /**
+     * Whether the tag tables exist. Not `DB_VERSION` itself: a load can run while another one installs (see `maybe_install()`),
+     * and a later bump must not stop tags working.
+     */
+    public static function tags_ready(): bool {
+        return (int) get_option( self::DB_VERSION_OPTION ) >= self::TAGS_SINCE;
     }
 
     /** Creates or upgrades the tables; runs on every load, so plugin updates are covered. */
@@ -71,7 +84,7 @@ final class Schema {
         $charset = $wpdb->get_charset_collate();
         dbDelta( array_map( fn( string $columns ) => $columns . " {$charset};", self::tables() ) );
         // Without every table, keep the old version so the next load tries again.
-        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS ] as $name ) {
+        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::TAGS, self::TAG_LINKS ] as $name ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
             if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
@@ -121,6 +134,8 @@ final class Schema {
         $carts     = self::table( self::CARTS );
         $claims    = self::table( self::TRIGGER_CLAIMS );
         $emails    = self::table( self::RUN_EMAILS );
+        $tags      = self::table( self::TAGS );
+        $links     = self::table( self::TAG_LINKS );
         return [
             // `trigger_id` is the live graph's trigger. `settings` is JSON the graph doesn't hold (`runLimit`). A draft exists only once turned on (`activated_at`
             // set); never turned on, edits go to the live row in place.
@@ -248,6 +263,29 @@ final class Schema {
                 email varchar(190) NOT NULL,
                 PRIMARY KEY  (run_id,email),
                 KEY email (email,run_id)
+            )",
+            // `tag_key` never changes (graphs store it); `name_key` is the key the current name makes, so a typed name finds its tag.
+            "CREATE TABLE {$tags} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                tag_key varchar(100) NOT NULL,
+                name_key varchar(100) NOT NULL,
+                name varchar(100) NOT NULL,
+                created_at datetime NOT NULL,
+                PRIMARY KEY  (id),
+                UNIQUE KEY tag_key (tag_key),
+                UNIQUE KEY name_key (name_key)
+            )",
+            // `object_type` `customer`: an account (`object_id` = user id, `email` '') or a guest (`object_id` 0, `email` lowercased);
+            // `order`: `object_id` = order id. No NULL in the key: a NULL would let one link be stored twice.
+            "CREATE TABLE {$links} (
+                tag_id bigint(20) unsigned NOT NULL,
+                object_type varchar(10) NOT NULL,
+                object_id bigint(20) unsigned NOT NULL DEFAULT 0,
+                email varchar(190) NOT NULL DEFAULT '',
+                created_at datetime NOT NULL,
+                PRIMARY KEY  (tag_id,object_type,object_id,email),
+                KEY object (object_type,object_id),
+                KEY email (object_type,email)
             )",
         ];
     }

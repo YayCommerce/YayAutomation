@@ -694,3 +694,9 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
     }
 }
 // phpcs:enable Generic.Files.OneObjectStructurePerFile.MultipleFound
+
+if ( ! function_exists( 'wc_get_order_types' ) ) {
+    function wc_get_order_types( $context = '' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as WooCommerce.
+        return [ 'shop_order', 'shop_order_refund' ];
+    }
+}
