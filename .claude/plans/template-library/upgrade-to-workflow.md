@@ -6,9 +6,11 @@ A store owner can hand one of a plugin's own automations (YayLoyalty's "points e
 ## Approach
 The owner hands over; core detects overlaps and falls back to the plugin.
 
-- **A plugin describes each feature** it lets a workflow take over: `$m->feature( 'points_expiring', [ 'label', 'triggers', 'settings_url' ] )`. Templates name it with `replaces => 'points_expiring'`.
+- **A plugin describes each feature** it lets a workflow take over: `$m->feature( 'acme_points_expiring', [ 'label', 'triggers', 'settings_url', 'draft', 'ideas', 'docs_url' ] )`.
+- **Upgrade:** the plugin links to `YayMatik::upgrade_url( $feature )`. Core calls the feature's `draft` callback (a template chain built from the plugin's current settings), creates the workflow and opens it in the editor.
+- **Banner on that draft:** "Take advantage of YayMatik power?" with the feature's `ideas` (2–3 lines) and Learn more → `docs_url`. In v1.2 the ideas become Mati prompts (Mati MT13).
 - **Overlap:** a workflow overlaps a feature when its trigger is one of the feature's triggers and its graph has an email-capable step sending to the run's customer. Sends to staff don't count.
-- **On Activate only** (drafts replace nothing), an overlapping workflow gets a prompt: "YayLoyalty also sends this email. Hand it over to this workflow / Keep both". A second workflow overlapping a feature already handed over shows both side by side with the differing steps marked, and offers Turn off the other one / Keep both / a link to A/B split.
+- **On Activate only** (drafts replace nothing), an overlapping workflow gets a prompt: "YayLoyalty also sends this email. Hand it over to this workflow / Keep both". When the email is behind a condition, the prompt says only matching customers get it. A second workflow overlapping a feature already handed over shows both side by side with the differing steps marked, and offers Turn off the other one / Keep both / a link to A/B split.
 - **Hand it over** stores `replaces: [keys]` in the workflow's `settings` JSON (no schema change, no DB version bump). Deleting the workflow removes it.
 - **`YayMatik::is_replaced( $key )`** is true only while a workflow that holds the key is active, has its Pro steps available, and still overlaps the feature. A run limit doesn't count: it is the owner's own cap. Anything else, an error included, is false, so the plugin sends.
 - **Performance:** the answer is computed when workflows change, not when plugins send. The rebuild that writes the active trigger list (`WorkflowStore::refresh_active_triggers()`, under its lock) also writes an autoloaded map `feature key → [workflow ids, needs Pro]` with a hash of the declared features. `is_replaced()` is an array lookup plus a Pro check, with no query; a missing map or a different hash rebuilds once; a map that can't be built answers false.
@@ -18,10 +20,10 @@ The owner hands over; core detects overlaps and falls back to the plugin.
 
 ## Checkpoints
 1. Core and API — Risk: 3 — `feature()` declaration and template `replaces`; overlap match; `settings.replaces`; the precomputed handover map in the active-trigger rebuild; `is_replaced()` and `handover()`; activate endpoint returns the overlap so the editor can ask; unit tests for each case (handed over, draft, off, deleted, Pro missing, edited away, two workflows, stale hash, map can't be built → false); surface snapshot.
-2. Prompt, guideline, example — Risk: 2 — activate prompt and the side-by-side for a second workflow; "Replaces …" on the workflow; `docs/extension-api.md` §7 guideline; `dev/example-extension/` declares a feature, a template that replaces it, checks before sending and shows the state; contract test end to end.
+2. Upgrade, prompt, guideline, example — Risk: 2 — `draft`, `ideas`, `docs_url` keys and `YayMatik::upgrade_url()`; creating the draft from a feature; the banner; activate prompt, with the other workflows that send it and a Turn off; "Replaces …" on the workflow; `docs/extension-api.md` §7 guideline; `dev/example-extension/` declares a feature, a template that replaces it, checks before sending and shows the state; contract test end to end.
 
 ## Out of scope
-- Prefilling a draft from the plugin's own settings (later, per plugin).
+- Mati prompts from the banner: Mati MT13 (v1.2).
 - Combining workflows: Mati MT12 (v1.2).
 - Letting started runs finish when a workflow is turned off: workflow-core WC2.
 - YayLoyalty's own code: Dylan, after checkpoint 2.
@@ -42,6 +44,12 @@ The owner hands over; core detects overlaps and falls back to the plugin.
 - 37 (kept): the plugin checks right before sending, not before scheduling.
 - 51: the handover map is precomputed on workflow change, in the active-trigger rebuild.
 - 53: the map keeps a hash of the declared features; a different hash rebuilds it.
+
+- 54: no template `replaces` key: overlap detection finds a workflow from any template.
+- 55a: an email behind a condition can be handed over; the prompt says only matching customers get it.
+- 56: a plugin's template or draft that takes over a feature emails every customer; guideline text, no core check.
+- 58a: the draft copies the plugin's settings through the feature's `draft` callback (reverses the earlier "no prefill").
+- 59: v1.1 banner shows the feature's `ideas` and Learn more → `docs_url`; Mati prompts come with MT13.
 
 ## Meta
 - Target branch: feature/template-library-upgrade-to-workflow
