@@ -544,7 +544,7 @@ describe('RunDetailSheet', () => {
             stepType: 'for_each',
             input: { source: 'order.items' },
             output: { count: 20, 'test-run': 'items' },
-            error: 'Test run: stopped at 20 loop items',
+            error: 'Test run: stopped at 20 loop items.',
             items: { count: 0, page: 1, pages: 1, list: [] },
             currentItem: null,
           },
@@ -553,7 +553,7 @@ describe('RunDetailSheet', () => {
       await open('31');
       await vi.waitFor(() => expect(lines()).toHaveLength(2));
       expect(lines()[1]).toContain('20 items');
-      expect(lines()[1]).toContain('Test run: stopped at 20 loop items');
+      expect(lines()[1]).toContain('Test run: stopped at 20 loop items.');
     });
 
     it('offers no Replay on a failed test, only a new test', async () => {

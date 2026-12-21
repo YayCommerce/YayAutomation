@@ -133,6 +133,8 @@ report "$(phase interval-check)"
 # A Called by workflow and a caller saved after the update: one child run, the typed input, and no schema change.
 report "$(phase call)"
 report "$(phase call-check)"
+# A test run of a 1.0 workflow and a Run now saved after the update.
+report "$(phase manual)"
 # The run limit on a 1.0 workflow, last: it refuses the next start of the paid workflow.
 report "$(phase runlimit)"
 report "$(phase runlimit-check)"

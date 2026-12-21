@@ -217,6 +217,42 @@ switch ( $args[0] ?? '' ) {
             $ok( in_array( 'needs_pro', $codes, true ) && ! WorkflowStore::is_active( $workflow_id ), "lite: {$name} doesn't activate (needs_pro)" );
         }
 
+        // Run now and test runs are Free: a Manual workflow runs live, an order workflow tests on the new order.
+        $manual                       = WorkflowStore::create(
+            CHECK_NAME . ' manual (temporary)',
+            $chain(
+                [
+                    $node( 'trigger', 'trigger', 'manual', [], 0 ),
+                    $node(
+                        'set',
+                        'action',
+                        'set_variable',
+                        [
+                            'name'  => 'seen',
+                            'value' => 'yes',
+                        ],
+                        1
+                    ),
+                ]
+            )
+        );
+        $tested                       = WorkflowStore::create( CHECK_NAME . ' tested (temporary)', $chain( [ $node( 'trigger', 'trigger', 'order_created', [], 0 ), $node( 'note', 'action', 'add_order_note', [ 'note' => 'Check edition: tested' ], 1 ) ] ) );
+        $manual                       = (int) ( $manual['id'] ?? 0 );
+        $tested                       = (int) ( $tested['id'] ?? 0 );
+        $state['workflows']['manual'] = $manual;
+        $state['workflows']['tested'] = $tested;
+        update_option( CHECK_STATE, $state, false );
+        WorkflowStore::activate( $manual );
+        $started = $call( 'POST', "workflows/{$manual}/run-now" );
+        $run_id  = (int) ( $started->get_data()['id'] ?? 0 );
+        as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
+        Runtime::worker()->run( $run_id );
+        $ok( 200 === $started->get_status() && RunStore::STATUS_COMPLETED === ( RunStore::find( $run_id )['status'] ?? '' ), 'lite: Run now starts a Manual workflow that completes' );
+        $test = $call( 'POST', "workflows/{$tested}/test-run", [ 'subject' => $made->get_id() ] );
+        $run  = $test->get_data()['run'] ?? [];
+        $nope = ! in_array( 'Check edition: tested', wp_list_pluck( wc_get_order_notes( [ 'order_id' => $made->get_id() ] ), 'content' ), true );
+        $ok( 200 === $test->get_status() && 'test' === ( $run['mode'] ?? '' ) && RunStore::STATUS_COMPLETED === ( $run['status'] ?? '' ) && $nope, 'lite: a test run of a workflow never turned on completes and adds no note' );
+
         // Last in the step: the settings this process read stay the wide ones after the option is put back.
         $stored = get_option( 'yaymatik_settings', null );
         $widest = [
