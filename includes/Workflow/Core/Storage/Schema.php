@@ -49,11 +49,9 @@ final class Schema {
         return $count > 0 ? implode( ',', array_fill( 0, $count, $placeholder ) ) : '';
     }
 
-    /**
-     * Whether the tag tables exist. Not `DB_VERSION` itself: a load can run while another one installs (see `maybe_install()`),
-     * and a later bump must not stop tags working.
-     */
+    /** Whether the tag tables exist. */
     public static function tags_ready(): bool {
+        // A load can run while another installs (`maybe_install()` returns on its lock); `>=`, so a later bump keeps tags working.
         return (int) get_option( self::DB_VERSION_OPTION ) >= self::TAGS_SINCE;
     }
 

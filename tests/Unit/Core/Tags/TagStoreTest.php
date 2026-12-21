@@ -117,6 +117,20 @@ final class TagStoreTest extends TestCase {
         $this->assertSame( [], array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ) );
     }
 
+    public function test_a_rename_that_fails_on_the_database_throws_rather_than_saying_the_name_is_taken(): void {
+        $this->db->updated = false;
+        $this->db->results = [ self::VIP, null, null ];
+        $this->expectException( \RuntimeException::class );
+        TagStore::rename( 'vip', 'Gold' );
+    }
+
+    public function test_a_key_a_graph_could_not_have_made_is_refused_before_any_write(): void {
+        foreach ( [ '', 'VIP', str_repeat( 'a', 101 ), '-vip' ] as $key ) {
+            $this->assertSame( 'yaymatik_tag_key', TagStore::ensure( $key, 'VIP' )->get_error_code(), $key );
+        }
+        $this->assertSame( [], $this->db->calls );
+    }
+
     public function test_a_case_change_of_its_own_name_is_allowed(): void {
         $this->db->results = [ self::VIP, self::VIP, [ 'name' => 'Vip' ] + self::VIP ];
         TagStore::rename( 'vip', 'Vip' );
@@ -291,12 +305,13 @@ final class TagStoreTest extends TestCase {
         $account           = TagStore::owner( new \WC_Order( [ 'customer_id' => 5 ] ) );
         $this->db->results = [ [], 1 ];
         $this->assertTrue( TagStore::add_customer( $account, self::VIP ) );
-        $this->assertStringContainsString( "VALUES (1, 'customer', 5, '',", $this->db->last_sql() );
+        $this->assertStringContainsString( "SELECT id, 'customer', 5, '',", $this->db->last_sql() );
+        $this->assertStringEndsWith( 'FROM `wp_yaymatik_tags` WHERE id = 1', $this->db->last_sql(), 'a tag deleted since it was read gets no link' );
 
         $guest             = TagStore::owner( new EmailCustomer( 'g@x.test' ) );
         $this->db->results = [ 1, 0 ];
         $this->assertTrue( TagStore::add_customer( $guest, self::VIP ) );
-        $this->assertStringContainsString( "VALUES (1, 'customer', 0, 'g@x.test',", $this->db->last_sql() );
+        $this->assertStringContainsString( "SELECT id, 'customer', 0, 'g@x.test',", $this->db->last_sql() );
         $this->assertFalse( TagStore::add_customer( $guest, self::VIP ), 'the link exists, or another request made it' );
 
         $this->assertSame(
@@ -369,6 +384,9 @@ final class TagStoreTest extends TestCase {
     }
 
     public function test_a_deleted_user_loses_its_account_links_only(): void {
+        $GLOBALS['yaymatik_test_filters'] = [];
+        TagStore::register();
+        $this->assertArrayHasKey( 'remove_user_from_blog', $GLOBALS['yaymatik_test_filters'], 'a network delete removes the user from each site through it' );
         TagStore::forget_user( 5 );
         $this->assertSame( "DELETE FROM `wp_yaymatik_tag_links` WHERE object_type = 'customer' AND object_id = 5 AND email = ''", $this->db->last_sql() );
     }

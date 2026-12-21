@@ -8,10 +8,7 @@ use YayMatik\Workflow\DataItems\CustomerData;
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Tags and their links to customers and orders. A customer is an owner from `owner()`: an account reads its own links and
- * those of its account email, a guest those of its billing email. This is the only writer of customer links.
- */
+/** Tags and their links to customers and orders; the only writer of customer links. */
 final class TagStore {
 
     public const CUSTOMER = 'customer';
@@ -27,14 +24,14 @@ final class TagStore {
     private const MAX_TRIES = 10;
 
     /**
-     * Whose customer tags: an account (`user_id`, `email` = its account email, '' if unusable) or a guest (`user_id` 0, `email` =
-     * billing email). Null with neither. An account never uses the billing email of the order or cart in hand.
+     * Whose customer tags: an account with its account email, or a guest with its billing email; null with neither.
      *
-     * @param object $customer \WC_Order, \WC_Customer, CartCustomer or EmailCustomer.
+     * @param \WC_Order|\WC_Customer|\YayMatik\Workflow\Core\Cart\CartCustomer|\YayMatik\Workflow\Core\Data\EmailCustomer $customer
      * @return array{user_id: int, email: string}|null
      */
     public static function owner( $customer ): ?array {
         $user_id = CustomerData::user_id( $customer );
+        // An account never reads the billing email of the order or cart in hand: anyone can type a tagged guest's address.
         if ( $user_id > 0 ) {
             $user  = get_userdata( $user_id );
             $email = $user ? UnsubscribeLink::normalize( (string) $user->user_email ) : '';
@@ -94,8 +91,7 @@ final class TagStore {
     }
 
     /**
-     * The tag a typed name means, made when there is none: same key, same tag ("VIP", " vip ", "Vip").
-     * A key a renamed tag still holds makes the new tag `<key>-2`, `-3`, ….
+     * The tag a typed name means ("VIP", " vip ", "Vip" are one), made when there is none.
      *
      * @param string $raw
      * @return array|\WP_Error `id`, `tag_key`, `name`.
@@ -112,7 +108,8 @@ final class TagStore {
             if ( $found ) {
                 return $found;
             }
-            // A lost insert is a name another request just made (found above next time) or a key taken meanwhile (next suffix).
+            // A key a renamed tag still holds gives `<key>-2`, `-3`, …. A lost insert is a name another request just made (found
+            // above next time) or a key taken meanwhile (next suffix).
             if ( self::insert( self::free( 'tag_key', $name_key ), $name_key, $name ) ) {
                 return self::row( 'name_key', $name_key ) ?? self::lost();
             }
@@ -121,15 +118,19 @@ final class TagStore {
     }
 
     /**
-     * The tag of a key a workflow stored, made again from the stored name when it was deleted. The key never changes; when another
-     * tag holds the name, the name gets the first free " (N)".
+     * The tag of a key a workflow stored, made again with the stored name when it was deleted.
      *
      * @param string $key
-     * @param string $name The name the workflow stored.
+     * @param string $name
      * @return array|\WP_Error `id`, `tag_key`, `name`.
      */
     public static function ensure( string $key, string $name ) {
         self::ready();
+        // A key longer than its column would be cut by INSERT IGNORE and never found again.
+        if ( ! preg_match( TagKey::PATTERN, $key ) ) {
+            return new \WP_Error( 'yaymatik_tag_key', __( 'This tag can’t be saved. Pick the tag again.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+        }
+        // The key never changes; a name another tag holds gets the first free " (N)".
         $name = TagKey::name( $name );
         $name = is_wp_error( $name ) ? $key : $name;
         for ( $try = 0; $try < self::MAX_TRIES; $try++ ) {
@@ -162,27 +163,38 @@ final class TagStore {
         }
         $name_key = TagKey::from( $name );
         $holder   = self::row( 'name_key', $name_key );
+        $taken    = new \WP_Error( 'yaymatik_tag_exists', __( 'A tag with this name exists.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 409 ] );
+        if ( $holder && (int) $holder['id'] !== (int) $tag['id'] ) {
+            return $taken;
+        }
         global $wpdb;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
-        if ( ( $holder && (int) $holder['id'] !== (int) $tag['id'] ) || false === $wpdb->update(
+        $done = $wpdb->update(
             self::tags(),
             [
                 'name'     => $name,
                 'name_key' => $name_key,
             ],
             [ 'id' => (int) $tag['id'] ]
-        ) ) {
-            return new \WP_Error( 'yaymatik_tag_exists', __( 'A tag with this name exists.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 409 ] );
+        );
+        if ( false === $done ) {
+            // Another request took the name since the read above; anything else is a database error.
+            $holder = self::row( 'name_key', $name_key );
+            if ( $holder && (int) $holder['id'] !== (int) $tag['id'] ) {
+                return $taken;
+            }
+            self::failed( true );
         }
         return self::find( $key ) ?? self::missing();
     }
 
     /**
-     * The tag and its links, together or neither: a link left behind could attach to a new tag that reuses the id.
+     * The tag and its links, together or neither.
      *
      * @param string $key
      */
     public static function delete( string $key ): bool {
+        // A link left behind could attach to a new tag that reuses the id (older MySQL resets AUTO_INCREMENT on restart).
         self::ready();
         $tag = self::find( $key );
         if ( ! $tag ) {
@@ -199,14 +211,14 @@ final class TagStore {
     }
 
     /**
-     * Links the tag to the customer; true only when a link was made. An account that already reads the tag through its account
-     * email gets no second link.
+     * Links the tag to the customer; true only when a link was made.
      *
-     * @param array $owner From `owner()`.
-     * @param array $tag   From `find()`.
+     * @param array $owner
+     * @param array $tag
      */
     public static function add_customer( array $owner, array $tag ): bool {
         self::ready();
+        // An account that already reads the tag through its account email gets no second link, so no second trigger.
         if ( $owner['user_id'] > 0 && '' !== $owner['email'] && isset( self::customer_tags( [ 'user_id' => 0 ] + $owner )[ $tag['tag_key'] ] ) ) {
             return false;
         }
@@ -229,7 +241,7 @@ final class TagStore {
     /**
      * Unlinks exactly what `customer_tags()` reads for the key; true when a link went.
      *
-     * @param array  $owner From `owner()`.
+     * @param array  $owner
      * @param string $key
      */
     public static function remove_customer( array $owner, string $key ): bool {
@@ -260,7 +272,7 @@ final class TagStore {
     /**
      * Key => name, by name.
      *
-     * @param array $owner From `owner()`.
+     * @param array $owner
      */
     public static function customer_tags( array $owner ): array {
         self::ready();
@@ -287,7 +299,7 @@ final class TagStore {
      * True only when a link was made.
      *
      * @param int   $order_id
-     * @param array $tag      From `find()`.
+     * @param array $tag
      */
     public static function add_order( int $order_id, array $tag ): bool {
         self::ready();
@@ -326,6 +338,8 @@ final class TagStore {
     /** Hooks that drop the links of deleted users and orders. */
     public static function register(): void {
         add_action( 'delete_user', [ self::class, 'forget_user' ] );
+        // A network delete removes the user from each site through this, on that site, and never fires `delete_user`.
+        add_action( 'remove_user_from_blog', [ self::class, 'forget_user' ] );
         add_action( 'woocommerce_delete_order', [ self::class, 'forget_order' ] );
         add_action( 'deleted_post', [ self::class, 'deleted_post' ], 10, 2 );
     }
@@ -347,13 +361,14 @@ final class TagStore {
     }
 
     /**
-     * On the posts store, wp-admin's "Delete permanently" and wp_delete_post() don't fire `woocommerce_delete_order`. With HPOS on,
-     * a post is a placeholder or a sync copy: its delete says nothing about the order, which may still exist.
+     * An order deleted as a post on the posts store.
      *
      * @param int           $post_id
      * @param \WP_Post|null $post
      */
     public static function deleted_post( $post_id, $post = null ): void {
+        // wp-admin's "Delete permanently" and wp_delete_post() don't fire `woocommerce_delete_order`. With HPOS on, a post is a
+        // placeholder or a sync copy: its delete says nothing about the order, which may still exist.
         if ( ! $post || ! function_exists( 'wc_get_order_types' ) || ! in_array( $post->post_type, wc_get_order_types(), true ) ) {
             return;
         }
@@ -386,8 +401,9 @@ final class TagStore {
      */
     private static function link( int $tag_id, string $type, int $object_id, string $email ): bool {
         global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write; IGNORE: an existing link is no change.
-        $done = $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (tag_id, object_type, object_id, email, created_at) VALUES (%d, %s, %d, %s, %s)', self::links(), $tag_id, $type, $object_id, $email, current_time( 'mysql', true ) ) );
+        // From the tag row, so a tag deleted since it was read gets no link. IGNORE: an existing link is no change.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own tables, a write.
+        $done = $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (tag_id, object_type, object_id, email, created_at) SELECT id, %s, %d, %s, %s FROM %i WHERE id = %d', self::links(), $type, $object_id, $email, current_time( 'mysql', true ), self::tags(), $tag_id ) );
         return 1 === self::written( $done );
     }
 
@@ -408,7 +424,7 @@ final class TagStore {
     /**
      * `$base`, or the first `$base-N` (N ≥ 2) no tag holds in `$column`.
      *
-     * @param string $column `tag_key` or `name_key`.
+     * @param string $column
      * @param string $base
      */
     private static function free( string $column, string $base ): string {
@@ -439,7 +455,7 @@ final class TagStore {
     }
 
     /**
-     * @param string $column `tag_key` or `name_key`.
+     * @param string $column
      * @param string $value
      */
     private static function row( string $column, string $value ): ?array {
@@ -452,7 +468,7 @@ final class TagStore {
     }
 
     /**
-     * @param array|null $rows `tag_key`, `name`.
+     * @param array|null $rows
      */
     private static function pairs( $rows ): array {
         self::failed();
@@ -462,7 +478,7 @@ final class TagStore {
     /**
      * Rows a write changed; throws on a database error, so a step fails rather than reading it as no change.
      *
-     * @param int|bool $done What `$wpdb->query()` returned.
+     * @param int|bool $done
      */
     private static function written( $done ): int {
         if ( false === $done ) {

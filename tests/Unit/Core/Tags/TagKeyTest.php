@@ -11,7 +11,7 @@ final class TagKeyTest extends TestCase {
      * @param string $name
      */
     private static function hash( string $name ): string {
-        return substr( hash( 'sha256', mb_strtolower( $name ) ), 0, 8 );
+        return substr( hash( 'sha256', trim( (string) preg_replace( '/[^\p{L}\p{N}]+/u', '-', mb_strtolower( $name ) ), '-' ) ), 0, 8 );
     }
 
     public function test_ascii_names_stay_readable(): void {
@@ -34,6 +34,13 @@ final class TagKeyTest extends TestCase {
         $this->assertSame( 'vip-' . self::hash( '日本 VIP' ), TagKey::from( '日本 VIP' ) );
         $this->assertSame( TagKey::from( '日本 VIP' ), TagKey::from( '日本 vip' ) );
         $this->assertNotSame( TagKey::from( '日本 VIP' ), TagKey::from( '中国 VIP' ) );
+    }
+
+    public function test_a_hashed_key_ignores_accents_and_punctuation_like_a_plain_one(): void {
+        $this->assertSame( TagKey::from( 'Đại lý 日本' ), TagKey::from( 'Dai ly 日本' ) );
+        $this->assertSame( TagKey::from( \Normalizer::normalize( 'Đại lý 日本', \Normalizer::FORM_D ) ), TagKey::from( 'Dai ly 日本' ) );
+        $this->assertSame( TagKey::from( '日本 VIP!' ), TagKey::from( '日本 VIP' ) );
+        $this->assertSame( TagKey::from( 'C++' ), TagKey::from( 'C' ), 'punctuation is not a different tag (T2)' );
     }
 
     public function test_a_name_with_no_ascii_letters_is_tag_and_a_hash(): void {

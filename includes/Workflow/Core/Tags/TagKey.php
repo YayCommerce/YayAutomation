@@ -3,10 +3,7 @@ namespace YayMatik\Workflow\Core\Tags;
 
 defined( 'ABSPATH' ) || exit;
 
-/**
- * Tag names and the ASCII key a name makes. Names that differ only in case, spaces or accents make one key,
- * so they are one tag; a key that had to drop characters gets a short hash of the name, so it stays distinct.
- */
+/** Tag names and the ASCII key a name makes: names that differ only in case, spaces, accents or punctuation are one tag. */
 final class TagKey {
 
     public const MAX_NAME = 100;
@@ -42,15 +39,16 @@ final class TagKey {
         if ( class_exists( \Normalizer::class ) ) {
             $name = (string) \Normalizer::normalize( $name, \Normalizer::FORM_C );
         }
-        $lower = mb_strtolower( $name );
         // remove_accents() misses marks it gets decomposed (NFD) on a site without intl.
-        $ascii = (string) preg_replace( '/\p{Mn}+/u', '', remove_accents( $lower ) );
+        $ascii = (string) preg_replace( '/\p{Mn}+/u', '', remove_accents( mb_strtolower( $name ) ) );
         $slug  = trim( (string) preg_replace( '/[^a-z0-9]+/', '-', $ascii ), '-' );
         $lossy = '' === $slug || strlen( $slug ) > self::MAX_SLUG || preg_match( '/[^\x00-\x7F]/', $ascii );
         if ( ! $lossy ) {
             return $slug;
         }
-        $hash = substr( hash( 'sha256', $lower ), 0, 8 );
+        // A key that kept only part of the name (letters outside ASCII, or a cut) gets a hash of the name as the key reads it
+        // (no case, accents or punctuation), so "Đại lý 日本" and "Dai ly 日本" stay one tag and "日本 VIP" and "中国 VIP" two.
+        $hash = substr( hash( 'sha256', trim( (string) preg_replace( '/[^\p{L}\p{N}]+/u', '-', $ascii ), '-' ) ), 0, 8 );
         $slug = rtrim( substr( $slug, 0, self::MAX_SLUG ), '-' );
         return ( '' === $slug ? 'tag' : $slug ) . '-' . $hash;
     }

@@ -11,10 +11,10 @@ defined( 'ABSPATH' ) || exit;
 final class Transaction {
 
     /**
-     * Runs `$writes` in one transaction; when it returns false, everything it wrote is rolled back and the error logged.
+     * Runs `$writes` (false when a write failed) in one transaction; on false it rolls back and logs "Could not `$what`".
      *
-     * @param callable $writes Returns false when a write failed.
-     * @param string   $what   For the log, e.g. `save a workflow`.
+     * @param callable $writes
+     * @param string   $what
      */
     public static function run( callable $writes, string $what ): bool {
         global $wpdb;
