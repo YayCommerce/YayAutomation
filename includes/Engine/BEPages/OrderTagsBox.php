@@ -106,12 +106,15 @@ final class OrderTagsBox {
             return;
         }
         // phpcs:enable
-        $order = wc_get_order( (int) $order_id );
+        $shown = array_filter( explode( ',', sanitize_text_field( wp_unslash( $_POST[ self::SHOWN ] ?? '' ) ) ), fn( string $key ) => (bool) preg_match( TagKey::PATTERN, $key ) );
+        // An empty multi-select posts nothing: with the marker, that is "no tags".
+        $values = array_map( fn( $value ) => sanitize_text_field( (string) $value ), (array) wp_unslash( $_POST[ self::FIELD ] ?? [] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is sanitized in the map.
+        $order  = wc_get_order( (int) $order_id );
         if ( ! $order || ! self::can_edit( $order ) || ! Schema::tags_ready() ) {
             return;
         }
         try {
-            self::apply( $order );
+            self::apply( $order, $shown, $values );
         } catch ( \RuntimeException $e ) {
             Logger::error( 'Could not save an order’s tags: ' . $e->getMessage(), [ 'order_id' => $order->get_id() ] );
             self::notice( __( 'Couldn’t save the order’s tags. Try again.', 'yaymatik-automation-for-woocommerce' ) );
@@ -119,18 +122,16 @@ final class OrderTagsBox {
     }
 
     /**
-     * Adds and removes the box's diff.
+     * Adds what was picked since the page loaded and removes what was taken out.
      *
      * @param \WC_Order $order
+     * @param string[]  $shown
+     * @param string[]  $values
      * @throws \RuntimeException When the tag storage fails.
      */
-    private static function apply( \WC_Order $order ): void {
-        // phpcs:disable WordPress.Security.NonceVerification.Missing -- save() checked the nonce.
-        $shown     = array_filter( explode( ',', sanitize_text_field( wp_unslash( $_POST[ self::SHOWN ] ?? '' ) ) ), fn( string $key ) => (bool) preg_match( TagKey::PATTERN, $key ) );
+    private static function apply( \WC_Order $order, array $shown, array $values ): void {
         $submitted = [];
-        // An empty multi-select posts nothing: with the marker, that is "no tags".
-        foreach ( (array) wp_unslash( $_POST[ self::FIELD ] ?? [] ) as $value ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- each value is sanitized below.
-            $value = sanitize_text_field( (string) $value );
+        foreach ( $values as $value ) {
             if ( 0 === strpos( $value, self::NEW_TAG ) ) {
                 $tag = TagStore::find_or_create( substr( $value, strlen( self::NEW_TAG ) ) );
                 if ( is_wp_error( $tag ) ) {
@@ -152,7 +153,6 @@ final class OrderTagsBox {
         foreach ( array_diff( $shown, array_keys( $submitted ) ) as $key ) {
             TagStore::remove_order( $id, $key );
         }
-        // phpcs:enable
     }
 
     /** AJAX: tags whose name holds `term`, for the box: `{ items: [ { key, name } ] }`. */
