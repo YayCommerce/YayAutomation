@@ -78,7 +78,7 @@ final class Handovers {
             return null;
         }
         try {
-            self::write( WorkflowStore::active() );
+            self::write();
         } finally {
             $wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
         }
@@ -156,22 +156,27 @@ final class Handovers {
     }
 
     /**
-     * Writes the map from the active workflows; called under the active-trigger lock. A map that can't be built is removed.
-     *
-     * @param array[]|null $active
+     * Writes the map from the active workflows; called under the active-trigger lock. A map that can't be built is removed, so plugins send.
      */
-    public static function write( ?array $active ): void {
-        if ( null === $active ) {
-            Logger::error( 'Could not build the handover map: a database error.' );
-            delete_option( self::OPTION );
-            return;
-        }
+    public static function write(): void {
         global $wpdb;
-        // update_option() skips the write when the value matches this request's cached copy, which another request may have outdated.
-        OptionCache::forget( self::OPTION );
-        update_option( self::OPTION, self::build( $active ), true );
-        if ( '' !== $wpdb->last_error ) {
-            Logger::error( 'Could not write the handover map: ' . $wpdb->last_error );
+        try {
+            $active = WorkflowStore::active();
+            if ( null === $active ) {
+                Logger::error( 'Could not build the handover map: a database error.' );
+                delete_option( self::OPTION );
+                return;
+            }
+            // update_option() skips the write when the value matches this request's cached copy, which another request may have outdated.
+            OptionCache::forget( self::OPTION );
+            update_option( self::OPTION, self::build( $active ), true );
+            if ( '' !== $wpdb->last_error ) {
+                Logger::error( 'Could not write the handover map: ' . $wpdb->last_error );
+                delete_option( self::OPTION );
+            }
+        } catch ( \Throwable $e ) {
+            // Runs after a workflow change is committed, and inside a run on a rate-limit pause: a failure here must not undo either.
+            Logger::error( 'Could not build the handover map: ' . $e->getMessage() );
             delete_option( self::OPTION );
         }
     }

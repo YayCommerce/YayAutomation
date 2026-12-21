@@ -187,7 +187,7 @@ final class WorkflowStore {
                     // update_option() also returns false when nothing changed, so only the error tells.
                     $ids = '' === $wpdb->last_error ? $ids : null;
                 }
-                Handovers::write( self::active() );
+                Handovers::write();
             } finally {
                 $wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
             }

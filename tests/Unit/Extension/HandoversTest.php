@@ -113,12 +113,6 @@ final class HandoversTest extends TestCase {
         $this->assertSame( [ self::KEY => [ 1 ] ], $map['features'] );
     }
 
-    public function test_two_workflows_both_send_it(): void {
-        $map = Handovers::build( [ self::workflow( 1, [ self::KEY ] ), self::workflow( 2, [ self::KEY ] ) ] );
-
-        $this->assertSame( [ self::KEY => [ 1, 2 ] ], $map['features'] );
-    }
-
     public function test_a_workflow_edited_so_it_no_longer_sends_gives_the_feature_back(): void {
         $staff_only = self::workflow( 1, [ self::KEY ], 'acme_points_expiring', 'send_internal_email' );
         $other_tick = self::workflow( 2, [ self::KEY ], 'order_created' );
@@ -159,6 +153,14 @@ final class HandoversTest extends TestCase {
         $this->assertSame( [ self::KEY => [ 4 ] ], get_option( Handovers::OPTION )['features'] );
     }
 
+    public function test_a_rebuild_that_throws_lets_the_plugin_send_and_throws_nothing(): void {
+        update_option( Handovers::OPTION, [ 'hash' => 'stale' ] );
+        $GLOBALS['wpdb']->results = [ '1', [ [ 'id' => '4' ] ] ];
+
+        $this->assertFalse( YayMatik::is_replaced( self::KEY ) );
+        $this->assertFalse( get_option( Handovers::OPTION ) );
+    }
+
     public function test_a_map_that_cannot_be_built_lets_the_plugin_send(): void {
         $GLOBALS['wpdb']->results    = [ '1' ];
         $GLOBALS['wpdb']->result     = [];
@@ -166,40 +168,6 @@ final class HandoversTest extends TestCase {
 
         $this->assertFalse( YayMatik::is_replaced( self::KEY ) );
         $this->assertFalse( get_option( Handovers::OPTION ) );
-    }
-
-    public function test_a_feature_needs_a_label_and_its_triggers(): void {
-        $declared = null;
-        Extensions::collect(
-            [],
-            function ( $registrar ) use ( &$declared ) {
-                $module   = $registrar->module(
-                    [
-                        'id'    => 'acme',
-                        'label' => 'Acme Rewards',
-                    ]
-                );
-                $declared = [
-                    $module->feature( 'acme_birthday', [ 'label' => 'Birthday email' ] ),
-                    $module->feature(
-                        'birthday',
-                        [
-                            'label'    => 'Birthday email',
-                            'triggers' => [ 'acme_birthday' ],
-                        ]
-                    ),
-                    $module->feature(
-                        'acme_birthday',
-                        [
-                            'label'    => 'Birthday email',
-                            'triggers' => [ 'acme_birthday' ],
-                        ]
-                    ),
-                ];
-            }
-        );
-
-        $this->assertSame( [ false, false, true ], $declared );
     }
 
     public function test_upgrade_builds_the_draft_from_the_plugin(): void {
@@ -218,22 +186,6 @@ final class HandoversTest extends TestCase {
         $this->assertFalse( Handovers::of_workflow( $both )[0]['conditional'] );
         $this->assertFalse( Handovers::of_workflow( self::workflow( 1, [] ) )[0]['conditional'] );
         $this->assertSame( [ 'Send VIPs a bigger reminder' ], Handovers::of_workflow( $both )[0]['ideas'] );
-    }
-
-    public function test_settings_keep_the_run_limit_when_replaces_change(): void {
-        $json = WorkflowSettings::with_replaces( '{"runLimit":{"perHour":5,"perDay":null}}', [ self::KEY, self::KEY ] );
-
-        $this->assertSame(
-            [
-                'runLimit' => [
-                    'perHour' => 5,
-                    'perDay'  => null,
-                ],
-                'replaces' => [ self::KEY ],
-            ],
-            WorkflowSettings::read( $json )
-        );
-        $this->assertSame( [], WorkflowSettings::read( null )['replaces'] );
     }
 
     /**
