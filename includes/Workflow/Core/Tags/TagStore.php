@@ -360,6 +360,31 @@ final class TagStore {
         return self::pairs( $wpdb->get_results( $wpdb->prepare( 'SELECT t.tag_key, t.name FROM %i l JOIN %i t ON t.id = l.tag_id WHERE l.object_type = %s AND l.object_id = %d ORDER BY t.name', self::links(), self::tags(), self::ORDER, $order_id ), ARRAY_A ) );
     }
 
+    /**
+     * Deletes what `customer_tags()` reads for this owner, every tag: a privacy erase. How many links went.
+     *
+     * @param array $owner
+     */
+    public static function erase_customer( array $owner ): int {
+        self::ready();
+        $whose = [];
+        $args  = [ self::links(), self::CUSTOMER ];
+        if ( $owner['user_id'] > 0 ) {
+            $whose[] = '( object_id = %d AND email = %s )';
+            array_push( $args, $owner['user_id'], '' );
+        }
+        if ( '' !== $owner['email'] ) {
+            $whose[] = '( object_id = 0 AND email = %s )';
+            $args[]  = $owner['email'];
+        }
+        if ( ! $whose ) {
+            return 0;
+        }
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table, a write; the parts are fixed SQL, one value per placeholder in $args.
+        return self::written( $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE object_type = %s AND ( ' . implode( ' OR ', $whose ) . ' )', $args ) ) );
+    }
+
     /** Hooks that drop the links of deleted users and orders. */
     public static function register(): void {
         add_action( 'delete_user', [ self::class, 'forget_user' ] );

@@ -718,3 +718,16 @@ if ( ! function_exists( 'get_post_type_object' ) ) {
         ] : null;
     }
 }
+
+if ( ! function_exists( 'get_user_by' ) ) {
+    // A user a test set in `$GLOBALS['yaymatik_test_users']`, by `user_email` (as WordPress, case-insensitively).
+    function get_user_by( $field, $value ) {
+        foreach ( $GLOBALS['yaymatik_test_users'] ?? [] as $id => $user ) {
+            if ( 'email' === $field && strtolower( (string) ( $user->user_email ?? '' ) ) === strtolower( (string) $value ) ) {
+                $user->ID = $user->ID ?? $id;
+                return $user;
+            }
+        }
+        return false;
+    }
+}

@@ -4,7 +4,8 @@
  * `orders <store>`: order links and every order delete path on the current order store; `actions <store>`: the four tag
  * actions on an account, a guest and an order, and a test run that writes nothing; `trigger`: Customer tag added from the
  * action, its subjects, and two workflows that add each other's tags; `rest`: the Tags page's routes for an admin and a shop
- * manager, usage in live and draft graphs, delete; `filters <store>`: Get orders and
+ * manager, usage in live and draft graphs, delete; `privacy`: export and erase through the exporter and eraser WordPress
+ * lists; `filters <store>`: Get orders and
  * Get customers tag rules equal the run's read; `customers <label>`: the customer rules only, with their EXPLAIN (run with
  * `wp_users` in another collation); `box-prepare <store>`, `box-check <store> <order> <keys>` and `box-done`: an order, a shop
  * manager and a customer for the order box's real form save, which check-tags.sh posts from the host; `users-collation [<collation>]`: prints the users table's collation, converted first when
@@ -487,6 +488,45 @@ try {
         $gone = $rest( 'DELETE', 'tags/check-tags-used', [], $admin );
         $left = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i l LEFT JOIN %i t ON t.id = l.tag_id WHERE t.id IS NULL', $links, $tags ) );
         $ok( 200 === $gone->get_status() && null === TagStore::find( 'check-tags-used' ) && 0 === $left, 'delete leaves no tag and no link without a tag' );
+    } elseif ( 'privacy' === $mode ) {
+        $ann = $user( 'ann' );
+        $bob = $user( 'bob' );
+        // Bob typed Ann's address at checkout: an account found only by a billing email.
+        update_user_meta( $bob, 'billing_email', $email( 'ann' ) );
+        $vip     = TagStore::find_or_create( 'Check tags VIP' );
+        $bounced = TagStore::find_or_create( 'Check tags bounced' );
+        $rush    = TagStore::find_or_create( 'Check tags rush' );
+        $bobs    = TagStore::find_or_create( 'Check tags bob' );
+        TagStore::add_customer( TagStore::owner( new WC_Customer( $ann ) ), $vip );
+        TagStore::add_customer( TagStore::owner( new YayMatik\Workflow\Core\Data\EmailCustomer( $email( 'ann' ) ) ), $bounced );
+        TagStore::add_customer( TagStore::owner( new WC_Customer( $bob ) ), $bobs );
+        $placed = $order( 'ann', $ann );
+        TagStore::add_order( $placed->get_id(), $rush );
+        $exporter = apply_filters( 'wp_privacy_personal_data_exporters', [] )['yaymatik']['callback'];
+        $eraser   = apply_filters( 'wp_privacy_personal_data_erasers', [] )['yaymatik']['callback'];
+
+        $export = array_values( array_filter( $exporter( $email( 'ann' ), 1 )['data'], fn( array $item ) => 'yaymatik-tags' === $item['group_id'] ) );
+        $text   = wp_json_encode( $export );
+        $ok( 2 === count( $export ) && false !== strpos( $text, 'Check tags VIP' ) && false !== strpos( $text, 'Check tags bounced' ), 'export: the account’s and the address’s tags' );
+        $ok( false !== strpos( $text, 'Order #' . $placed->get_id() ) && false !== strpos( $text, 'Check tags rush' ), 'export: the tags on the address’s orders' );
+        $ok( false === strpos( $text, 'Check tags bob' ), 'export: not an account found only by its billing email' );
+        $ok( [] === array_filter( $exporter( $email( 'ann' ), 2 )['data'], fn( array $item ) => 'yaymatik-tags' === $item['group_id'] ), 'export: tags are on page 1 only' );
+
+        $messages = [];
+        $removed  = false;
+        for ( $page = 1; $page < 20; $page++ ) {
+            $erased   = $eraser( $email( 'ann' ), $page );
+            $messages = array_merge( $messages, $erased['messages'] );
+            $removed  = $removed || $erased['items_removed'];
+            if ( $erased['done'] ) {
+                break;
+            }
+        }
+        $ok( $removed && 0 === $count( TagStore::CUSTOMER, $ann ) && 0 === $count( TagStore::CUSTOMER, 0, $email( 'ann' ) ), 'erase: the account’s and the address’s links are gone' );
+        $ok( 1 === $count( TagStore::ORDER, $placed->get_id() ) && in_array( 'Tags on this customer’s orders are kept with the orders: they are store labels, not personal data.', $messages, true ), 'erase: the order keeps its tag, and the message says so' );
+        $ok( 1 === $count( TagStore::CUSTOMER, $bob ), 'erase: an account found only by its billing email keeps its tags' );
+        $again = $eraser( $email( 'ann' ), 1 );
+        $ok( ! $again['items_removed'], 'erase again removes nothing' );
     } elseif ( 'filters' === $mode || 'customers' === $mode ) {
         $vip  = TagStore::find_or_create( 'Check tags VIP' );
         $gold = TagStore::find_or_create( 'Check tags Gold' );
