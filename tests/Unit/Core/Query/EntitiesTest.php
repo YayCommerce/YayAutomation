@@ -15,8 +15,16 @@ use YayMatik\Workflow\DataItems\ProductData;
 /** Customers, products and coupons read their declared fields, and only those. */
 final class EntitiesTest extends TestCase {
 
+    protected function setUp(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+    }
+
+    protected function tearDown(): void {
+        $GLOBALS['yaymatik_test_options'] = [];
+    }
+
     private function customers(): CustomerEntity {
-        return new CustomerEntity( 'wp_users', 'wp_usermeta', 'wp_2_capabilities' );
+        return new CustomerEntity( 'wp_users', 'wp_usermeta', 'wp_2_capabilities', fn() => 'utf8mb4_unicode_520_ci' );
     }
 
     private function products(): PostEntity {
@@ -74,13 +82,14 @@ final class EntitiesTest extends TestCase {
                 DataItem::TYPE_NUMBER  => [ 'equal', 'greater_than', 'less_or_equal' ],
                 DataItem::TYPE_DATE    => [ 'before', 'after', 'in_last', 'is_set' ],
                 DataItem::TYPE_BOOLEAN => [ 'is_true', 'is_false' ],
+                DataItem::TYPE_LIST    => [ 'matches_any', 'matches_all', 'matches_none' ],
             ][ $field['type'] ];
             foreach ( $operators as $operator ) {
                 $value                = DataItem::TYPE_NUMBER === $field['type'] ? '5' : ( DataItem::TYPE_DATE === $field['type'] ? ( 'in_last' === $operator ? '2' : '2026-01-02' ) : 'v' );
                 $rule                 = [
                     'field'     => "{$item->id()}.{$key}",
                     'operator'  => $operator,
-                    'value'     => 'is_any_of' === $operator ? [ 'v' ] : $value,
+                    'value'     => 'is_any_of' === $operator || DataItem::TYPE_LIST === $field['type'] ? [ 'v' ] : $value,
                     'valueType' => 'value',
                     'unit'      => 'days',
                 ];
@@ -195,7 +204,7 @@ final class EntitiesTest extends TestCase {
         $fields = ( new CustomerData() )->fields();
         $this->assertArrayNotHasKey( 'meta', $fields );
         $this->assertArrayNotHasKey( 'registered_date', $fields );
-        $this->assertSame( [ 'email', 'first_name', 'last_name', 'phone', 'billing_country' ], array_keys( array_filter( $fields, fn( array $field ) => ! empty( $field['query'] ) ) ) );
+        $this->assertSame( [ 'email', 'first_name', 'last_name', 'phone', 'billing_country', 'tags' ], array_keys( array_filter( $fields, fn( array $field ) => ! empty( $field['query'] ) ) ) );
     }
 
     public function test_rows_are_referred_to_as_the_run_loads_them(): void {

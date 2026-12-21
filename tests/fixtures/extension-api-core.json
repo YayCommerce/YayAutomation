@@ -520,7 +520,8 @@
             "customer.is_guest": "lite",
             "customer.purchased_product_ids": "pro",
             "customer.meta": "pro",
-            "customer.unsubscribed": "lite"
+            "customer.unsubscribed": "lite",
+            "customer.tags": "lite"
         },
         "order": {
             "order.number": "lite",
@@ -536,6 +537,7 @@
             "order.product_ids": "lite",
             "order.category_ids": "lite",
             "order.coupon_codes": "lite",
+            "order.tags": "lite",
             "order.billing_country": "lite",
             "order.shipping_country": "lite",
             "order.created_via": "pro",

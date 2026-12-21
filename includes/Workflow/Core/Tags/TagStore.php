@@ -59,6 +59,41 @@ final class TagStore {
     }
 
     /**
+     * Tags whose name holds `$term`, by name; `$limit` rows from `$offset`.
+     *
+     * @param string $term
+     * @param int    $limit
+     * @param int    $offset
+     * @return array[] `id`, `tag_key`, `name`.
+     */
+    public static function search( string $term, int $limit, int $offset ): array {
+        self::ready();
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, one page.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, tag_key, name FROM %i WHERE name LIKE %s ORDER BY name, id LIMIT %d OFFSET %d', self::tags(), '%' . $wpdb->esc_like( $term ) . '%', $limit, $offset ), ARRAY_A );
+        self::failed();
+        return (array) $rows;
+    }
+
+    /**
+     * The tags of these keys that exist, in no set order.
+     *
+     * @param string[] $keys
+     * @return array[] `id`, `tag_key`, `name`.
+     */
+    public static function by_keys( array $keys ): array {
+        self::ready();
+        if ( ! $keys ) {
+            return [];
+        }
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table; the IN list is placeholders, one per key.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, tag_key, name FROM %i WHERE tag_key IN (' . Schema::in( count( $keys ), '%s' ) . ')', array_merge( [ self::tags() ], array_values( $keys ) ) ), ARRAY_A );
+        self::failed();
+        return (array) $rows;
+    }
+
+    /**
      * The tag a typed name means, made when there is none: same key, same tag ("VIP", " vip ", "Vip").
      * A key a renamed tag still holds makes the new tag `<key>-2`, `-3`, ….
      *

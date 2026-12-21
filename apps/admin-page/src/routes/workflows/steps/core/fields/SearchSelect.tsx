@@ -24,6 +24,10 @@ const words: Record<SearchType, { placeholder: string; empty: string }> = {
     placeholder: __('Search coupons', 'yaymatik-automation-for-woocommerce'),
     empty: __('No coupons found.', 'yaymatik-automation-for-woocommerce'),
   },
+  tag: {
+    placeholder: __('Search tags', 'yaymatik-automation-for-woocommerce'),
+    empty: __('No tags found.', 'yaymatik-automation-for-woocommerce'),
+  },
 };
 
 /** Any number of values as chips, picked from a list the server searches and pages: typed in the field beside the chips, the list opens below. */
@@ -62,6 +66,7 @@ export function SearchSelect({
     const known = [...(saved.data ?? []), ...options].find((item) => item.value === option)?.label;
     if (known) return known;
     if (!saved.isSuccess || saved.isPlaceholderData) return '…';
+    if (type === 'tag') return sprintf(__('%s (deleted)', 'yaymatik-automation-for-woocommerce'), option);
     return type === 'coupon' ? option : `#${option}`;
   };
 

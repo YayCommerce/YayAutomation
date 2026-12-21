@@ -1,12 +1,19 @@
 <?php
 /**
  * Tags on a real site (wp-cli). `store`: tables, tag rows and their suffix rules, customer links, the user delete;
- * `orders <store>`: order links and every order delete path on the current order store.
+ * `orders <store>`: order links and every order delete path on the current order store; `filters <store>`: Get orders and
+ * Get customers tag rules equal the run's read; `customers <label>`: the customer rules only, with their EXPLAIN (run with
+ * `wp_users` in another collation); `users-collation [<collation>]`: prints the users table's collation, converted first when
+ * one is given; `bench`: EXPLAIN of the three customer queries on 20,000 accounts and 50,000 links.
  *
  * @package YayMatik
  */
 
+use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\EmailCustomer;
+use YayMatik\Workflow\Core\Data\Operators;
+use YayMatik\Workflow\Core\Query\Lists;
+use YayMatik\Workflow\Core\Query\WpdbRunner;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Tags\TagStore;
 
@@ -52,6 +59,9 @@ add_action(
     }
 );
 $cleanup = function () use ( $wpdb, $tags, $email ) {
+    $bench = $wpdb->esc_like( CHECK_TAGS_PREFIX . '-bench-' ) . '%';
+    $wpdb->query( $wpdb->prepare( 'DELETE m FROM %i m JOIN %i u ON u.ID = m.user_id WHERE u.user_login LIKE %s', $wpdb->usermeta, $wpdb->users, $bench ) );
+    $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE user_login LIKE %s', $wpdb->users, $bench ) );
     foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SELECT tag_key FROM %i WHERE tag_key LIKE %s', $tags, $wpdb->esc_like( CHECK_TAGS_PREFIX ) . '%' ) ) as $key ) {
         TagStore::delete( (string) $key );
     }
@@ -68,6 +78,14 @@ $cleanup = function () use ( $wpdb, $tags, $email ) {
         $left->delete( true );
     }
 };
+
+if ( 'users-collation' === $mode ) {
+    if ( preg_match( '/^[a-z0-9]+_[a-z0-9_]+$/', $store ) ) {
+        $wpdb->query( "ALTER TABLE {$wpdb->users} CONVERT TO CHARACTER SET " . strstr( $store, '_', true ) . " COLLATE {$store}" );
+    }
+    echo 'collation=', $wpdb->get_var( $wpdb->prepare( 'SELECT TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $wpdb->users ) ), "\n";
+    return;
+}
 
 $cleanup();
 try {
@@ -152,6 +170,169 @@ try {
                 $kept->delete( true );
             }
             $ok( 0 === $count( TagStore::ORDER, $id ), '$order->delete( true ) then drops them' );
+        }
+    } elseif ( 'filters' === $mode || 'customers' === $mode ) {
+        $vip  = TagStore::find_or_create( 'Check tags VIP' );
+        $gold = TagStore::find_or_create( 'Check tags Gold' );
+        $keys = [ $vip['tag_key'], $gold['tag_key'] ];
+        // The ids a Get data rule finds among `$mine`, as the step reads them.
+        $found   = function ( string $key, string $field, string $operator, array $value, array $mine ): array {
+            list( $sql, $params ) = Lists::compiler( $key )->ids(
+                [
+                    'rules' => [
+                        [
+                            'field'     => $field,
+                            'operator'  => $operator,
+                            'value'     => $value,
+                            'valueType' => 'value',
+                        ],
+                    ],
+                ],
+                null,
+                1000000
+            );
+            $ids                  = array_map( 'intval', ( new WpdbRunner() )->col( $sql, $params ) );
+            return array_values( array_intersect( $mine, $ids ) );
+        };
+        $rules   = [
+            [ 'matches_any', [ $keys[0] ] ],
+            [ 'matches_any', $keys ],
+            [ 'matches_all', $keys ],
+            [ 'matches_none', [ $keys[0] ] ],
+            [ 'matches_none', $keys ],
+        ];
+        $compare = function ( string $key, string $field, array $mine, callable $read ) use ( $found, $rules, $ok ) {
+            foreach ( $rules as list( $operator, $value ) ) {
+                $want = array_values( array_filter( $mine, fn( int $id ) => Operators::compare( DataItem::TYPE_LIST, $operator, array_keys( $read( $id ) ), $value ) ) );
+                $got  = $found( $key, $field, $operator, $value, $mine );
+                sort( $want );
+                sort( $got );
+                $ok( $want === $got, "{$key} {$operator} " . implode( ',', $value ) . ' equals the run’s read (' . implode( ',', $got ) . ')' );
+            }
+        };
+
+        if ( 'filters' === $mode ) {
+            $orders = [];
+            foreach ( [ [ $vip ], [ $vip, $gold ], [] ] as $with ) {
+                $made = $order( 'order' );
+                $made->set_status( 'processing' );
+                $made->save();
+                foreach ( $with as $tag ) {
+                    TagStore::add_order( $made->get_id(), $tag );
+                }
+                $orders[] = $made->get_id();
+            }
+            $compare( 'orders', 'order.tags', $orders, fn( int $id ) => TagStore::order_tags( $id ) );
+        }
+
+        // ann: an account link; bob: an email link on his account email, stored in another case; cat: both tags;
+        // dan: none, though a guest order of his typed another address that has one.
+        $people = [];
+        foreach ( [ 'ann', 'bob', 'cat', 'dan' ] as $who ) {
+            $people[ $who ] = $user( $who );
+        }
+        wp_update_user(
+            [
+                'ID'         => $people['bob'],
+                'user_email' => strtoupper( $email( 'bob' ) ),
+            ]
+        );
+        $account = fn( string $who ) => TagStore::owner( new WC_Customer( $people[ $who ] ) );
+        TagStore::add_customer( $account( 'ann' ), $vip );
+        TagStore::add_customer( TagStore::owner( new EmailCustomer( $email( 'bob' ) ) ), $vip );
+        TagStore::add_customer( $account( 'cat' ), $vip );
+        TagStore::add_customer( $account( 'cat' ), $gold );
+        TagStore::add_customer( TagStore::owner( new EmailCustomer( $email( 'typed' ) ) ), $vip );
+        $ok( isset( TagStore::customer_tags( $account( 'bob' ) )[ $vip['tag_key'] ] ), 'bob reads the email link of his account email' );
+        $compare( 'customers', 'customer.tags', array_values( $people ), fn( int $id ) => TagStore::customer_tags( TagStore::owner( new WC_Customer( $id ) ) ) );
+
+        $collation = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $wpdb->users ) );
+        echo "INFO {$wpdb->users} is {$collation}; tag_links.email is " . YayMatik\Workflow\Core\Query\CustomerEntity::links_collation() . "\n";
+        foreach ( [ 'matches_any', 'matches_none' ] as $operator ) {
+            list( $sql, $params ) = Lists::compiler( 'customers' )->ids(
+                [
+                    'rules' => [
+                        [
+                            'field'     => 'customer.tags',
+                            'operator'  => $operator,
+                            'value'     => [ $keys[0] ],
+                            'valueType' => 'value',
+                        ],
+                    ],
+                ],
+                null,
+                50
+            );
+            $plan                 = (array) $wpdb->get_results( 'EXPLAIN ' . $wpdb->prepare( $sql, $params ), ARRAY_A );
+            $scan                 = array_filter( $plan, fn( array $row ) => in_array( $row['table'], [ 'l', 't' ], true ) && 'ALL' === $row['type'] );
+            $ok( $plan && ! $scan, "customers {$operator}: tag_links and tags read by index (" . implode( ', ', array_map( fn( array $row ) => "{$row['table']}:{$row['type']}:" . ( $row['key'] ?? '-' ), $plan ) ) . ')' );
+        }
+    } elseif ( 'bench' === $mode ) {
+        $total = 20000;
+        $pass  = wp_hash_password( wp_generate_password() );
+        $now   = current_time( 'mysql', true );
+        $first = 0;
+        for ( $start = 1; $start <= $total; $start += 1000 ) {
+            $rows = [];
+            for ( $i = $start; $i < $start + 1000 && $i <= $total; $i++ ) {
+                $login  = CHECK_TAGS_PREFIX . "-bench-{$i}";
+                $rows[] = $wpdb->prepare( '(%s, %s, %s, %s, %s, %s)', $login, $pass, $login, "{$login}@example.test", $now, $login );
+            }
+            $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (user_login, user_pass, user_nicename, user_email, user_registered, display_name) VALUES ', $wpdb->users ) . implode( ',', $rows ) );
+            $first = $first ? $first : (int) $wpdb->insert_id;
+        }
+        $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (user_id, meta_key, meta_value) SELECT ID, %s, %s FROM %i WHERE user_login LIKE %s', $wpdb->usermeta, $wpdb->get_blog_prefix() . 'capabilities', serialize( [ 'customer' => true ] ), $wpdb->users, $wpdb->esc_like( CHECK_TAGS_PREFIX . '-bench-' ) . '%' ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- WordPress's own format.
+        $ids = [];
+        for ( $k = 0; $k < 10; $k++ ) {
+            $ids[] = (int) TagStore::find_or_create( "Check tags bench {$k}" )['id'];
+        }
+        $users = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE user_login LIKE %s ORDER BY ID', $wpdb->users, $wpdb->esc_like( CHECK_TAGS_PREFIX . '-bench-' ) . '%' ) ) );
+        $rows  = [];
+        foreach ( $users as $n => $id ) {
+            $rows[] = $wpdb->prepare( '(%d, %s, %d, %s, %s)', $ids[ $n % 10 ], 'customer', $id, '', $now );
+            $rows[] = $wpdb->prepare( '(%d, %s, %d, %s, %s)', $ids[ ( $n + 3 ) % 10 ], 'customer', $id, '', $now );
+            if ( $n < 10000 ) {
+                $rows[] = $wpdb->prepare( '(%d, %s, %d, %s, %s)', $ids[ ( $n + 5 ) % 10 ], 'customer', 0, CHECK_TAGS_PREFIX . '-bench-' . ( $n + 1 ) . '@example.test', $now );
+            }
+        }
+        foreach ( array_chunk( $rows, 2000 ) as $chunk ) {
+            $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (tag_id, object_type, object_id, email, created_at) VALUES ', $links ) . implode( ',', $chunk ) );
+        }
+        $wpdb->query( $wpdb->prepare( 'ANALYZE TABLE %i, %i, %i', $links, $tags, $wpdb->users ) );
+        $linked = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE tag_id IN (' . implode( ',', $ids ) . ')', $links ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- ids are ints.
+        $ok( count( $users ) === $total && 50000 === $linked, "bench: {$total} accounts, {$linked} links" );
+        $rule     = fn( string $operator, array $value ) => [
+            'rules' => [
+                [
+                    'field'     => 'customer.tags',
+                    'operator'  => $operator,
+                    'value'     => $value,
+                    'valueType' => 'value',
+                ],
+            ],
+        ];
+        $compiler = Lists::compiler( 'customers' );
+        foreach ( [
+            [ 'matches_any', [ 'check-tags-bench-1' ] ],
+            [ 'matches_all', [ 'check-tags-bench-1', 'check-tags-bench-4' ] ],
+            [ 'matches_none', [ 'check-tags-bench-1' ] ],
+        ] as list( $operator, $value ) ) {
+            foreach ( [
+                'ids'     => $compiler->ids( $rule( $operator, $value ), null, 50 ),
+                'count'   => $compiler->count( $rule( $operator, $value ) ),
+                'preview' => $compiler->capped_count( $rule( $operator, $value ), 1000 ),
+            ] as $query => list( $sql, $params ) ) {
+                $prepared = $wpdb->prepare( $sql, $params );
+                $plan     = (array) $wpdb->get_results( 'EXPLAIN ' . $prepared, ARRAY_A );
+                $started  = microtime( true );
+                $wpdb->get_results( $prepared );
+                $ms   = (int) round( ( microtime( true ) - $started ) * 1000 );
+                $scan = array_filter( $plan, fn( array $row ) => in_array( $row['table'], [ 'l', 't' ], true ) && 'ALL' === $row['type'] );
+                foreach ( $plan as $row ) {
+                    echo "INFO {$operator} {$query}: id {$row['id']} {$row['select_type']} {$row['table']} {$row['type']} key=" . ( $row['key'] ?? '-' ) . ' ref=' . ( $row['ref'] ?? '-' ) . " rows={$row['rows']} " . ( $row['Extra'] ?? '' ) . "\n";
+                }
+                $ok( ! $scan, "bench {$operator} {$query}: no full scan of tag_links or tags ({$ms} ms)" );
+            }
         }
     } else {
         $ok( false, "unknown mode {$mode}" );

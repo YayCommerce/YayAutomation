@@ -2865,6 +2865,15 @@
                         "search": "coupon"
                     },
                     {
+                        "key": "order.tags",
+                        "label": "Order tags",
+                        "type": "list",
+                        "valueType": "list<string>",
+                        "conditional": true,
+                        "queryable": true,
+                        "search": "tag"
+                    },
+                    {
                         "key": "order.billing_country",
                         "label": "Billing country",
                         "type": "enum",
@@ -7070,6 +7079,15 @@
                         "type": "boolean",
                         "valueType": "boolean",
                         "conditional": true
+                    },
+                    {
+                        "key": "customer.tags",
+                        "label": "Customer tags",
+                        "type": "list",
+                        "valueType": "list<string>",
+                        "conditional": true,
+                        "queryable": true,
+                        "search": "tag"
                     }
                 ],
                 "relations": []

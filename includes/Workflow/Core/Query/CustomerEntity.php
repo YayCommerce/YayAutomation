@@ -3,6 +3,8 @@ namespace YayMatik\Workflow\Core\Query;
 
 use YayMatik\Workflow\Core\Data\MetaKeys;
 use YayMatik\Workflow\Core\Data\Ref;
+use YayMatik\Workflow\Core\Storage\Schema;
+use YayMatik\Workflow\Core\Tags\TagStore;
 use YayMatik\Workflow\DataItems\CustomerData;
 
 defined( 'ABSPATH' ) || exit;
@@ -19,21 +21,47 @@ final class CustomerEntity implements Entity {
     /** @var string The role meta key of this site: a blog on a multisite has its own. */
     private $capabilities;
 
+    /** @var callable fn(): string The collation of the tag links' `email`, read only when a tag rule needs it. */
+    private $collation;
+
+    /** @var string|null */
+    private static $links_collation = null;
+
     /**
-     * @param string $users
-     * @param string $usermeta
-     * @param string $capabilities
+     * @param string   $users
+     * @param string   $usermeta
+     * @param string   $capabilities
+     * @param callable $collation
      */
-    public function __construct( string $users, string $usermeta, string $capabilities ) {
+    public function __construct( string $users, string $usermeta, string $capabilities, callable $collation ) {
         $this->users        = $users;
         $this->usermeta     = $usermeta;
         $this->capabilities = $capabilities;
+        $this->collation    = $collation;
     }
 
     /** The accounts of this site. */
     public static function current(): self {
         global $wpdb;
-        return new self( $wpdb->users, $wpdb->usermeta, $wpdb->get_blog_prefix() . 'capabilities' );
+        return new self( $wpdb->users, $wpdb->usermeta, $wpdb->get_blog_prefix() . 'capabilities', [ self::class, 'links_collation' ] );
+    }
+
+    /**
+     * The collation of `tag_links.email`, once per request.
+     *
+     * @throws \RuntimeException When it can't be read.
+     */
+    public static function links_collation(): string {
+        if ( null === self::$links_collation ) {
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the column's collation, once per request.
+            $column = $wpdb->get_row( $wpdb->prepare( 'SHOW FULL COLUMNS FROM %i LIKE %s', Schema::table( Schema::TAG_LINKS ), 'email' ), ARRAY_A );
+            if ( empty( $column['Collation'] ) ) {
+                throw new \RuntimeException( 'Could not read the collation of the tag links: ' . $wpdb->last_error );
+            }
+            self::$links_collation = (string) $column['Collation'];
+        }
+        return self::$links_collation;
     }
 
     public function type(): string {
@@ -87,5 +115,25 @@ final class CustomerEntity implements Entity {
 
     public function meta_blocked( string $key ): bool {
         return MetaKeys::user_blocked( $key );
+    }
+
+    /**
+     * `wp_users` may be older than the plugin's tables (another collation or charset): comparing the two columns as they are
+     * fails with "Illegal mix of collations". The account side is converted, so the links' `email` index is still used.
+     *
+     * @throws \RuntimeException When the collation isn't a plain name.
+     */
+    public function tags(): ?array {
+        $collation = (string) ( $this->collation )();
+        if ( ! preg_match( '/^[a-z0-9]+_[a-z0-9_]+$/', $collation ) ) {
+            throw new \RuntimeException( 'Unexpected collation of the tag links: ' . $collation );
+        }
+        // The charset is the name's first part; SHOW COLLATION gives none for some MariaDB collations (uca1400).
+        $charset = strstr( $collation, '_', true );
+        return [
+            'type'  => TagStore::CUSTOMER,
+            'id'    => 'b.ID',
+            'email' => "CONVERT( LOWER( b.user_email ) USING {$charset} ) COLLATE {$collation}",
+        ];
     }
 }

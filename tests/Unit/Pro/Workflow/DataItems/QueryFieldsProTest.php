@@ -14,7 +14,7 @@ final class QueryFieldsProTest extends TestCase {
 
     private function customers(): Compiler {
         $fields = ( new CustomerProData() )->fields();
-        return new Compiler( new CustomerEntity( 'wp_users', 'wp_usermeta', 'wp_capabilities' ), fn( string $key ) => $fields[ substr( $key, 9 ) ] ?? null, new \DateTimeZone( 'UTC' ) );
+        return new Compiler( new CustomerEntity( 'wp_users', 'wp_usermeta', 'wp_capabilities', fn() => 'utf8mb4_unicode_520_ci' ), fn( string $key ) => $fields[ substr( $key, 9 ) ] ?? null, new \DateTimeZone( 'UTC' ) );
     }
 
     private function rule( string $field, string $operator, string $value, array $more = [] ): array {

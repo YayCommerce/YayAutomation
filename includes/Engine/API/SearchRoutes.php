@@ -2,10 +2,12 @@
 namespace YayMatik\Engine\API;
 
 use YayMatik\Utils\SingletonTrait;
+use YayMatik\Workflow\Core\Tags\TagsNotReady;
+use YayMatik\Workflow\Core\Tags\TagStore;
 
 defined( 'ABSPATH' ) || exit;
 
-/** GET /search/products, /search/categories, /search/coupons: paged lists for rule values, never sent in `yayMatikMeta`. */
+/** GET /search/products, /search/categories, /search/coupons, /search/tags: paged lists for rule values, never sent in `yayMatikMeta`. */
 class SearchRoutes {
 
     use SingletonTrait;
@@ -25,7 +27,7 @@ class SearchRoutes {
     public function register_routes() {
         register_rest_route(
             RestAPI::REST_NAMESPACE,
-            '/search/(?P<type>products|categories|coupons)',
+            '/search/(?P<type>products|categories|coupons|tags)',
             [
                 'methods'             => \WP_REST_Server::READABLE,
                 'callback'            => [ $this, 'search' ],
@@ -61,16 +63,20 @@ class SearchRoutes {
     public function search( \WP_REST_Request $request ) {
         $type    = (string) $request['type'];
         $include = array_values( array_filter( array_map( 'sanitize_text_field', (array) $request['include'] ), 'strlen' ) );
-        if ( $include ) {
-            return rest_ensure_response(
-                [
-                    'items'   => $this->{ 'included_' . $type }( $include ),
-                    'hasMore' => false,
-                ]
-            );
+        try {
+            if ( $include ) {
+                return rest_ensure_response(
+                    [
+                        'items'   => $this->{ 'included_' . $type }( $include ),
+                        'hasMore' => false,
+                    ]
+                );
+            }
+            // One more than a page tells whether there is another, without counting them all.
+            $items = $this->{ 'find_' . $type }( (string) $request['term'], (int) $request['page'] );
+        } catch ( TagsNotReady $e ) {
+            return new \WP_Error( 'yaymatik_tags_not_ready', __( 'Tags are being set up; reload in a minute.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 503 ] );
         }
-        // One more than a page tells whether there is another, without counting them all.
-        $items = $this->{ 'find_' . $type }( (string) $request['term'], (int) $request['page'] );
         return rest_ensure_response(
             [
                 'items'   => array_slice( $items, 0, self::PER_PAGE ),
@@ -160,6 +166,33 @@ class SearchRoutes {
     private function included_coupons( array $values ): array {
         $found = array_filter( $values, fn( string $code ) => (bool) wc_get_coupon_id_by_code( $code ) );
         return array_values( array_map( [ self::class, 'coupon_item' ], $found ) );
+    }
+
+    /**
+     * @param string $term
+     * @param int    $page
+     */
+    private function find_tags( string $term, int $page ): array {
+        return array_map( [ self::class, 'tag_item' ], TagStore::search( $term, self::PER_PAGE + 1, ( $page - 1 ) * self::PER_PAGE ) );
+    }
+
+    /**
+     * @param string[] $values Tag keys.
+     */
+    private function included_tags( array $values ): array {
+        return array_map( [ self::class, 'tag_item' ], TagStore::by_keys( $values ) );
+    }
+
+    /**
+     * Rules and steps store the key, which a rename never changes.
+     *
+     * @param array $tag
+     */
+    private static function tag_item( array $tag ): array {
+        return [
+            'value' => (string) $tag['tag_key'],
+            'label' => (string) $tag['name'],
+        ];
     }
 
     /**

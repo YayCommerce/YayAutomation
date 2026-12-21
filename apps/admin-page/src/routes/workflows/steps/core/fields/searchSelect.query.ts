@@ -4,9 +4,14 @@ import type { OptionMeta } from '@/types/localize';
 import { api } from '@/lib/api/api';
 
 /** What a data field's `search` says it searches. Mirrors PHP `SearchRoutes`. */
-export type SearchType = 'product' | 'category' | 'coupon';
+export type SearchType = 'product' | 'category' | 'coupon' | 'tag';
 
-const routes: Record<SearchType, string> = { product: 'products', category: 'categories', coupon: 'coupons' };
+const routes: Record<SearchType, string> = {
+  product: 'products',
+  category: 'categories',
+  coupon: 'coupons',
+  tag: 'tags',
+};
 
 /** `hint`: small text beside a row, an id or a status. */
 type SearchItem = OptionMeta & { hint?: string };
