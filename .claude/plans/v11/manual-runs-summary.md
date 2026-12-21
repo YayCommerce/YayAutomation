@@ -21,6 +21,10 @@ Run now starts a live, queued run of an active Manual workflow, counted by the r
 
 `test:php` 1931, `test:php:lite` 1665, `pnpm test` 777, `test:lite` 656; lint, lint:php, build, `check-lite-zip` clean. `check-manual-runs --wp-env` 40 PASS (a test of 150 orders: 0.18 s, 195 queries; a stale test run reads Failed in its detail and in the runs list). `check-call-workflow` 23 PASS, `check-edition` pass. `check-upgrade` Lite→Lite, Pro→Pro, Lite→Pro from the submitted 1.0.0 zips, and DB 11 → 12 from a develop 1b19fbe build: all pass. `check-all --wp-env`: all 23 pass.
 
+## Browser test
+
+Browser test (Jack, Dec 21, wp-env): 14/14 pass — Manual + Run now, test run on the draft, order test run with nothing sent or changed, filter warning, Wait, counts and Test runs tab, run limit, 20-item cap over two loops, Call workflow (wrong type Failed, target off Skipped, no child), stale test run closed, customer pick, Validator refusal, privacy erase, check-manual-runs 40 PASS.
+
 ## Follow-ups
 
 - `effects` is in the catalog with no UI reader yet; it is for the v1.2 AI catalog (plan D).

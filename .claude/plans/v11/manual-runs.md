@@ -228,7 +228,9 @@ Creates its own workflows and removes them (and their runs, orders, coupons) at 
 - Browser step 9: a Manual workflow has no order, so the second loop is a second **Get orders** → **For each**, not one over the order's items.
 
 ## Status
-Built on `feature/v11-manual-runs` (CP1–CP5); not pushed.
+Done. Built on `feature/v11-manual-runs` (CP1–CP5, review fixes); README row 8 ✅ 1cf44ce.
+
+Browser test (Jack, Dec 21, wp-env): 14/14 pass — Manual + Run now, test run on the draft, order test run with nothing sent or changed, filter warning, Wait, counts and Test runs tab, run limit, 20-item cap over two loops, Call workflow (wrong type Failed, target off Skipped, no child), stale test run closed, customer pick, Validator refusal, privacy erase, check-manual-runs 40 PASS.
 
 ## Meta
 - Target branch: feature/v11-manual-runs
