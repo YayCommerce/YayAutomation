@@ -106,5 +106,78 @@ final class YaySMTP_YayMatik {
                 ],
             ]
         );
+
+        // The bounce needs payload `email` and the tag steps (API 1.1); the module stays 1.0 so a 1.0 site keeps the alert.
+        if ( version_compare( $registrar->api_version(), '1.1', '>=' ) ) {
+            $this->register_bounce( $module );
+        }
+    }
+
+    /**
+     * Email bounced and its template.
+     *
+     * @param \YayMatik\Extension\Module $module
+     */
+    private function register_bounce( $module ) {
+        $module->trigger(
+            'yaysmtp_email_bounced',
+            [
+                'label'        => __( 'Customer email bounced', 'yaysmtp' ),
+                'description'  => __( 'Starts when an email to a customer bounces.', 'yaysmtp' ),
+                'category'     => 'customer',
+                'icon'         => 'mail',
+                'provides'     => [ 'customer' ],
+                'facts'        => [
+                    'type' => [
+                        'label'   => __( 'Bounce type', 'yaysmtp' ),
+                        'type'    => 'enum',
+                        'options' => [ $this->adapter, 'bounce_types' ],
+                    ],
+                ],
+                'sample_facts' => [ 'type' => 'hard' ],
+            ]
+        );
+        $this->adapter->fires_bounces();
+
+        $module->template(
+            'yaysmtp_bounced_tag',
+            [
+                'label'            => __( 'Email bounced → tag the customer', 'yaysmtp' ),
+                'description'      => __( 'Tag a customer whose email hard-bounced, so your marketing workflows can leave them out.', 'yaysmtp' ),
+                'library_category' => 'customer_lifecycle',
+                'created'          => '2026-12-21',
+                'before'           => [ __( 'In your marketing workflows, add a condition “Customer tags matches none of Email bounced”.', 'yaysmtp' ) ],
+                'steps'            => [
+                    [
+                        'id'   => 'trigger',
+                        'step' => 'yaysmtp_email_bounced',
+                    ],
+                    [
+                        'id'     => 'hard',
+                        'step'   => 'condition',
+                        'config' => [
+                            'match' => 'all',
+                            'rules' => [
+                                [
+                                    'field'    => 'trigger.type',
+                                    'operator' => 'is',
+                                    'value'    => 'hard',
+                                ],
+                            ],
+                        ],
+                        'then'   => [
+                            [
+                                'id'     => 'tag',
+                                'step'   => 'add_customer_tag',
+                                'config' => [
+                                    'tag'  => 'email-bounced',
+                                    'name' => __( 'Email bounced', 'yaysmtp' ),
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+            ]
+        );
     }
 }

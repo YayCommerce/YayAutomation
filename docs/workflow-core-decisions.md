@@ -787,6 +787,26 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **Cost.** A test of a For each over 150 orders runs 20 passes in about 0.1 s and under 200 queries on the check site.
 
+## TG. Tags
+
+**Decision.** Confirmed. Plan: `.claude/plans/v11/tags.md`.
+
+- **Two tables plus `name_key`.** A tag's key is made once and never changes, so workflows keep their tag through a rename; `name_key` lets a typed name find its tag. The keys are ASCII, so no database collation decides whether two names are one tag.
+- **Plain lowercased email in guest links**, not a hash: segments (v1.2) must send to a tagged guest. Over 190 characters is refused, never cut.
+- **Identity.** Write to the account, else the billing email. An account reads its own links and its account email's; a guest reads its billing email's. Never an order's billing email for an account (anyone can type a tagged guest's address at checkout), never an account's tags for a guest. Lost: a bounce on a non-account billing address doesn't show on the account; an unverified registration reads that address's guest tags.
+- **Not ready is a failure, not "no tags":** "has none of" would send marketing to a tagged customer. Ready means DB ≥ 13, so a later bump keeps tags working.
+- **Get data filters are `EXISTS`, whitelisted per entity**; the account side is converted to the links' collation, so their index is used.
+- **Delete is one transaction**: a link left behind could attach to a new tag that reuses the id.
+- **Order box and Tags page don't share routes**: shop managers tag orders with WooCommerce's order capability; the Tags page needs `manage_options`. The box saves a diff, so a tag a workflow added meanwhile stays.
+- **Privacy** covers the account whose email it is and the address's links; erase keeps order tags (store labels on an order WooCommerce keeps).
+- **Template 8 tags in 1.1** (API 1.1 only); the Unsubscribe step comes with consent (9b).
+
+**Why.**
+- Segments and "stop marketing" need a label on a person that workflows, filters and admins share; one table serves customers and orders.
+
+**Rejected.**
+- A tag stored by name (a rename would break workflows); user meta (no guests, no order tags, no indexed filter); a hash of the email (a guest couldn't be sent to); a profile editing surface in 1.1 (its own nonce and capability path).
+
 ## VS. v1.1 scope
 
 **Decision.** Confirmed 2026-12-08. Plans: `.claude/plans/v11/README.md`; v1.2 is the leader's list of Dec 7 (template library + extensions, connectors, segments + broadcasts, AI).
