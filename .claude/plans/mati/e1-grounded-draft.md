@@ -12,7 +12,7 @@ Find out whether a free-tier model can turn a merchant request into a valid, on-
 - **30 made-up requests** in `requests.json`, each with expectations: ~10 match a template, ~12 combine steps, ~5 need a Yay plugin, ~3 impossible (expect a plain "can't").
 - **Grading (no AI judge in E1):** valid = `GraphSchema::prepare()` + `Validator::errors()` empty. On intent = expected trigger, required steps present, impossible requests refused. Also tokens, time, list-price cost.
 - **One command** runs every request on every model: comparison table + each draft saved as JSON; about 10 drafts read by hand.
-- **Findings** go to `.claude/plans/ai/README.md` under E1: model per job, schema vs JSON, repair gain, failure patterns, cost and time.
+- **Findings** go to `.claude/plans/mati/README.md` under E1: model per job, schema vs JSON, repair gain, failure patterns, cost and time.
 
 ## Checkpoints
 1. Harness, run, findings — Risk: 1 — `dev/ai-lab` script, 30 requests, catalog export, Validator via wp-cli, comparison table. Test: run on every model whose key is set; write findings.
