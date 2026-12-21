@@ -37,6 +37,7 @@ run() {
 }
 run store
 run trigger
+run rest
 for store in posts hpos-sync hpos; do
   case $store in
     posts) move no no >/dev/null ;;

@@ -73,6 +73,27 @@ final class TagStore {
     }
 
     /**
+     * Links per tag: tag id => [ `customer` => n, `order` => n ]. An account and an email link of one person count as two.
+     *
+     * @param int[] $ids
+     */
+    public static function counts( array $ids ): array {
+        self::ready();
+        if ( ! $ids ) {
+            return [];
+        }
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table, one grouped query for a page; the IN list is placeholders.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT tag_id, object_type, COUNT(*) AS links FROM %i WHERE tag_id IN (' . Schema::in( count( $ids ) ) . ') GROUP BY tag_id, object_type', array_merge( [ self::links() ], array_map( 'intval', $ids ) ) ), ARRAY_A );
+        self::failed();
+        $counts = [];
+        foreach ( (array) $rows as $row ) {
+            $counts[ (int) $row['tag_id'] ][ $row['object_type'] ] = (int) $row['links'];
+        }
+        return $counts;
+    }
+
+    /**
      * The tags of these keys that exist, in no set order.
      *
      * @param string[] $keys

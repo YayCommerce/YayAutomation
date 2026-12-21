@@ -3,7 +3,8 @@
  * Tags on a real site (wp-cli). `store`: tables, tag rows and their suffix rules, customer links, the user delete;
  * `orders <store>`: order links and every order delete path on the current order store; `actions <store>`: the four tag
  * actions on an account, a guest and an order, and a test run that writes nothing; `trigger`: Customer tag added from the
- * action, its subjects, and two workflows that add each other's tags; `filters <store>`: Get orders and
+ * action, its subjects, and two workflows that add each other's tags; `rest`: the Tags page's routes for an admin and a shop
+ * manager, usage in live and draft graphs, delete; `filters <store>`: Get orders and
  * Get customers tag rules equal the run's read; `customers <label>`: the customer rules only, with their EXPLAIN (run with
  * `wp_users` in another collation); `users-collation [<collation>]`: prints the users table's collation, converted first when
  * one is given; `bench`: EXPLAIN of the three customer queries on 20,000 accounts and 50,000 links.
@@ -312,6 +313,109 @@ try {
         $guest = array_values( array_filter( $runs_of( $any ), fn( array $run ) => 0 === strpos( $run['subject'], 'email:' ) ) );
         $ok( $guest && ! array_filter( $guest, fn( array $run ) => false !== strpos( $run['subject'], '@' ) ), 'a guest’s runs are about the hashed address, never the address (' . count( $guest ) . ' runs)' );
         $ok( $guest && false !== strpos( (string) $guest[0]['scope'], '"tag":"Check tags A"' ), 'the run keeps the tag’s name at the time' );
+    } elseif ( 'rest' === $mode ) {
+        $rest    = function ( string $method, string $route, array $body = [], int $user = 1 ) {
+            $was = get_current_user_id();
+            wp_set_current_user( $user );
+            $request = new WP_REST_Request( $method, '/yaymatik/v1/' . $route );
+            if ( 'GET' === $method ) {
+                $request->set_query_params( $body );
+            } else {
+                $request->set_header( 'content-type', 'application/json' );
+                $request->set_body( (string) wp_json_encode( (object) $body ) );
+            }
+            $response = rest_do_request( $request );
+            wp_set_current_user( $was );
+            return $response;
+        };
+        $manager = (int) wp_insert_user(
+            [
+                'user_login' => CHECK_TAGS_PREFIX . '-manager',
+                'user_email' => $email( 'manager' ),
+                'user_pass'  => wp_generate_password(),
+                'role'       => 'shop_manager',
+            ]
+        );
+        $admins  = get_users(
+            [
+                'role'   => 'administrator',
+                'number' => 1,
+                'fields' => 'ID',
+            ]
+        );
+        $admin   = (int) ( $admins[0] ?? 1 );
+        foreach ( [ [ 'GET', 'tags' ], [ 'POST', 'tags' ], [ 'PATCH', 'tags/check-tags-x' ], [ 'DELETE', 'tags/check-tags-x' ] ] as list( $method, $route ) ) {
+            $status = $rest( $method, $route, [ 'name' => 'Check tags x' ], $manager )->get_status();
+            $ok( 403 === $status, "a shop manager gets 403 on {$method} /{$route} ({$status})" );
+        }
+        $made = $rest( 'POST', 'tags', [ 'name' => ' check TAGS used ' ], $admin );
+        $ok( 200 === $made->get_status() && 'check-tags-used' === ( $made->get_data()['key'] ?? '' ), 'an admin makes a tag by name (' . $made->get_status() . ')' );
+        $again = $rest( 'POST', 'tags', [ 'name' => 'Check tags USED' ], $admin );
+        $ok( 'check-tags-used' === ( $again->get_data()['key'] ?? '' ) && 'check TAGS used' === ( $again->get_data()['name'] ?? '' ), 'the same name in another case finds it' );
+
+        // Used live by one workflow and only in a draft by another.
+        $graph = fn( string $key ) => [
+            'nodes' => [
+                [
+                    'id'       => 't',
+                    'kind'     => 'trigger',
+                    'type'     => 'trigger',
+                    'position' => [
+                        'x' => 0,
+                        'y' => 0,
+                    ],
+                    'data'     => [
+                        'block'  => 'order_created',
+                        'config' => (object) [],
+                    ],
+                ],
+                [
+                    'id'       => 'a',
+                    'kind'     => 'action',
+                    'type'     => 'action',
+                    'position' => [
+                        'x' => 0,
+                        'y' => 0,
+                    ],
+                    'data'     => [
+                        'block'  => 'add_order_tag',
+                        'config' => (object) [
+                            'tag'  => $key,
+                            'name' => $key,
+                        ],
+                    ],
+                ],
+            ],
+            'edges' => [
+                [
+                    'id'           => 't-a',
+                    'source'       => 't',
+                    'target'       => 'a',
+                    'sourceHandle' => null,
+                ],
+            ],
+        ];
+        $live  = WorkflowStore::create( 'Check tags: live (temporary)', $graph( 'check-tags-used' ) );
+        $draft = WorkflowStore::create( 'Check tags: draft (temporary)', $graph( 'check-tags-other' ) );
+        WorkflowStore::activate( (int) $draft['id'] );
+        WorkflowStore::save_draft( (int) $draft['id'], $graph( 'check-tags-used' ) );
+        $listed = $rest( 'GET', 'tags', [ 'term' => 'tags used' ], $admin );
+        $row    = $listed->get_data()['items'][0] ?? [];
+        $names  = array_column( $row['usedIn'] ?? [], 'name' );
+        sort( $names );
+        $ok( 200 === $listed->get_status() && [ 'Check tags: draft (temporary)', 'Check tags: live (temporary)' ] === $names, 'an admin lists it with the workflows that use it, live or draft only (' . implode( ', ', $names ) . ')' );
+
+        $taken = TagStore::find_or_create( 'Check tags taken' );
+        $clash = $rest( 'PATCH', 'tags/check-tags-used', [ 'name' => 'check tags TAKEN' ], $admin );
+        $ok( 409 === $clash->get_status(), 'rename to a taken name is 409 (' . $clash->get_status() . ')' );
+        $order_one = $order( 'order' );
+        TagStore::add_order( $order_one->get_id(), TagStore::find( 'check-tags-used' ) );
+        TagStore::add_customer( TagStore::owner( new YayMatik\Workflow\Core\Data\EmailCustomer( $email( 'guest' ) ) ), TagStore::find( 'check-tags-used' ) );
+        $counted = $rest( 'GET', 'tags', [ 'term' => 'tags used' ], $admin )->get_data()['items'][0] ?? [];
+        $ok( 1 === ( $counted['customers'] ?? null ) && 1 === ( $counted['orders'] ?? null ), 'the row counts one customer and one order' );
+        $gone = $rest( 'DELETE', 'tags/check-tags-used', [], $admin );
+        $left = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i l LEFT JOIN %i t ON t.id = l.tag_id WHERE t.id IS NULL', $links, $tags ) );
+        $ok( 200 === $gone->get_status() && null === TagStore::find( 'check-tags-used' ) && 0 === $left, 'delete leaves no tag and no link without a tag' );
     } elseif ( 'filters' === $mode || 'customers' === $mode ) {
         $vip  = TagStore::find_or_create( 'Check tags VIP' );
         $gold = TagStore::find_or_create( 'Check tags Gold' );
