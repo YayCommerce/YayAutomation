@@ -24,6 +24,7 @@ use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Triggers\CalledBy;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 3 ) . '/Support/fake-wc.php';
@@ -36,20 +37,19 @@ final class TestRunTest extends TestCase {
     /** @var FakeCouponWriter */
     private $coupons;
 
-    /** @var int Times Call workflow asked for its dispatcher. */
-    private $calls = 0;
+    /** @var Dispatcher What Call workflow calls through: workflow 2 is a Called by workflow with a required number. */
+    private $dispatcher;
 
     /** @var array What the extension's handle saw: is_test() per call. */
     private $handled = [];
 
     protected function setUp(): void {
         $this->set_up_runs();
-        $this->steps['read']->effects = false;
-        FakeMailer::$current          = new FakeMailer();
-        $this->coupons                = new FakeCouponWriter();
-        $this->calls                  = 0;
-        $this->handled                = [];
-        $this->orders[5]              = new FakeOrder(
+        $this->steps['read']->effects  = false;
+        FakeMailer::$current           = new FakeMailer();
+        $this->coupons                 = new FakeCouponWriter();
+        $this->handled                 = [];
+        $this->orders[5]               = new FakeOrder(
             [
                 'id'            => 5,
                 'total'         => 20.0,
@@ -57,24 +57,52 @@ final class TestRunTest extends TestCase {
                 'status'        => 'processing',
             ]
         );
-        $calls                        = &$this->calls;
-        $this->steps                 += [
+        $this->dispatcher              = new Dispatcher( $this->runs, $this->queue, $this->workflows, function (): void {}, fn() => null, fn() => [ new CalledBy() ] );
+        $this->workflows->workflows[2] = [
+            'id'     => '2',
+            'status' => 'active',
+            'graph'  => [
+                'nodes' => [
+                    [
+                        'id'   => 't',
+                        'kind' => 'trigger',
+                        'data' => [
+                            'block'  => CalledBy::ID,
+                            'config' => ( new CalledBy() )->sanitize(
+                                [
+                                    'inputs' => [
+                                        [
+                                            'label'    => 'Qty',
+                                            'type'     => 'number',
+                                            'required' => true,
+                                        ],
+                                    ],
+                                ]
+                            ),
+                        ],
+                    ],
+                ],
+                'edges' => [],
+            ],
+        ];
+        $this->workflows->versions[2]  = 22;
+        $dispatcher                    = $this->dispatcher;
+        $this->steps                  += [
             'mail'       => new SendEmail( new UnsubscribeLink( 'secret' ), fn() => false ),
             'staff_mail' => new SendInternalEmail(),
             'coupon'     => new GenerateCoupon( $this->coupons, fn() => 1792189800, new \DateTimeZone( 'UTC' ) ),
             'add_note'   => new AddOrderNote(),
             'set_status' => new ChangeOrderStatus(),
-            'call'       => new class( $calls ) extends CallWorkflow {
-                /** @var int */
+            'call'       => new class( $dispatcher ) extends CallWorkflow {
+                /** @var Dispatcher */
                 private $calls;
 
-                public function __construct( int &$calls ) {
-                    $this->calls = &$calls;
+                public function __construct( Dispatcher $calls ) {
+                    $this->calls = $calls;
                 }
 
                 protected function dispatcher(): ?Dispatcher {
-                    ++$this->calls;
-                    return null;
+                    return $this->calls;
                 }
             },
             'set_var'    => new SetVariable(),
@@ -220,17 +248,54 @@ final class TestRunTest extends TestCase {
         $this->assertSame( 'effect', $row['output'][ RunStepStore::TEST_MARK ] );
     }
 
-    public function test_call_workflow_starts_no_run(): void {
-        $row = $this->tested(
+    /**
+     * A Call workflow step in one test run, with `$qty` mapped to the target's required number.
+     *
+     * @param string $qty
+     */
+    private function tested_call( string $qty ): array {
+        $this->one_action(
             'call',
             [
                 'workflow' => '2',
-                'inputs'   => [],
+                'inputs'   => [ 'qty' => $qty ],
             ]
         );
+        $id = $this->test_run();
+        $this->slice( $id );
+        return $this->row( $id, 'act' );
+    }
 
-        $this->assertSame( 0, $this->calls, 'never reaches the dispatcher' );
+    public function test_call_workflow_with_valid_inputs_starts_no_run(): void {
+        $before = count( $this->runs->runs );
+        $row    = $this->tested_call( '3' );
+
+        $this->assertSame( 'completed', $row['status'] );
         $this->assertSame( [ 0, 'effect' ], [ $row['output']['run_id'], $row['output'][ RunStepStore::TEST_MARK ] ] );
+        $this->assertCount( $before + 1, $this->runs->runs, 'only the test run itself' );
+        $this->assertSame( [], array_filter( $this->runs->runs, fn( array $run ) => 2 === (int) $run['workflow_id'] ) );
+    }
+
+    public function test_call_workflow_to_a_workflow_that_is_off_is_skipped_as_a_live_call_is(): void {
+        $this->workflows->workflows[2]['status'] = 'inactive';
+        $live                                    = $this->dispatcher->call( 2, [ 'qty' => [ 'text' => '3' ] ], $this->new_run(), '1.1', false );
+        $row                                     = $this->tested_call( '3' );
+
+        $this->assertSame( [ 'skipped', 'The called workflow is off.' ], [ $row['status'], $row['error'] ] );
+        $this->assertSame( $live->reason(), $row['error'] );
+    }
+
+    public function test_call_workflow_with_text_for_a_number_fails(): void {
+        $row = $this->tested_call( 'lots' );
+
+        $this->assertSame( 'failed', $row['status'] );
+        $this->assertSame( $this->dispatcher->call_check( 2, [ 'qty' => [ 'text' => 'lots' ] ] )->reason(), $row['error'] );
+    }
+
+    public function test_call_workflow_with_a_required_input_empty_is_skipped(): void {
+        $row = $this->tested_call( '' );
+
+        $this->assertSame( [ 'skipped', 'Input “Qty” is empty.' ], [ $row['status'], $row['error'] ] );
     }
 
     public function test_the_same_actions_run_in_a_live_run(): void {

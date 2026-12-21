@@ -5,6 +5,7 @@ use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Template;
 use YayMatik\Workflow\Core\Data\Type;
+use YayMatik\Workflow\Core\Runtime\CallResult;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Steps\Action;
@@ -107,14 +108,45 @@ class CallWorkflow extends Action {
     }
 
     /**
+     * In a test: what a live call would say about the called workflow and these inputs, without starting it.
+     *
+     * @param Scope $scope
+     * @param array $config
+     */
+    protected function precheck( Scope $scope, array $config ): ?StepResult {
+        $dispatcher = $this->dispatcher();
+        if ( ! $dispatcher ) {
+            return self::no_dispatcher();
+        }
+        $refused = $dispatcher->call_check( (int) $config['workflow'], self::given( $scope, $config ) );
+        return $refused ? self::result( $refused ) : null;
+    }
+
+    /**
+     * Not through precheck(): a reopened Call looks for the child it started before every other check.
+     *
      * @param Scope $scope
      * @param array $config
      */
     public function run( Scope $scope, array $config ): StepResult {
         $dispatcher = $this->dispatcher();
         if ( ! $dispatcher ) {
-            return StepResult::skipped( __( 'Workflows can’t be started right now.', 'yaymatik-automation-for-woocommerce' ) );
+            return self::no_dispatcher();
         }
+        return self::result( $dispatcher->call( (int) $config['workflow'], self::given( $scope, $config ), (int) $scope->get( 'run.id' ), $scope->step_key(), null !== $scope->reopened() ) );
+    }
+
+    private static function no_dispatcher(): StepResult {
+        return StepResult::skipped( __( 'Workflows can’t be started right now.', 'yaymatik-automation-for-woocommerce' ) );
+    }
+
+    /**
+     * Each input as the called trigger reads it: the rendered text, and the raw value of a sole merge tag.
+     *
+     * @param Scope $scope
+     * @param array $config
+     */
+    private static function given( Scope $scope, array $config ): array {
         $given = [];
         foreach ( $config['inputs'] as $key => $template ) {
             $tag = Template::sole_tag( $template );
@@ -125,7 +157,10 @@ class CallWorkflow extends Action {
                 'value' => is_scalar( $raw ) ? $raw : null,
             ];
         }
-        $result = $dispatcher->call( (int) $config['workflow'], $given, (int) $scope->get( 'run.id' ), $scope->step_key(), null !== $scope->reopened() );
+        return $given;
+    }
+
+    private static function result( CallResult $result ): StepResult {
         if ( $result->run_id() ) {
             return StepResult::ok( [ 'run_id' => $result->run_id() ] );
         }
