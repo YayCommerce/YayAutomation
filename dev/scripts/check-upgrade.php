@@ -872,6 +872,10 @@ switch ( $phase ) {
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
         $ok( '13' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 13 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        foreach ( [ Schema::TAGS, Schema::TAG_LINKS ] as $name ) {
+            $table = Schema::table( $name );
+            $ok( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) && 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ), "{$table}: made, empty" );
+        }
         $runs_table  = RunStore::table();
         $mode_column = $wpdb->get_row( "SHOW COLUMNS FROM {$runs_table} LIKE 'mode'", ARRAY_A );
         $ok( $mode_column && RunStore::MODE_LIVE === $mode_column['Default'], 'runs: the mode column exists, default live' );
