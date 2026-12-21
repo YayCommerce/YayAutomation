@@ -309,7 +309,7 @@ final class Declaration {
         if ( null === $error && ( ! is_string( $args['label'] ?? null ) || '' === trim( $args['label'] ) ) ) {
             $error = '"label" is required.';
         }
-        if ( null === $error && ( ! is_array( $triggers ) || ! $triggers || count( array_filter( $triggers, 'is_string' ) ) !== count( $triggers ) ) ) {
+        if ( null === $error && ( ! is_array( $triggers ) || ! $triggers || array_values( $triggers ) !== $triggers || count( array_filter( $triggers, fn( $id ) => is_string( $id ) && '' !== trim( $id ) ) ) !== count( $triggers ) ) ) {
             $error = '"triggers" must be a list of trigger ids.';
         }
         if ( null === $error && isset( $args['settings_url'] ) && ! is_string( $args['settings_url'] ) ) {

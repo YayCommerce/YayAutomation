@@ -730,7 +730,7 @@ class RestAPI {
         $feature = $request['feature'];
         $on      = $request['handOver'];
         if ( ! is_string( $feature ) || ! is_bool( $on ) ) {
-            return new \WP_Error( 'yaymatik_invalid', __( 'Invalid workflow.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+            return new \WP_Error( 'yaymatik_invalid', __( 'Send `feature` as text and `handOver` as true or false.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
         }
         return self::with_issues(
             $this->with_workflow(

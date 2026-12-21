@@ -15,6 +15,8 @@ use YayMatik\Workflow\ModuleRegistry;
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
 /**
  * Plugin features handed over to workflows. The answer is built when workflows change, so a plugin's check before each send reads one option.
  *
@@ -30,6 +32,9 @@ final class Handovers {
     /** @var bool */
     private static $rebuilt = false;
 
+    /** @var int When this process last read the map from the database. */
+    private static $read_at = 0;
+
     /**
      * Whether a workflow that can run sends this feature now; false on any doubt, so the plugin sends.
      *
@@ -40,13 +45,37 @@ final class Handovers {
         if ( Extensions::registering() ) {
             return false;
         }
+        // A queue batch or WP-CLI run lives longer than a request: re-read now and then, so a workflow turned off elsewhere lets the plugin send again.
+        if ( time() - self::$read_at > 30 ) {
+            OptionCache::forget( self::OPTION );
+            self::$read_at = time();
+        }
         $map = get_option( self::OPTION );
         if ( ! self::current( $map ) && ! self::$rebuilt ) {
             self::$rebuilt = true;
-            WorkflowStore::refresh_active_triggers();
-            $map = get_option( self::OPTION );
+            $map           = self::rebuild();
         }
         return self::current( $map ) && ! empty( $map['features'][ $key ] );
+    }
+
+    /**
+     * Rebuilds only the map, under the active-trigger lock without waiting: a plugin asks right before it sends.
+     *
+     * @return array|null
+     */
+    private static function rebuild(): ?array {
+        global $wpdb;
+        $lock = $wpdb->prefix . WorkflowStore::ACTIVE_TRIGGERS_OPTION;
+        if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK( %s, 0 )', $lock ) ) ) {
+            return null;
+        }
+        try {
+            self::write( WorkflowStore::active() );
+        } finally {
+            $wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
+        }
+        $map = get_option( self::OPTION );
+        return is_array( $map ) ? $map : null;
     }
 
     /**
@@ -73,7 +102,7 @@ final class Handovers {
     /**
      * The features a workflow sends or was handed, for its editor.
      *
-     * @param array $workflow As `WorkflowStore::find()` gives it.
+     * @param array $workflow
      * @return array[] `feature`, `label`, `plugin`, `settingsUrl`, `overlaps` (its live graph sends it too), `handedOver`, `alsoSentBy` (other workflows that send it now: `id`, `name`).
      */
     public static function of_workflow( array $workflow ): array {
@@ -118,7 +147,7 @@ final class Handovers {
     /**
      * Writes the map from the active workflows; called under the active-trigger lock. A map that can't be built is removed.
      *
-     * @param array[]|null $active As `WorkflowStore::active()` gives them; null on a query error.
+     * @param array[]|null $active
      */
     public static function write( ?array $active ): void {
         if ( null === $active ) {
@@ -137,14 +166,14 @@ final class Handovers {
     }
 
     /**
-     * @param array[] $active Workflows as `WorkflowStore::active()` gives them.
+     * @param array[] $active
      * @return array `hash`, `features`: feature key => workflow ids that send it.
      */
     public static function build( array $active ): array {
         $features = [];
         foreach ( $active as $workflow ) {
             $graph = $workflow['graph'];
-            if ( ! $workflow['settings']['replaces'] || ProUsage::of( $graph ) ) {
+            if ( ! $workflow['settings']['replaces'] || ProUsage::of( $graph ) || ! self::runs( $graph ) ) {
                 continue;
             }
             foreach ( array_intersect( $workflow['settings']['replaces'], self::overlaps( $graph ) ) as $key ) {
@@ -190,7 +219,21 @@ final class Handovers {
     }
 
     /**
-     * Changes when what decides an overlap changes: the features' triggers, the steps that email customers, or the edition.
+     * Every step is registered now: one from a plugin that is off is skipped, so the email may never go.
+     *
+     * @param array $graph
+     */
+    private static function runs( array $graph ): bool {
+        foreach ( $graph['nodes'] ?? [] as $node ) {
+            if ( null === StepRegistry::get( (string) ( $node['data']['block'] ?? '' ) ) ) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Changes when what decides the answer changes: the features' triggers, the registered steps, or the edition.
      */
     private static function hash(): string {
         if ( null === self::$hash ) {
@@ -198,7 +241,7 @@ final class Handovers {
                 (string) wp_json_encode(
                     [
                         array_map( fn( array $feature ) => $feature['triggers'], self::features() ),
-                        self::customer_emails(),
+                        array_keys( StepRegistry::all() ),
                         (bool) array_filter( ProCatalog::missing() ),
                     ]
                 )

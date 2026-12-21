@@ -65,12 +65,22 @@ final class HandoversTest extends TestCase {
      * @param object $registrar
      */
     public static function register( $registrar ): void {
-        $registrar->module(
+        $module = $registrar->module(
             [
                 'id'    => 'acme',
                 'label' => 'Acme Rewards',
             ]
-        )->feature(
+        );
+        $module->trigger(
+            'acme_points_expiring',
+            [
+                'label'       => 'Points expiring',
+                'description' => 'Starts a week before a customer\'s points expire.',
+                'category'    => 'customer',
+                'provides'    => [ 'customer' ],
+            ]
+        );
+        $module->feature(
             self::KEY,
             [
                 'label'        => 'Points expiring email',
@@ -101,6 +111,19 @@ final class HandoversTest extends TestCase {
         $this->assertSame( [ self::KEY ], Handovers::overlaps( self::workflow( 3, [] )['graph'] ) );
     }
 
+    public function test_a_workflow_with_a_step_of_a_plugin_that_is_off_does_not_send_it(): void {
+        $workflow                                       = self::workflow( 1, [ self::KEY ] );
+        $workflow['graph']['nodes'][1]['data']['block'] = 'yayx_send_points_email';
+
+        $this->assertSame( [], Handovers::build( [ $workflow ] )['features'] );
+    }
+
+    public function test_a_map_the_lock_is_busy_for_lets_the_plugin_send(): void {
+        $GLOBALS['wpdb']->results = [ '0' ];
+
+        $this->assertFalse( YayMatik::is_replaced( self::KEY ) );
+    }
+
     public function test_is_replaced_reads_the_map_with_no_query(): void {
         update_option( Handovers::OPTION, Handovers::build( [ self::workflow( 1, [ self::KEY ] ) ] ) );
 
@@ -113,7 +136,7 @@ final class HandoversTest extends TestCase {
         $map         = Handovers::build( [ self::workflow( 1, [ self::KEY ] ) ] );
         $map['hash'] = 'from an older version of the plugin';
         update_option( Handovers::OPTION, $map );
-        $GLOBALS['wpdb']->results = [ '1', [ 'acme_points_expiring' ], [ self::row( 4, [ self::KEY ] ) ] ];
+        $GLOBALS['wpdb']->results = [ '1', [ self::row( 4, [ self::KEY ] ) ] ];
 
         $this->assertTrue( YayMatik::is_replaced( self::KEY ) );
         $this->assertSame( [ self::KEY => [ 4 ] ], get_option( Handovers::OPTION )['features'] );

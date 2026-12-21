@@ -283,7 +283,7 @@ final class WorkflowStore {
      * Sets the plugin features this workflow sends in their place; every other settings key is kept.
      *
      * @param int      $id
-     * @param string[] $replaces Feature keys.
+     * @param string[] $replaces
      * @return true|\WP_Error
      */
     public static function save_replaces( int $id, array $replaces ) {
