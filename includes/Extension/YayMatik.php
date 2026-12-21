@@ -55,6 +55,15 @@ final class YayMatik {
     }
 
     /**
+     * Where the plugin's "Use a YayMatik workflow" link goes: a new draft copied from the plugin's settings (the feature's `draft`). Empty when the feature has no `draft`.
+     *
+     * @param string $feature_id
+     */
+    public static function upgrade_url( string $feature_id ): string {
+        return empty( Handovers::features()[ $feature_id ]['draft'] ) ? '' : admin_url( 'admin.php?page=yaymatik#/workflows/upgrade/' . rawurlencode( $feature_id ) );
+    }
+
+    /**
      * For the plugin's settings: `replaced` (bool) and `workflows` the owner handed the feature to (`id`, `name`, `active`, `url`).
      *
      * @param string $feature_id

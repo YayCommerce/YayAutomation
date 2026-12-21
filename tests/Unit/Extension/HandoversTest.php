@@ -86,6 +86,21 @@ final class HandoversTest extends TestCase {
                 'label'        => 'Points expiring email',
                 'triggers'     => [ 'acme_points_expiring' ],
                 'settings_url' => 'https://example.com/wp-admin/admin.php?page=acme',
+                'draft'        => fn() => [
+                    [
+                        'id'   => 'trigger',
+                        'step' => 'acme_points_expiring',
+                    ],
+                    [
+                        'id'     => 'email',
+                        'step'   => 'send_email',
+                        'config' => [
+                            'to'      => '{{ customer.email }}',
+                            'subject' => 'Your points expire soon',
+                        ],
+                    ],
+                ],
+                'ideas'        => [ 'Send VIPs a bigger reminder' ],
             ]
         );
     }
@@ -185,6 +200,24 @@ final class HandoversTest extends TestCase {
         $this->assertSame( [ false, false, true ], $declared );
     }
 
+    public function test_upgrade_builds_the_draft_from_the_plugin(): void {
+        $graph = Handovers::draft( self::KEY );
+
+        $this->assertSame( [ 'acme_points_expiring', 'send_email' ], array_map( fn( array $node ) => $node['data']['block'], $graph['nodes'] ) );
+        $this->assertSame( [ self::KEY ], Handovers::overlaps( $graph ) );
+        $this->assertSame( 'unknown', Handovers::draft( 'acme_birthday' ) );
+    }
+
+    public function test_an_email_behind_a_condition_reaches_only_some_customers(): void {
+        $only_vips = self::workflow( 1, [], 'acme_points_expiring', 'send_email', [ 'then' ] );
+        $both      = self::workflow( 1, [], 'acme_points_expiring', 'send_email', [ 'then', 'otherwise' ] );
+
+        $this->assertTrue( Handovers::of_workflow( $only_vips )[0]['conditional'] );
+        $this->assertFalse( Handovers::of_workflow( $both )[0]['conditional'] );
+        $this->assertFalse( Handovers::of_workflow( self::workflow( 1, [] ) )[0]['conditional'] );
+        $this->assertSame( [ 'Send VIPs a bigger reminder' ], Handovers::of_workflow( $both )[0]['ideas'] );
+    }
+
     public function test_settings_keep_the_run_limit_when_replaces_change(): void {
         $json = WorkflowSettings::with_replaces( '{"runLimit":{"perHour":5,"perDay":null}}', [ self::KEY, self::KEY ] );
 
@@ -208,13 +241,14 @@ final class HandoversTest extends TestCase {
      * @param string[] $replaces
      * @param string   $trigger
      * @param string   $step
+     * @param string[] $branches A condition first, with the email on these branches.
      */
-    private static function workflow( int $id, array $replaces, string $trigger = 'acme_points_expiring', string $step = 'send_email' ): array {
+    private static function workflow( int $id, array $replaces, string $trigger = 'acme_points_expiring', string $step = 'send_email', array $branches = [] ): array {
         return [
             'id'       => (string) $id,
             'name'     => "Workflow {$id}",
             'status'   => 'active',
-            'graph'    => self::graph( $trigger, $step ),
+            'graph'    => $branches ? self::branched( $branches ) : self::graph( $trigger, $step ),
             'settings' => WorkflowSettings::read( wp_json_encode( [ 'replaces' => $replaces ] ) ),
         ];
     }
@@ -277,6 +311,39 @@ final class HandoversTest extends TestCase {
                 ],
             ],
         ];
+    }
+
+    /**
+     * Trigger → condition → an email on each of `$branches`.
+     *
+     * @param string[] $branches
+     */
+    private static function branched( array $branches ): array {
+        $graph                       = self::graph( 'acme_points_expiring', 'send_email' );
+        $email                       = $graph['nodes'][1];
+        $graph['nodes'][1]           = [
+            'id'       => 'c',
+            'kind'     => 'condition',
+            'position' => $email['position'],
+            'data'     => [
+                'block'  => 'condition',
+                'config' => [
+                    'match' => 'all',
+                    'rules' => [],
+                ],
+            ],
+        ];
+        $graph['edges'][0]['target'] = 'c';
+        foreach ( $branches as $branch ) {
+            $graph['nodes'][] = [ 'id' => "e-{$branch}" ] + $email;
+            $graph['edges'][] = [
+                'id'           => "c-{$branch}",
+                'source'       => 'c',
+                'target'       => "e-{$branch}",
+                'sourceHandle' => $branch,
+            ];
+        }
+        return $graph;
     }
 
     /**

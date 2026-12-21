@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { Workflow } from '@yaymatik/types';
+import type { Workflow, WorkflowHandover } from '@yaymatik/types';
 import { ChevronDown, Pencil, Trash2 } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
@@ -15,6 +15,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button, LoadingButton } from '@/components/ui/button';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
   Dialog,
   DialogClose,
@@ -30,6 +31,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { Label } from '@/components/ui/label';
 import { toast } from '@/components/ui/sonner';
 import { FieldDialog } from '@/components/widget/FieldDialog';
 import { ApiError } from '../../api/workflow.api';
@@ -218,12 +220,15 @@ export function ConfirmDialog({
   onOpenChange,
   onConfirm,
   pending,
+  children,
 }: ConfirmProps & {
   title: string;
   description: ReactNode;
   confirmLabel: string;
   cancelLabel?: string;
   destructive?: boolean;
+  /** Under the description: what isn't text, such as choices. */
+  children?: ReactNode;
 }) {
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
@@ -232,6 +237,7 @@ export function ConfirmDialog({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
+        {children}
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline" disabled={pending}>
@@ -253,10 +259,32 @@ export function ConfirmDialog({
 }
 
 /** `hasDraft`: Activate makes the saved content live, so say the draft changes aren't included. */
-export function ActivateDialog({ name, hasDraft, ...props }: ConfirmProps & { name: string; hasDraft?: boolean }) {
+export function ActivateDialog({
+  name,
+  hasDraft,
+  handovers = [],
+  onConfirm,
+  ...props
+}: Omit<ConfirmProps, 'onConfirm'> & {
+  name: string;
+  hasDraft?: boolean;
+  handovers?: WorkflowHandover[];
+  /** With the plugin features the owner hands to this workflow. */
+  onConfirm: (handOver: string[]) => void;
+}) {
+  const offers = handovers.filter((handover) => handover.overlaps && !handover.handedOver);
+  // Checked by default: sending the plugin's email and the workflow's both is rarely what the owner wants.
+  const [declined, setDeclined] = useState<string[]>([]);
+  const [wasOpen, setWasOpen] = useState(props.open);
+  if (wasOpen !== props.open) {
+    setWasOpen(props.open);
+    if (props.open) setDeclined([]);
+  }
+  const handOver = offers.map((offer) => offer.feature).filter((feature) => !declined.includes(feature));
   return (
     <ConfirmDialog
       {...props}
+      onConfirm={() => onConfirm(handOver)}
       title={sprintf(
         /* translators: %s: workflow name */
         __('Activate “%s”?', 'yaymatik-automation-for-woocommerce'),
@@ -279,7 +307,67 @@ export function ActivateDialog({ name, hasDraft, ...props }: ConfirmProps & { na
         </>
       }
       confirmLabel={__('Activate', 'yaymatik-automation-for-woocommerce')}
-    />
+    >
+      {offers.map((offer) => (
+        <HandOverChoice
+          key={offer.feature}
+          offer={offer}
+          checked={!declined.includes(offer.feature)}
+          onCheckedChange={(checked) =>
+            setDeclined((list) => (checked ? list.filter((f) => f !== offer.feature) : [...list, offer.feature]))
+          }
+        />
+      ))}
+    </ConfirmDialog>
+  );
+}
+
+/** "YayLoyalty also sends “Points expiring email”." with the choice to send it from this workflow only. */
+function HandOverChoice({
+  offer,
+  checked,
+  onCheckedChange,
+}: {
+  offer: WorkflowHandover;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="bg-muted/40 space-y-2 rounded-md border p-3 text-sm">
+      <p>
+        {sprintf(
+          /* translators: 1: plugin name, 2: what the plugin sends */
+          __('%1$s also sends “%2$s”.', 'yaymatik-automation-for-woocommerce'),
+          offer.plugin,
+          offer.label,
+        )}
+      </p>
+      <Label className="flex items-start gap-2 font-normal">
+        <Checkbox className="mt-0.5" checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} />
+        {sprintf(
+          /* translators: %s: plugin name */
+          __('Send it from this workflow only. %s stops sending it.', 'yaymatik-automation-for-woocommerce'),
+          offer.plugin,
+        )}
+      </Label>
+      {checked && offer.conditional && (
+        <p className="text-muted-foreground">
+          {__(
+            'Only customers who reach the email in this workflow get it. The others get nothing.',
+            'yaymatik-automation-for-woocommerce',
+          )}
+        </p>
+      )}
+      {offer.alsoSentBy.length > 0 && (
+        <p className="text-muted-foreground">
+          {sprintf(
+            /* translators: %s: workflow names */
+            __('Also sent by %s. Customers may get both.', 'yaymatik-automation-for-woocommerce'),
+            offer.alsoSentBy.map((other) => `“${other.name}”`).join(', '),
+          )}
+        </p>
+      )}
+    </div>
   );
 }
 

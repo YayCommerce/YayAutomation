@@ -10,6 +10,7 @@
 require_once __DIR__ . '/check-run.php';
 
 use YayMatik\Engine\Privacy\PersonalData;
+use YayMatik\Extension\YayMatik;
 use YayMatik\Workflow\Core\Definition\Catalog;
 use YayMatik\Workflow\Core\Runtime\HealthCheck;
 use YayMatik\Workflow\Core\Runtime\Runtime;
@@ -156,8 +157,22 @@ switch ( $phase ) {
                 )
             ),
         ];
+        // "points" sends Acme's own points email too, so the owner hands it over on Activate: the customer gets one email.
         foreach ( [ 'points', 'paid' ] as $key ) {
-            $ok( 200 === $rest( 'POST', "workflows/{$state[ $key ]}/activate" )->get_status(), "run: workflow \"{$key}\" activates" );
+            $activated = $rest( 'POST', "workflows/{$state[ $key ]}/activate", [ 'handOver' => 'points' === $key ? [ 'acme_rewards_points_email' ] : [] ] );
+            $ok( 200 === $activated->get_status(), "run: workflow \"{$key}\" activates" );
+        }
+        $ok( [ 'acme_rewards_points_email' ] === WorkflowStore::find( $state['points'] )['settings']['replaces'], 'handover: Activate hands Acme\'s points email to the workflow' );
+        $ok( YayMatik::is_replaced( 'acme_rewards_points_email' ), 'handover: is_replaced() is true, so Acme doesn\'t send its own' );
+
+        // Upgrade: Acme's link makes a draft from its settings.
+        $upgrade = $rest( 'POST', 'workflows/upgrade', [ 'feature' => 'acme_rewards_points_email' ] );
+        $draft   = (array) $upgrade->get_data();
+        $ok( 201 === $upgrade->get_status() && 'inactive' === ( $draft['status'] ?? '' ) && [ 'acme_rewards_points_earned', 'acme_rewards_send_email' ] === array_map( fn( $n ) => $n['data']['block'], $draft['graph']['nodes'] ?? [] ), 'upgrade: a draft copied from Acme\'s settings' );
+        $ok( 0 === strpos( YayMatik::upgrade_url( 'acme_rewards_points_email' ), admin_url( 'admin.php?page=yaymatik#/workflows/upgrade/' ) ), 'upgrade: Acme\'s link goes to the upgrade page' );
+        $ok( ! empty( $draft['handovers'][0]['ideas'] ) && ! $draft['handovers'][0]['handedOver'], 'upgrade: the draft shows Acme\'s ideas and hands nothing over' );
+        if ( ! empty( $draft['id'] ) ) {
+            $rest( 'DELETE', "workflows/{$draft['id']}" );
         }
         $state['graph'] = md5( (string) wp_json_encode( WorkflowStore::find( $state['points'] )['graph'] ) );
 
@@ -431,6 +446,17 @@ switch ( $phase ) {
         $ok( $erased && false === strpos( (string) wp_json_encode( $erased['scope'] ), CHECK_EXT_GUEST ) && 'email:[deleted]' === $erased['subject'] && 0 === $indexed, 'privacy: erase by that email removes it and its hash from the run, and from the index' );
         $label = $rest( 'GET', "workflows/{$state['guest_flow']}/runs" )->get_data()['items'][0]['subjectLabel'] ?? null;
         $ok( 'Guest customer' === $label, 'privacy: after the erase Workflow runs reads "Guest customer"' );
+        break;
+
+    case 'handover':
+        // Turned off, the workflow gives the email back at once; on again, it takes it again.
+        $rest( 'POST', "workflows/{$state['points']}/deactivate" );
+        $ok( ! YayMatik::is_replaced( 'acme_rewards_points_email' ), 'handover: turned off, Acme sends its own email again' );
+        $ok( false === YayMatik::handover( 'acme_rewards_points_email' )['replaced'] && 1 === count( YayMatik::handover( 'acme_rewards_points_email' )['workflows'] ), 'handover: handover() shows the workflow, off' );
+        $rest( 'POST', "workflows/{$state['points']}/activate" );
+        $ok( YayMatik::is_replaced( 'acme_rewards_points_email' ), 'handover: on again, the workflow sends it again' );
+        $back = $rest( 'POST', "workflows/{$state['points']}/handover", [ 'feature' => 'acme_rewards_points_email', 'handOver' => false ] );
+        $ok( 200 === $back->get_status() && ! YayMatik::is_replaced( 'acme_rewards_points_email' ), 'handover: given back to Acme' );
         break;
 
     case 'measures':

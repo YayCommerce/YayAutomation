@@ -73,7 +73,8 @@
             "handover": "static (string $feature_id): array",
             "is_replaced": "static (string $feature_id): bool",
             "is_trigger_active": "static (string $trigger_id): bool",
-            "references": "static (string $step_id, string $field): array"
+            "references": "static (string $step_id, string $field): array",
+            "upgrade_url": "static (string $feature_id): string"
         }
     },
     "keys": {

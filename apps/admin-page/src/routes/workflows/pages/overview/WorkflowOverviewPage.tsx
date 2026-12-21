@@ -24,6 +24,7 @@ import { LastRun } from '../../shared/ui/RunStatus';
 import { workflowState, WorkflowStatusBadge } from '../../shared/ui/WorkflowStatusBadge';
 import { plainSummary, stepOf, SummaryText } from '../../steps';
 import { StepTile } from '../../steps/core/StepTile';
+import { HandoverNotes } from './HandoverNotes';
 import { RunDetailSheet } from './RunDetailSheet';
 import { RunLimitDialog } from './RunLimitDialog';
 import { RunLimitNotes } from './RunLimitNotes';
@@ -214,8 +215,9 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
       <ActivateDialog
         open={activateOpen}
         onOpenChange={setActivateOpen}
-        onConfirm={() =>
+        onConfirm={(handOver) =>
           void activate({
+            handOver,
             onSuccess: () => setRefused(null),
             onIssues: (refusedIssues) => setRefused({ workflow, issues: refusedIssues }),
           }).finally(() => setActivateOpen(false))
@@ -223,6 +225,7 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
         pending={pending}
         name={workflow.name}
         hasDraft={!!workflow.draft}
+        handovers={workflow.handovers}
       />
       <DeactivateDialog
         open={deactivateOpen}
@@ -341,6 +344,7 @@ function SummaryRow({ workflow }: { workflow: Workflow }) {
       </div>
       <SkippedTicks workflow={workflow} />
       <RunLimitNotes workflow={workflow} />
+      <HandoverNotes workflow={workflow} />
     </>
   );
 }

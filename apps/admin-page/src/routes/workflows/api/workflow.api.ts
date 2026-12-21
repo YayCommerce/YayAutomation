@@ -91,7 +91,17 @@ export const updateWorkflow = (id: string, changes: WorkflowChanges, options?: P
   request<Workflow>(api.put(`workflows/${id}`, { ...options, json: changes }));
 
 /** 400 with `issues` when the workflow has any. */
-export const activateWorkflow = (id: string) => request<Workflow>(api.post(`workflows/${id}/activate`));
+/** `handOver`: plugin features it sends in the plugin's place once on. */
+export const activateWorkflow = (id: string, handOver: string[] = []) =>
+  request<Workflow>(api.post(`workflows/${id}/activate`, { json: { handOver } }));
+
+/** Hands a plugin feature to the workflow, or (false) back to the plugin. */
+export const handOverFeature = (id: string, feature: string, handOver: boolean) =>
+  request<Workflow>(api.post(`workflows/${id}/handover`, { json: { feature, handOver } }));
+
+/** A new inactive workflow copied from a plugin feature's settings. */
+export const upgradeToWorkflow = (feature: string) =>
+  request<Workflow>(api.post('workflows/upgrade', { json: { feature } }));
 
 /** Always allowed. A draft, if any, becomes the workflow's content. */
 export const deactivateWorkflow = (id: string) => request<Workflow>(api.post(`workflows/${id}/deactivate`));

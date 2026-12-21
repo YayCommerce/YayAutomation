@@ -7,7 +7,10 @@ use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProCatalog;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Email\EmailStep;
+use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Register\TemplateBuilder;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 use YayMatik\Workflow\Extension\Register\ExtensionModule;
 use YayMatik\Workflow\Extension\Register\Extensions;
@@ -122,7 +125,10 @@ final class Handovers {
                     'label'       => $features[ $key ]['label'],
                     'plugin'      => $features[ $key ]['plugin'],
                     'settingsUrl' => esc_url_raw( $features[ $key ]['settings_url'] ),
+                    'ideas'       => $features[ $key ]['ideas'],
+                    'docsUrl'     => esc_url_raw( $features[ $key ]['docs_url'] ),
                     'overlaps'    => in_array( $key, $overlaps, true ),
+                    'conditional' => in_array( $key, $overlaps, true ) && ! self::sends_to_everyone( $workflow['graph'] ),
                     'handedOver'  => in_array( $key, $workflow['settings']['replaces'], true ),
                     'alsoSentBy'  => array_values(
                         array_filter(
@@ -211,11 +217,75 @@ final class Handovers {
         foreach ( ModuleRegistry::modules() as $module ) {
             if ( $module instanceof ExtensionModule ) {
                 foreach ( $module->features() as $key => $feature ) {
-                    $features[ $key ] = $feature + [ 'plugin' => $module->label() ];
+                    $features[ $key ] = $feature + [
+                        'plugin' => $module->label(),
+                        'module' => $module->id(),
+                    ];
                 }
             }
         }
         return $features;
+    }
+
+    /**
+     * The graph for a feature's Upgrade, from the plugin's `draft` callback; why not, as a string.
+     *
+     * @param string $key
+     * @return array|string
+     */
+    public static function draft( string $key ) {
+        $feature = self::features()[ $key ] ?? null;
+        if ( ! $feature || ! $feature['draft'] ) {
+            return 'unknown';
+        }
+        $steps = Guard::call( $feature['module'], 'draft', fn() => ( $feature['draft'] )(), fn() => null );
+        if ( ! is_array( $steps ) ) {
+            return 'failed';
+        }
+        $graph = TemplateBuilder::graph( $steps );
+        if ( is_string( $graph ) ) {
+            Diagnostics::record( $feature['module'], 'draft', $graph );
+            return 'failed';
+        }
+        return $graph;
+    }
+
+    /**
+     * Every path from the trigger reaches a step that emails the customer: a condition counts when each of its branches does.
+     *
+     * @param array $graph
+     */
+    private static function sends_to_everyone( array $graph ): bool {
+        $nodes = array_column( $graph['nodes'] ?? [], null, 'id' );
+        $next  = [];
+        foreach ( $graph['edges'] ?? [] as $edge ) {
+            $next[ $edge['source'] ][ (string) ( $edge['sourceHandle'] ?? '' ) ][] = $edge['target'];
+        }
+        $covered = function ( string $id, array $seen ) use ( &$covered, $nodes, $next ): bool {
+            $node = $nodes[ $id ] ?? null;
+            if ( ! $node || isset( $seen[ $id ] ) ) {
+                return false;
+            }
+            $seen[ $id ] = true;
+            $block       = (string) ( $node['data']['block'] ?? '' );
+            if ( in_array( $block, self::customer_emails(), true ) ) {
+                return true;
+            }
+            $out  = $next[ $id ] ?? [];
+            $step = StepRegistry::get( $block );
+            if ( Step::KIND_CONDITION === ( $node['kind'] ?? '' ) && $step ) {
+                foreach ( array_keys( $step->handles( is_array( $node['data']['config'] ?? null ) ? $node['data']['config'] : [] ) ) as $handle ) {
+                    $targets = $out[ (string) $handle ] ?? [];
+                    if ( ! $targets || ! array_filter( $targets, fn( $target ) => $covered( $target, $seen ) ) ) {
+                        return false;
+                    }
+                }
+                return true;
+            }
+            $targets = $out ? array_merge( ...array_values( $out ) ) : [];
+            return (bool) array_filter( $targets, fn( $target ) => $covered( $target, $seen ) );
+        };
+        return $covered( (string) ( GraphSchema::trigger( $graph['nodes'] ?? [] )['id'] ?? '' ), [] );
     }
 
     /**

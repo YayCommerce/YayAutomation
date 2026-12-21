@@ -56,7 +56,7 @@ final class Declaration {
 
     private const EMAIL_KEYS = [ 'audience', 'recipient', 'build' ];
 
-    private const FEATURE_KEYS = [ 'label', 'triggers', 'settings_url' ];
+    private const FEATURE_KEYS = [ 'label', 'triggers', 'settings_url', 'draft', 'ideas', 'docs_url' ];
 
     private const TEMPLATE_KEYS = [ 'label', 'description', 'library_category', 'workflow', 'created', 'before', 'steps' ];
 
@@ -312,9 +312,16 @@ final class Declaration {
         if ( null === $error && ( ! is_array( $triggers ) || ! $triggers || array_values( $triggers ) !== $triggers || count( array_filter( $triggers, fn( $id ) => is_string( $id ) && '' !== trim( $id ) ) ) !== count( $triggers ) ) ) {
             $error = '"triggers" must be a list of trigger ids.';
         }
-        if ( null === $error && isset( $args['settings_url'] ) && ! is_string( $args['settings_url'] ) ) {
-            $error = '"settings_url" must be a URL.';
+        foreach ( [ 'settings_url', 'docs_url' ] as $key ) {
+            if ( null === $error && isset( $args[ $key ] ) && ! is_string( $args[ $key ] ) ) {
+                $error = "\"{$key}\" must be a URL.";
+            }
         }
+        $ideas = $args['ideas'] ?? [];
+        if ( null === $error && ( ! is_array( $ideas ) || count( $ideas ) > 3 || count( array_filter( $ideas, fn( $idea ) => is_string( $idea ) && '' !== trim( $idea ) ) ) !== count( $ideas ) ) ) {
+            $error = '"ideas" must be a list of at most 3 lines.';
+        }
+        $error = $error ?? self::callable_error( $args, [], [ 'draft' ] );
         if ( null !== $error ) {
             self::refuse( $module->id(), "feature {$id}", $error );
             return null;
@@ -324,6 +331,9 @@ final class Declaration {
             'label'        => $args['label'],
             'triggers'     => array_values( array_unique( $triggers ) ),
             'settings_url' => $args['settings_url'] ?? '',
+            'draft'        => $args['draft'] ?? null,
+            'ideas'        => array_values( $ideas ),
+            'docs_url'     => $args['docs_url'] ?? '',
         ];
     }
 

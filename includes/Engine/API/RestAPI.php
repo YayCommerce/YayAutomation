@@ -104,6 +104,16 @@ class RestAPI {
 
         register_rest_route(
             self::REST_NAMESPACE,
+            '/workflows/upgrade',
+            [
+                'methods'             => \WP_REST_Server::CREATABLE,
+                'callback'            => [ $this, 'upgrade_to_workflow' ],
+                'permission_callback' => [ $this, 'can_manage' ],
+            ]
+        );
+
+        register_rest_route(
+            self::REST_NAMESPACE,
             '/workflows/(?P<id>\d+)/handover',
             [
                 'methods'             => \WP_REST_Server::CREATABLE,
@@ -539,8 +549,9 @@ class RestAPI {
         return rest_ensure_response(
             array_map(
                 fn( array $workflow ) => $workflow + [
-                    'issues'   => Validator::list_issues( $workflow ),
-                    'warnings' => Validator::list_warnings( $workflow, $find ),
+                    'issues'    => Validator::list_issues( $workflow ),
+                    'warnings'  => Validator::list_warnings( $workflow, $find ),
+                    'handovers' => Handovers::of_workflow( $workflow ),
                 ] + RunPresenter::stats( $stats[ (int) $workflow['id'] ] ?? null, IntervalJob::skips( $workflow ), RefusedStarts::of( $workflow ) ),
                 $workflows
             )
@@ -641,10 +652,14 @@ class RestAPI {
      * @param \WP_REST_Request $request
      */
     public function activate_workflow( \WP_REST_Request $request ) {
+        $hand_over = $request['handOver'] ?? [];
+        if ( ! is_array( $hand_over ) || count( array_filter( $hand_over, 'is_string' ) ) !== count( $hand_over ) ) {
+            return new \WP_Error( 'yaymatik_invalid', __( 'Send `handOver` as a list of feature ids.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+        }
         return self::with_issues(
             $this->with_workflow(
                 (int) $request['id'],
-                function ( int $id, array $current ) {
+                function ( int $id, array $current ) use ( $hand_over ) {
                     if ( 'active' === $current['status'] ) {
                         return true;
                     }
@@ -659,7 +674,13 @@ class RestAPI {
                             ]
                         );
                     }
-                    return $errors ? Validator::issues_error( $errors, 'activate' ) : WorkflowStore::activate( $id );
+                    if ( $errors ) {
+                        return Validator::issues_error( $errors, 'activate' );
+                    }
+                    $done = WorkflowStore::activate( $id );
+                    // Only what the live graph sends: a stale choice from the dialog is dropped, not refused, since the workflow is on now.
+                    $hand_over = array_diff( array_intersect( $hand_over, Handovers::overlaps( $current['graph'] ) ), $current['settings']['replaces'] );
+                    return true === $done && $hand_over ? WorkflowStore::save_replaces( $id, array_merge( $current['settings']['replaces'], $hand_over ) ) : $done;
                 }
             )
         );
@@ -719,6 +740,30 @@ class RestAPI {
             }
         );
         return self::with_cancelled( self::with_issues( $workflow ), $cancelled );
+    }
+
+    /**
+     * `{ feature }`: a new inactive workflow copied from a plugin feature's settings (its `draft`); 201 with the workflow.
+     *
+     * @param \WP_REST_Request $request
+     */
+    public function upgrade_to_workflow( \WP_REST_Request $request ) {
+        $key   = $request['feature'];
+        $graph = is_string( $key ) ? Handovers::draft( $key ) : 'unknown';
+        if ( 'unknown' === $graph ) {
+            return new \WP_Error( 'yaymatik_unknown_feature', __( 'That plugin feature can’t be moved to a workflow. Is the plugin active?', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
+        }
+        if ( is_string( $graph ) ) {
+            return new \WP_Error( 'yaymatik_draft_failed', __( 'The plugin couldn’t build the workflow. Details are in Settings › Health check.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 500 ] );
+        }
+        $workflow = Validator::prepare_new(
+            [
+                'name'  => Handovers::features()[ $key ]['label'],
+                'graph' => $graph,
+            ]
+        );
+        $created  = is_wp_error( $workflow ) ? $workflow : WorkflowStore::create( $workflow['name'], $workflow['graph'] );
+        return is_wp_error( $created ) ? $created : new \WP_REST_Response( self::with_issues( $created ), 201 );
     }
 
     /**
