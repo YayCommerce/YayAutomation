@@ -973,11 +973,15 @@
    "items": [
     [
      "Jack",
-     "Workflow core 9–12: tags and consent, template registry, Pro combo templates, release. Then scheduling SC1–SC4"
+     "Workflow core 9–12: tags and consent, template registry, Pro combo templates, release. Then scheduling SC1–SC4, SC11"
     ],
     [
      "Mike",
-     "Connectors CN1–CN4: connections, remote lists, webhook in, HTTP request. Step descriptions"
+     "TL3 Upgrade to a workflow: core and guideline. Connectors CN1–CN4: connections, remote lists, webhook in, HTTP request"
+    ],
+    [
+     "Dylan",
+     "The first 6 extensions; TL3 example in YayLoyalty; step descriptions for every step"
     ]
    ]
   },
@@ -1649,22 +1653,18 @@
      ],
      [
       "y",
-      "Talk with the team"
+      "Review the Template Library with each plugin's team"
      ],
      [
       "y",
-      "Review the Template Library with each plugin's team: do the steps and templates match the plugin?"
+      "Scheduling requirements SC5–SC11"
      ],
      [
-      "p",
-      "Guideline: Upgrade to a workflow (link to a prefilled draft, no duplicate runs). Done when Dylan can start from it"
+      "n",
+      "TL3 Upgrade to a workflow: core and guideline"
      ]
     ],
     [
-     [
-      "n",
-      "Scheduling requirements (SC rows)"
-     ],
      [
       "n",
       "Connectors CN1–CN4, then CN5–CN7"
@@ -1672,10 +1672,6 @@
      [
       "n",
       "Segments SG1–SG2"
-     ],
-     [
-      "n",
-      "Step descriptions, once the Template Library is confirmed"
      ]
     ]
    ]
@@ -1693,11 +1689,11 @@
     [
      [
       "n",
-      "Scheduling SC1–SC4"
+      "Scheduling SC1–SC4, SC11"
      ],
      [
       "n",
-      "Review step descriptions and connection shape"
+      "Review TL3's core part and the step descriptions"
      ],
      [
       "n",
@@ -1713,17 +1709,25 @@
     [
      [
       "n",
-      "Get the stuck extension PRs reviewed and merged: YayLoyalty, YayPricing, YaySMTP (YayWholesale is merged)"
+      "Get the stuck extension PRs reviewed and merged: YayLoyalty, YaySMTP, YayPricing"
+     ],
+     [
+      "n",
+      "Learn: about 10 Yay plugins, Shopify Flow, n8n"
      ]
     ],
     [
      [
       "n",
-      "First extension, YayBoost, once the Upgrade to a workflow guideline is ready"
+      "TL3 example in the YayLoyalty extension"
      ],
      [
       "n",
-      "TL1–TL2 (v1.2): \"Install X to use this\", browse by goal"
+      "Step descriptions for every step"
+     ],
+     [
+      "n",
+      "After v1.1: YayBoost, TL1–TL2 (v1.2)"
      ]
     ]
    ]
