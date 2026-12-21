@@ -700,3 +700,21 @@ if ( ! function_exists( 'wc_get_order_types' ) ) {
         return [ 'shop_order', 'shop_order_refund' ];
     }
 }
+
+if ( ! function_exists( 'wp_unslash' ) ) {
+    function wp_unslash( $value ) {
+        return is_array( $value ) ? array_map( 'wp_unslash', $value ) : stripslashes( (string) $value );
+    }
+}
+
+if ( ! function_exists( 'get_post_type_object' ) ) {
+    // An order type's capabilities, as WooCommerce registers them.
+    function get_post_type_object( $post_type ) {
+        return in_array( $post_type, [ 'shop_order', 'shop_order_refund' ], true ) ? (object) [
+            'cap' => (object) [
+                'edit_post'  => 'edit_shop_order',
+                'edit_posts' => 'edit_shop_orders',
+            ],
+        ] : null;
+    }
+}

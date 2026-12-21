@@ -6,7 +6,8 @@
  * action, its subjects, and two workflows that add each other's tags; `rest`: the Tags page's routes for an admin and a shop
  * manager, usage in live and draft graphs, delete; `filters <store>`: Get orders and
  * Get customers tag rules equal the run's read; `customers <label>`: the customer rules only, with their EXPLAIN (run with
- * `wp_users` in another collation); `users-collation [<collation>]`: prints the users table's collation, converted first when
+ * `wp_users` in another collation); `box-prepare <store>`, `box-check <store> <order> <keys>` and `box-done`: an order, a shop
+ * manager and a customer for the order box's real form save, which check-tags.sh posts from the host; `users-collation [<collation>]`: prints the users table's collation, converted first when
  * one is given; `bench`: EXPLAIN of the three customer queries on 20,000 accounts and 50,000 links.
  *
  * @package YayMatik
@@ -103,6 +104,72 @@ $cleanup = function () use ( $wpdb, $tags, $email ) {
         $left->delete( true );
     }
 };
+
+if ( 0 === strpos( $mode, 'box-' ) ) {
+    // Kept across calls: the host posts the form between them.
+    $box_email = CHECK_TAGS_PREFIX . '-box@example.test';
+    if ( 'box-prepare' === $mode ) {
+        $cookie = function ( int $user_id ): string {
+            $expires = time() + HOUR_IN_SECONDS;
+            $token   = WP_Session_Tokens::get_instance( $user_id )->create( $expires );
+            return AUTH_COOKIE . '=' . rawurlencode( wp_generate_auth_cookie( $user_id, $expires, 'auth', $token ) ) . '; '
+                . LOGGED_IN_COOKIE . '=' . rawurlencode( wp_generate_auth_cookie( $user_id, $expires, 'logged_in', $token ) );
+        };
+        $people = [];
+        foreach ( [
+            'manager' => 'shop_manager',
+            'nocap'   => 'customer',
+        ] as $who => $role ) {
+            $found          = get_user_by( 'login', CHECK_TAGS_PREFIX . "-box-{$who}" );
+            $people[ $who ] = $found ? (int) $found->ID : (int) wp_insert_user(
+                [
+                    'user_login' => CHECK_TAGS_PREFIX . "-box-{$who}",
+                    'user_email' => CHECK_TAGS_PREFIX . "-box-{$who}@example.test",
+                    'user_pass'  => wp_generate_password(),
+                    'role'       => $role,
+                ]
+            );
+        }
+        $order = wc_create_order();
+        $order->set_billing_email( $box_email );
+        $order->set_status( 'processing' );
+        $order->save();
+        foreach ( [ 'Check tags VIP', 'Check tags Rush' ] as $name ) {
+            TagStore::add_order( $order->get_id(), TagStore::find_or_create( $name ) );
+        }
+        $url = Automattic\WooCommerce\Utilities\OrderUtil::custom_orders_table_usage_is_enabled()
+            ? admin_url( 'admin.php?page=wc-orders&action=edit&id=' . $order->get_id() )
+            : admin_url( 'post.php?post=' . $order->get_id() . '&action=edit' );
+        echo 'INFO order=', $order->get_id(), "\n", 'INFO url=', $url, "\n", 'INFO manager=', $cookie( $people['manager'] ), "\n", 'INFO nocap=', $cookie( $people['nocap'] ), "\n";
+    } elseif ( 'box-check' === $mode ) {
+        $want = '' === (string) ( $args[3] ?? '' ) || '-' === $args[3] ? [] : explode( ',', (string) $args[3] );
+        $have = array_keys( TagStore::order_tags( (int) ( $args[2] ?? 0 ) ) );
+        sort( $want );
+        sort( $have );
+        $list = fn( array $keys ) => $keys ? implode( ',', $keys ) : 'none';
+        echo ( $want === $have ? 'PASS ' : 'FAIL ' ), "[{$store}] order tags are ", $list( $have ), ' (want ', $list( $want ), ")\n";
+    } else {
+        foreach ( wc_get_orders(
+            [
+                'billing_email' => $box_email,
+                'limit'         => -1,
+            ]
+        ) as $left ) {
+            $left->delete( true );
+        }
+        require_once ABSPATH . 'wp-admin/includes/user.php';
+        foreach ( [ 'manager', 'nocap' ] as $who ) {
+            $found = get_user_by( 'login', CHECK_TAGS_PREFIX . "-box-{$who}" );
+            if ( $found ) {
+                wp_delete_user( $found->ID );
+            }
+        }
+        foreach ( [ 'check-tags-vip', 'check-tags-rush', 'check-tags-fragile' ] as $key ) {
+            TagStore::delete( $key );
+        }
+    }
+    return;
+}
 
 if ( 'users-collation' === $mode ) {
     if ( preg_match( '/^[a-z0-9]+_[a-z0-9_]+$/', $store ) ) {

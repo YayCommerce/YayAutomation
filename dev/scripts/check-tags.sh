@@ -49,6 +49,40 @@ for store in posts hpos-sync hpos; do
   run filters "$store"
 done
 
+# The order box: its real form, loaded and posted from the host as a shop manager, then by a customer (refused).
+box() {
+  local store=$1 out order url manager nocap posted
+  out=$("${WP[@]}" eval-file dev/scripts/check-tags.php box-prepare "$store" 2>/dev/null)
+  order=$(sed -n 's/^INFO order=//p' <<<"$out")
+  url=$(sed -n 's/^INFO url=//p' <<<"$out")
+  manager=$(sed -n 's/^INFO manager=//p' <<<"$out")
+  nocap=$(sed -n 's/^INFO nocap=//p' <<<"$out")
+  [[ -n $order && -n $url ]] || { echo "FAIL [$store] box: no order to save"; fails=$((fails + 1)); return; }
+  # Picks two (one typed), then a customer posts the form the manager loaded with none (refused), then the manager removes all.
+  for step in "manager|check-tags-vip,new:Check tags Fragile|check-tags-fragile,check-tags-vip" "nocap|-|check-tags-fragile,check-tags-vip" "manager|-|-"; do
+    IFS='|' read -r who values want <<<"$step"
+    if [[ $who == manager ]]; then
+      posted=$(php dev/scripts/lib/order-form-post.php "$url" "$manager" "$values")
+      grep -q 'form=yes' <<<"$posted" && grep -q 'status=302' <<<"$posted" && echo "PASS [$store] a shop manager saves the order form ($values)" || { echo "FAIL [$store] the shop manager's save: $(tr '\n' ' ' <<<"$posted")"; fails=$((fails + 1)); }
+    else
+      posted=$(php dev/scripts/lib/order-form-post.php "$url" "$manager" "$values" "$nocap")
+      # WooCommerce sends a customer out of wp-admin (302 on posts) or WordPress refuses (HPOS); the tags below must not change.
+      echo "INFO [$store] a customer posts the form: $(tr '\n' ' ' <<<"$posted")"
+    fi
+    checked=$("${WP[@]}" eval-file dev/scripts/check-tags.php box-check "$store" "$order" "$want" 2>&1 | grep -E '^(PASS|FAIL) ')
+    echo "$checked"
+    grep -q '^FAIL' <<<"$checked" && fails=$((fails + 1))
+  done
+  "${WP[@]}" eval-file dev/scripts/check-tags.php box-done >/dev/null 2>&1
+}
+for store in posts hpos; do
+  case $store in
+    posts) move no no >/dev/null ;;
+    hpos) move yes no >/dev/null ;;
+  esac
+  box "$store"
+done
+
 case $was_users in
   *unicode_520_ci) other=${was_users%_520_ci}_ci ;;
   *unicode_ci) other=${was_users%_ci}_520_ci ;;

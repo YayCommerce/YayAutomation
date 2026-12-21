@@ -26,6 +26,7 @@ final class YayMatik {
         \YayMatik\Workflow\Core\Runtime\IntervalJob::boot();
         \YayMatik\Engine\Privacy\PersonalData::get_instance();
         \YayMatik\Workflow\Core\Tags\TagStore::register();
+        \YayMatik\Engine\BEPages\OrderTagsBox::register();
         \YayMatik\Engine\API\HealthRoutes::get_instance();
         \YayMatik\Engine\API\SearchRoutes::get_instance();
         \YayMatik\Engine\API\TagRoutes::get_instance();
