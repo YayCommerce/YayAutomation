@@ -253,6 +253,11 @@ switch ( $args[0] ?? '' ) {
         $nope = ! in_array( 'Check edition: tested', wp_list_pluck( wc_get_order_notes( [ 'order_id' => $made->get_id() ] ), 'content' ), true );
         $ok( 200 === $test->get_status() && 'test' === ( $run['mode'] ?? '' ) && RunStore::STATUS_COMPLETED === ( $run['status'] ?? '' ) && $nope, 'lite: a test run of a workflow never turned on completes and adds no note' );
 
+        $pro_action = (int) ( $state['workflows']['pro action'] ?? 0 );
+        $before_pro = $max_run();
+        $refused    = $call( 'POST', "workflows/{$pro_action}/test-run", [ 'subject' => $made->get_id() ] );
+        $ok( in_array( $refused->get_status(), [ 400, 409 ], true ) && $max_run() === $before_pro, 'lite: a workflow using Pro starts no test run (' . $refused->get_status() . ': ' . ( $refused->get_data()['message'] ?? '' ) . ')' );
+
         // Last in the step: the settings this process read stay the wide ones after the option is put back.
         $stored = get_option( 'yaymatik_settings', null );
         $widest = [
