@@ -94,7 +94,7 @@ td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
 td:first-child{font-weight:600}
 .all{margin-top:22px}.all summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 .note{font-size:13px;color:var(--soft);margin-top:14px}
-.board{display:grid;grid-template-columns:repeat(2,minmax(260px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(260px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
 .col{background:var(--deep);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px}
 .col.wait{border:1px dashed var(--soft)}
 .col h3{margin:0}.col h3 small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
@@ -273,7 +273,7 @@ const up=P.upcoming.map((u,i)=>`<div class="nm"><b>${i+1}. ${esc(u.name)}</b><sp
 document.getElementById("pipe").innerHTML=head+`<div class="sep">Built</div>`+built+`<div class="sep">Next, in order</div>`+up+`<div class="sep">Later</div>`+P.later.map(u=>`<div class="nm"><b>${esc(u.name)}</b><span class="tag later">Later</span></div>${P.stages.map((x,j)=>`<div class="st"><span class="dot ${j==0?"y":"n"}"></span></div>`).join("")}<div class="ul">${unl(u.name)}<br><i>${esc(u.note)}</i></div>`).join("")+`<div class="sep">New plugins</div>`+P.brainstorm.map(u=>{const xs=I.filter(x=>x.feature==u.feature).sort(byDemand);return `<div class="nm"><b>${esc(u.name)}</b><span class="tag idea">Brainstorm</span></div>${P.stages.map(()=>`<div class="st"><span class="dot n"></span></div>`).join("")}<div class="ul">${xs.map(x=>`${esc(x.name)} (${esc(D[x.demand])})`).join(", ")}<br><i>${esc(u.note)}</i></div>`}).join("");}
 
 const grp=(t,xs)=>`<div class="meta"><b>${esc(t)} · ${xs.length}</b></div><div class="chips cg">${xs.map(chip).join("")}</div>`;
-document.getElementById("board").innerHTML=d.releases.map(r=>{const xs=I.filter(x=>x.ship==r.id).sort(byDemand);return `<div class="col${r.id=="big"?" wait":""}"><h3>${esc(r.name)}<small>${esc(r.state)}</small></h3>${r.items.map(([w,t])=>`<div class="meta"><b>${esc(w)}</b>${esc(t)}</div>`).join("")}${r.id=="v1.2"?grp("Templates that need v1.2",xs):grp("New templates that need only v1.1",xs.filter(x=>!x.planned))}</div>`}).join("");
+document.getElementById("board").innerHTML=d.releases.map(r=>{const xs=I.filter(x=>x.ship==r.id).sort(byDemand);return `<div class="col${r.id=="big"?" wait":""}"><h3>${esc(r.name)}<small>${esc(r.state)}</small></h3>${r.items.map(([w,t])=>`<div class="meta"><b>${esc(w)}</b>${esc(t)}</div>`).join("")}${grp(r.tpl,r.id=="v1.1"?xs.filter(x=>!x.planned):xs)}</div>`}).join("");
 const fst={built:["Built","var(--w0)"],building:["Being built","var(--w1)"],not:["Not built","var(--w2)"]};
 const fcard=f=>{const xs=I.filter(x=>x.feature==f.id).sort(byDemand);const[cl,cc]=f.home=="new"?["Suggested","var(--w2)"]:fst[f.state];return `<div class="fc"><span class="bdg"><i style="background:${cc}"></i>${cl}</span>${f.home!="core"?`<div class="pl">${esc(f.plugin)}</div>`:""}<h4>${esc(f.name)}</h4><p>${esc(f.why)}</p>${f.adds?`<p class="fa"><b>YayMatik adds</b> ${esc(f.adds)}</p>`:""}${f.rules?`<p class="fa"><b>Workflows add</b> ${esc(f.rules)}</p>`:""}<div class="wt">${f.state=="built"?"Templates, with the extension":"Templates waiting"} · ${xs.length}</div><div class="chips">${xs.map(chip).join("")}</div></div>`};
 const FS=d.features,box=(t,n,fs,c)=>`<div class="home ${c}"><h3>${t}</h3>${n?`<small>${n}</small>`:""}<div class="fg">${fs.map(fcard).join("")}</div></div>`;

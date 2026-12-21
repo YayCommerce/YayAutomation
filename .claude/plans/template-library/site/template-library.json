@@ -831,8 +831,8 @@
    "host": "Core",
    "why": "Every email platform has them.",
    "size": "B",
-   "ship": "v1.1",
-   "waits": "Segments and broadcasts (YayMatik core, v1.1); open: send ourselves or sync segments to Mailchimp or Klaviyo",
+   "ship": "ready",
+   "waits": "Segments SG1–SG2; open: send ourselves or sync segments to Mailchimp or Klaviyo",
    "feature": "segments"
   },
   {
@@ -873,8 +873,8 @@
    "host": "Connector",
    "why": "Big for subscription stores only.",
    "size": "S",
-   "ship": "v1.2",
-   "waits": "Connector batch 2 (v1.2)",
+   "ship": "ready",
+   "waits": "Connector, not picked yet",
    "newcore": true
   },
   {
@@ -898,8 +898,8 @@
    "demand": 0,
    "work": 3,
    "size": "S",
-   "ship": "v1.1",
-   "waits": "Slack in connector batch 1 (v1.1); Telegram and Discord in batch 2 (v1.2)",
+   "ship": "ready",
+   "waits": "Slack (CN5); Telegram and Discord (CN11, CN12)",
    "needs": "Existing alert triggers + a chat connector step",
    "host": "Connectors",
    "why": "Every alert template (new order, high value, low stock, failed email, wholesale request) gets a team channel; one of Zapier's most common uses."
@@ -911,8 +911,8 @@
    "demand": 0,
    "work": 3,
    "size": "S",
-   "ship": "v1.1",
-   "waits": "Mailchimp in connector batch 1 (v1.1); Brevo in batch 2 (v1.2)",
+   "ship": "ready",
+   "waits": "Mailchimp (CN6); Brevo (CN9)",
    "needs": "Account created, order paid or consent given + a list connector step; tag buyers by product or category",
    "host": "Connectors",
    "why": "Most stores already send newsletters elsewhere; keeping lists in sync is the first thing they automate."
@@ -924,8 +924,8 @@
    "demand": 0,
    "work": 3,
    "size": "S",
-   "ship": "v1.1",
-   "waits": "Webhook out in connector batch 1 (v1.1)",
+   "ship": "ready",
+   "waits": "Webhook out (CN7)",
    "needs": "Any trigger + a webhook step",
    "host": "Connectors",
    "why": "Covers every service we have no connector for, Google Sheets included."
@@ -937,9 +937,9 @@
    "demand": 1,
    "work": 3,
    "size": "S",
-   "ship": "v1.2",
+   "ship": "ready",
    "newcore": true,
-   "waits": "HubSpot in connector batch 2 (v1.2)",
+   "waits": "HubSpot (CN8)",
    "needs": "New customer → contact; big order or quote → deal",
    "host": "Connectors",
    "why": "Standard for B2B stores and stores with a sales team."
@@ -951,9 +951,9 @@
    "demand": 1,
    "work": 3,
    "size": "S",
-   "ship": "v1.2",
+   "ship": "ready",
    "newcore": true,
-   "waits": "SMS and WhatsApp in connector batch 2 (v1.2)",
+   "waits": "SMS and WhatsApp (CN10)",
    "needs": "Existing triggers + a text message connector step; consent per channel",
    "host": "Connectors",
    "why": "Klaviyo and Shopify push SMS hard; high open rates, but costs per message."
@@ -969,14 +969,15 @@
    "id": "v1.1",
    "name": "v1.1",
    "state": "In progress",
+   "tpl": "New templates that need only v1.1",
    "items": [
     [
      "Jack",
-     "Core: retries and replay, call workflow, manual runs, tags and consent, template registry, Pro combo templates; 16 templates already built or planned in v1.1. Then scheduling (\"YayMatik owns time\"), from Mike's requirements"
+     "Workflow core 9–12: tags and consent, template registry, Pro combo templates, release. Then scheduling SC1–SC4"
     ],
     [
      "Mike",
-     "Step descriptions: example, effect (reads, changes, sends), template goal. Scheduling requirements for the templates that need them. Connector foundation: connections (keys, tokens, URLs), remote lists, webhook in, HTTP request; first connectors: Slack, Mailchimp, webhook out (Pro; one goes Free before release). Then customer segments"
+     "Connectors CN1–CN4: connections, remote lists, webhook in, HTTP request. Step descriptions"
     ]
    ]
   },
@@ -984,6 +985,7 @@
    "id": "v1.2",
    "name": "v1.2",
    "state": "Next",
+   "tpl": "Templates that need v1.2",
    "items": [
     [
      "Jack",
@@ -991,11 +993,27 @@
     ],
     [
      "Dylan",
-     "Template Library in the app: \"Install X to use this\", browse by goal"
+     "TL1–TL2: \"Install X to use this\", browse by goal"
     ],
     [
      "",
-     "Connectors batch 2: HubSpot, Brevo, SMS and WhatsApp, Telegram, Discord, subscriptions; double opt-in, replenishment"
+     "Double opt-in and consent; replenishment timed per product"
+    ]
+   ]
+  },
+  {
+   "id": "ready",
+   "name": "When ready",
+   "state": "Ships in the first release it is ready for",
+   "tpl": "Templates waiting on these rows",
+   "items": [
+    [
+     "Mike",
+     "Connectors CN5–CN7: Slack, Mailchimp, webhook out. Then segments SG1–SG2"
+    ],
+    [
+     "",
+     "Connectors CN8–CN13: HubSpot, Brevo, SMS and WhatsApp, Telegram, Discord, Google sign-in"
     ]
    ]
   }
@@ -1645,19 +1663,15 @@
     [
      [
       "n",
-      "Scheduling requirements for the templates that need them"
+      "Scheduling requirements (SC rows)"
      ],
      [
       "n",
-      "Connector foundation: connections, remote lists, webhook in, HTTP request"
+      "Connectors CN1–CN4, then CN5–CN7"
      ],
      [
       "n",
-      "First connectors: Slack, Mailchimp, webhook out"
-     ],
-     [
-      "n",
-      "Customer segments (v1.1)"
+      "Segments SG1–SG2"
      ],
      [
       "n",
@@ -1673,13 +1687,13 @@
     [
      [
       "p",
-      "v1.1 core: retries and replay, call workflow, manual runs, tags and consent, template registry"
+      "Workflow core 9–12: tags and consent, template registry, Pro combo templates, release"
      ]
     ],
     [
      [
       "n",
-      "Scheduling (v1.1), from Mike's requirements"
+      "Scheduling SC1–SC4"
      ],
      [
       "n",
@@ -1709,7 +1723,7 @@
      ],
      [
       "n",
-      "Template Library in the app (v1.2): \"Install X to use this\", browse by goal"
+      "TL1–TL2 (v1.2): \"Install X to use this\", browse by goal"
      ]
     ]
    ]
@@ -1733,7 +1747,7 @@
    "plugin": "",
    "conf": "sure",
    "name": "Segments and broadcasts",
-   "why": "Built on core tags and the v1.1 data queries; in v1.1, after the connectors",
+   "why": "Built on core tags and the v1.1 data queries; segments roadmap SG1–SG2, ships when ready",
    "state": "not",
    "adds": "Data: segment membership. Action: send a broadcast."
   },

@@ -17,6 +17,15 @@ Two tracks. Core and connectors ship in YayMatik releases. Each plugin's extensi
 
 Next, in order: 1. YayBoost (add extension; open for Dylan: who browse abandonment reaches, as a guest's views stay in a browser cookie), 2. YayReviews (add extension), 3. YayRAQ (add extension), 4. YayReturns (add feature: returns and exchanges in YayReturns 1.1.0 first, order shipping and delivery in YayReturns' version after 1.1.0; delegated per feature). Later, each still needs planning: Notibar, YayBulkOrder, YayPersonalize, YayExtra, YayCheckout. New plugins, still in early brainstorm: YayWishlist. YayGiftCards: skipped.
 
+## In the app
+
+Dylan owns. Status: `todo | doing | done`.
+
+| Row | What | Depends on | Status |
+|---|---|---|---|
+| TL1 | "Install X to use this": a template that needs a missing plugin says so and links the install | workflow-core 10 (template registry) | todo |
+| TL2 | Browse by goal: the library grouped by store-owner goal | workflow-core 10 | todo |
+
 ## Big features
 
 YayMatik does not rebuild a plugin's feature. Where a feature lives, YayMatik adds its triggers, data and actions; workflows then add flexible rules and conditions on top. Only features no plugin owns are built in YayMatik core. Each ships when ready and never holds a release.
@@ -47,7 +56,7 @@ No plugin owns these, so YayMatik builds them.
 
 | Feature | Lives in | State | YayMatik adds | Workflows add | Templates waiting |
 |---|---|---|---|---|---|
-| **Segments and broadcasts** — Built on core tags and the v1.1 data queries; in v1.1, after the connectors | YayMatik core | Planned for v1.1 | Data: segment membership. Action: send a broadcast. |  | VIP early access to a sale |
+| **Segments and broadcasts** — Built on core tags and the v1.1 data queries; [segments roadmap](../segments/segments-roadmap.md) | YayMatik core | Planned, ships when ready | Data: segment membership. Action: send a broadcast. |  | VIP early access to a sale |
 | **Predicted lifetime value, churn, next order** — Read from order history; segments use them | YayMatik core | Not built | Data: predicted lifetime value, churn risk, next order date. |  | Predicted lifetime value, churn, next order |
 | **Email open and click tracking** — YayMatik sends these emails, so it tracks them | YayMatik core | Not built | Triggers: opened, clicked. Data: last open and click. |  | Sunset: no opens in 90 days, Clicked but did not buy |
 | **Preference center** — Extends core consent per channel (v1.1) | YayMatik core | Not built | Data: topics and frequency per channel. Condition: customer allows this topic. |  | Preference center |
