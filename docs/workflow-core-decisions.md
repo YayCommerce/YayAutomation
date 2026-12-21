@@ -773,6 +773,8 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - **The mark lives on the step row** as `test-run`. The hyphen is outside the keys an extension may declare, so no output is lost when the mark is dropped on read-back.
 - **Inline, whole and capped.** A test runs in the request through `Worker::run`, never yields, and stops all loops of the run at 20 body passes in total. Run now is queued: a live run can mail many people and must not sit in an admin request.
 - **No claims.** Neither start calls a claim function; an Order paid test never writes the order's claim meta.
+- **A dead test ends where it is read.** A test run queued or running past 5 minutes ends Failed when its detail or the runs list reads it. A recovery job would go on in the background on a draft that may have changed; a cron sweep would add a job for something only those two screens show.
+- **Call workflow in a test asks the Dispatcher's checks** (`call_check()`, no writes), so a test of a caller shows an off target or a bad input as a live call would.
 - **Picker: an id field with a lookup line, pre-filled with the newest real order** (not a refund, a checkout draft or the trash), on both order stores. A "latest N" list hides the order you mean; a search picker is D11.
 - **Manual subject `manual:<user id>`**, labelled "Started manually by …"; `user:` would read as a customer to privacy. `started_by` holds the staff member's display name, so an erase by email does not find it; it goes with retention.
 

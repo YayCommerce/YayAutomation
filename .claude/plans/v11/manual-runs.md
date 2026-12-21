@@ -204,13 +204,14 @@ Creates its own workflows and removes them (and their runs, orders, coupons) at 
 - `test-run` needs `can_manage` and `can_email`; the pre-fill is the latest real order (no refunds, drafts or trash), on both order stores.
 
 ## Deviations
-- CP1: HealthCheck's `overdue()` reads live runs only (review): a test run never gets recovered. A test run whose request died stays `running` (follow-up).
+- CP1: HealthCheck's `overdue()` reads live runs only (review): a test run never gets recovered.
+- Review: a test run queued or running for more than 5 minutes (`StaleTest::AFTER`, its request died) ends Failed with its open steps closed, "The test run stopped before it finished.", where it is read: `GET /runs/<id>` and the runs list, the only places that show a test run. Not through `RunFailure`, so it starts no Workflow run failed run. `GET …/test-subject` needs `can_test`, as `test-run` does.
 - CP2: `effects` sits in Catalog's contract keys after `ends`, not in `Action::client_meta()`: the v0.1 first-five key order test pins client_meta's keys.
 - CP2: Send internal email sends through `EmailDelivery::send` directly, not `deliver()`: it has its own `test()` (compose, no send).
 - CP2: default `Action::test()` loads `requires()`, so a deleted entity skips with the Executor's "… no longer exists." (the action's own check is in `run()`).
 - CP2 review: new `Action::precheck()`: what `run()` returns before it acts (no account, protected role, role gone, field blocked, email off, coupon limit without email). `test()` returns it, so a test skips or fails where a live run would. Seven actions moved their early checks there.
 - CP2 review: D4 narrowed: sample outputs after a skip only for an extension action under the gate. A core action's skip is real, so later steps read nothing, as live.
-- CP2: Call workflow in a test returns `run_id` 0 and never asks the Dispatcher, so a called workflow that is off or missing doesn't show in a test.
+- Review: Call workflow in a test asks `Dispatcher::call_check()`, the checks `call()` makes before it creates a run (deleted, off, not Called by, inputs need fixing, needs Pro, the inputs' skip or fail), with no writes; `CallWorkflow::precheck()` renders the inputs as `run()` does, so a test shows what a live call would, then reads `run_id` 0. `run()` doesn't go through `precheck()`: a reopened Call looks for its child before every other check.
 - CP2 break proof (a): Send email and extension actions still pass with the gate removed: `EmailDelivery` and the handle read `is_test()` themselves (a second guard).
 - CP3: the picked id is `subject` (query and body), not `id`: `id` is the route's workflow id.
 - CP3 review: Order status changed's `matches()` leaves `from` out when it is '' (a test doesn't know it), so `matched` isn't always false when "from" is set. Live events always carry a `from`.
