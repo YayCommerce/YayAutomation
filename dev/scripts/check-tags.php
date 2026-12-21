@@ -1,7 +1,8 @@
 <?php
 /**
  * Tags on a real site (wp-cli). `store`: tables, tag rows and their suffix rules, customer links, the user delete;
- * `orders <store>`: order links and every order delete path on the current order store; `filters <store>`: Get orders and
+ * `orders <store>`: order links and every order delete path on the current order store; `actions <store>`: the four tag
+ * actions on an account, a guest and an order, and a test run that writes nothing; `filters <store>`: Get orders and
  * Get customers tag rules equal the run's read; `customers <label>`: the customer rules only, with their EXPLAIN (run with
  * `wp_users` in another collation); `users-collation [<collation>]`: prints the users table's collation, converted first when
  * one is given; `bench`: EXPLAIN of the three customer queries on 20,000 accounts and 50,000 links.
@@ -171,6 +172,37 @@ try {
             }
             $ok( 0 === $count( TagStore::ORDER, $id ), '$order->delete( true ) then drops them' );
         }
+    } elseif ( 'actions' === $mode ) {
+        $config = [
+            'tag'  => 'check-tags-vip',
+            'name' => 'Check tags VIP',
+        ];
+        $rows   = fn() => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $links ) ) . '/' . (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $tags ) );
+        $run    = fn( $action, array $refs, bool $test = false ) => ( function () use ( $action, $refs, $test, $config ) {
+            $scope = new YayMatik\Workflow\Core\Data\Scope( [ 'trigger' => $refs ] );
+            $scope->set_test( $test );
+            return $test ? $action->test( $scope, $config ) : $action->run( $scope, $config );
+        } )();
+        $ann    = $user( 'ann' );
+        $guest  = $order( 'order' );
+        $mine   = $order( 'order', $ann );
+        $cases  = [
+            'account' => [ 'customer' => new YayMatik\Workflow\Core\Data\Ref( 'customer', "user:{$ann}" ) ],
+            'guest'   => [ 'customer' => new YayMatik\Workflow\Core\Data\Ref( 'customer', 'order:' . $guest->get_id() ) ],
+        ];
+        foreach ( array_merge( $cases, [ 'order' => [ 'order' => new YayMatik\Workflow\Core\Data\Ref( 'order', $mine->get_id() ) ] ] ) as $who => $refs ) {
+            $add    = 'order' === $who ? new YayMatik\Workflow\Actions\AddOrderTag() : new YayMatik\Workflow\Actions\AddCustomerTag();
+            $remove = 'order' === $who ? new YayMatik\Workflow\Actions\RemoveOrderTag() : new YayMatik\Workflow\Actions\RemoveCustomerTag();
+            $before = $rows();
+            $tested = $run( $add, $refs, true );
+            $ok( $tested->is_ok() && $before === $rows(), "{$who}: a test run makes no tag and no link ({$rows()})" );
+            $first  = $run( $add, $refs );
+            $second = $run( $add, $refs );
+            $ok( true === ( $first->outputs()['changed'] ?? null ) && false === ( $second->outputs()['changed'] ?? null ), "{$who}: add, then add again changes nothing" );
+            $ok( true === ( $run( $remove, $refs )->outputs()['changed'] ?? null ) && false === ( $run( $remove, $refs )->outputs()['changed'] ?? null ), "{$who}: remove, then remove again changes nothing" );
+        }
+        $ok( null !== TagStore::find( 'check-tags-vip' ) && 'Check tags VIP' === TagStore::find( 'check-tags-vip' )['name'], 'add made the tag from the stored key and name' );
+        $ok( 0 === $count( TagStore::CUSTOMER, $ann ) && 0 === $count( TagStore::CUSTOMER, 0, $email( 'order' ) ) && 0 === $count( TagStore::ORDER, $mine->get_id() ), 'nothing left linked' );
     } elseif ( 'filters' === $mode || 'customers' === $mode ) {
         $vip  = TagStore::find_or_create( 'Check tags VIP' );
         $gold = TagStore::find_or_create( 'Check tags Gold' );

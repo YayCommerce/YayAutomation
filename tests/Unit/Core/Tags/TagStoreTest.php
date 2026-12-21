@@ -283,7 +283,8 @@ final class TagStoreTest extends TestCase {
     public function test_no_account_and_no_usable_email_is_no_owner(): void {
         $this->assertNull( TagStore::owner( new \WC_Order( [ 'billing_email' => '' ] ) ) );
         $this->assertNull( TagStore::owner( new EmailCustomer( 'not-an-email' ) ) );
-        $this->assertNull( TagStore::owner( new EmailCustomer( str_repeat( 'a', 182 ) . '@x.test' ) ), '189 + 2' );
+        $this->assertNull( TagStore::owner( new EmailCustomer( 'a@' . str_repeat( 'b', 63 ) . '.' . str_repeat( 'c', 63 ) . '.' . str_repeat( 'd', 56 ) . '.test' ) ), 'a valid address of 191 characters' );
+        $this->assertSame( 190, strlen( TagStore::owner( new EmailCustomer( 'a@' . str_repeat( 'b', 63 ) . '.' . str_repeat( 'c', 63 ) . '.' . str_repeat( 'd', 55 ) . '.test' ) )['email'] ) );
     }
 
     public function test_an_account_whose_user_is_gone_or_whose_email_changed_reads_what_it_has_now(): void {

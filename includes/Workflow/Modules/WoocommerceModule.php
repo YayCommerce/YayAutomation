@@ -1,13 +1,17 @@
 <?php
 namespace YayMatik\Workflow\Modules;
 
+use YayMatik\Workflow\Actions\AddCustomerTag;
 use YayMatik\Workflow\Actions\AddOrderNote;
+use YayMatik\Workflow\Actions\AddOrderTag;
 use YayMatik\Workflow\Actions\ChangeOrderStatus;
 use YayMatik\Workflow\Actions\GenerateCoupon;
 use YayMatik\Workflow\Actions\GetCoupons;
 use YayMatik\Workflow\Actions\GetCustomers;
 use YayMatik\Workflow\Actions\GetOrders;
 use YayMatik\Workflow\Actions\GetProducts;
+use YayMatik\Workflow\Actions\RemoveCustomerTag;
+use YayMatik\Workflow\Actions\RemoveOrderTag;
 use YayMatik\Workflow\Actions\SendEmail;
 use YayMatik\Workflow\Actions\SendInternalEmail;
 use YayMatik\Workflow\DataItems\CartData;
@@ -79,6 +83,10 @@ class WoocommerceModule extends Module {
             SendInternalEmail::class,
             ChangeOrderStatus::class,
             AddOrderNote::class,
+            AddOrderTag::class,
+            RemoveOrderTag::class,
+            AddCustomerTag::class,
+            RemoveCustomerTag::class,
             GenerateCoupon::class,
             GetOrders::class,
             GetCustomers::class,

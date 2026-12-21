@@ -9,7 +9,9 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | Id | Kind | Category | Config keys | Output keys | Tier |
 |---|---|---|---|---|---|
 | `ab_split` | condition | — | `variants` | — | pro |
+| `add_customer_tag` | action | `customer` | `tag`, `name` | `changed` | lite |
 | `add_order_note` | action | `order` | `type`, `note` | `type` | lite |
+| `add_order_tag` | action | `order` | `tag`, `name` | `changed` | lite |
 | `call_workflow` | action | `flow` | `workflow`, `inputs` | `run_id` | lite |
 | `called_by` | trigger | `flow` | `inputs` | — | lite |
 | `cart_abandoned` | trigger | `cart` | — | — | lite |
@@ -35,6 +37,8 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `order_paid` | trigger | `order` | — | — | lite |
 | `order_refunded` | trigger | `order` | — | — | lite |
 | `order_status_changed` | trigger | `order` | `from`, `to`, `only_checkout` | — | lite |
+| `remove_customer_tag` | action | `customer` | `tag`, `name` | `changed` | lite |
+| `remove_order_tag` | action | `order` | `tag`, `name` | `changed` | lite |
 | `resend_wc_email` | action | `email` | `email` | `email` | pro |
 | `review_posted` | trigger | `review` | — | — | lite |
 | `run_failed` | trigger | `flow` | — | — | lite |

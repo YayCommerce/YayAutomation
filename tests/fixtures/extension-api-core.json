@@ -9,6 +9,18 @@
             "outputs": [],
             "tier": "pro"
         },
+        "add_customer_tag": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [
+                "changed"
+            ],
+            "tier": "lite"
+        },
         "add_order_note": {
             "kind": "action",
             "category": "order",
@@ -18,6 +30,18 @@
             ],
             "outputs": [
                 "type"
+            ],
+            "tier": "lite"
+        },
+        "add_order_tag": {
+            "kind": "action",
+            "category": "order",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [
+                "changed"
             ],
             "tier": "lite"
         },
@@ -287,6 +311,30 @@
                 "only_checkout"
             ],
             "outputs": [],
+            "tier": "lite"
+        },
+        "remove_customer_tag": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [
+                "changed"
+            ],
+            "tier": "lite"
+        },
+        "remove_order_tag": {
+            "kind": "action",
+            "category": "order",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [
+                "changed"
+            ],
             "tier": "lite"
         },
         "resend_wc_email": {

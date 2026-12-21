@@ -43,6 +43,7 @@ for store in posts hpos-sync hpos; do
     hpos) move yes no >/dev/null ;;
   esac
   run orders "$store"
+  run actions "$store"
   run filters "$store"
 done
 
