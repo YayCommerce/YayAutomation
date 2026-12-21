@@ -3,7 +3,10 @@ import type {
   EmailTestResult,
   RunDetail,
   RunItemsPage,
+  RunMode,
   RunStatus,
+  TestRunResult,
+  TestSubjectLookup,
   Workflow,
   WorkflowGraph,
   WorkflowIssue,
@@ -81,7 +84,7 @@ export const createWorkflow = (workflow: Partial<Pick<Workflow, 'name' | 'graph'
  */
 export const updateWorkflow = (
   id: string,
-  changes: Partial<Pick<Workflow, 'name' | 'graph'>>,
+  changes: Partial<Pick<Workflow, 'name' | 'graph' | 'settings'>>,
   options?: Pick<Options, 'retry'>,
 ) => request<Workflow>(api.put(`workflows/${id}`, { ...options, json: changes }));
 
@@ -102,17 +105,37 @@ export const deleteWorkflow = (id: string) => request<{ deleted: boolean }>(api.
 export const listVersions = (id: string, page: number) =>
   request<WorkflowVersionsPage>(api.get(`workflows/${id}/versions`, { searchParams: { page } }));
 
-/** One page of a workflow's runs, newest first. `page` is 1-based; no `statuses` = all. */
-export const listRuns = (id: string, page: number, statuses: RunStatus[]) =>
+/** One page of a workflow's runs, newest first. `page` is 1-based; no `statuses` = all; no `mode` = live and test. */
+export const listRuns = (id: string, page: number, statuses: RunStatus[], mode?: RunMode) =>
   request<WorkflowRunsPage>(
-    api.get(`workflows/${id}/runs`, { searchParams: { page, ...(statuses.length && { status: statuses.join(',') }) } }),
+    api.get(`workflows/${id}/runs`, {
+      searchParams: { page, ...(statuses.length && { status: statuses.join(',') }), ...(mode && { mode }) },
+    }),
   );
+
+/** `POST /workflows/{id}/run-now`: a live run of an active Manual workflow, queued; answers with the run. */
+export const runNow = (id: string) => request<RunDetail>(api.post(`workflows/${id}/run-now`));
+
+/**
+ * `POST /workflows/{id}/test-run`: runs the latest saved version on `subject` (an order or user id; 0 when the
+ * trigger picks nothing) in the request, with no effects; answers with the finished run. 400 with `issues`.
+ */
+export const testRun = (id: string, subject: number) =>
+  // The whole run happens in the request.
+  request<TestRunResult>(api.post(`workflows/${id}/test-run`, { json: { subject }, timeout: 120000 }));
+
+/** What a test would start on; `subject` 0 = the newest order. */
+export const lookupTestSubject = (id: string, subject: number) =>
+  request<TestSubjectLookup>(api.get(`workflows/${id}/test-subject`, { searchParams: { subject } }));
 
 /** Run ids are row ids; a non-numeric one can't exist (e.g. a mistyped `?run=` link). */
 export const getRun = (id: string) =>
   /^\d+$/.test(id)
     ? request<RunDetail>(api.get(`runs/${id}`))
     : Promise.reject(new ApiError(__('Run not found.', 'yaymatik-automation-for-woocommerce'), 404));
+
+/** `POST /runs/{id}/replay`: a failed run goes on from its failed step; answers with the run. */
+export const replayRun = (id: string) => request<RunDetail>(api.post(`runs/${id}/replay`));
 
 /** One page of a loop's items in a run; `row` is the loop's row id, `page` 1-based. */
 export const getRunItems = (runId: string, row: string, page: number) =>

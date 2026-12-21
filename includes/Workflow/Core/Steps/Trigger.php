@@ -32,6 +32,15 @@ abstract class Trigger extends Step {
         return [];
     }
 
+    /**
+     * This trigger as one workflow's trigger node sets it up, for a trigger whose facts follow its settings; any other is itself.
+     *
+     * @param array $config
+     */
+    public function configured( array $config ): self { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers whose facts depend on their settings.
+        return $this;
+    }
+
     /** @return array Fact key => preview value. */
     public function sample_facts(): array {
         return [];
@@ -166,6 +175,20 @@ abstract class Trigger extends Step {
      */
     public function stop_reason( string $subject ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers whose subject can end a run.
         return null;
+    }
+
+    /** What a test run starts on: `order` or `customer` (an id the user picks), '' for nothing to pick, null when this trigger offers no test run. */
+    public function test_pick(): ?string {
+        return null;
+    }
+
+    /**
+     * The event a test run starts from, on the picked id (0 when nothing is picked).
+     *
+     * @param int $id
+     */
+    public function test_args( int $id ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers that offer a test run.
+        return [];
     }
 
     /**

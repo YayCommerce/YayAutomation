@@ -37,6 +37,7 @@ Each note: **Decision** · **Why** · **Rejected** · **Cost** · **For devs** (
 | [PI](#pi-privacy-lookup-index) | Privacy lookup index | Owner |
 | [SV](#sv-set-variable-values-in-run-history) | Set variable values in run history | Owner |
 | [CS](#cs-control-steps) | Control steps | Owner |
+| [LA](#la-loop-actions) | Loop actions | Owner |
 | [IT](#it-interval-trigger) | Interval trigger | Owner |
 | [EX](#ex-extension-api-v1) | Extension API v1 | Owner |
 | [VS](#vs-v11-scope) | v1.1 scope | Owner |
@@ -169,6 +170,8 @@ Today errors only go to the WooCommerce log, which merchants never open.
 **Why per subject, not per chain.** The chain check and max depth already stop a loop inside one chain. A loop through several workflows can lose its parent on the way (an event raised later by another plugin's job): each lap has a new root but the same subject. Counting per workflow paused a normal fan-out, one run each for hundreds of customers; a runaway over many subjects still hits the limit on all runs.
 
 **For devs.** Anything that starts a run from inside a run (Call workflow, an action that fires a trigger) passes the parent run.
+
+**Since 1.1.** The all-runs limit counts runs started by events only; runs started by other runs have their own caps and are refused, not paused (LA).
 
 ## C10. Custom tables replace the CPT
 
@@ -608,6 +611,30 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **Cost.** Order count, total spent, taxonomy and item-based fields are not filterable in 1.1. Privacy erase does not reach filter values saved in a descriptor (plan 9).
 
+## LA. Loop actions
+
+**Decision.**
+- Inside a For each body, `order` and `customer` resolve to the nearest enclosing loop item that provides them, else to the trigger; `trigger.<id>.*` stays the way to the trigger's. No per-step "Act on" setting.
+- What an item provides is derived from the data items: an order gives `order` and `customer`, a customer gives `customer`; products, coupons, order items and cart lines give nothing.
+- Nested loops are allowed; the nearest provider wins, so a loop over `order.items` inside a loop over orders still reads the outer order.
+- Runs started by other runs no longer count toward `Dispatcher::CEILING`. In 1.0 a workflow was turned off at 1,000 runs in 60 s whoever started them; in 1.1 that limit counts runs started by events, and runs started by other runs are refused over `CHAINED_CEILING` (5,000 per workflow) or `TREE_LIMIT` (10,000 per root run), never paused.
+- A refused start is counted in memory and noted once per workflow on the root run (its status stays); counts are read once per flush.
+- Each body row's input holds the item's ref key; the run detail labels it when read. No column, no schema change: `db_version` stays 10.
+- The extension `Step::order()`, `user()` and `customer_email()` follow the loop item; a guest order gives no `user()`, not the trigger's user.
+
+**Why.**
+- A loop over orders that notes or changes the trigger's order N times is never what the author means; the item is the order the step is for.
+- A shadowing rule needs no new setting, reads the same in the editor, the Validator and an AI that reads steps declaratively, and keeps 1.0 graphs (which have no loop) and loops over items that provide nothing as they were.
+- A loop that changes 1,200 orders starts 1,200 runs of the workflow that listens to status changes. That workflow is the victim, not the cause: turning it off would stop unrelated work.
+- The ref in the row's input survives every status the row ends in; a column or the output would not (an interrupted row is rewritten).
+
+**Rejected.**
+- "Act on: trigger / loop item" per step: a setting to explain on every order step, and nothing the Validator can derive.
+- Innermost loop only: a loop over `order.items` inside a loop over orders would silently act on the trigger's order.
+- Raising `CEILING`: a runaway still has to stop, and a number big enough for a loop of 5,000 is too big for events.
+
+**Cost.** Two loops of the largest size started in one minute make a listener miss runs past the cap (noted on the root run). Privacy export and erase find loop rows by the emails in their outputs; rows that name a person only by an item ref are found when the index holds ref keys (plan 9).
+
 ## IT. Interval trigger
 
 **Decision.**
@@ -677,6 +704,88 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Snapshot tests that must be updated on purpose when the public surface or the core steps change.
 
 **For devs.** Anything not in extension-api.md is internal. A change to a core step id, config key, output key, operator or data field key fails the core-steps snapshot: it's a MAJOR change of the API.
+
+## RR. Retries and replay
+
+**Decision.** Confirmed 2026-12-15. Plan: `.claude/plans/v11/retries-replay.md`.
+
+- **Only `fail( …, true )` retries.** "Interrupted" never retries by itself: the step may have acted, or the old worker may be alive. A replay by hand can run it.
+- **A retry wait is a normal wait** (run `waiting`, `wait_until`) plus a marker `position.retry = { row }`. Deactivate, Apply and a cart's order cancel it with no new code. The marker means "this step has not started its next try": it is dropped from the saved position before the step runs, so a crash in the try reads as "Interrupted".
+- **Backoff 1 min, 5 min, 15 min, 1 h, 3 h; 0–5 tries.** The first wait is short enough to test by hand; the cap keeps a run from waiting a day. No jitter: the queue spreads jobs already.
+- **The count is beside `config`** (`data.retries`), absent = 0, so 1.0 graphs behave the same and show no draft.
+- **Second try, not first.** Keys and marks are looked up only on a reopened row, so a first try costs nothing. Mail marks go on the row, not in a ledger table: the row is what run detail and the privacy tools already read.
+- **Replay reopens, never resets.** Finished rows stay; only the failed row (and its containers) reopen. One conditional UPDATE decides who wins a double click.
+- **The failed trigger is chained.** The loop guards (`in_chain`, `MAX_DEPTH`) already stop an alert that fails; `context()` also stops runs of any workflow on the trigger. The `error` fact is redacted at event time because a run's scope is kept long after the failed run is erased.
+- **Rejected:** retrying "Interrupted" (a second mail); a ledger table for effects (a second place to erase); one event per run id (a replay that fails again would be silent).
+
+## RL. Run limit
+
+**Decision.** Confirmed 2026-12-16. Plan: `.claude/plans/v11/run-limit.md`.
+
+- **Refuse, not delay.** Over the limit a start creates no run. The workflow stays on, and the overview counts the refusals.
+- **Sliding windows:** the last 60 minutes and the last 24 hours, not clock hours or store days; a burst at 09:59 and one at 10:01 are two bursts under a clock hour, one under a sliding hour.
+- **Only counted when a limit is set, and only up to the limit** (`COUNT(*)` over a `LIMIT` subquery on the `workflow_id` index): a limit of 100 reads at most 100 rows, never the day's.
+- **The check is last, before `create_run()`**, so a start that would not have happened is never counted as refused.
+- **Fail open:** a count that fails is logged and the run starts; a limit must not stop a store because of a database error.
+- **The refusal counter is one option under a named lock.** A plain `get_option` + `update_option` loses counts when requests overlap; one SQL statement is atomic only for a bare integer, and `since`, `count` and `last` would need three rows or JSON functions old MySQL lacks. Written once per workflow per flush.
+- **`workflows.settings` is JSON text, merged by key** (`runLimit` today), so a later setting adds a key without a column or a migration. Saved at once like a rename: no draft, no version, no cancelled runs, Interval's pending action stays.
+- **The limit is soft.** Two requests at the same moment may both read the count before either creates its run; a lock per start would cost every start.
+
+**Why.**
+- Delaying needs a queued state, a cap on the backlog, a rule for data that ages while a run waits, and a choice between counting at creation and at start: new core. Refusing needs none and matches the existing pause.
+- A limit is a safety valve (a runaway trigger, a flood of orders), not a quota to the last run.
+
+**Rejected.**
+- Delaying runs; a row per refusal (a flood would write the rows the limit exists to avoid); a limit in the graph (it would make a draft and a version for a setting that applies at once); clock-hour windows.
+
+**Cost.** A refused order or cart usually never starts that workflow again (Order paid, Order created and the cart triggers mark their subject first; a refused cart also holds that shopper's email back for the 7-day series rule). The dialog says so.
+
+## CW. Call workflow
+
+**Decision.** Confirmed. Plan: `.claude/plans/v11/call-workflow.md`.
+
+- **Child subject `call:<caller step key>`**, unique per call. The step key is `<row>.<unix start>`, so a replayed or recovered Call finds its child with one lookup and never starts a second; no column, no table, no DB change.
+- **The lookup runs only when the step is reopened, and before every other check.** A first run never pays for it; a replay reports the old child even if the target is off now.
+- **One public `Dispatcher::call()`**, always queued. An inline child would run inside the caller's slice, spend its time budget and clear `Worker::current()`; with no queue the step is skipped with the reason. `start_run()` keeps its callers and gains a trailing by-ref `$refusal`.
+- **Configured trigger, not config threaded through readers.** `Trigger::configured( $config )` returns a clone for Called by workflow; the alternative, `facts_for( $config )` passed to about ten readers, would change signatures that extensions override.
+- **Scalar inputs only** (text, number, yes/no, email). Refs (order, customer) need `provides()` by config, refs in the child's scope and an erase path for a `call:` subject (`PersonSubjects` finds runs by `order:` and `user:`): a privacy change in core, larger than the feature, and additive later through `configured()`.
+- **Same split as Set variable.** A sole merge tag without filters is read raw; a value of the wrong type is Failed; a required input empty at run time is Skipped; text over 1,000 characters is cut, as there, so one rule covers the same value in both steps and a long note never skips a whole call.
+- **Keys are made from the label and never refused**: accents dropped, other characters `_`, a suffix when taken or reserved (`email` → `email_1`), the same function in PHP and TS over one shared list of cases. They are stored and never renamed, so a later step's `{{ trigger.<key> }}` keeps working.
+- **No wait and no return value in 1.1.** Waiting for the child, a Return step and results are the "wait for event" work; a Call is not retryable, because a second try would start a second child.
+- **`recent_counts()` groups every `call:` subject into one bucket in SQL**, so 5,000 calls return one row, not 5,000.
+
+**Why.**
+- The unique subject is the whole idempotency story: nothing to store, nothing to clean up, and the per-subject loop limit, which exists to stop a workflow that comes back to one order, can't mistake a For each of calls for a loop.
+- The depth limit, `in_chain` and the chained and tree caps still bound a chain of calls, so a Call cannot run away.
+
+**Rejected.**
+- A `call_id` column or a lookup table (a schema change for what the step key already is); running the child inline when there is no queue; refusing text over the limit (it would skip a call over a long note); order and customer inputs in 1.1; a Call that waits.
+
+**Cost.** Each call reads the target workflow with its graph, the live version and the chain; 150 calls cost about 0.6 s and 11 queries each on the check site. Free text mapped into a text input is not blanked by erase (the Set variable gap; the tags plan finds Call children through `root_run_id`).
+
+## MR. Manual runs
+
+**Decision.** Confirmed. Plan: `.claude/plans/v11/manual-runs.md`.
+
+- **Two modes, not three.** Run now is a live run of a Manual workflow that is on; Test run runs the latest saved version once on a picked order or customer (or on nothing), reading real data and doing nothing real. A sample-entity dry run would need `Scope` rewritten; real picked data is better evidence.
+- **One column, `runs.mode`** (DB 12), read by every reader of live state: stats, the run limit, the loop guard, Interval's unfinished check, the health check. Export, erase and retention read every run.
+- **The gate is in the Executor**, not in each action: an `Action` with `has_effects()` true goes through `test()` in a test. A new action is safe by default; one that says `false` must really be read-only (a table test lists the flag per action). `precheck()` keeps a test from reading Completed where a live run would skip or fail.
+- **The mark lives on the step row** as `test-run`. The hyphen is outside the keys an extension may declare, so no output is lost when the mark is dropped on read-back.
+- **Inline, whole and capped.** A test runs in the request through `Worker::run`, never yields, and stops all loops of the run at 20 body passes in total. Run now is queued: a live run can mail many people and must not sit in an admin request.
+- **No claims.** Neither start calls a claim function; an Order paid test never writes the order's claim meta.
+- **A dead test ends where it is read.** A test run queued or running past 5 minutes ends Failed when its detail or the runs list reads it. A recovery job would go on in the background on a draft that may have changed; a cron sweep would add a job for something only those two screens show.
+- **Call workflow in a test asks the Dispatcher's checks** (`call_check()`, no writes), so a test of a caller shows an off target or a bad input as a live call would.
+- **Picker: an id field with a lookup line, pre-filled with the newest real order** (not a refund, a checkout draft or the trash), on both order stores. A "latest N" list hides the order you mean; a search picker is D11.
+- **Manual subject `manual:<user id>`**, labelled "Started manually by …"; `user:` would read as a customer to privacy. `started_by` holds the staff member's display name, so an erase by email does not find it; it goes with retention.
+
+**Why.**
+- The test must prove the workflow without touching the store: every effect is held back where it would happen, and the rows say so.
+- A test is often of a workflow that is off or never turned on, so it reads no on-check, limit or claim, and Replay (which reruns an edited draft on a workflow that is off) is not offered.
+
+**Rejected.**
+- A per-action `if ( is_test )` (each new action could forget it); a separate test-runs table (two places for run detail, export and erase); a queued test (the admin waits on a job they can't see); Run now for non-Manual triggers (a live run needs a real event).
+
+**Cost.** A test of a For each over 150 orders runs 20 passes in about 0.1 s and under 200 queries on the check site.
 
 ## VS. v1.1 scope
 

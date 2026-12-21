@@ -21,6 +21,12 @@ final class FakeStep extends Action {
     /** @var int */
     public $runs = 0;
 
+    /** @var bool */
+    public $retryable = false;
+
+    /** @var bool False: a read step, which a test run runs for real. */
+    public $effects = true;
+
     public function __construct( string $id, ?callable $runner = null, string $on_error = self::ON_ERROR_STOP ) {
         $this->id       = $id;
         $this->runner   = $runner;
@@ -66,6 +72,14 @@ final class FakeStep extends Action {
                 'type'  => Type::string(),
             ],
         ];
+    }
+
+    public function has_effects(): bool {
+        return $this->effects;
+    }
+
+    public function retryable(): bool {
+        return $this->retryable;
     }
 
     public function on_error(): string {

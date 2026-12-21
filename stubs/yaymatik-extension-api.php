@@ -117,20 +117,20 @@ final class Registrar {
 interface Step {
 
     /**
-     * The run's order, or null when it has none.
+     * The run's order, or null when it has none. Inside a For each over orders, the item's order.
      *
      * @return \WC_Order|null
      */
     public function order();
 
     /**
-     * The order's account if it has one, else the account of the payload's `user_id`. It is null for a guest.
+     * The order's account if it has one, else the account of the payload's `user_id`. It is null for a guest. Inside a For each over orders or customers, the item's customer: no fallback to the payload.
      *
      * @return \WP_User|null
      */
     public function user();
 
-    /** The customer's email, or '' when there is none. */
+    /** The customer's email, or '' when there is none. Inside a For each over orders or customers, the item's. */
     public function customer_email(): string;
 
     /**
@@ -170,7 +170,7 @@ interface Step {
     /** The unsubscribe link for an email action's footer. It is `#` in Preview and Send test, and '' outside an email's `build`. */
     public function unsubscribe_url(): string;
 
-    /** Whether the step must do nothing real, as in an email's `build` during Send test. An action with a side effect then skips it. */
+    /** Whether the step must do nothing real: in a test run, and in an email's `build` during Send test. An action with a side effect then skips it. */
     public function is_test(): bool;
 
     /** The run step's key, which stays the same when the run is replayed, or '' outside a run. Store it with a grant so the grant happens once. */
@@ -193,12 +193,13 @@ interface Step {
     public function skip( string $reason );
 
     /**
-     * Return this from `handle` on an error. The step's `on_error` setting decides what happens next.
+     * Return this from `handle` on an error. The step's `on_error` setting decides what happens next; `$retry` marks an error that may pass (a timeout): with `retry` declared on the action and Retries set on the step, it is tried again later.
      *
      * @param string $reason
+     * @param bool   $retry
      * @return mixed
      */
-    public function fail( string $reason );
+    public function fail( string $reason, bool $retry = false );
 }
 
 /** The Extension API version, and which workflows use a plugin's steps. The version changes only when the API does, apart from the plugin's. */

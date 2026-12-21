@@ -1,7 +1,9 @@
 <?php
 namespace YayMatik\Workflow\Core\Query;
 
+use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\FieldSource;
+use YayMatik\Workflow\Core\Steps\StepRegistry;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,6 +17,31 @@ final class Lists {
         'products'  => 'product',
         'coupons'   => 'coupon',
     ];
+
+    /** List output key => the Get data step that gives it. */
+    private const STEPS = [
+        'orders'    => 'get_orders',
+        'customers' => 'get_customers',
+        'products'  => 'get_products',
+        'coupons'   => 'get_coupons',
+    ];
+
+    /**
+     * The Get data steps whose list items, inside a For each, give a data item: "Get orders" for `order` and `customer`.
+     *
+     * @param string $id Data item id.
+     * @return string[] Step labels.
+     */
+    public static function sources( string $id ): array {
+        $labels = [];
+        foreach ( self::ENTITIES as $key => $type ) {
+            $step = isset( DataRegistry::loop_provides( $type )[ $id ] ) ? StepRegistry::get( self::STEPS[ $key ] ) : null;
+            if ( $step ) {
+                $labels[] = $step->label();
+            }
+        }
+        return $labels;
+    }
 
     /**
      * The list key and step of a path `steps.<id>.<key>` that names a Get data list, or null.

@@ -3,7 +3,7 @@ namespace YayMatik\Workflow\Core\Runtime;
 
 defined( 'ABSPATH' ) || exit;
 
-/** The `runs`, `run_steps` and `trigger_claims` operations of the runtime, over `RunStore`, `RunStepStore` and `TriggerClaimStore`. */
+/** The `runs`, `run_steps` and `trigger_claims` operations of the runtime, over `RunStore`, `RunStepStore` and `TriggerClaimStore`, and the refused-starts counter. */
 interface RunRepository {
 
     /**
@@ -27,21 +27,67 @@ interface RunRepository {
     public function save_run( int $id, array $fields ): bool;
 
     /**
-     * @param int    $workflow_id
-     * @param string $subject
-     * @param int    $seconds
-     * @return int[] `all`, `chained` (on the subject; on any when it is '').
+     * Saves the fields with the status `failed`, unless the run already is; true when this call failed it.
+     *
+     * @param int   $id
+     * @param array $fields `error`, `position`, `scope`, `wait_until`.
      */
-    public function recent_counts( int $workflow_id, string $subject, int $seconds ): array;
+    public function fail_run( int $id, array $fields ): bool;
 
     /**
+     * Failed → queued once: false when the run isn't failed (any more).
+     *
+     * @param int        $id
+     * @param array|null $position
+     */
+    public function requeue_run( int $id, ?array $position ): bool;
+
+    /**
+     * Live runs only, as `started_since()`, `run_by_subject()` and `has_unfinished()`: a test run never counts. `tree_size()` counts every run.
+     *
+     * @param int $workflow_id
+     * @param int $seconds
+     * @return array `direct` (depth 0), `chained` (depth > 0), `subjects` (subject => its chained runs).
+     */
+    public function recent_counts( int $workflow_id, int $seconds ): array;
+
+    /**
+     * Runs the workflow started in the last `$seconds`, counted up to `$cap`; skipped rows are no starts.
+     *
+     * @param int $workflow_id
+     * @param int $seconds
+     * @param int $cap
+     * @throws \RuntimeException When the query fails.
+     */
+    public function started_since( int $workflow_id, int $seconds, int $cap ): int;
+
+    /**
+     * Adds starts refused over the workflow's run limit to its counter.
+     *
+     * @param int $workflow_id
+     * @param int $since       Unix time the workflow was turned on.
+     * @param int $count
+     * @param int $last        Unix time of the latest refusal.
+     */
+    public function note_refused_starts( int $workflow_id, int $since, int $count, int $last ): void;
+
+    /**
+     * Runs in a root run's tree, the root included.
+     *
+     * @param int $root_run_id
+     */
+    public function tree_size( int $root_run_id ): int;
+
+    /**
+     * The workflow's live run on this subject, 0 when it has none.
+     *
      * @param int    $workflow_id
      * @param string $subject
      */
-    public function has_subject( int $workflow_id, string $subject ): bool;
+    public function run_by_subject( int $workflow_id, string $subject ): int;
 
     /**
-     * Whether the workflow has a run queued, running or waiting.
+     * Whether the workflow has a live run queued, running or waiting.
      *
      * @param int $workflow_id
      */
@@ -58,6 +104,30 @@ interface RunRepository {
     public function start_step( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int;
 
     public function finish_step( int $id, string $status, array $output = [], ?string $error = null, ?string $handle = null ): bool;
+
+    /**
+     * Puts a still running row to wait for its next try; false when it was closed meanwhile.
+     *
+     * @param int    $id
+     * @param string $error
+     */
+    public function wait_step( int $id, string $error ): bool;
+
+    /**
+     * Runs a row again: its next try.
+     *
+     * @param int $id
+     * @param int $attempt
+     */
+    public function reopen_step( int $id, int $attempt ): bool;
+
+    /**
+     * The step a run failed at (its last failed row with the run's error), or null.
+     *
+     * @param int    $run_id
+     * @param string $error
+     */
+    public function failed_step( int $run_id, string $error ): ?array;
 
     /**
      * The latest row of a step in one iteration, or null.

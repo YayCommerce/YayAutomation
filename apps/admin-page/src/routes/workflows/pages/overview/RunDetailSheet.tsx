@@ -16,7 +16,8 @@ import { RunStatusBadge } from '../../shared/ui/RunStatus';
 import { stepOf, type Step } from '../../steps';
 import { StepTile } from '../../steps/core/StepTile';
 import { DeliveryStatus, shownDelivery, type EmailDelivery } from './DeliveryStatus';
-import { stepResult } from './runResults';
+import { ReplayRun } from './ReplayRun';
+import { retryNote, stepResult, testNote } from './runResults';
 
 /** One run of this workflow from the right; a missing run or another workflow's closes with "Run not found.". */
 export function RunDetailSheet({
@@ -61,10 +62,18 @@ export function RunDetailSheet({
             )}
           </SheetTitle>
           <SheetDescription asChild>
-            <div className="shrink-0">{shown && <RunStatusBadge run={shown} />}</div>
+            <div className="flex shrink-0 items-center gap-2">
+              {shown && <RunStatusBadge run={shown} />}
+              {shown?.status === 'failed' && shown.mode !== 'test' && <ReplayRun workflowId={workflowId} run={shown} />}
+            </div>
           </SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 overflow-y-auto p-5">
+          {shown?.mode === 'test' && (
+            <p className="bg-muted text-muted-foreground-600 mb-4 rounded-md px-3 py-2 text-[13px]">
+              {__('Test run — nothing was sent or changed', 'yaymatik-automation-for-woocommerce')}
+            </p>
+          )}
           {shown ? (
             <RunSteps run={shown} />
           ) : error ? (
@@ -75,6 +84,9 @@ export function RunDetailSheet({
           {/* Why the run ended, unless a step already says it (e.g. cancelled before its next step). */}
           {shown?.error && !shown.steps.some((step) => step.error === shown.error) && (
             <p className="text-muted-foreground mt-4 text-sm">{shown.error}</p>
+          )}
+          {shown?.status === 'failed' && shown.replayBlocked && (
+            <p className="text-muted-foreground mt-3 text-sm">{shown.replayBlocked}</p>
           )}
           {/* Its own line: the reason may sit on a step's row or below the steps. */}
           {shown?.stoppedByOrderUrl && (
@@ -115,11 +127,23 @@ function StepRows({ rows, run }: { rows: RunStepRow[]; run: RunDetail }) {
         stepDef={stepDef}
         label={stepDef?.label ?? __('Removed step', 'yaymatik-automation-for-woocommerce')}
         result={step.items !== undefined ? loopResult(step, run) : stepResult(step, run)}
-        note={step.items !== undefined && step.status === 'completed' ? (step.error ?? undefined) : undefined}
+        note={
+          retryNote(step) ??
+          testNote(step) ??
+          (step.items !== undefined && step.status === 'completed' ? (step.error ?? undefined) : undefined)
+        }
         delivery={shownDelivery(step.output.delivery, step.status)}
         time={step.finishedAt ?? step.startedAt}
       >
         {step.items !== undefined && <LoopItems row={step} run={run} />}
+        {step.calledRun &&
+          (step.calledRun.url ? (
+            <a href={step.calledRun.url} className="text-link text-[13px] hover:underline">
+              {step.calledRun.label}
+            </a>
+          ) : (
+            <span className="text-muted-foreground text-[13px]">{step.calledRun.label}</span>
+          ))}
       </StepLine>
     );
   });
@@ -160,11 +184,24 @@ function LoopItems({ row, run }: { row: RunStepRow; run: RunDetail }) {
       ) : (
         items.list.map((item, i) => (
           <Collapsible key={item.path} defaultOpen={items.page === 1 && i === 0}>
-            <CollapsibleTrigger className="group text-muted-foreground-600 flex items-center gap-1 text-[13px] font-medium">
-              <ChevronDown className="size-3.5 transition-transform group-data-[state=closed]:-rotate-90" aria-hidden />
-              {/* translators: %d: item number, e.g. 2 */}
-              {sprintf(__('Item %d', 'yaymatik-automation-for-woocommerce'), item.index)}
-            </CollapsibleTrigger>
+            <div className="flex items-center gap-2">
+              <CollapsibleTrigger className="group text-muted-foreground-600 flex items-center gap-1 text-[13px] font-medium">
+                <ChevronDown
+                  className="size-3.5 transition-transform group-data-[state=closed]:-rotate-90"
+                  aria-hidden
+                />
+                {/* translators: %d: item number, e.g. 2 */}
+                {sprintf(__('Item %d', 'yaymatik-automation-for-woocommerce'), item.index)}
+              </CollapsibleTrigger>
+              {item.item &&
+                (item.item.url ? (
+                  <a href={item.item.url} className="text-[13px] underline-offset-2 hover:underline">
+                    {item.item.label}
+                  </a>
+                ) : (
+                  <span className="text-muted-foreground text-[13px]">{item.item.label}</span>
+                ))}
+            </div>
             <CollapsibleContent>
               <ol className="flex flex-col gap-4 pt-3 pb-1">
                 <StepRows rows={item.steps} run={run} />

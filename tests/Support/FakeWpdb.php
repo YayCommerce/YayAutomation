@@ -15,6 +15,9 @@ final class FakeWpdb {
     public $base_prefix = 'wp_';
 
     /** @var string */
+    public $users = 'wp_users';
+
+    /** @var string */
     public $usermeta = 'wp_usermeta';
 
     /** @var string */
@@ -113,5 +116,13 @@ final class FakeWpdb {
     private function read( string $method, string $sql ) {
         $this->calls[] = [ $method, $sql ];
         return $this->results ? array_shift( $this->results ) : $this->result;
+    }
+
+    public function get_charset_collate() {
+        return 'DEFAULT CHARACTER SET utf8mb4';
+    }
+
+    public function get_blog_prefix() {
+        return $this->prefix;
     }
 }

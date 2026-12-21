@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toast } from '@/components/ui/sonner';
-import { ApiError, getRun, getRunItems } from '../../api/workflow.api';
+import { ApiError, getRun, getRunItems, replayRun } from '../../api/workflow.api';
 import { RunDetailSheet } from './RunDetailSheet';
 
 // The registry reads the steps of plugins that are off when it loads.
@@ -29,6 +29,7 @@ vi.mock('../../api/workflow.api', async (original) => ({
   ...(await original<typeof import('../../api/workflow.api')>()),
   getRun: vi.fn(),
   getRunItems: vi.fn(),
+  replayRun: vi.fn(),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -59,12 +60,15 @@ const run: RunDetail = {
   subjectUrl: 'https://shop.test/wp-admin/post.php?post=12',
   stoppedByOrderUrl: null,
   graph: null,
+  canReplay: false,
+  replayBlocked: null,
   status: 'completed',
   error: null,
   waitUntil: null,
   parentRunId: null,
   rootRunId: '31',
   depth: 0,
+  mode: 'live',
   startedAt: '2026-10-09T15:00:00+00:00',
   finishedAt: '2026-10-09T15:00:02+00:00',
   steps: [
@@ -83,6 +87,8 @@ const run: RunDetail = {
       finishedAt: '2026-10-09T15:00:02+00:00',
       stepType: 'send_email',
       handleLabel: null,
+      retries: 0,
+      nextTryAt: null,
     },
     { ...({} as RunDetail['steps'][number]), id: '2', status: 'completed', input: {}, output: {}, stepType: null },
   ],
@@ -114,6 +120,67 @@ describe('RunDetailSheet', () => {
     expect(lines[1]).toContain('Sent to a@b.com');
     expect(lines[2]).toContain('Removed step');
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('shows the last error and when the next try is, for a step waiting to try again', async () => {
+    const waiting = {
+      ...run.steps[0],
+      status: 'waiting' as const,
+      output: {},
+      error: 'Couldn’t send the email.',
+      attempt: 1,
+      retries: 3,
+      nextTryAt: '2026-10-09T15:01:00+00:00',
+      finishedAt: null,
+    };
+    vi.mocked(getRun).mockResolvedValue({ ...run, status: 'waiting', steps: [waiting] });
+    await open('31');
+    const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
+    await vi.waitFor(() => expect(sheet.querySelectorAll('li')).toHaveLength(2));
+    const line = sheet.querySelectorAll('li')[1].textContent;
+    expect(line).toContain('Couldn’t send the email.');
+    expect(line).toMatch(/Tried 1 of 4 times\. Next try at Oct 9/);
+  });
+
+  describe('Replay run', () => {
+    const failed = { ...run, status: 'failed' as const, error: 'Couldn’t send the email.', canReplay: true };
+    const button = () =>
+      [...document.body.querySelectorAll('button')].find((each) => each.textContent === 'Replay run');
+
+    it('is not offered on a run that has not failed', async () => {
+      vi.mocked(getRun).mockResolvedValueOnce(run);
+      await open('31');
+      await vi.waitFor(() => expect(document.body.querySelectorAll('li').length).toBeGreaterThan(1));
+      expect(button()).toBeUndefined();
+    });
+
+    it('queues the failed run once confirmed, and shows the run it answers with', async () => {
+      vi.mocked(getRun).mockResolvedValue(failed);
+      vi.mocked(replayRun).mockResolvedValue({ ...failed, status: 'queued', error: null, canReplay: false });
+      await open('31');
+      await vi.waitFor(() => expect(button()).toBeDefined());
+      await act(async () => button()!.click());
+      expect(replayRun).not.toHaveBeenCalled();
+      expect(document.body.textContent).toContain('Emails already sent and coupons already made are not repeated');
+      const confirm = [...document.body.querySelectorAll('[data-slot="alert-dialog-content"] button')].find(
+        (each) => each.textContent === 'Replay run',
+      )!;
+      await act(async () => (confirm as HTMLElement).click());
+      expect(replayRun).toHaveBeenCalledWith('31');
+      await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith('The run is queued.'));
+    });
+
+    it('is disabled with the reason when the run can’t go again', async () => {
+      vi.mocked(getRun).mockResolvedValue({
+        ...failed,
+        canReplay: false,
+        replayBlocked: 'Turn the workflow on to run this again.',
+      });
+      await open('31');
+      await vi.waitFor(() => expect(button()).toBeDefined());
+      expect(button()!.disabled).toBe(true);
+      expect(document.body.textContent).toContain('Turn the workflow on to run this again.');
+    });
   });
 
   it.each([
@@ -223,6 +290,28 @@ describe('RunDetailSheet', () => {
     expect(sheet.textContent).not.toContain('View order');
   });
 
+  it('links the run a Call workflow step started, and the run that called this one', async () => {
+    const calledUrl = 'https://shop.test/wp-admin/admin.php?page=yaymatik#/workflows/9?run=44';
+    vi.mocked(getRun).mockResolvedValue({
+      ...run,
+      subjectLabel: 'Called by Run #12 of “Parent”',
+      subjectUrl: 'https://shop.test/wp-admin/admin.php?page=yaymatik#/workflows/3?run=12',
+      steps: [
+        {
+          ...run.steps[0],
+          stepType: 'call_workflow',
+          output: { run_id: 44 },
+          calledRun: { id: '44', workflowId: '9', label: 'Run #44 of “Child”', url: calledUrl },
+        },
+      ],
+    });
+    await open('31');
+    const sheet = document.body.querySelector('[data-slot="sheet-content"]')!;
+    await vi.waitFor(() => expect(sheet.querySelector('a')?.textContent).toBe('Called by Run #12 of “Parent”'));
+    const link = [...sheet.querySelectorAll('a')].find((each) => each.textContent === 'Run #44 of “Child”');
+    expect(link?.getAttribute('href')).toBe(calledUrl);
+  });
+
   describe('a For each', () => {
     const note = (id: string, path: string): RunStepRow => ({
       ...run.steps[0],
@@ -274,6 +363,24 @@ describe('RunDetailSheet', () => {
       act(() => itemButtons()[1].click());
       expect(sheet().textContent).toContain('Note 2');
       expect(sheet().textContent).not.toContain('Page 1');
+    });
+
+    it('names the order or customer each item was, with a link while it exists', async () => {
+      const shown = loop({});
+      shown.steps[0].items!.list[0].item = {
+        label: 'Order #1012',
+        url: 'https://example.test/order/12',
+        deleted: false,
+      };
+      shown.steps[0].items!.list[1].item = { label: 'Order #13 (deleted)', url: null, deleted: true };
+      vi.mocked(getRun).mockResolvedValue(shown);
+      await open('31');
+      await vi.waitFor(() => expect(itemButtons()).toHaveLength(2));
+
+      const link = [...sheet().querySelectorAll('a')].find((a) => a.textContent === 'Order #1012');
+      expect(link?.getAttribute('href')).toBe('https://example.test/order/12');
+      expect(sheet().textContent).toContain('Order #13 (deleted)');
+      expect([...sheet().querySelectorAll('a')].some((a) => a.textContent === 'Order #13 (deleted)')).toBe(false);
     });
 
     it('shows why it stopped early as a muted note', async () => {
@@ -376,6 +483,110 @@ describe('RunDetailSheet', () => {
       await vi.waitFor(() => expect(button('next').disabled, 'Next enabled at the end').toBe(false));
       expect(button('previous').disabled).toBe(page === 1);
     });
+  });
+
+  describe('a test run', () => {
+    const tested = (steps: RunStepRow[], overrides: Partial<RunDetail> = {}): RunDetail => ({
+      ...run,
+      mode: 'test',
+      steps,
+      ...overrides,
+    });
+    const lines = () =>
+      [...document.body.querySelectorAll('[data-slot="sheet-content"] li')].map((li) => li.textContent);
+
+    it('has the banner, and each held-back step says so', async () => {
+      vi.mocked(getRun).mockResolvedValue(
+        tested([
+          { ...run.steps[0], output: { to: 'jane@example.com', 'test-run': 'effect' } },
+          {
+            ...run.steps[0],
+            id: '2',
+            stepType: 'add_order_note',
+            input: { note: 'Hi' },
+            output: { 'test-run': 'effect' },
+          },
+          {
+            ...run.steps[0],
+            id: '3',
+            stepType: 'wait',
+            input: { amount: 1, unit: 'days' },
+            output: { 'test-run': 'wait' },
+          },
+        ]),
+      );
+      await open('31');
+      await vi.waitFor(() => expect(lines()).toHaveLength(4));
+      expect(document.body.textContent).toContain('Test run — nothing was sent or changed');
+      expect(lines()[1]).toContain('Would send to jane@example.com');
+      expect(lines()[1]).not.toContain('Sent to');
+      expect(lines()[1]).toContain('Not done — test run');
+      expect(lines()[2]).toContain('Not done — test run');
+      expect(lines()[3]).toContain('Didn’t wait — test run');
+      expect(lines()[3]).not.toContain('resumed');
+    });
+
+    it('leaves a live run as it was: "Sent to", no banner', async () => {
+      vi.mocked(getRun).mockResolvedValue(run);
+      await open('31');
+      await vi.waitFor(() => expect(lines()).toHaveLength(3));
+      expect(lines()[1]).toContain('Sent to a@b.com');
+      expect(lines()[1]).not.toContain('Would send');
+      expect(document.body.textContent).not.toContain('Test run — nothing was sent or changed');
+    });
+
+    it('says where the loop cap stopped a loop', async () => {
+      vi.mocked(getRun).mockResolvedValue(
+        tested([
+          {
+            ...run.steps[0],
+            id: '5',
+            stepType: 'for_each',
+            input: { source: 'order.items' },
+            output: { count: 20, 'test-run': 'items' },
+            error: 'Test run: stopped at 20 loop items.',
+            items: { count: 0, page: 1, pages: 1, list: [] },
+            currentItem: null,
+          },
+        ]),
+      );
+      await open('31');
+      await vi.waitFor(() => expect(lines()).toHaveLength(2));
+      expect(lines()[1]).toContain('20 items');
+      expect(lines()[1]).toContain('Test run: stopped at 20 loop items.');
+    });
+
+    it('offers no Replay on a failed test, only a new test', async () => {
+      vi.mocked(getRun).mockResolvedValue(
+        tested([run.steps[0]], {
+          status: 'failed',
+          error: 'Couldn’t send the email.',
+          canReplay: false,
+          replayBlocked: 'Start a new test run.',
+        }),
+      );
+      await open('31');
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Start a new test run.'));
+      expect([...document.body.querySelectorAll('button')].some((b) => b.textContent === 'Replay run')).toBe(false);
+    });
+  });
+
+  it('reads a queued run again until it ends, then stops', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(getRun)
+        .mockReset()
+        .mockResolvedValueOnce({ ...run, status: 'queued', steps: [] })
+        .mockResolvedValue(run);
+      await open('31');
+      await vi.waitFor(() => expect(getRun).toHaveBeenCalledTimes(1));
+      await act(() => vi.advanceTimersByTimeAsync(2100));
+      await vi.waitFor(() => expect(getRun).toHaveBeenCalledTimes(2));
+      await act(() => vi.advanceTimersByTimeAsync(6000));
+      expect(getRun).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says "Run not found." and closes for a missing run or another workflow’s run', async () => {

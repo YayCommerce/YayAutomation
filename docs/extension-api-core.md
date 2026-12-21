@@ -10,6 +10,8 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 |---|---|---|---|---|---|
 | `ab_split` | condition | — | `variants` | — | pro |
 | `add_order_note` | action | `order` | `type`, `note` | `type` | lite |
+| `call_workflow` | action | `flow` | `workflow`, `inputs` | `run_id` | lite |
+| `called_by` | trigger | `flow` | `inputs` | — | lite |
 | `cart_abandoned` | trigger | `cart` | — | — | lite |
 | `change_customer_role` | action | `customer` | `mode`, `role` | `from`, `to` | pro |
 | `change_order_status` | action | `order` | `status` | `from`, `to` | lite |
@@ -27,6 +29,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `get_orders` | action | `flow` | `match`, `rules`, `sort` | `count`, `total`, `orders` | lite |
 | `get_products` | action | `flow` | `match`, `rules`, `sort` | `count`, `products` | lite |
 | `interval` | trigger | `schedule` | `unit`, `every_minutes`, `every_hours`, `every_days`, `time`, `weekdays` | — | lite |
+| `manual` | trigger | `flow` | — | — | lite |
 | `order_created` | trigger | `order` | — | — | lite |
 | `order_note_added` | trigger | `order` | `note_type`, `contains`, `skip_yaymatik` | — | lite |
 | `order_paid` | trigger | `order` | — | — | lite |
@@ -34,6 +37,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `order_status_changed` | trigger | `order` | `from`, `to`, `only_checkout` | — | lite |
 | `resend_wc_email` | action | `email` | `email` | `email` | pro |
 | `review_posted` | trigger | `review` | — | — | lite |
+| `run_failed` | trigger | `flow` | — | — | lite |
 | `send_email` | action | `email` | `from`, `to`, `subject`, `heading`, `message` | `to` | lite |
 | `send_internal_email` | action | `email` | `from`, `recipients`, `subject`, `message` | `to` | lite |
 | `set_variable` | action | `flow` | `name`, `type`, `value` | `value` | lite |

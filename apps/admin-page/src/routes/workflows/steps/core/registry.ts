@@ -25,7 +25,7 @@ export function createRegistry(list: Step[], conditionStep: StepId) {
 
   /** Data after choosing a step for a trigger or action step: its defaults. Re-picking the same step keeps its settings. */
   function withStep(data: WorkflowNodeData, id: StepId): WorkflowNodeData {
-    return data.block === id ? data : { ...data, block: id, config: steps[id].defaults() };
+    return data.block === id ? data : { block: id, config: steps[id].defaults() };
   }
 
   /** The step's step, or undefined while it isn't chosen. */

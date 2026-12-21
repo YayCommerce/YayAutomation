@@ -2,8 +2,10 @@
 namespace YayMatik\Workflow\Core\Storage;
 
 use YayMatik\Utils\Logger;
+use YayMatik\Utils\OptionCache;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
+use YayMatik\Workflow\Core\Definition\WorkflowSettings;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 
 defined( 'ABSPATH' ) || exit;
@@ -49,6 +51,16 @@ final class WorkflowStore {
      */
     public static function live_version_id( int $id ): int {
         return (int) ( self::row( $id )['live_version_id'] ?? 0 );
+    }
+
+    /**
+     * Version row of the latest saved graph, which a test run pins: the draft, else the live one; 0 when the workflow doesn't exist.
+     *
+     * @param int $id
+     */
+    public static function latest_version_id( int $id ): int {
+        $row = self::row( $id );
+        return (int) ( $row['draft_version_id'] ?? 0 ) ? (int) $row['draft_version_id'] : (int) ( $row['live_version_id'] ?? 0 );
     }
 
     /**
@@ -131,7 +143,7 @@ final class WorkflowStore {
                 maybe_serialize( $ids )
             )
         );
-        self::forget_cached_option();
+        OptionCache::forget( self::ACTIVE_TRIGGERS_OPTION );
         return $ids;
     }
 
@@ -146,7 +158,7 @@ final class WorkflowStore {
                 $ids = self::query_active_trigger_ids();
                 if ( null !== $ids ) {
                     // update_option() skips the write when the value matches this request's cached copy, which another request may have outdated.
-                    self::forget_cached_option();
+                    OptionCache::forget( self::ACTIVE_TRIGGERS_OPTION );
                     update_option( self::ACTIVE_TRIGGERS_OPTION, $ids, true );
                     // update_option() also returns false when nothing changed, so only the error tells.
                     $ids = '' === $wpdb->last_error ? $ids : null;
@@ -167,12 +179,6 @@ final class WorkflowStore {
         global $wpdb;
         $ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT trigger_id FROM %i WHERE status = 'active' ORDER BY trigger_id", self::table() ) );
         return '' === $wpdb->last_error ? $ids : null;
-    }
-
-    private static function forget_cached_option(): void {
-        wp_cache_delete( 'alloptions', 'options' );
-        wp_cache_delete( 'notoptions', 'options' );
-        wp_cache_delete( self::ACTIVE_TRIGGERS_OPTION, 'options' );
     }
 
     /**
@@ -232,6 +238,17 @@ final class WorkflowStore {
                 return self::touch( $id, $fields );
             }
         );
+    }
+
+    /**
+     * Saves the run limit alone: no draft, no version, `updated_at` stays; every other key of the column is kept.
+     *
+     * @param int   $id
+     * @param array $run_limit `perHour`, `perDay`.
+     * @return true|\WP_Error
+     */
+    public static function save_run_limit( int $id, array $run_limit ) {
+        return self::transaction( fn() => self::write( $id, [ 'settings' => WorkflowSettings::with_run_limit( self::row( $id )['settings'] ?? null, $run_limit ) ] ) );
     }
 
     /**
@@ -542,6 +559,8 @@ final class WorkflowStore {
             'updatedAt'      => $updated_at,
             'draftUpdatedAt' => isset( $row['draft_updated_at'] ) ? VersionStore::to_iso( $row['draft_updated_at'] ) : null,
             'lastVersionAt'  => isset( $row['last_version_at'] ) ? VersionStore::to_iso( $row['last_version_at'] ) : $updated_at,
+            // A column missing before the upgrade ran reads as no limit.
+            'settings'       => WorkflowSettings::read( $row['settings'] ?? null ),
             'everActivated'  => null !== $row['activated_at'],
             'activatedAt'    => $active && null !== $row['activated_at'] ? VersionStore::to_iso( $row['activated_at'] ) : null,
         ];

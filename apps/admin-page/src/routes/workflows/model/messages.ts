@@ -23,8 +23,30 @@ export const messages = {
   ),
   /* translators: %s: data item or step, e.g. "Order" */
   missingData: __('%s data isn’t available at this step.', 'yaymatik-automation-for-woocommerce'),
+  /* translators: 1: data item, e.g. "Order"; 2: Get data steps, e.g. "Get orders" */
+  missingDataIn: __(
+    '%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.',
+    'yaymatik-automation-for-woocommerce',
+  ),
   mayRefire: __(
     'This step can set off this workflow’s own trigger. The workflow won’t start again from it.',
+    'yaymatik-automation-for-woocommerce',
+  ),
+  callSelf: __('This step calls its own workflow.', 'yaymatik-automation-for-woocommerce'),
+  callTargetGone: __(
+    'The called workflow was deleted. This step will be skipped.',
+    'yaymatik-automation-for-woocommerce',
+  ),
+  callTargetOff: __(
+    'The called workflow is off. This step will be skipped until it is turned on.',
+    'yaymatik-automation-for-woocommerce',
+  ),
+  callNotCalledBy: __(
+    'The called workflow no longer starts with “Called by workflow”. This step will be skipped.',
+    'yaymatik-automation-for-woocommerce',
+  ),
+  callInputsChanged: __(
+    'The called workflow’s inputs changed. Check the values this step sends.',
     'yaymatik-automation-for-woocommerce',
   ),
   // Merge tags.

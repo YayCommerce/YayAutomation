@@ -1,18 +1,18 @@
 import type { Workflow, WorkflowGraph, WorkflowIssue, WorkflowNode, WorkflowWarning } from '@yaymatik/types';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { loopItemOf, outputsOf, stepOf } from '../steps';
+import { factsOf, loopItemOf, outputsOf, stepOf } from '../steps';
 import {
   alwaysAvailable,
   fieldByKey,
   isFactPath,
   isStepPath,
-  itemLabel,
+  missingDataText,
   pathSegments,
   variableTag,
   type FieldSource,
 } from '../steps/core/data';
-import { fieldsAt, readableInOrder } from '../steps/core/variables';
+import { fieldsAt, loopProvidedAt, readableInOrder } from '../steps/core/variables';
 import { descendantsOf, triggerOf } from './graph';
 import { messages } from './messages';
 import { needsPro } from './proUsage';
@@ -63,10 +63,11 @@ export function validateWorkflow({ name, graph }: Pick<Workflow, 'name' | 'graph
 
   // Data each step can read. Unknown until a trigger is chosen; no_trigger covers that case.
   const availableAt = availableData(graph);
+  const triggerAt = availableData(graph, false);
   for (const node of graph.nodes) {
     // Its settings are YayMatik Pro's to check, or its plugin's.
     if (missing.has(node.id)) continue;
-    const issue = stepIssue(node, availableAt?.(node.id) ?? null, graph);
+    const issue = stepIssue(node, availableAt?.(node.id) ?? null, graph, triggerAt?.(node.id) ?? null);
     if (issue) issues.push({ ...issue, nodeId: node.id });
   }
   return issues;
@@ -147,10 +148,11 @@ export const stepsNeedingSetup = (issues: WorkflowIssue[]) =>
 
 /**
  * Data items each step can read: what the trigger supplies, what the actions above it add (e.g. a
- * coupon), and the always-available ones. Steps not linked to the trigger get the trigger's data.
- * Null until a trigger is chosen.
+ * coupon), the data the loops a step is in give it (`order` in a For each over Get orders, unless
+ * `withLoops` is false), and the always-available ones. Steps not linked to the trigger get the
+ * trigger's data. Null until a trigger is chosen.
  */
-export function availableData(graph: WorkflowGraph): ((nodeId: string) => string[]) | null {
+export function availableData(graph: WorkflowGraph, withLoops = true): ((nodeId: string) => string[]) | null {
   const trigger = graph.nodes.find((node) => node.kind === 'trigger');
   const triggerStep = trigger && stepOf(trigger.data);
   // A trigger whose plugin is off supplies nothing we know of: like an unchosen one, as in PHP.
@@ -174,7 +176,11 @@ export function availableData(graph: WorkflowGraph): ((nodeId: string) => string
       }
     }
   }
-  return (nodeId) => byNode.get(nodeId) ?? base;
+  return (nodeId) => {
+    const here = byNode.get(nodeId) ?? base;
+    const added = withLoops ? loopProvidedAt(graph, nodeId, loopItemOf).filter((id) => !here.includes(id)) : [];
+    return added.length ? [...here, ...added] : here;
+  };
 }
 
 /** Same items in the same order. For `useStore`, which would otherwise re-render on every new array. */
@@ -189,6 +195,7 @@ function stepIssue(
   node: WorkflowNode,
   available: string[] | null,
   graph: WorkflowGraph,
+  triggerAvailable: string[] | null,
 ): Omit<WorkflowIssue, 'nodeId'> | null {
   const stepDef = stepOf(node.data);
   if (!stepDef) {
@@ -196,7 +203,7 @@ function stepIssue(
   }
   if (stepDef.inactive) return null;
 
-  const fields = fieldsAt(graph, node.id, outputsOf, loopItemOf);
+  const fields = fieldsAt(graph, node.id, outputsOf, loopItemOf, factsOf);
   const readable = readableInOrder(graph, node.id);
   // Like PHP `context_error()`: only with a trigger whose plugin is active.
   const error = stepDef.firstIssue(node.data.config, available === null ? undefined : fields);
@@ -205,7 +212,7 @@ function stepIssue(
   // Each names the field that holds the tag, like PHP.
   let missing: Omit<WorkflowIssue, 'nodeId'> | null = null;
   for (const { field, path } of stepDef.tags(node.data.config)) {
-    const problem = reachProblem(path, available, graph, fields, readable);
+    const problem = reachProblem(path, available, triggerAvailable, graph, fields, readable);
     if (problem?.code === 'invalid_config') return { ...problem, field };
     if (problem) missing ??= { ...problem, field };
   }
@@ -215,7 +222,7 @@ function stepIssue(
   if (missingItem) {
     return {
       code: 'missing_data',
-      message: sprintf(messages.missingData, itemLabel(missingItem)),
+      message: missingDataText(missingItem),
     };
   }
   return null;
@@ -229,6 +236,7 @@ function stepIssue(
 function reachProblem(
   path: string,
   available: string[] | null,
+  triggerAvailable: string[] | null,
   graph: WorkflowGraph,
   fields: FieldSource,
   readable: Map<string, boolean>,
@@ -258,12 +266,14 @@ function reachProblem(
     // A trigger that needs YayMatik Pro defines its facts there; the workflow already says it needs Pro.
     const trigger = graph.nodes.find((node) => node.kind === 'trigger');
     if (trigger && needsPro(trigger)) return null;
-    return fieldByKey(path, triggerOf(graph))
+    return fieldByKey(path, triggerOf(graph), trigger ? factsOf(trigger.data) : null)
       ? null
       : { code: 'invalid_config', message: sprintf(messages.unknownVariable, tag) };
   }
-  if (available === null || available.includes(segments[0])) return null;
-  return { code: 'missing_data', message: sprintf(messages.missingData, itemLabel(segments[0])) };
+  // `trigger.order.number` reads the trigger even inside a loop over orders.
+  const here = path.startsWith('trigger.') ? triggerAvailable : available;
+  if (here === null || here.includes(segments[0])) return null;
+  return { code: 'missing_data', message: missingDataText(segments[0]!) };
 }
 
 /** Issues the server found in a graph the editor sent (or opened with), and that graph. */

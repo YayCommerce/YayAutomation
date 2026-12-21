@@ -1,4 +1,4 @@
-import type { StepId, WorkflowNodeKind, WorkflowPlugin, WorkflowTemplate } from '@yaymatik/types';
+import type { StepId, TestPick, WorkflowNodeKind, WorkflowPlugin, WorkflowTemplate } from '@yaymatik/types';
 
 /** PHP `Workflow\ModuleRegistry::to_client()`. */
 export interface PluginMeta {
@@ -29,7 +29,9 @@ export type FieldWidget =
   | 'number_unit'
   | 'notice'
   | 'rules'
-  | 'paths';
+  | 'paths'
+  | 'inputs'
+  | 'input_values';
 
 /** PHP `Field::to_array()`: one setting of a step. Optional keys are sent only when set. */
 export interface StepFieldMeta {
@@ -107,12 +109,18 @@ export interface CatalogStepMeta extends StepMeta {
   /** Card text with `%field key%` placeholders. */
   summary: string;
   onError: 'stop' | 'continue';
+  /** A failure of this step may pass: the editor offers Retries. */
+  retryable: boolean;
   /** The paths out of the step with its default settings, in order; none = one unnamed path. */
   handles: { id: string; label: string }[];
   /** Its `body` handle leads to steps it runs once per item. */
   container: boolean;
   /** Ends the run when it completes: no path leaves it. */
   ends: boolean;
+  /** Actions: whether it sends or changes something, which a test run then doesn't do. */
+  effects?: boolean;
+  /** Triggers: what a test run starts on; null when the trigger offers none. */
+  testPick?: TestPick | null;
   /** In form order. */
   fields: StepFieldMeta[];
   outputs: StepOutputMeta[];
@@ -137,6 +145,10 @@ export interface DataItemMeta {
   description: string;
   /** A step icon name for its "Insert variable" tile. */
   icon: string;
+  /** The data items an item of a list of this entity gives the steps in its For each body; PHP `DataRegistry::loop_provides()`. */
+  provides: string[];
+  /** The Get data steps whose list gives this data item inside a For each ("Get orders"); PHP `Lists::sources()`. */
+  sources: string[];
   fields: {
     /** Full key, e.g. `order.total`. */
     key: string;

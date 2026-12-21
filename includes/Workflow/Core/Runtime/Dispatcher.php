@@ -7,6 +7,7 @@ use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Triggers\CalledBy;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,7 +20,17 @@ final class Dispatcher {
     public const MAX_DEPTH   = 5;
     public const RATE_WINDOW = 60;
     public const LOOP_LIMIT  = 100;
-    public const CEILING     = 1000;
+
+    // The run limit's windows slide: the last hour and the last 24 hours, not clock hours or days.
+    private const RUN_WINDOWS = [
+        'perHour' => 3600,
+        'perDay'  => 86400,
+    ];
+
+    // CEILING turns a workflow off; CHAINED_CEILING and TREE_LIMIT only refuse starts by other runs.
+    public const CEILING         = 1000;
+    public const CHAINED_CEILING = 5000;
+    public const TREE_LIMIT      = 10000;
 
     /** @var RunRepository */
     private $runs;
@@ -50,6 +61,21 @@ final class Dispatcher {
 
     /** @var array[] Trigger id => its active workflows, for one `flush()`. */
     private $active = [];
+
+    /** @var array[] Workflow id => `RunRepository::recent_counts()` plus the runs started since, for one `flush()`. */
+    private $counts = [];
+
+    /** @var int When `$counts` was last emptied: `start()` runs outside `flush()` too, and a long process must see the window slide. */
+    private $counts_since = 0;
+
+    /** @var int[] Root run id => runs in its tree, for one `flush()`. */
+    private $trees = [];
+
+    /** @var array[] Root run id => workflow id => [ name, starts refused ], for one `flush()`. */
+    private $refused = [];
+
+    /** @var array[] Workflow id => [ since, count, last ] of the starts its run limit refused, until written. */
+    private $limited = [];
 
     /**
      * @param RunRepository $runs
@@ -125,8 +151,13 @@ final class Dispatcher {
                 $this->dispatch( $event['trigger'], $event['args'], $event['parent'] );
             }
         }
+        $this->note_refused();
+        $this->note_limited();
         // Per flush, not per process: one long Action Scheduler process would miss a workflow activated meanwhile.
-        $this->active = [];
+        $this->active  = [];
+        $this->counts  = [];
+        $this->trees   = [];
+        $this->refused = [];
     }
 
     /**
@@ -137,9 +168,10 @@ final class Dispatcher {
      * @param array      $args
      * @param array|null $parent_run
      * @param array|null $refs       `$trigger->resolved_refs( $args )` when already loaded.
+     * @param string     $refusal
      * @return int Run id; 0 when no run was started.
      */
-    public function start_run( array $workflow, Trigger $trigger, array $args, ?array $parent_run = null, ?array $refs = null ): int {
+    public function start_run( array $workflow, Trigger $trigger, array $args, ?array $parent_run = null, ?array $refs = null, string &$refusal = '' ): int {
         $workflow_id = (int) $workflow['id'];
         $context     = [
             'workflow_id' => $workflow_id,
@@ -148,31 +180,44 @@ final class Dispatcher {
         $depth       = $parent_run ? (int) $parent_run['depth'] + 1 : 0;
         if ( $depth > self::MAX_DEPTH ) {
             Logger::error( "Workflow {$workflow_id} not started: runs started each other more than " . self::MAX_DEPTH . ' levels deep.', $context );
+            /* translators: %d: number of levels */
+            $refusal = sprintf( __( 'Workflows started each other more than %d levels deep.', 'yaymatik-automation-for-woocommerce' ), self::MAX_DEPTH );
             return 0;
         }
         if ( isset( $this->paused[ $workflow_id ] ) ) {
+            $refusal = __( 'The workflow was turned off for starting too many runs.', 'yaymatik-automation-for-woocommerce' );
             return 0;
         }
         if ( $parent_run && $this->in_chain( $workflow_id, (int) $parent_run['id'] ) ) {
             // A workflow never restarts itself through the runs it caused.
+            $refusal = __( 'The workflow is already running in this chain of runs.', 'yaymatik-automation-for-woocommerce' );
             return 0;
         }
-        $recent = $this->runs->recent_counts( $workflow_id, $context['subject'], self::RATE_WINDOW );
+        $counts = &$this->counts_of( $workflow_id );
+        $chains = '' === $context['subject'] ? $counts['chained'] : ( $counts['subjects'][ $context['subject'] ] ?? 0 );
         $reason = '';
-        if ( $recent['chained'] >= self::LOOP_LIMIT ) {
+        if ( $chains >= self::LOOP_LIMIT ) {
             $reason = self::LOOP_LIMIT . ' runs started by other runs' . ( '' === $context['subject'] ? '' : " on {$context['subject']}" );
-        } elseif ( $recent['all'] >= self::CEILING ) {
+        } elseif ( ! $depth && $counts['direct'] >= self::CEILING ) {
             $reason = self::CEILING . ' runs';
         }
         if ( $reason ) {
             $this->paused[ $workflow_id ] = true;
             Logger::error( "Workflow {$workflow_id} paused: {$reason} within " . self::RATE_WINDOW . ' seconds. Turning it off.', $context );
             $this->workflows->deactivate( $workflow_id );
+            $refusal = __( 'The workflow was turned off for starting too many runs.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $root_id = $parent_run ? (int) $parent_run['root_run_id'] : 0;
+        if ( $parent_run && ( $counts['chained'] >= self::CHAINED_CEILING || $this->tree_size( $root_id ) >= self::TREE_LIMIT ) ) {
+            $this->refuse( $workflow, $root_id );
+            $refusal = __( 'Too many runs were started by other runs.', 'yaymatik-automation-for-woocommerce' );
             return 0;
         }
         $version_id = $this->workflows->live_version_id( $workflow_id );
         if ( ! $version_id ) {
             Logger::error( "Workflow {$workflow_id} not started: it has no saved version.", $context );
+            $refusal = __( 'The workflow has no saved version.', 'yaymatik-automation-for-woocommerce' );
             return 0;
         }
         $refs = $refs ?? $trigger->resolved_refs( $args );
@@ -180,7 +225,13 @@ final class Dispatcher {
             return 0;
         }
 
-        return $this->runs->create_run(
+        // Last, so a start that would not have happened anyway is never counted as refused.
+        if ( $this->over_run_limit( $workflow, $counts ) ) {
+            $refusal = __( 'The workflow is over its run limit.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+
+        $run_id = $this->runs->create_run(
             [
                 'workflow_id'   => $workflow_id,
                 'version_id'    => $version_id,
@@ -189,10 +240,156 @@ final class Dispatcher {
                 // Refs and trigger-time facts only, never whole objects.
                 'scope'         => ( new Scope( [ 'trigger' => $refs ], null, [] ) )->to_array(),
                 'parent_run_id' => $parent_run ? (int) $parent_run['id'] : 0,
-                'root_run_id'   => $parent_run ? (int) $parent_run['root_run_id'] : 0,
+                'root_run_id'   => $root_id,
                 'depth'         => $depth,
             ]
         );
+        if ( $run_id ) {
+            if ( $parent_run ) {
+                ++$counts['chained'];
+                $counts['subjects'][ $context['subject'] ] = ( $counts['subjects'][ $context['subject'] ] ?? 0 ) + 1;
+                $this->trees[ $root_id ]                   = $this->tree_size( $root_id ) + 1;
+            } else {
+                ++$counts['direct'];
+            }
+            foreach ( array_keys( $counts['started'] ?? [] ) as $window ) {
+                ++$counts['started'][ $window ];
+            }
+        }
+        return $run_id;
+    }
+
+    /**
+     * Whether the workflow's run limit refuses this start; counts the refusal.
+     *
+     * @param array $workflow
+     * @param array $counts   From `counts_of()`.
+     */
+    private function over_run_limit( array $workflow, array &$counts ): bool {
+        $workflow_id = (int) $workflow['id'];
+        foreach ( self::RUN_WINDOWS as $key => $seconds ) {
+            $max = (int) ( $workflow['settings']['runLimit'][ $key ] ?? 0 );
+            if ( $max < 1 ) {
+                continue;
+            }
+            // Keyed by the limit too: a count stops at it, so a raised limit must read again.
+            $window = "{$key}:{$max}";
+            if ( ! isset( $counts['started'][ $window ] ) ) {
+                $counts['started'][ $window ] = $this->started_since( $workflow_id, $seconds, $max );
+            }
+            if ( $counts['started'][ $window ] >= $max ) {
+                $this->refuse_over_limit( $workflow );
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Fails open: a query that fails starts the run.
+     *
+     * @param int $workflow_id
+     * @param int $seconds
+     * @param int $cap
+     */
+    private function started_since( int $workflow_id, int $seconds, int $cap ): int {
+        try {
+            return $this->runs->started_since( $workflow_id, $seconds, $cap );
+        } catch ( \Throwable $e ) {
+            Logger::error( "Workflow {$workflow_id}: its runs could not be counted for the run limit: " . $e->getMessage(), [ 'workflow_id' => $workflow_id ] );
+            return 0;
+        }
+    }
+
+    /**
+     * Counted in memory until the counter is written; a refusal is the setting at work, so it is not logged.
+     *
+     * @param array $workflow
+     */
+    private function refuse_over_limit( array $workflow ): void {
+        $id = (int) $workflow['id'];
+        if ( ! isset( $this->limited[ $id ] ) ) {
+            $this->limited[ $id ] = [
+                'since' => (int) strtotime( (string) ( $workflow['activatedAt'] ?? '' ) ),
+                'count' => 0,
+                'last'  => 0,
+            ];
+        }
+        ++$this->limited[ $id ]['count'];
+        $this->limited[ $id ]['last'] = time();
+    }
+
+    /** One write per workflow, never a throw into the host request. */
+    private function note_limited(): void {
+        foreach ( $this->limited as $id => $note ) {
+            try {
+                $this->runs->note_refused_starts( $id, $note['since'], $note['count'], $note['last'] );
+            } catch ( \Throwable $e ) {
+                Logger::error( "Workflow {$id}: refused starts not counted: " . $e->getMessage(), [ 'workflow_id' => $id ] );
+            }
+        }
+        $this->limited = [];
+    }
+
+    /**
+     * What the workflow's recent runs add up to, read once per flush.
+     *
+     * @param int $workflow_id
+     */
+    private function &counts_of( int $workflow_id ): array {
+        if ( time() - $this->counts_since >= self::RATE_WINDOW ) {
+            $this->counts       = [];
+            $this->trees        = [];
+            $this->counts_since = time();
+        }
+        $this->counts[ $workflow_id ] = $this->counts[ $workflow_id ] ?? $this->runs->recent_counts( $workflow_id, self::RATE_WINDOW );
+        return $this->counts[ $workflow_id ];
+    }
+
+    /**
+     * @param int $root_id
+     */
+    private function tree_size( int $root_id ): int {
+        $this->trees[ $root_id ] = $this->trees[ $root_id ] ?? $this->runs->tree_size( $root_id );
+        return $this->trees[ $root_id ];
+    }
+
+    /**
+     * A start over a chained limit: logged once per workflow, counted for the root run's note.
+     *
+     * @param array $workflow
+     * @param int   $root_id
+     */
+    private function refuse( array $workflow, int $root_id ): void {
+        $id = (int) $workflow['id'];
+        if ( ! isset( $this->refused[ $root_id ][ $id ] ) ) {
+            Logger::error( "Workflow {$id}: runs started by other runs are refused over the limit of " . self::CHAINED_CEILING . ' per workflow or ' . self::TREE_LIMIT . ' per root run.', [ 'root_run_id' => $root_id ] );
+            $this->refused[ $root_id ][ $id ] = [
+                'name'    => (string) ( $workflow['name'] ?? '' ),
+                'refused' => 0,
+            ];
+        }
+        ++$this->refused[ $root_id ][ $id ]['refused'];
+    }
+
+    /** One note per workflow on the root run: the run's status stays. */
+    private function note_refused(): void {
+        foreach ( $this->refused as $root_id => $workflows ) {
+            try {
+                $run = $this->runs->find_run( $root_id );
+                if ( ! $run ) {
+                    continue;
+                }
+                $notes = [];
+                foreach ( $workflows as $workflow ) {
+                    /* translators: 1: number of runs, 2: workflow name */
+                    $notes[] = sprintf( __( '%1$d runs of “%2$s” were not started: chained run limit.', 'yaymatik-automation-for-woocommerce' ), $workflow['refused'], $workflow['name'] );
+                }
+                $this->runs->save_run( $root_id, [ 'error' => trim( $run['error'] . "\n" . implode( "\n", $notes ) ) ] );
+            } catch ( \Throwable $e ) {
+                Logger::error( "Could not note the refused runs on run {$root_id}: " . $e->getMessage() );
+            }
+        }
     }
 
     /**
@@ -201,14 +398,193 @@ final class Dispatcher {
      * @param array   $workflow
      * @param Trigger $trigger
      * @param array   $args
+     * @param string  $refusal
      * @return int Run id; 0 when no run was started.
      */
-    public function start( array $workflow, Trigger $trigger, array $args ): int {
-        $run_id = $this->start_run( $workflow, $trigger, $args );
+    public function start( array $workflow, Trigger $trigger, array $args, string &$refusal = '' ): int {
+        $run_id = $this->start_run( $workflow, $trigger, $args, null, null, $refusal );
+        // Outside `flush()` (an Interval tick), nothing writes the counter later.
+        $this->note_limited();
         if ( $run_id ) {
             $this->queue_run( $run_id );
         }
         return $run_id;
+    }
+
+    /**
+     * A test run of the workflow's latest saved version on the picked id; it never claims, counts or reads a limit. Left queued for the caller to run.
+     *
+     * @param array  $workflow From `Workflows::find()`.
+     * @param int    $picked   The order or user id the trigger's `test_pick()` asks for; 0 when it asks for none.
+     * @param string $refusal
+     * @param bool   $matched  Whether the trigger's settings would let a live run start for this event.
+     * @return int Run id; 0 when no run was started.
+     */
+    public function start_test( array $workflow, int $picked, string &$refusal = '', bool &$matched = true ): int {
+        $workflow_id = (int) $workflow['id'];
+        $graph       = is_array( $workflow['draft'] ?? null ) ? $workflow['draft'] : $workflow['graph'];
+        if ( ProUsage::of( $graph ) ) {
+            $refusal = __( 'This workflow needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $node    = GraphSchema::trigger( $graph['nodes'] ?? [] );
+        $trigger = null;
+        foreach ( ( $this->triggers )() as $registered ) {
+            if ( $registered->id() === ( $node['data']['block'] ?? '' ) ) {
+                $trigger = $registered->configured( (array) ( $node['data']['config'] ?? [] ) );
+            }
+        }
+        if ( ! $trigger || null === $trigger->test_pick() ) {
+            $refusal = __( 'This trigger can’t start a test run.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $version_id = $this->workflows->latest_version_id( $workflow_id );
+        if ( ! $version_id ) {
+            $refusal = __( 'The workflow has no saved version.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $args = $trigger->test_args( $picked );
+        $refs = $trigger->resolved_refs( $args );
+        if ( null === $refs ) {
+            $refusal = 'customer' === $trigger->test_pick() ? __( 'No customer with this id.', 'yaymatik-automation-for-woocommerce' ) : __( 'No order with this id.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
+        $context = $trigger->context( $args );
+        $matched = null !== $context && $trigger->matches( $context, (array) ( $node['data']['config'] ?? [] ) );
+        $run_id  = $this->runs->create_run(
+            [
+                'workflow_id' => $workflow_id,
+                'version_id'  => $version_id,
+                'trigger_id'  => $trigger->id(),
+                'subject'     => $trigger->subject( $args ),
+                'scope'       => ( new Scope( [ 'trigger' => $refs ], null, [] ) )->to_array(),
+                'mode'        => RunStore::MODE_TEST,
+            ]
+        );
+        if ( ! $run_id ) {
+            $refusal = __( 'The test run could not be saved.', 'yaymatik-automation-for-woocommerce' );
+        }
+        return $run_id;
+    }
+
+    /**
+     * Another workflow's run for a Call workflow step: once per calling step, always queued, never inline.
+     *
+     * @param int    $workflow_id
+     * @param array  $inputs
+     * @param int    $caller_run_id
+     * @param string $key
+     * @param bool   $reopened
+     */
+    public function call( int $workflow_id, array $inputs, int $caller_run_id, string $key, bool $reopened ): CallResult {
+        try {
+            // An empty key would make the subject `call:`, which is the count bucket and matches every call in a lookup.
+            if ( '' === $key ) {
+                return CallResult::failed( __( 'The call has no step key.', 'yaymatik-automation-for-woocommerce' ) );
+            }
+            $caller = $this->runs->find_run( $caller_run_id );
+            if ( ! $caller ) {
+                return CallResult::skipped( __( 'The calling run is gone.', 'yaymatik-automation-for-woocommerce' ) );
+            }
+            $calling = new CalledBy();
+            // Before every other check: the call was made, and a Replay must not start it twice, whatever the workflow is now.
+            $child = $reopened ? $this->runs->run_by_subject( $workflow_id, $calling->subject( [ 'call' => $key ] ) ) : 0;
+            if ( $child ) {
+                return CallResult::started( $child );
+            }
+            // No inline run: it would use the caller's slice, and leave `Worker::current()` empty.
+            if ( ! $this->queue->available() ) {
+                return CallResult::skipped( __( 'Calling a workflow needs Action Scheduler, which WooCommerce includes.', 'yaymatik-automation-for-woocommerce' ) );
+            }
+            $checked = $this->checked_call( $workflow_id, $inputs );
+            if ( $checked['refused'] ) {
+                return $checked['refused'];
+            }
+            $workflow = $checked['workflow'];
+            $trigger  = $checked['trigger'];
+            $accepted = $checked['accepted'];
+            $refusal  = '';
+            $run_id   = $this->start_run(
+                $workflow,
+                $trigger,
+                [
+                    'inputs' => $accepted['values'],
+                    'call'   => $key,
+                ],
+                $caller,
+                null,
+                $refusal
+            );
+            $this->note_limited();
+            if ( ! $run_id ) {
+                return '' === $refusal ? CallResult::failed( __( 'The called workflow’s run could not be saved.', 'yaymatik-automation-for-woocommerce' ) ) : CallResult::skipped( $refusal );
+            }
+            if ( ! $this->queue->enqueue( $run_id ) ) {
+                Logger::error( "Run {$run_id}: could not queue it.", [ 'run_id' => $run_id ] );
+            }
+            return CallResult::started( $run_id );
+        } catch ( \Throwable $e ) {
+            Logger::error( "Could not call workflow {$workflow_id}: " . $e->getMessage(), [ 'run_id' => $caller_run_id ] );
+            return CallResult::failed( __( 'The called workflow could not be started.', 'yaymatik-automation-for-woocommerce' ) );
+        }
+    }
+
+    /**
+     * Why a call of this workflow with these inputs would not start a run, or null when it would; writes nothing.
+     *
+     * @param int   $workflow_id
+     * @param array $given       Input key => `[ 'text' => string, 'value' => scalar|null ]`.
+     */
+    public function call_check( int $workflow_id, array $given ): ?CallResult {
+        return $this->checked_call( $workflow_id, $given )['refused'];
+    }
+
+    /**
+     * The checks a call makes before its run is created, and what it starts with when they pass.
+     *
+     * @param int   $workflow_id
+     * @param array $given
+     * @return array{refused: ?CallResult, workflow: ?array, trigger: ?Trigger, accepted: array}
+     */
+    private function checked_call( int $workflow_id, array $given ): array {
+        $refuse   = fn( CallResult $result ) => [
+            'refused'  => $result,
+            'workflow' => null,
+            'trigger'  => null,
+            'accepted' => [],
+        ];
+        $workflow = $this->workflows->find( $workflow_id );
+        if ( ! $workflow ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow was deleted.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        if ( ! $this->workflows->is_active( $workflow_id ) ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow is off.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
+        if ( CalledBy::ID !== ( $node['data']['block'] ?? '' ) ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow doesn’t start with “Called by workflow” any more.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        $calling = new CalledBy();
+        $trigger = $calling->configured( (array) ( $node['data']['config'] ?? [] ) );
+        if ( ! $this->listens( $workflow, $calling ) ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow’s inputs need fixing before it can be called.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        if ( ProUsage::of( $workflow['graph'] ) ) {
+            return $refuse( CallResult::skipped( __( 'The called workflow needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) ) );
+        }
+        $accepted = $trigger->accept( $given );
+        if ( null !== $accepted['skipped'] ) {
+            return $refuse( CallResult::skipped( $accepted['skipped'] ) );
+        }
+        if ( null !== $accepted['failed'] ) {
+            return $refuse( CallResult::failed( $accepted['failed'] ) );
+        }
+        return [
+            'refused'  => null,
+            'workflow' => $workflow,
+            'trigger'  => $trigger,
+            'accepted' => $accepted,
+        ];
     }
 
     private function dispatch( Trigger $trigger, array $args, ?array $parent_run ): void {

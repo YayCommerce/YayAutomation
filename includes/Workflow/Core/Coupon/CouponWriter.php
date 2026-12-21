@@ -29,9 +29,21 @@ interface CouponWriter {
      *     'email'          => string Allowed email, '' = anyone,
      *     'run_id'         => int Run that made it, 0 = none (a preview never makes one),
      *     'node_id'        => string Graph node of the step that made it,
+     *     'step_key'       => string The step's key, '' = none,
      *     'description'    => string,
      * ].
      * @return int 0 when it couldn't be saved.
      */
     public function create( array $coupon ): int;
+
+    /**
+     * The coupon an earlier try of this step saved: by its step key, else, outside a loop, a 1.0 coupon (no key) of this run and node.
+     *
+     * @param string $step_key
+     * @param int    $run_id
+     * @param string $node_id
+     * @param bool   $in_loop
+     * @return array{code: string, discount_type: string, amount: float, free_shipping: bool, expires: int|null}|null
+     */
+    public function find( string $step_key, int $run_id, string $node_id, bool $in_loop ): ?array;
 }

@@ -2,7 +2,7 @@ import type { WorkflowGraph, WorkflowNode } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 
 import { queryListItem } from '.';
-import { loopItemOf, outputsOf, steps } from '../..';
+import { factsOf, loopItemOf, outputsOf, steps } from '../..';
 import { messages } from '../../../model/messages';
 import { availableLists, availableVariables, fieldsAt } from '../../core/variables';
 
@@ -31,7 +31,7 @@ const graph = (source: string, before = true): WorkflowGraph => ({
 });
 
 const issue = (source: string, before = true) =>
-  steps.for_each.firstIssue({ source }, fieldsAt(graph(source, before), 'fe', outputsOf, loopItemOf));
+  steps.for_each.firstIssue({ source }, fieldsAt(graph(source, before), 'fe', outputsOf, loopItemOf, factsOf));
 
 describe('For each over a Get data list', () => {
   it('names the entity of the list from its key', () => {
@@ -70,7 +70,7 @@ describe('For each over a Get data list', () => {
   });
 
   it('keeps the list out of the variables a step can insert, but not the count', () => {
-    const keys = availableVariables(graph('steps.get.orders'), 'note', outputsOf, loopItemOf).map(
+    const keys = availableVariables(graph('steps.get.orders'), 'note', outputsOf, loopItemOf, factsOf).map(
       (variable) => variable.key,
     );
     expect(keys).toContain('steps.get.count');
@@ -82,7 +82,7 @@ describe('For each over a Get data list', () => {
     expect(
       steps.for_each.summary(
         { source: 'steps.get.orders' },
-        fieldsAt(graph('steps.get.orders'), 'fe', outputsOf, loopItemOf),
+        fieldsAt(graph('steps.get.orders'), 'fe', outputsOf, loopItemOf, factsOf),
       ),
     ).toContain('Orders');
   });

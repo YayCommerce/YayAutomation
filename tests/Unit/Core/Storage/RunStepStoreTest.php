@@ -60,6 +60,68 @@ final class RunStepStoreTest extends TestCase {
         $this->assertSame( 0, StepKey::row( '12' ), 'a bare row id is not a key' );
     }
 
+    public function test_mark_sent_writes_the_mark_and_recipients_on_a_running_row_and_keeps_a_later_stage(): void {
+        $key  = StepKey::of( 12, '2026-10-12 10:00:00' );
+        $step = fn( string $output ) => [
+            'output'     => $output,
+            'started_at' => '2026-10-12 10:00:00',
+        ];
+
+        $this->db->results = [ $step( '' ) ];
+        $this->assertTrue( RunStepStore::mark_sent( $key, [ 'a@x.com' ] ) );
+        $saved = json_decode( end( $this->db->calls )[2]['output'], true );
+        $this->assertSame( [ 'sent', [ 'a@x.com' ] ], [ $saved['delivery']['status'], $saved['to'] ] );
+
+        $this->db->calls   = [];
+        $this->db->results = [ $step( '{"delivery":{"status":"failed"}}' ) ];
+        RunStepStore::mark_sent( $key, null );
+        $this->assertSame( 'sent', json_decode( end( $this->db->calls )[2]['output'], true )['delivery']['status'], 'a failed mark is replaced' );
+
+        $this->db->calls   = [];
+        $this->db->results = [ $step( '{"to":"a@x.com","delivery":{"status":"opened"}}' ) ];
+        $this->assertTrue( RunStepStore::mark_sent( $key, 'a@x.com' ) );
+        $this->assertSame( [ 'get_row' ], array_column( $this->db->calls, 0 ), 'nothing to change, nothing written' );
+
+        $this->db->results = [ $step( '' ) ];
+        $this->assertFalse( RunStepStore::mark_sent( StepKey::of( 12, '2025-01-01 00:00:00' ), null ), 'the id of an older run' );
+    }
+
+    public function test_requeue_is_one_update_that_only_takes_a_failed_run(): void {
+        $this->db->result = 1;
+        $this->assertTrue(
+            RunStore::requeue(
+                7,
+                [
+                    'retry' => [
+                        'row'    => 3,
+                        'replay' => true,
+                    ],
+                ]
+            )
+        );
+        $this->assertSame(
+            "UPDATE `wp_yaymatik_runs` SET status = 'queued', error = NULL, finished_at = NULL, wait_until = NULL, position = '{\\\"retry\\\":{\\\"row\\\":3,\\\"replay\\\":true}}' WHERE id = 7 AND status = 'failed'",
+            $this->db->calls[0][1]
+        );
+
+        $this->db->result = 0;
+        $this->assertFalse( RunStore::requeue( 7, null ), 'a second click matches nothing' );
+        $this->assertStringContainsString( 'position = NULL WHERE id = 7 AND status = \'failed\'', $this->db->calls[1][1] );
+    }
+
+    public function test_fail_is_one_update_that_only_takes_a_run_still_going(): void {
+        $this->db->result = 1;
+        $this->assertTrue( RunStore::fail( 7, [ 'error' => 'Broke.' ] ) );
+        $sql = $this->db->calls[0][1];
+        $this->assertStringContainsString( "status = 'failed'", $sql );
+        $this->assertStringContainsString( "error = 'Broke.'", $sql );
+        $this->assertStringContainsString( "finished_at = '", $sql );
+        $this->assertStringEndsWith( "WHERE id = 7 AND status IN ('queued', 'running', 'waiting')", $sql );
+
+        $this->db->result = 0;
+        $this->assertFalse( RunStore::fail( 7, [ 'error' => 'Again.' ] ), 'a second failure matches nothing' );
+    }
+
     public function test_finish_sets_finished_at_except_while_waiting(): void {
         $this->assertTrue( RunStepStore::finish( 3, RunStepStore::STATUS_COMPLETED, [ 'to' => 'a@x.com' ] ) );
         $this->assertTrue( RunStepStore::finish( 4, RunStepStore::STATUS_WAITING ) );
@@ -139,23 +201,74 @@ final class RunStepStoreTest extends TestCase {
         $this->assertNull( RunStepStore::row( 7, 5 ) );
     }
 
-    public function test_recent_counts_counts_a_workflows_runs_and_its_chained_ones_on_a_subject_since_the_cutoff(): void {
-        $this->db->result = [
-            'total'   => '150',
-            'chained' => '3',
+    public function test_started_since_counts_up_to_the_cap_over_a_sliding_window_and_skips_no_run(): void {
+        $this->db->result = '2';
+
+        $this->assertSame( 2, RunStore::started_since( 5, 3600, 3 ) );
+        $this->assertMatchesRegularExpression(
+            "/^SELECT COUNT\\(\\*\\) FROM \\( SELECT 1 FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND mode = 'live' AND status <> 'skipped' AND started_at >= '(\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d)' LIMIT 3 \\) started$/",
+            $this->db->last_sql(),
+            'the subquery stops at the cap'
+        );
+        preg_match( "/started_at >= '([^']+)'/", $this->db->last_sql(), $found );
+        $this->assertEqualsWithDelta( time() - 3600, strtotime( $found[1] . ' UTC' ), 2, 'a run 59 minutes old is inside, one 61 minutes old outside' );
+        RunStore::started_since( 5, 86400, 9 );
+        preg_match( "/started_at >= '([^']+)'/", $this->db->last_sql(), $found );
+        $this->assertEqualsWithDelta( time() - 86400, strtotime( $found[1] . ' UTC' ), 2 );
+    }
+
+    public function test_started_since_throws_when_the_query_fails(): void {
+        $this->db->result     = null;
+        $this->db->last_error = 'gone away';
+
+        $this->expectException( \RuntimeException::class );
+        RunStore::started_since( 5, 3600, 3 );
+    }
+
+    public function test_recent_counts_splits_a_workflows_runs_since_the_cutoff_into_direct_and_chained_ones(): void {
+        $this->db->results = [
+            [
+                'direct'  => '150',
+                'chained' => '3',
+            ],
+            [
+                [
+                    'subject' => 'order:9',
+                    'runs'    => '2',
+                ],
+                [
+                    'subject' => 'order:10',
+                    'runs'    => '1',
+                ],
+            ],
         ];
 
         $this->assertSame(
             [
-                'all'     => 150,
-                'chained' => 3,
+                'direct'   => 150,
+                'chained'  => 3,
+                'subjects' => [
+                    'order:9'  => 2,
+                    'order:10' => 1,
+                ],
             ],
-            RunStore::recent_counts( 5, 'user:9', 60 )
+            RunStore::recent_counts( 5, 60 )
         );
         $this->assertMatchesRegularExpression(
-            "/^SELECT COUNT\(\*\) AS total, COALESCE\(SUM\(depth > 0 AND \('user:9' = '' OR subject = 'user:9'\)\), 0\) AS chained FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND started_at >= '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'$/",
+            "/^SELECT IF\\(LEFT\\(subject, 5\\) = 'call:', 'call:', subject\\) AS subject, COUNT\\(\\*\\) AS runs FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND mode = 'live' AND depth > 0 AND started_at >= '[0-9: -]+' GROUP BY 1$/",
             $this->db->last_sql()
         );
+        $this->assertMatchesRegularExpression(
+            "/^SELECT COALESCE\(SUM\(depth = 0\), 0\) AS direct, COALESCE\(SUM\(depth > 0\), 0\) AS chained FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND mode = 'live' AND started_at >= '\d{4}-\d\d-\d\d \d\d:\d\d:\d\d'$/",
+            $this->db->calls[0][1]
+        );
+    }
+
+    public function test_tree_size_counts_the_runs_of_a_root_run(): void {
+        $this->db->result = '12';
+
+        $this->assertSame( 12, RunStore::tree_size( 40 ) );
+        $this->assertSame( 'SELECT COUNT(*) FROM `wp_yaymatik_runs` WHERE root_run_id = 40', $this->db->last_sql() );
     }
 
     /**
@@ -409,8 +522,9 @@ final class RunStepStoreTest extends TestCase {
             RunStore::stats( [ '9', 12 ] )
         );
         $this->assertMatchesRegularExpression(
-            "/^SELECT s.workflow_id, s.recent, s.waiting, s.last_id, r.started_at AS last_run, r.status AS last_status FROM \\(SELECT workflow_id, SUM\\(started_at >= '[0-9: -]+'\\) AS recent, SUM\\(status = 'waiting'\\) AS waiting, MAX\\(id\\) AS last_id FROM `wp_yaymatik_runs` WHERE workflow_id IN \\(9,12\\) GROUP BY workflow_id\\) s INNER JOIN `wp_yaymatik_runs` r ON r.id = s.last_id$/",
-            $this->db->last_sql()
+            "/^SELECT s.workflow_id, s.recent, s.waiting, s.last_id, r.started_at AS last_run, r.status AS last_status FROM \\(SELECT workflow_id, SUM\\(started_at >= '[0-9: -]+'\\) AS recent, SUM\\(status = 'waiting'\\) AS waiting, MAX\\(id\\) AS last_id FROM `wp_yaymatik_runs` WHERE workflow_id IN \\(9,12\\) AND mode = 'live' GROUP BY workflow_id\\) s INNER JOIN `wp_yaymatik_runs` r ON r.id = s.last_id$/",
+            $this->db->last_sql(),
+            'the last run, recent and waiting are live: the filter is inside the MAX(id) subquery, so a newer test run is never the last run'
         );
 
         $this->db->result = [

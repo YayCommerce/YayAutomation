@@ -2,7 +2,17 @@ import type { StepId, WorkflowGraph, WorkflowNodeData } from '@yaymatik/types';
 import { __, sprintf } from '@wordpress/i18n';
 
 import type { DataItemMeta, StepOutputMeta } from '@/types/localize';
-import { alwaysAvailable, dataItems, entities, fieldSource, loopIndexLabel, pathLabel, type FieldSource } from './data';
+import {
+  alwaysAvailable,
+  dataItems,
+  entities,
+  fieldSource,
+  loopIndexLabel,
+  loopProvides,
+  pathLabel,
+  type ConfiguredFacts,
+  type FieldSource,
+} from './data';
 
 /** One merge tag a step can insert. */
 export interface Variable {
@@ -19,6 +29,8 @@ export interface Variable {
 type OutputsOf = (data: WorkflowNodeData) => StepOutputMeta[];
 /** The item type of a container's list (`order_item`), null for other steps. */
 type LoopItemOf = (data: WorkflowNodeData) => string | null;
+/** A trigger's facts that its settings define, null for the others. */
+type FactsOf = (data: WorkflowNodeData) => ConfiguredFacts;
 
 /**
  * Variables one step can use, in the order "Insert variable" lists them: the trigger's facts, inside a
@@ -33,6 +45,7 @@ export function availableVariables(
   nodeId: string,
   outputsOf: OutputsOf,
   loopItemOf: LoopItemOf,
+  factsOf: FactsOf,
 ): Variable[] {
   const block = (id: string) => graph.nodes.find((node) => node.id === id)?.data.block ?? null;
   const trigger = graph.nodes.find((node) => node.kind === 'trigger');
@@ -44,9 +57,13 @@ export function availableVariables(
       ...(triggerBlock ? (window.yayMatikMeta.automation.steps[triggerBlock]?.provides ?? []) : []),
       ...alwaysAvailable,
       ...(triggerBlock ? above.flatMap((id) => providedByAction(block(id))) : []),
+      ...loopProvidedAt(graph, nodeId, loopItemOf),
     ]),
   ];
-  const facts = (triggerBlock ? (window.yayMatikMeta.automation.steps[triggerBlock]?.facts ?? []) : []).map((fact) => ({
+  const triggerFacts = trigger ? factsOf(trigger.data) : null;
+  const facts = (
+    triggerFacts ?? (triggerBlock ? (window.yayMatikMeta.automation.steps[triggerBlock]?.facts ?? []) : [])
+  ).map((fact) => ({
     key: fact.key,
     label: fact.label,
     type: fact.valueType,
@@ -118,6 +135,7 @@ export function fieldsAt(
   nodeId: string,
   outputsOf: OutputsOf,
   loopItemOf: LoopItemOf,
+  factsOf: FactsOf,
 ): FieldSource {
   const outputs: Record<string, StepOutputMeta> = {};
   for (const [id, lastItem] of readableInOrder(graph, nodeId)) {
@@ -129,8 +147,29 @@ export function fieldsAt(
       };
     }
   }
-  const trigger = graph.nodes.find((node) => node.kind === 'trigger')?.data.block ?? null;
-  return fieldSource(trigger, loopOf(graph, nodeId, loopItemOf), outputs);
+  const trigger = graph.nodes.find((node) => node.kind === 'trigger');
+  return fieldSource(
+    trigger?.data.block ?? null,
+    loopOf(graph, nodeId, loopItemOf),
+    outputs,
+    trigger ? factsOf(trigger.data) : null,
+  );
+}
+
+/** The data items the loops a step is in give it (`order` in a For each over orders), by the item types of its containers. Mirrors PHP `Validator::context()`. */
+export function loopProvidedAt(graph: WorkflowGraph, nodeId: string, loopItemOf: LoopItemOf): string[] {
+  const provided: string[] = [];
+  const seen = new Set<string>();
+  for (
+    let id = graph.nodes.find((node) => node.id === nodeId)?.parentId;
+    id && !seen.has(id);
+    id = graph.nodes.find((node) => node.id === id)?.parentId
+  ) {
+    seen.add(id);
+    const container = graph.nodes.find((node) => node.id === id);
+    if (container) provided.push(...loopProvides(loopItemOf(container.data)));
+  }
+  return [...new Set(provided)];
 }
 
 /** The loop a step is in (its container's item type), or null outside a body. */

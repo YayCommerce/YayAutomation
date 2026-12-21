@@ -42,6 +42,10 @@ class ExtensionAction extends Action {
         return $this->args['outputs'];
     }
 
+    public function retryable(): bool {
+        return ! empty( $this->args['retry'] );
+    }
+
     public function on_error(): string {
         return $this->args['on_error'] ?? self::ON_ERROR_STOP;
     }
@@ -81,6 +85,16 @@ class ExtensionAction extends Action {
             },
             fn( \Throwable $e ) => StepResult::failed( $e->getMessage() )
         );
+    }
+
+    /**
+     * The plugin's `handle` with `is_test()` true: by the contract it changes nothing then.
+     *
+     * @param Scope $scope
+     * @param array $config
+     */
+    public function test( Scope $scope, array $config ): StepResult {
+        return $this->run( $scope, $config );
     }
 
     /** No category: no picker heading. `result`: the run-detail line, '' = the summary. `editor`: its field, button and delete note. */

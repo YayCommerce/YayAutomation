@@ -86,6 +86,10 @@ class Wait extends Action {
         return true;
     }
 
+    public function has_effects(): bool {
+        return false;
+    }
+
     public function run( Scope $scope, array $config ): StepResult {
         $delay = (int) $config['delay']['value'] * self::SECONDS[ $config['delay']['unit'] ];
         return StepResult::wait( time() + $delay );

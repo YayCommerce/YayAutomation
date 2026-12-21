@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { RunStatus, Workflow } from '@yaymatik/types';
+import type { RunDetail, RunMode, RunStatus, Workflow } from '@yaymatik/types';
 
 import {
   activateWorkflow,
@@ -15,6 +15,10 @@ import {
   listRuns,
   listVersions,
   listWorkflows,
+  lookupTestSubject,
+  replayRun,
+  runNow,
+  testRun,
   updateWorkflow,
 } from './workflow.api';
 
@@ -25,7 +29,9 @@ export const workflowKeys = {
   versions: (id: string) => [...workflowKeys.all, 'versions', id] as const,
   versionsPage: (id: string, page: number) => [...workflowKeys.versions(id), page] as const,
   runs: (id: string) => [...workflowKeys.all, 'runs', id] as const,
-  runsPage: (id: string, page: number, statuses: RunStatus[]) => [...workflowKeys.runs(id), statuses, page] as const,
+  runsPage: (id: string, page: number, statuses: RunStatus[], mode?: RunMode) =>
+    [...workflowKeys.runs(id), statuses, mode ?? 'all', page] as const,
+  testSubject: (id: string, subject: number) => [...workflowKeys.all, 'test-subject', id, subject] as const,
   run: (workflowId: string, runId: string) => [...workflowKeys.runs(workflowId), 'detail', runId] as const,
   runItems: (workflowId: string, runId: string, row: string, page: number) =>
     [...workflowKeys.run(workflowId, runId), 'items', row, page] as const,
@@ -69,11 +75,11 @@ export function useWorkflowVersionsQuery(id: string, page: number) {
  * One page of a workflow's runs. Keeps showing the previous page while the next one loads, but not
  * the previous filter's rows under a new filter.
  */
-export function useWorkflowRunsQuery(id: string, page: number, statuses: RunStatus[]) {
-  const filterKey = workflowKeys.runsPage(id, page, statuses).slice(0, -1);
+export function useWorkflowRunsQuery(id: string, page: number, statuses: RunStatus[], mode?: RunMode) {
+  const filterKey = workflowKeys.runsPage(id, page, statuses, mode).slice(0, -1);
   return useQuery({
-    queryKey: workflowKeys.runsPage(id, page, statuses),
-    queryFn: () => listRuns(id, page, statuses),
+    queryKey: workflowKeys.runsPage(id, page, statuses, mode),
+    queryFn: () => listRuns(id, page, statuses, mode),
     placeholderData: (previous, previousQuery) =>
       previousQuery && JSON.stringify(previousQuery.queryKey.slice(0, -1)) === JSON.stringify(filterKey)
         ? previous
@@ -88,6 +94,46 @@ export function useRunQuery(workflowId: string, runId: string | null) {
     queryFn: () => getRun(runId ?? ''),
     enabled: runId !== null,
     retry: retryUnlessNotFound,
+    // Run now's run is queued: read it again until it ends or waits.
+    refetchInterval: (query) => (isUnderway(query.state.data) ? RUN_REFETCH_MS : false),
+  });
+}
+
+const RUN_REFETCH_MS = 2000;
+
+const isUnderway = (run: RunDetail | undefined) => run?.status === 'queued' || run?.status === 'running';
+
+/** The order or customer a test would start on, read as the id is typed; `subject` 0 = the newest order. */
+export function useTestSubjectQuery(workflowId: string, subject: number, enabled: boolean) {
+  return useQuery({
+    queryKey: workflowKeys.testSubject(workflowId, subject),
+    queryFn: () => lookupTestSubject(workflowId, subject),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** After a run starts: it is in the cache for its sheet, and the runs and "Last run" are read again. */
+function useStartedRun(workflowId: string) {
+  const queryClient = useQueryClient();
+  return (run: RunDetail) => {
+    queryClient.setQueryData(workflowKeys.run(workflowId, run.id), run);
+    void queryClient.invalidateQueries({ queryKey: workflowKeys.runs(workflowId) });
+    void queryClient.invalidateQueries({ queryKey: workflowKeys.detail(workflowId) });
+    void queryClient.invalidateQueries({ queryKey: workflowKeys.list() });
+  };
+}
+
+export function useRunNowMutation(workflowId: string) {
+  const started = useStartedRun(workflowId);
+  return useMutation({ mutationFn: () => runNow(workflowId), onSuccess: started });
+}
+
+export function useTestRunMutation(workflowId: string) {
+  const started = useStartedRun(workflowId);
+  return useMutation({
+    mutationFn: (subject: number) => testRun(workflowId, subject),
+    onSuccess: (result) => started(result.run),
   });
 }
 
@@ -144,7 +190,8 @@ export const useCreateWorkflowMutation = (callbacks?: MutationCallbacks) =>
 
 export const useUpdateWorkflowMutation = (callbacks?: MutationCallbacks) =>
   useWorkflowMutation(
-    ({ id, ...changes }: { id: string } & Partial<Pick<Workflow, 'name' | 'graph'>>) => updateWorkflow(id, changes),
+    ({ id, ...changes }: { id: string } & Partial<Pick<Workflow, 'name' | 'graph' | 'settings'>>) =>
+      updateWorkflow(id, changes),
     callbacks,
   );
 
@@ -174,6 +221,23 @@ export function useWorkflowActionMutation(action: keyof typeof workflowActions, 
       }
       callbacks?.onSaved?.(saved);
     },
+  });
+}
+
+/** Runs a failed run again; the run, the workflow ("Last run") and the run lists are read again. */
+export function useReplayRunMutation(workflowId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (runId: string) => replayRun(runId),
+    onSuccess: (run) => {
+      queryClient.setQueryData(workflowKeys.run(workflowId, run.id), run);
+      void queryClient.invalidateQueries({ queryKey: workflowKeys.detail(workflowId) });
+      void queryClient.invalidateQueries({ queryKey: workflowKeys.runs(workflowId) });
+      void queryClient.invalidateQueries({ queryKey: workflowKeys.list() });
+    },
+    // Refused: the run is not what the sheet shows (replayed elsewhere, its workflow turned off).
+    onError: (_error, runId) => void queryClient.invalidateQueries({ queryKey: workflowKeys.run(workflowId, runId) }),
   });
 }
 

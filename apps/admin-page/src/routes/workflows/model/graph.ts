@@ -236,6 +236,15 @@ function updateNodeData(
   };
 }
 
+/** Sets how many times a step tries again; 0 removes the setting. */
+export function updateNodeRetries(graph: WorkflowGraph, nodeId: string, retries: number): WorkflowGraph {
+  return updateNodeData(graph, nodeId, (data) => {
+    const next = { ...data };
+    delete next.retries;
+    return retries > 0 ? { ...next, retries } : next;
+  });
+}
+
 /**
  * New settings; a path they no longer have (a deleted Switch case) loses its edge, and the steps under it stay unlinked.
  * When the paths change, the step keeps its centre as its width changes and the steps under it move under their paths.

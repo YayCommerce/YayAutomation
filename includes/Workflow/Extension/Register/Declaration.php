@@ -50,7 +50,7 @@ final class Declaration {
 
     private const MAX_FACTS = 10;
 
-    private const ACTION_KEYS = [ 'needs', 'handle', 'outputs', 'sample_outputs', 'on_error', 'result', 'emits', 'email', 'editor' ];
+    private const ACTION_KEYS = [ 'needs', 'handle', 'outputs', 'sample_outputs', 'on_error', 'retry', 'result', 'emits', 'email', 'editor' ];
 
     private const EDITOR_KEYS = [ 'field', 'button', 'url', 'delete_note' ];
 
@@ -157,6 +157,9 @@ final class Declaration {
             ?? ( isset( $args['email'] ) ? self::email_error( $args ) : self::callable_error( $args, [ 'handle' ], [ 'sample_outputs' ] ) );
         if ( null === $error && isset( $args['on_error'] ) && ! in_array( $args['on_error'], [ Step::ON_ERROR_STOP, Step::ON_ERROR_CONTINUE ], true ) ) {
             $error = '"on_error" must be "stop" or "continue".';
+        }
+        if ( null === $error && isset( $args['retry'] ) && ( ! is_bool( $args['retry'] ) || isset( $args['email'] ) ) ) {
+            $error = isset( $args['email'] ) ? '"retry" is for an action with a "handle"; an email action\'s send is always retried when Retries is set.' : '"retry" must be true or false.';
         }
         if ( null === $error && isset( $args['result'] ) && ! is_string( $args['result'] ) ) {
             $error = '"result" must be a string.';

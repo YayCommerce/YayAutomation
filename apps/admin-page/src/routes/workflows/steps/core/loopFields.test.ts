@@ -2,7 +2,7 @@ import type { WorkflowGraph, WorkflowNode } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 import { sprintf } from '@wordpress/i18n';
 
-import { loopItemOf, outputsOf, plainSummary, steps } from '..';
+import { factsOf, loopItemOf, outputsOf, plainSummary, steps } from '..';
 import { messages } from '../../model/messages';
 import { validateWorkflow } from '../../model/validation';
 import { availableVariables, fieldsAt } from './variables';
@@ -95,9 +95,11 @@ describe('rules in a For each', () => {
   });
 
   it('labels a body step’s outputs after the loop as of the last item', () => {
-    const after = availableVariables(loopGraph({}), 'after', outputsOf, loopItemOf);
+    const after = availableVariables(loopGraph({}), 'after', outputsOf, loopItemOf, factsOf);
     expect(after.find((variable) => variable.key === 'steps.sv.value')?.label).toBe('Amount (last item)');
-    expect(fieldsAt(loopGraph({}), 'c', outputsOf, loopItemOf).field('loop.item.quantity')?.type).toBe('number');
+    expect(fieldsAt(loopGraph({}), 'c', outputsOf, loopItemOf, factsOf).field('loop.item.quantity')?.type).toBe(
+      'number',
+    );
   });
 });
 
@@ -124,7 +126,7 @@ describe('a loop tag outside a body', () => {
 
 describe('card text in a For each', () => {
   const graph = loopGraph(rule('loop.index', 'equal', '2'));
-  const at = (id: string) => fieldsAt(graph, id, outputsOf, loopItemOf);
+  const at = (id: string) => fieldsAt(graph, id, outputsOf, loopItemOf, factsOf);
   const note = (text: string, id: string) =>
     plainSummary(steps.add_order_note.summary({ type: 'private', note: text }, at(id)));
 

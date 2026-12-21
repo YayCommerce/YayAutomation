@@ -16,6 +16,9 @@ final class Runtime {
     /** @var Worker|null */
     private static $worker = null;
 
+    /** @var Replay|null */
+    private static $replay = null;
+
     public static function boot(): void {
         if ( self::$worker ) {
             return;
@@ -24,8 +27,10 @@ final class Runtime {
         $queue     = new ActionSchedulerQueue();
         $workflows = new RepositoryWorkflows();
 
-        $worker           = new Worker( $runs, new VersionGraphSource(), $queue, $workflows );
+        $graphs           = new VersionGraphSource();
+        $worker           = new Worker( $runs, $graphs, $queue, $workflows );
         self::$worker     = $worker;
+        self::$replay     = new Replay( $runs, $graphs, $queue, $workflows );
         self::$dispatcher = new Dispatcher(
             $runs,
             $queue,
@@ -37,6 +42,7 @@ final class Runtime {
             [ StepRegistry::class, 'triggers' ]
         );
         $worker->register();
+        add_action( 'yaymatik_workflow_deleted', [ RefusedStarts::class, 'forget' ] );
         DeliveryStatus::register();
         ( new Fire( $workflows, self::$dispatcher, [ StepRegistry::class, 'get' ] ) )->register();
         // Not on plugins_loaded: the trigger list reads the modules, and a plugin loaded after this one adds its own then.
@@ -46,6 +52,11 @@ final class Runtime {
     /** Null before `boot()`, e.g. without WooCommerce. */
     public static function dispatcher(): ?Dispatcher {
         return self::$dispatcher;
+    }
+
+    /** Null before `boot()`. */
+    public static function replay(): ?Replay {
+        return self::$replay;
     }
 
     /** Null before `boot()`. */

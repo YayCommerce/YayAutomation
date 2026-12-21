@@ -1,10 +1,13 @@
 <?php
 namespace YayMatik\Workflow\Core\Runtime;
 
+use YayMatik\Workflow\Actions\CallWorkflow;
 use YayMatik\Workflow\Core\Data\DataItem;
+use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
+use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Steps\Container;
@@ -12,7 +15,12 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\WorkflowStore;
+use YayMatik\Workflow\DataItems\CouponData;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\DataItems\OrderData;
+use YayMatik\Workflow\DataItems\OrderItemData;
+use YayMatik\Workflow\DataItems\ProductData;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -36,6 +44,7 @@ final class RunPresenter {
             'parentRunId' => (int) $run['parent_run_id'] ? (string) $run['parent_run_id'] : null,
             'rootRunId'   => (string) $run['root_run_id'],
             'depth'       => (int) $run['depth'],
+            'mode'        => RunStore::MODE_TEST === ( $run['mode'] ?? '' ) ? RunStore::MODE_TEST : RunStore::MODE_LIVE,
             'startedAt'   => self::iso( $run['started_at'] ?? null ),
             'finishedAt'  => self::iso( $run['finished_at'] ?? null ),
         ];
@@ -48,7 +57,7 @@ final class RunPresenter {
      * @param int   $steps_run
      */
     public static function item( array $run, int $steps_run ): array {
-        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ) ) + [ 'stepsRun' => $steps_run ];
+        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ), (int) $run['parent_run_id'] ) + [ 'stepsRun' => $steps_run ];
     }
 
     /**
@@ -56,9 +65,10 @@ final class RunPresenter {
      *
      * @param string $subject
      * @param array  $scope
+     * @param int    $parent_id
      * @return array `subjectLabel`, `subjectUrl`.
      */
-    private static function subject( string $subject, array $scope ): array {
+    private static function subject( string $subject, array $scope, int $parent_id ): array {
         list( $type, $id ) = array_pad( explode( ':', $subject, 2 ), 2, '' );
         if ( 'email' === $type ) {
             $customer = Ref::from_json( $scope['trigger'][ CustomerData::ID ] ?? null );
@@ -103,6 +113,30 @@ final class RunPresenter {
                 'subjectUrl'   => null,
             ];
         }
+        if ( 'manual' === $type ) {
+            $user = get_userdata( (int) $id );
+            return [
+                /* translators: %s: a user's display name */
+                'subjectLabel' => $user ? sprintf( __( 'Started manually by %s', 'yaymatik-automation-for-woocommerce' ), $user->display_name ) : __( 'Started manually', 'yaymatik-automation-for-woocommerce' ),
+                'subjectUrl'   => null,
+            ];
+        }
+        if ( 'run' === $type && (int) $id > 0 ) {
+            $found = self::run_link( (int) $id );
+            return [
+                /* translators: 1: run id, 2: workflow name */
+                'subjectLabel' => $found ? sprintf( __( 'Run #%1$d of “%2$s”', 'yaymatik-automation-for-woocommerce' ), (int) $id, $found['workflow'] ) : sprintf( __( 'Run #%d (deleted)', 'yaymatik-automation-for-woocommerce' ), (int) $id ),
+                'subjectUrl'   => $found['url'] ?? null,
+            ];
+        }
+        if ( 'call' === $type && $parent_id > 0 ) {
+            $found = self::run_link( $parent_id );
+            return [
+                /* translators: 1: run id, 2: workflow name */
+                'subjectLabel' => $found ? sprintf( __( 'Called by Run #%1$d of “%2$s”', 'yaymatik-automation-for-woocommerce' ), $parent_id, $found['workflow'] ) : sprintf( __( 'Called by Run #%d (deleted)', 'yaymatik-automation-for-woocommerce' ), $parent_id ),
+                'subjectUrl'   => $found['url'] ?? null,
+            ];
+        }
         if ( 'order' !== $type || (int) $id <= 0 ) {
             return [
                 'subjectLabel' => $subject,
@@ -117,6 +151,31 @@ final class RunPresenter {
         ];
     }
 
+    /**
+     * The workflow name and the admin URL of a run, or null once the run or its workflow is gone.
+     *
+     * @param int $run_id
+     * @return array{workflow: string, workflow_id: int, url: string}|null
+     */
+    private static function run_link( int $run_id ): ?array {
+        // Kept for the request: a run list of called runs, or a Call in a For each, names one run many times. A missing run is asked again.
+        static $found = [];
+        if ( isset( $found[ $run_id ] ) ) {
+            return $found[ $run_id ];
+        }
+        $run      = RunStore::find( $run_id );
+        $workflow = $run ? WorkflowStore::find( (int) $run['workflow_id'] ) : null;
+        if ( ! $run || ! $workflow ) {
+            return null;
+        }
+        $found[ $run_id ] = [
+            'workflow'    => (string) $workflow['name'],
+            'workflow_id' => (int) $run['workflow_id'],
+            'url'         => admin_url( 'admin.php?page=yaymatik#/workflows/' . (int) $run['workflow_id'] . '?run=' . $run_id ),
+        ];
+        return $found[ $run_id ];
+    }
+
     /** Items a loop's line lists at once; the others are asked for by page. */
     public const ITEMS_PER_PAGE = 20;
 
@@ -129,8 +188,8 @@ final class RunPresenter {
      * @param callable   $page
      */
     public static function detail( array $run, array $steps, ?array $graph, callable $page ): array {
-        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ) ) + [
-            'facts'             => self::facts( $run ),
+        return self::run( $run ) + self::subject( (string) $run['subject'], (array) ( $run['scope'] ?? [] ), (int) $run['parent_run_id'] ) + [
+            'facts'             => self::facts( $run, $graph ),
             'stoppedByOrderUrl' => self::stopped_by_order_url( $run ),
             'graph'             => $graph,
             'steps'             => self::rows( $steps, self::context( $run, $graph, $page ), true ),
@@ -160,6 +219,7 @@ final class RunPresenter {
     private static function context( array $run, ?array $graph, callable $page ): array {
         $types   = [];
         $configs = [];
+        $retries = [];
         $body    = [];
         foreach ( (array) ( $graph['nodes'] ?? [] ) as $node ) {
             $id    = (string) ( $node['id'] ?? '' );
@@ -167,6 +227,7 @@ final class RunPresenter {
             if ( is_string( $block ) && '' !== $block ) {
                 $types[ $id ]   = $block;
                 $configs[ $id ] = (array) ( $node['data']['config'] ?? [] );
+                $retries[ $id ] = (int) ( $node['data']['retries'] ?? 0 );
             }
             if ( isset( $node['parentId'] ) ) {
                 $body[ (string) $node['parentId'] ][] = $id;
@@ -175,6 +236,10 @@ final class RunPresenter {
         return [
             'types'   => $types,
             'configs' => $configs,
+            'retries' => $retries,
+            // The row waiting for its next try, and when.
+            'retry'   => 'waiting' === ( $run['status'] ?? '' ) ? (int) ( $run['position']['retry']['row'] ?? 0 ) : 0,
+            'next'    => self::iso( $run['wait_until'] ?? null ),
             'body'    => $body,
             'frames'  => (array) ( $run['position']['frames'] ?? [] ),
             'page'    => $page,
@@ -198,6 +263,8 @@ final class RunPresenter {
                 $shaped  = self::step( $row, $def, $context['configs'][ $step_id ] ?? [] ) + [
                     'stepType'    => $type,
                     'handleLabel' => self::handle_label( $row, $def, $context ),
+                    'retries'     => $context['retries'][ $step_id ] ?? 0,
+                    'nextTryAt'   => $context['retry'] && (int) $row['id'] === $context['retry'] ? $context['next'] : null,
                 ];
                 if ( ! $def instanceof Container ) {
                     return $shaped;
@@ -243,10 +310,12 @@ final class RunPresenter {
         $list   = [];
         foreach ( $page['paths'] as $path ) {
             $segments = explode( '.', $path );
+            $rows     = array_values( array_filter( $page['rows'], fn( array $each ) => (string) $each['path'] === $path ) );
             $list[]   = [
                 'index' => (int) end( $segments ),
                 'path'  => $path,
-                'steps' => self::rows( array_values( array_filter( $page['rows'], fn( array $each ) => (string) $each['path'] === $path ) ), $context, false ),
+                'item'  => self::item_of_rows( $rows ),
+                'steps' => self::rows( $rows, $context, false ),
             ];
         }
         return [
@@ -255,6 +324,90 @@ final class RunPresenter {
             'pages' => max( 1, (int) ceil( $page['total'] / self::ITEMS_PER_PAGE ) ),
             'list'  => $list,
         ];
+    }
+
+    /**
+     * What the item was, by its ref the rows were written with; null when none was stored or its type has no label.
+     *
+     * @param array[] $rows
+     * @return array|null `label`, `url`, `deleted`.
+     */
+    private static function item_of_rows( array $rows ): ?array {
+        foreach ( $rows as $row ) {
+            $key = (string) ( $row['input'][ RunStepStore::ITEM_KEY ] ?? '' );
+            if ( '' !== $key ) {
+                list( $type, $id ) = array_pad( explode( ':', $key, 2 ), 2, '' );
+                return self::item_label( new Ref( $type, $id ) );
+            }
+        }
+        return null;
+    }
+
+    /**
+     * An item for people, built when read: "Order #1012" with its admin URL, a customer's name or email, a product's or coupon's name.
+     *
+     * @param Ref $ref
+     * @return array|null
+     */
+    private static function item_label( Ref $ref ): ?array {
+        try {
+            $entity = ( new RefResolver() )->load( $ref );
+        } catch ( GoneEntity $gone ) {
+            $label = self::item_text( $ref, null );
+            if ( null === $label ) {
+                return null;
+            }
+            return [
+                /* translators: %s: what the item was, e.g. "Order #12" */
+                'label'   => sprintf( __( '%s (deleted)', 'yaymatik-automation-for-woocommerce' ), $label ),
+                'url'     => null,
+                'deleted' => true,
+            ];
+        }
+        $label = self::item_text( $ref, $entity );
+        if ( null === $label ) {
+            return null;
+        }
+        $url = null;
+        if ( $entity instanceof \WC_Order && OrderData::ID === $ref->type() ) {
+            $url = $entity->get_edit_order_url();
+        } elseif ( CustomerData::ID === $ref->type() && CustomerData::user_id( $entity ) > 0 ) {
+            $url = admin_url( 'user-edit.php?user_id=' . CustomerData::user_id( $entity ) );
+        } elseif ( in_array( $ref->type(), [ ProductData::ID, CouponData::ID ], true ) ) {
+            $url = get_edit_post_link( (int) $ref->id(), 'raw' );
+        }
+        return [
+            'label'   => $label,
+            'url'     => $url ? $url : null,
+            'deleted' => false,
+        ];
+    }
+
+    /**
+     * @param Ref         $ref
+     * @param object|null $entity Null when it is gone: only the ref's own id is left to name it.
+     */
+    private static function item_text( Ref $ref, $entity ): ?string {
+        switch ( $ref->type() ) {
+            case OrderData::ID:
+                /* translators: %s: order number */
+                return sprintf( __( 'Order #%s', 'yaymatik-automation-for-woocommerce' ), $entity instanceof \WC_Order ? $entity->get_order_number() : $ref->id() );
+            case CustomerData::ID:
+                if ( ! $entity ) {
+                    /* translators: %s: customer reference, e.g. "user:12" */
+                    return sprintf( __( 'Customer %s', 'yaymatik-automation-for-woocommerce' ), $ref->id() );
+                }
+                $name = trim( $entity->get_billing_first_name() . ' ' . $entity->get_billing_last_name() );
+                return '' !== $name ? $name : (string) $entity->get_billing_email();
+            case ProductData::ID:
+                return $entity instanceof \WC_Product ? $entity->get_name() : '#' . $ref->id();
+            case CouponData::ID:
+                return $entity instanceof \WC_Coupon ? $entity->get_code() : '#' . $ref->id();
+            case OrderItemData::ID:
+                return $entity instanceof \WC_Order_Item ? $entity->get_name() : null;
+            default:
+                return null;
+        }
     }
 
     /**
@@ -278,13 +431,17 @@ final class RunPresenter {
     /**
      * The trigger's facts as stored at event time, with their labels.
      *
-     * @param array $run
+     * @param array      $run
+     * @param array|null $graph
      * @return array[] [ [ 'label', 'value' ], … ]
      */
-    private static function facts( array $run ): array {
+    private static function facts( array $run, ?array $graph ): array {
         $trigger = StepRegistry::get( (string) $run['trigger_id'] );
-        $values  = (array) ( $run['scope']['trigger'] ?? [] );
-        $facts   = [];
+        if ( $trigger instanceof Trigger ) {
+            $trigger = $trigger->configured( (array) ( GraphSchema::trigger( (array) ( $graph['nodes'] ?? [] ) )['data']['config'] ?? [] ) );
+        }
+        $values = (array) ( $run['scope']['trigger'] ?? [] );
+        $facts  = [];
         foreach ( $trigger instanceof Trigger ? $trigger->facts() : [] as $key => $fact ) {
             if ( isset( $values[ $key ] ) && is_scalar( $values[ $key ] ) ) {
                 $facts[] = [
@@ -320,8 +477,9 @@ final class RunPresenter {
      *
      * @param array|null $stats From `RunStore::stats()`.
      * @param array|null $skips From `IntervalJob::skips()`.
+     * @param array|null $refused From `RefusedStarts::of()`.
      */
-    public static function stats( ?array $stats, ?array $skips ): array {
+    public static function stats( ?array $stats, ?array $skips, ?array $refused ): array {
         return [
             'runs30d'       => (int) ( $stats['recent'] ?? 0 ),
             'lastRunAt'     => self::iso( $stats['last_run'] ?? null ),
@@ -330,6 +488,8 @@ final class RunPresenter {
             'waitingRuns'   => (int) ( $stats['waiting'] ?? 0 ),
             'skippedTicks'  => (int) ( $skips['count'] ?? 0 ),
             'lastSkippedAt' => $skips ? gmdate( 'c', $skips['last'] ) : null,
+            'refusedRuns'   => (int) ( $refused['count'] ?? 0 ),
+            'lastRefusedAt' => $refused ? gmdate( 'c', $refused['last'] ) : null,
         ];
     }
 
@@ -342,19 +502,39 @@ final class RunPresenter {
      */
     private static function step( array $step, ?Step $def = null, array $config = [] ): array {
         $lists = $def ? array_keys( array_filter( $def->outputs( $def->sanitize( $config ) ), fn( array $output ) => ! empty( $output['list'] ) ) ) : [];
-        return [
+        $row   = [
             'id'         => (string) $step['id'],
             'runId'      => (string) $step['run_id'],
             'stepId'     => (string) $step['step_id'],
             'iteration'  => (int) $step['iteration'],
             'status'     => (string) $step['status'],
-            'input'      => (object) $step['input'],
+            'input'      => (object) array_diff_key( (array) $step['input'], [ RunStepStore::ITEM_KEY => true ] ),
             'output'     => (object) array_diff_key( (array) $step['output'], array_flip( $lists ) ),
             'error'      => null === $step['error'] ? null : (string) $step['error'],
             'handle'     => isset( $step['handle'] ) && '' !== $step['handle'] ? (string) $step['handle'] : null,
             'attempt'    => (int) $step['attempt'],
             'startedAt'  => self::iso( $step['started_at'] ?? null ),
             'finishedAt' => self::iso( $step['finished_at'] ?? null ),
+        ];
+        return $def && CallWorkflow::ID === $def->id() ? $row + [ 'calledRun' => self::called_run( (int) ( $step['output']['run_id'] ?? 0 ) ) ] : $row;
+    }
+
+    /**
+     * The run a Call workflow row started, for people: `id`, `workflowId`, `label`, `url`; null without one.
+     *
+     * @param int $run_id
+     */
+    private static function called_run( int $run_id ): ?array {
+        if ( $run_id < 1 ) {
+            return null;
+        }
+        $found = self::run_link( $run_id );
+        return [
+            'id'         => (string) $run_id,
+            'workflowId' => $found ? (string) $found['workflow_id'] : null,
+            /* translators: 1: run id, 2: workflow name */
+            'label'      => $found ? sprintf( __( 'Run #%1$d of “%2$s”', 'yaymatik-automation-for-woocommerce' ), $run_id, $found['workflow'] ) : sprintf( __( 'Run #%d (deleted)', 'yaymatik-automation-for-woocommerce' ), $run_id ),
+            'url'        => $found['url'] ?? null,
         ];
     }
 

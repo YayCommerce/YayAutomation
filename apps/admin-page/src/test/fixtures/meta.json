@@ -67,9 +67,11 @@
                 "icon": "timer",
                 "summary": "{{ config.unit }} · {{ config.weekdays }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "",
                 "fields": [
                     {
                         "key": "unit",
@@ -342,6 +344,113 @@
                 ],
                 "outputs": []
             },
+            "run_failed": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "flow",
+                "facts": [
+                    {
+                        "key": "trigger.workflow_name",
+                        "label": "Workflow",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.step",
+                        "label": "Failed step",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.error",
+                        "label": "Error",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.run_url",
+                        "label": "Run link",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    }
+                ],
+                "label": "Workflow run failed",
+                "description": "Starts when a workflow run fails, so you can be told which step failed and why.",
+                "icon": "bell",
+                "summary": "When a workflow run fails",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": null,
+                "fields": [],
+                "outputs": []
+            },
+            "called_by": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "flow",
+                "label": "Called by workflow",
+                "description": "Starts when another workflow calls this one, with the inputs you declare.",
+                "icon": "arrow-right-left",
+                "summary": "When another workflow calls this one",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": "",
+                "fields": [
+                    {
+                        "key": "inputs",
+                        "type": "inputs",
+                        "label": "Inputs",
+                        "default": []
+                    }
+                ],
+                "outputs": []
+            },
+            "manual": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "flow",
+                "facts": [
+                    {
+                        "key": "trigger.started_by",
+                        "label": "Started by",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "trigger.started_at",
+                        "label": "Started at",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    }
+                ],
+                "label": "Manual",
+                "description": "Run when you click Run now",
+                "icon": "zap",
+                "summary": "When you click Run now",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": "",
+                "fields": [],
+                "outputs": []
+            },
             "condition": {
                 "kind": "condition",
                 "plugin": "yaymatik",
@@ -350,6 +459,7 @@
                 "icon": "git-branch",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [
                     {
                         "id": "then",
@@ -413,6 +523,7 @@
                 "icon": "list-checks",
                 "summary": "{{ config.cases }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [
                     {
                         "id": "default",
@@ -439,6 +550,7 @@
                 "icon": "split",
                 "summary": "{{ config.variants }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [
                     {
                         "id": "a",
@@ -482,9 +594,11 @@
                 "icon": "clock",
                 "summary": "Wait {{ config.delay }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "delay",
@@ -527,9 +641,11 @@
                 "icon": "pencil",
                 "summary": "{{ config.name }} = {{ config.value }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "name",
@@ -588,9 +704,11 @@
                 "icon": "circle-check",
                 "summary": "{{ config.reason }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": true,
+                "effects": false,
                 "fields": [
                     {
                         "key": "reason",
@@ -613,6 +731,7 @@
                 "icon": "repeat",
                 "summary": "{{ config.source }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [
                     {
                         "id": "body",
@@ -625,6 +744,7 @@
                 ],
                 "container": true,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "source",
@@ -632,6 +752,7 @@
                         "label": "List",
                         "required": true,
                         "requiredMessage": "{{ step }} needs a list.",
+                        "help": "For a list of orders or customers, Order and Customer inside the loop mean each item’s. To use the trigger’s order, put the step after the loop.",
                         "options": [
                             {
                                 "value": "order.items",
@@ -653,6 +774,46 @@
                     }
                 ]
             },
+            "call_workflow": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Call workflow",
+                "description": "Start another workflow with inputs and go on without waiting for it.",
+                "icon": "git-branch",
+                "summary": "Call workflow #{{ config.workflow }}",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "workflow",
+                        "type": "text",
+                        "label": "Workflow",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a workflow.",
+                        "default": ""
+                    },
+                    {
+                        "key": "inputs",
+                        "type": "input_values",
+                        "label": "Inputs",
+                        "variables": true,
+                        "default": []
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "run_id",
+                        "label": "Called run",
+                        "type": "number"
+                    }
+                ]
+            },
             "wait_until": {
                 "kind": "action",
                 "plugin": "yaymatik",
@@ -663,9 +824,11 @@
                 "icon": "history",
                 "summary": "Until {{ config.time }} · {{ config.weekdays }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "time",
@@ -734,9 +897,11 @@
                 "icon": "shopping-bag",
                 "summary": "When a new order is created",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "order",
                 "fields": [],
                 "outputs": []
             },
@@ -753,9 +918,11 @@
                 "icon": "shopping-bag",
                 "summary": "{{ config.from }} → {{ config.to }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "order",
                 "fields": [
                     {
                         "key": "from",
@@ -864,9 +1031,11 @@
                 "icon": "circle-check",
                 "summary": "When an order is paid",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "order",
                 "fields": [],
                 "outputs": []
             },
@@ -884,9 +1053,11 @@
                 "icon": "refresh-cw",
                 "summary": "When an order is refunded",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -903,9 +1074,11 @@
                 "icon": "message-square",
                 "summary": "{{ config.note_type }} added to an order",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "note_type",
@@ -958,9 +1131,11 @@
                 "icon": "shopping-cart",
                 "summary": "When a cart is abandoned",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -977,9 +1152,11 @@
                 "icon": "credit-card",
                 "summary": "When a checkout is abandoned",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -995,9 +1172,11 @@
                 "icon": "user-plus",
                 "summary": "When a customer creates an account",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": "customer",
                 "fields": [],
                 "outputs": []
             },
@@ -1014,9 +1193,11 @@
                 "icon": "star",
                 "summary": "When a product review is approved",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [],
                 "outputs": []
             },
@@ -1033,9 +1214,11 @@
                 "icon": "hourglass",
                 "summary": "When {{ config.days }} days without an order",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "days",
@@ -1062,9 +1245,11 @@
                 "icon": "activity",
                 "summary": "When a customer reaches {{ config.count }} paid orders",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "count",
@@ -1091,9 +1276,11 @@
                 "icon": "heart-pulse",
                 "summary": "When a customer’s total spent reaches {{ config.amount }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "amount",
@@ -1128,9 +1315,11 @@
                 "icon": "user",
                 "summary": "When a user logs in · once every {{ config.days }} days",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "when",
@@ -1341,9 +1530,11 @@
                 "icon": "user",
                 "summary": "When a customer logs in · once every {{ config.days }} days",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "testPick": null,
                 "fields": [
                     {
                         "key": "when",
@@ -1392,9 +1583,11 @@
                 "icon": "send",
                 "summary": "Send to {{ config.to }}",
                 "onError": "stop",
+                "retryable": true,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "from",
@@ -1458,9 +1651,11 @@
                 "icon": "mail",
                 "summary": "Send to {{ config.recipients }}",
                 "onError": "stop",
+                "retryable": true,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "from",
@@ -1515,9 +1710,11 @@
                 "icon": "tag",
                 "summary": "Set to {{ config.status }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "status",
@@ -1656,9 +1853,11 @@
                 "icon": "message-square",
                 "summary": "{{ config.type }}: {{ config.note }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "type",
@@ -1714,9 +1913,11 @@
                 "icon": "ticket",
                 "summary": "{{ config.discount_type }}, {{ config.expiry_days }}",
                 "onError": "stop",
+                "retryable": true,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "discount_type",
@@ -1824,9 +2025,11 @@
                 "icon": "shopping-bag",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -1896,9 +2099,11 @@
                 "icon": "users",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -1963,9 +2168,11 @@
                 "icon": "package",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -2030,9 +2237,11 @@
                 "icon": "ticket",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": false,
                 "fields": [
                     {
                         "key": "match",
@@ -2099,9 +2308,11 @@
                 "icon": "refresh-cw",
                 "summary": "Resend {{ config.email }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "email",
@@ -2158,9 +2369,11 @@
                 "icon": "list",
                 "summary": "Set {{ config.key }} to {{ config.value }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "key",
@@ -2204,9 +2417,11 @@
                 "icon": "list",
                 "summary": "Set {{ config.key }} to {{ config.value }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "key",
@@ -2250,9 +2465,11 @@
                 "icon": "user",
                 "summary": "{{ config.mode }}: {{ config.role }}",
                 "onError": "stop",
+                "retryable": false,
                 "handles": [],
                 "container": false,
                 "ends": false,
+                "effects": true,
                 "fields": [
                     {
                         "key": "mode",
@@ -2418,6 +2635,10 @@
                 "label": "Site",
                 "description": "Your WordPress site: its name, address, shop and account pages, and email blocks for them. Available in every workflow.",
                 "icon": "globe",
+                "provides": [
+                    "site"
+                ],
+                "sources": [],
                 "fields": [
                     {
                         "key": "site.name",
@@ -2487,6 +2708,13 @@
                 "label": "Order",
                 "description": "The WooCommerce order that started this workflow: its number, totals, status, payment, shipping and items.",
                 "icon": "shopping-bag",
+                "provides": [
+                    "order",
+                    "customer"
+                ],
+                "sources": [
+                    "Get orders"
+                ],
                 "fields": [
                     {
                         "key": "order.number",
@@ -5465,6 +5693,10 @@
                 "label": "Cart",
                 "description": "The cart that started this workflow: its shopper, products and total.",
                 "icon": "shopping-cart",
+                "provides": [
+                    "cart"
+                ],
+                "sources": [],
                 "fields": [
                     {
                         "key": "cart.email",
@@ -5547,6 +5779,13 @@
                 "label": "Customer",
                 "description": "The person behind the event, from their billing details. Works for guests too.",
                 "icon": "user",
+                "provides": [
+                    "customer"
+                ],
+                "sources": [
+                    "Get orders",
+                    "Get customers"
+                ],
                 "fields": [
                     {
                         "key": "customer.email",
@@ -6840,6 +7079,10 @@
                 "label": "Refund",
                 "description": "The refund that started the run: amount, reason and whether it was the full order.",
                 "icon": "receipt",
+                "provides": [
+                    "refund"
+                ],
+                "sources": [],
                 "fields": [
                     {
                         "key": "refund.amount",
@@ -6870,6 +7113,10 @@
                 "label": "Review",
                 "description": "The product review that started the run: rating, text and product.",
                 "icon": "star",
+                "provides": [
+                    "review"
+                ],
+                "sources": [],
                 "fields": [
                     {
                         "key": "review.rating",
@@ -6909,6 +7156,8 @@
                 "label": "Order item",
                 "description": "One line of an order: the product name, quantity and line total.",
                 "icon": "package",
+                "provides": [],
+                "sources": [],
                 "fields": [
                     {
                         "key": "order_item.name",
@@ -6939,6 +7188,8 @@
                 "label": "Cart item",
                 "description": "One line of a cart: the product name, quantity and line total.",
                 "icon": "package",
+                "provides": [],
+                "sources": [],
                 "fields": [
                     {
                         "key": "cart_item.name",
@@ -6969,6 +7220,8 @@
                 "label": "Product",
                 "description": "One product of the store: its name, SKU, price and stock.",
                 "icon": "package",
+                "provides": [],
+                "sources": [],
                 "fields": [
                     {
                         "key": "product.name",
@@ -7066,6 +7319,8 @@
                 "label": "Coupon",
                 "description": "One coupon of the store: its code, discount, expiry and use.",
                 "icon": "ticket",
+                "provides": [],
+                "sources": [],
                 "fields": [
                     {
                         "key": "coupon.code",
@@ -7239,7 +7494,13 @@
             "deleteActive": "Deactivate this workflow before you delete it.",
             "needsPro": "Needs YayMatik Pro. Activate YayMatik Pro to turn the workflow on.",
             "missingData": "%s data isn’t available at this step.",
+            "missingDataIn": "%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.",
             "mayRefire": "This step can set off this workflow’s own trigger. The workflow won’t start again from it.",
+            "callSelf": "This step calls its own workflow.",
+            "callTargetGone": "The called workflow was deleted. This step will be skipped.",
+            "callTargetOff": "The called workflow is off. This step will be skipped until it is turned on.",
+            "callNotCalledBy": "The called workflow no longer starts with “Called by workflow”. This step will be skipped.",
+            "callInputsChanged": "The called workflow’s inputs changed. Check the values this step sends.",
             "unknownVariable": "%s isn’t an available variable.",
             "unknownFilter": "%1$s isn’t a filter. Available filters: %2$s.",
             "stepGone": "%s comes from a step that isn’t in this workflow anymore. Add that step above this one, or remove the variable.",

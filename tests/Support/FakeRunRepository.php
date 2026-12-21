@@ -14,11 +14,26 @@ class FakeRunRepository implements RunRepository {
     /** @var array[] Step row id => row. */
     public $steps = [];
 
-    /** @var int[][] Workflow id => extra recent runs [ 'all' => n, 'chained' => n ], added to the stored ones. */
+    /** @var array[] Workflow id => extra recent runs [ 'direct' => n, 'chained' => n, 'subjects' => [ subject => n ] ], added to the stored ones. */
     public $recent = [];
+
+    /** @var int[] Root run id => extra runs in its tree, added to the stored ones. */
+    public $tree = [];
+
+    /** @var int How many recent_counts() and tree_size() calls were made. */
+    public $count_queries = 0;
 
     /** @var string "Now" for claim_run(), GMT `Y-m-d H:i:s`. */
     public $now = '2026-10-12 10:00:00';
+
+    /** @var array[] Each started_since() call: [ workflow id, seconds, cap ]. */
+    public $started_queries = [];
+
+    /** @var bool started_since() throws, as a failing query does. */
+    public $started_fails = false;
+
+    /** @var array[] Each note_refused_starts() call: [ workflow id, since, count, last ]. */
+    public $refused_starts = [];
 
     /** @var int How many save_run() calls were made. */
     public $saves = 0;
@@ -46,6 +61,7 @@ class FakeRunRepository implements RunRepository {
             'parent_run_id' => (int) ( $run['parent_run_id'] ?? 0 ),
             'root_run_id'   => (int) ( $run['root_run_id'] ?? 0 ) ? (int) $run['root_run_id'] : $id,
             'depth'         => (int) ( $run['depth'] ?? 0 ),
+            'mode'          => RunStore::MODE_TEST === ( $run['mode'] ?? '' ) ? RunStore::MODE_TEST : RunStore::MODE_LIVE,
             'started_at'    => '2026-10-12 10:00:00',
             'finished_at'   => $skipped ? '2026-10-12 10:00:00' : null,
         ];
@@ -86,26 +102,76 @@ class FakeRunRepository implements RunRepository {
         return true;
     }
 
-    public function recent_counts( int $workflow_id, string $subject, int $seconds ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- interface signature.
-        $stored = array_filter( $this->runs, fn( array $run ) => $run['workflow_id'] === $workflow_id );
-        $extra  = $this->recent[ $workflow_id ] ?? [];
+    public function fail_run( int $id, array $fields ): bool {
+        if ( ! isset( $this->runs[ $id ] ) || RunStore::STATUS_FAILED === $this->runs[ $id ]['status'] || in_array( $this->runs[ $id ]['status'], RunStore::FINISHED, true ) ) {
+            return false;
+        }
+        return $this->save_run( $id, [ 'status' => RunStore::STATUS_FAILED ] + $fields );
+    }
+
+    public function requeue_run( int $id, ?array $position ): bool {
+        if ( ! isset( $this->runs[ $id ] ) || RunStore::STATUS_FAILED !== $this->runs[ $id ]['status'] ) {
+            return false;
+        }
+        $this->runs[ $id ]['status']      = RunStore::STATUS_QUEUED;
+        $this->runs[ $id ]['error']       = null;
+        $this->runs[ $id ]['finished_at'] = null;
+        $this->runs[ $id ]['wait_until']  = null;
+        $this->runs[ $id ]['position']    = null === $position ? null : json_decode( (string) wp_json_encode( $position ), true );
+        return true;
+    }
+
+    public function recent_counts( int $workflow_id, int $seconds ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- interface signature.
+        ++$this->count_queries;
+        $stored   = array_filter( $this->live(), fn( array $run ) => $run['workflow_id'] === $workflow_id );
+        $extra    = $this->recent[ $workflow_id ] ?? [];
+        $chained  = array_filter( $stored, fn( array $run ) => $run['depth'] > 0 );
+        $subjects = $extra['subjects'] ?? [];
+        foreach ( $chained as $run ) {
+            // One bucket for every call, as RunStore groups them.
+            $bucket              = 0 === strpos( $run['subject'], 'call:' ) ? 'call:' : $run['subject'];
+            $subjects[ $bucket ] = ( $subjects[ $bucket ] ?? 0 ) + 1;
+        }
         return [
-            'all'     => count( $stored ) + ( $extra['all'] ?? 0 ),
-            'chained' => count( array_filter( $stored, fn( array $run ) => $run['depth'] > 0 && in_array( $subject, [ '', $run['subject'] ], true ) ) ) + ( $extra['chained'] ?? 0 ),
+            'direct'   => count( $stored ) - count( $chained ) + ( $extra['direct'] ?? 0 ),
+            'chained'  => count( $chained ) + ( $extra['chained'] ?? 0 ),
+            'subjects' => $subjects,
         ];
     }
 
-    public function has_subject( int $workflow_id, string $subject ): bool {
-        foreach ( $this->runs as $run ) {
+    public function started_since( int $workflow_id, int $seconds, int $cap ): int {
+        $this->started_queries[] = [ $workflow_id, $seconds, $cap ];
+        if ( $this->started_fails ) {
+            throw new \RuntimeException( 'Could not read the runs' );
+        }
+        $cutoff  = strtotime( $this->now . ' UTC' ) - $seconds;
+        $started = array_filter(
+            $this->live(),
+            fn( array $run ) => $run['workflow_id'] === $workflow_id && RunStore::STATUS_SKIPPED !== $run['status'] && strtotime( $run['started_at'] . ' UTC' ) >= $cutoff
+        );
+        return min( $cap, count( $started ) );
+    }
+
+    public function note_refused_starts( int $workflow_id, int $since, int $count, int $last ): void {
+        $this->refused_starts[] = [ $workflow_id, $since, $count, $last ];
+    }
+
+    public function tree_size( int $root_run_id ): int {
+        ++$this->count_queries;
+        return count( array_filter( $this->runs, fn( array $run ) => $run['root_run_id'] === $root_run_id ) ) + ( $this->tree[ $root_run_id ] ?? 0 );
+    }
+
+    public function run_by_subject( int $workflow_id, string $subject ): int {
+        foreach ( $this->live() as $run ) {
             if ( $run['workflow_id'] === $workflow_id && $run['subject'] === $subject ) {
-                return true;
+                return $run['id'];
             }
         }
-        return false;
+        return 0;
     }
 
     public function has_unfinished( int $workflow_id ): bool {
-        foreach ( $this->runs as $run ) {
+        foreach ( $this->live() as $run ) {
             if ( $run['workflow_id'] === $workflow_id && in_array( $run['status'], [ RunStore::STATUS_QUEUED, RunStore::STATUS_RUNNING, RunStore::STATUS_WAITING ], true ) ) {
                 return true;
             }
@@ -147,6 +213,26 @@ class FakeRunRepository implements RunRepository {
         return true;
     }
 
+    public function wait_step( int $id, string $error ): bool {
+        if ( RunStepStore::STATUS_RUNNING !== ( $this->steps[ $id ]['status'] ?? '' ) ) {
+            return false;
+        }
+        $this->steps[ $id ]['status'] = RunStepStore::STATUS_WAITING;
+        $this->steps[ $id ]['error']  = $error;
+        return true;
+    }
+
+    public function reopen_step( int $id, int $attempt ): bool {
+        if ( ! isset( $this->steps[ $id ] ) ) {
+            return false;
+        }
+        $this->steps[ $id ]['status']      = RunStepStore::STATUS_RUNNING;
+        $this->steps[ $id ]['attempt']     = $attempt;
+        $this->steps[ $id ]['error']       = null;
+        $this->steps[ $id ]['finished_at'] = null;
+        return true;
+    }
+
     public function close_steps( int $run_id, string $status, string $error ): bool {
         foreach ( $this->steps as $id => $row ) {
             if ( $row['run_id'] === $run_id && in_array( $row['status'], RunStepStore::OPEN, true ) ) {
@@ -165,6 +251,17 @@ class FakeRunRepository implements RunRepository {
         return $rows ? $rows[ max( array_keys( $rows ) ) ] : null;
     }
 
+    public function failed_step( int $run_id, string $error ): ?array {
+        $rows = array_filter( $this->steps, fn( array $row ) => $row['run_id'] === $run_id && 'failed' === $row['status'] && (string) $row['error'] === $error );
+        return $rows ? array_diff_key(
+            $rows[ max( array_keys( $rows ) ) ],
+            [
+                'input'  => 1,
+                'output' => 1,
+            ]
+        ) : null;
+    }
+
     public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {
         $key = "{$workflow_id}|{$subject}";
         $now = strtotime( $this->now . ' UTC' );
@@ -175,6 +272,11 @@ class FakeRunRepository implements RunRepository {
         $this->claims[ $key ]     = true;
         $this->claimed_at[ $key ] = $this->now;
         return true;
+    }
+
+    /** Like RunStore: counts and lookups read live runs only. */
+    private function live(): array {
+        return array_filter( $this->runs, fn( array $run ) => RunStore::MODE_TEST !== $run['mode'] );
     }
 
     public function release_subject( int $workflow_id, string $subject ): void {

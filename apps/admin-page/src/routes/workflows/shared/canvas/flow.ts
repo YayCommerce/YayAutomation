@@ -3,7 +3,7 @@ import type { Edge, Node } from '@xyflow/react';
 import type { WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 
 import { containerBounds } from '../../model/graph';
-import { loopItemOf, outputsOf, stepOf } from '../../steps';
+import { factsOf, loopItemOf, outputsOf, stepOf } from '../../steps';
 import { fieldSource, type FieldSource } from '../../steps/core/data';
 import { fieldsAt } from '../../steps/core/variables';
 
@@ -20,7 +20,7 @@ export function useCanvasGraph(graph: WorkflowGraph): CanvasGraph {
     const nodes = JSON.parse(shape) as WorkflowGraph['nodes'];
     return {
       edges: graph.edges,
-      fieldsOf: (nodeId: string) => fieldsAt({ nodes, edges: graph.edges }, nodeId, outputsOf, loopItemOf),
+      fieldsOf: (nodeId: string) => fieldsAt({ nodes, edges: graph.edges }, nodeId, outputsOf, loopItemOf, factsOf),
     };
   }, [graph.edges, shape]);
 }
@@ -146,7 +146,7 @@ export function toFlowNodes(graph: WorkflowGraph, heights: Record<string, number
 /** Not set up yet: no step chosen, or settings still missing (e.g. a condition with no criteria). */
 function isPending(graph: WorkflowGraph, nodeId: string, data: WorkflowNodeData) {
   const stepDef = stepOf(data);
-  return !stepDef || stepDef.firstError(data.config, fieldsAt(graph, nodeId, outputsOf, loopItemOf)) !== null;
+  return !stepDef || stepDef.firstError(data.config, fieldsAt(graph, nodeId, outputsOf, loopItemOf, factsOf)) !== null;
 }
 
 /**

@@ -207,15 +207,29 @@ if ( ! function_exists( 'get_userdata' ) ) {
     }
 }
 
+if ( ! function_exists( 'add_comment_meta' ) ) {
+    /**
+     * Records [ comment id, key, value ] in `$GLOBALS['yaymatik_test_comment_meta']`.
+     *
+     * @param int    $comment_id
+     * @param string $key
+     * @param mixed  $value
+     */
+    function add_comment_meta( $comment_id, $key, $value ) {
+        $GLOBALS['yaymatik_test_comment_meta'][] = [ $comment_id, $key, $value ];
+        return 1;
+    }
+}
+
 if ( ! function_exists( 'get_comments' ) ) {
     /**
-     * Records the query in `$GLOBALS['yaymatik_test_comment_queries']`; finds nothing.
+     * Records the query in `$GLOBALS['yaymatik_test_comment_queries']`; finds what `$GLOBALS['yaymatik_test_comments_found']` holds, else nothing.
      *
      * @param array $args
      */
     function get_comments( $args = [] ) {
         $GLOBALS['yaymatik_test_comment_queries'][] = $args;
-        return [];
+        return $GLOBALS['yaymatik_test_comments_found'] ?? [];
     }
 }
 
@@ -323,6 +337,27 @@ if ( ! function_exists( 'wc_get_order_statuses' ) ) {
             'wc-refunded'   => 'Refunded',
             'wc-failed'     => 'Failed',
         ];
+    }
+}
+
+if ( ! function_exists( 'wc_get_orders' ) ) {
+    /**
+     * Records the query in `$GLOBALS['yaymatik_test_order_queries']`; finds `$GLOBALS['yaymatik_test_order_ids']`.
+     *
+     * @param array $args
+     */
+    function wc_get_orders( $args ) {
+        $GLOBALS['yaymatik_test_order_queries'][] = $args;
+        return $GLOBALS['yaymatik_test_order_ids'] ?? [];
+    }
+}
+
+if ( ! function_exists( 'wc_get_order_status_name' ) ) {
+    /**
+     * @param string $status
+     */
+    function wc_get_order_status_name( $status ) {
+        return wc_get_order_statuses()[ 'wc-' . $status ] ?? $status;
     }
 }
 

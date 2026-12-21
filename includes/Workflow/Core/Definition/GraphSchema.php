@@ -37,6 +37,16 @@ final class GraphSchema {
         return $config;
     }
 
+    /** Tries after the first, 0 to MAX_RETRIES. */
+    private const MAX_RETRIES = 5;
+
+    /**
+     * @param mixed $value
+     */
+    private static function retries( $value ): int {
+        return is_numeric( $value ) ? max( 0, min( self::MAX_RETRIES, (int) $value ) ) : 0;
+    }
+
     /**
      * The normalized graph: fixed key order and types, configs sanitized, unknown keys dropped.
      *
@@ -91,7 +101,9 @@ final class GraphSchema {
             }
 
             $position = is_array( $raw['position'] ?? null ) ? $raw['position'] : [];
-            $node     = [
+            // Beside the config, not in it: a step of a plugin that's off keeps its count too.
+            $retries = Step::KIND_ACTION === $kind && ( $step ? $step->retryable() : null !== $kept ) ? self::retries( $data['retries'] ?? 0 ) : 0;
+            $node    = [
                 'id'   => $id,
                 'kind' => $kind,
             ];
@@ -109,7 +121,7 @@ final class GraphSchema {
                 'data'     => [
                     'block'  => $step ? $step->id() : ( null === $kept ? null : (string) $step_id ),
                     'config' => $kept ?? ( $step ? $step->sanitize( $data['config'] ?? [] ) : [] ),
-                ],
+                ] + ( $retries ? [ 'retries' => $retries ] : [] ),
             ];
         }
 

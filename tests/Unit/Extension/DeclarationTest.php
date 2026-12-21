@@ -263,6 +263,7 @@ final class DeclarationTest extends TestCase {
             ],
             '"handle" must be a callable.'                => [ 'handle' => 'no_such_function' ],
             '"on_error" must be "stop" or "continue".'    => [ 'on_error' => 'retry' ],
+            '"retry" must be true or false.'              => [ 'retry' => 'yes' ],
             '"category" must be a core category or one this module declared first.' => [ 'category' => 'rewards' ],
             'Unknown data item in "needs": ordr.'         => [ 'needs' => [ 'ordr' ] ],
         ];

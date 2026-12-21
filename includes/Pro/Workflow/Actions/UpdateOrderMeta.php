@@ -86,16 +86,26 @@ class UpdateOrderMeta extends Action {
         return MetaKeys::order_blocked( new \WC_Order(), $config['key'] ) ? $this->invalid( self::blocked_message(), 'key' ) : true;
     }
 
-    public function run( Scope $scope, array $config ): StepResult {
+    /**
+     * @param Scope $scope
+     * @param array $config
+     */
+    protected function precheck( Scope $scope, array $config ): ?StepResult {
         $order = $scope->entity( OrderData::ID );
         if ( ! $order ) {
             return StepResult::skipped( __( 'There is no order to update.', 'yaymatik-automation-for-woocommerce' ) );
         }
-        $key = $config['key'];
         // `validate()` only saw a blank order; this order's data store has the last word.
-        if ( MetaKeys::order_blocked( $order, $key ) ) {
-            return StepResult::failed( self::blocked_message() );
+        return MetaKeys::order_blocked( $order, $config['key'] ) ? StepResult::failed( self::blocked_message() ) : null;
+    }
+
+    public function run( Scope $scope, array $config ): StepResult {
+        $stop = $this->precheck( $scope, $config );
+        if ( $stop ) {
+            return $stop;
         }
+        $order  = $scope->entity( OrderData::ID );
+        $key    = $config['key'];
         $stored = $order->get_meta( $key );
         $old    = is_scalar( $stored ) ? (string) $stored : '';
         $new    = self::render( $config['value'], $scope );

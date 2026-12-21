@@ -44,6 +44,7 @@ step "2 run, email, loop guard" phase sent "dev/$(basename "$mails")"
 step "3 plugin off" phase off
 "${WP[@]}" plugin activate acme-rewards >/dev/null
 step "4 plugin on again" phase on
+step "4b loop" phase loop
 step "5 privacy" phase privacy
 phase measures
 step "cleanup" phase cleanup

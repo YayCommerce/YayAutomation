@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
-/** A workflow's delete and the hook a plugin cleans up on. */
+/** A workflow's delete and the hook a plugin cleans up on, and its settings column. */
 final class WorkflowStoreTest extends TestCase {
 
     /** @var FakeWpdb */
@@ -65,5 +65,66 @@ final class WorkflowStoreTest extends TestCase {
 
         $this->assertTrue( WorkflowStore::delete( 7 ) );
         $this->assertCount( 1, $this->deleted );
+    }
+
+    /**
+     * A joined workflow row, as `select()` returns it.
+     *
+     * @param array $extra
+     */
+    private static function row( array $extra = [] ): array {
+        return $extra + [
+            'id'           => '7',
+            'name'         => 'Workflow',
+            'status'       => 'active',
+            'live_graph'   => '{"nodes":[],"edges":[]}',
+            'live_layout'  => null,
+            'updated_at'   => '2026-10-12 08:00:00',
+            'activated_at' => '2026-10-01 08:00:00',
+        ];
+    }
+
+    public function test_a_workflow_always_carries_the_complete_typed_settings(): void {
+        foreach ( [ null, '', '{', '{"runLimit":{"perHour":5,"perDay":null}}' ] as $column ) {
+            $this->db->result = [ self::row( [ 'settings' => $column ] ) ];
+            $settings         = WorkflowStore::find( 7 )['settings'];
+
+            $this->assertSame( [ 'runLimit' ], array_keys( $settings ) );
+            $this->assertSame( [ 'perHour', 'perDay' ], array_keys( $settings['runLimit'] ) );
+            $this->assertStringContainsString( '"settings":{"runLimit":{"perHour"', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
+            $this->assertStringNotContainsString( '"settings":[]', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
+        }
+        $this->db->result = [ self::row( [ 'settings' => '{"runLimit":{"perHour":5,"perDay":null}}' ] ) ];
+        $this->assertSame( 5, WorkflowStore::find( 7 )['settings']['runLimit']['perHour'] );
+    }
+
+    public function test_a_table_without_the_column_reads_as_no_limit(): void {
+        $this->db->result = [ self::row() ];
+
+        $this->assertSame(
+            [
+                'runLimit' => [
+                    'perHour' => null,
+                    'perDay'  => null,
+                ],
+            ],
+            WorkflowStore::find( 7 )['settings']
+        );
+    }
+
+    public function test_saving_the_run_limit_keeps_the_other_keys_and_writes_the_column_alone(): void {
+        $this->db->results = [ true, [ 'settings' => '{"runLimit":{"perHour":1,"perDay":null},"keepMe":{"deep":[1]}}' ], true ];
+
+        $saved = WorkflowStore::save_run_limit(
+            7,
+            [
+                'perHour' => null,
+                'perDay'  => 500,
+            ]
+        );
+
+        $this->assertTrue( $saved );
+        $updates = array_values( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ) );
+        $this->assertSame( [ [ 'update', 'wp_yaymatik_workflows', [ 'settings' => '{"runLimit":{"perHour":null,"perDay":500},"keepMe":{"deep":[1]}}' ], [ 'id' => 7 ] ] ], $updates );
     }
 }

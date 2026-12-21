@@ -6,6 +6,7 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Tests\Support\FakeOrder;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 
@@ -88,7 +89,7 @@ final class RunPresenterTest extends TestCase {
         $item = RunPresenter::item( self::run_row(), 3 );
 
         $this->assertSame(
-            [ 'id', 'workflowId', 'versionId', 'triggerId', 'subject', 'status', 'error', 'waitUntil', 'parentRunId', 'rootRunId', 'depth', 'startedAt', 'finishedAt', 'subjectLabel', 'subjectUrl', 'stepsRun' ],
+            [ 'id', 'workflowId', 'versionId', 'triggerId', 'subject', 'status', 'error', 'waitUntil', 'parentRunId', 'rootRunId', 'depth', 'mode', 'startedAt', 'finishedAt', 'subjectLabel', 'subjectUrl', 'stepsRun' ],
             array_keys( $item )
         );
         $this->assertSame( '1695', $item['workflowId'] );
@@ -112,6 +113,185 @@ final class RunPresenterTest extends TestCase {
         $this->assertSame( 'Scheduled Nov 14, 10:13 PM', $item['subjectLabel'] );
         $this->assertNull( $item['subjectUrl'] );
         $this->assertSame( 'interval:0', RunPresenter::item( [ 'subject' => 'interval:0' ] + self::run_row(), 0 )['subjectLabel'] );
+    }
+
+    public function test_an_alert_run_is_labelled_by_the_failed_run_and_its_workflow(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $failed        = [
+            'position' => null,
+            'scope'    => null,
+        ] + self::run_row();
+        $workflow      = [
+            'id'               => 1695,
+            'name'             => 'Order follow-up',
+            'status'           => 'active',
+            'live_graph'       => '{"nodes":[],"edges":[]}',
+            'live_layout'      => null,
+            'draft_graph'      => null,
+            'draft_layout'     => null,
+            'draft_updated_at' => null,
+            'last_version_at'  => '2026-10-12 08:00:00',
+            'updated_at'       => '2026-10-12 08:00:00',
+            'activated_at'     => null,
+        ];
+        $wpdb->results = [ $failed, [ $workflow ] ];
+
+        $item = RunPresenter::item( [ 'subject' => 'run:19' ] + self::run_row(), 0 );
+
+        $this->assertSame( 'Run #19 of “Order follow-up”', $item['subjectLabel'] );
+        $this->assertStringEndsWith( 'admin.php?page=yaymatik#/workflows/1695?run=19', (string) $item['subjectUrl'] );
+    }
+
+    /** A parent run and its workflow, as the next two reads return them. */
+    private static function parent_reads(): array {
+        return [
+            [
+                'position' => null,
+                'scope'    => null,
+            ] + self::run_row(),
+            [
+                [
+                    'id'               => 1695,
+                    'name'             => 'Order follow-up',
+                    'status'           => 'active',
+                    'live_graph'       => '{"nodes":[],"edges":[]}',
+                    'live_layout'      => null,
+                    'draft_graph'      => null,
+                    'draft_layout'     => null,
+                    'draft_updated_at' => null,
+                    'last_version_at'  => '2026-10-12 08:00:00',
+                    'updated_at'       => '2026-10-12 08:00:00',
+                    'activated_at'     => null,
+                ],
+            ],
+        ];
+    }
+
+    public function test_a_called_run_names_the_run_that_called_it_and_links_it(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = self::parent_reads();
+
+        $item = RunPresenter::item(
+            [
+                'subject'       => 'call:3.1797561621',
+                'parent_run_id' => 19,
+            ] + self::run_row(),
+            0
+        );
+
+        $this->assertSame( 'Called by Run #19 of “Order follow-up”', $item['subjectLabel'] );
+        $this->assertStringEndsWith( 'admin.php?page=yaymatik#/workflows/1695?run=19', (string) $item['subjectUrl'] );
+    }
+
+    public function test_twenty_called_runs_of_one_caller_read_it_once(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = self::parent_reads();
+        $reads         = [];
+        for ( $i = 0; $i < 20; $i++ ) {
+            RunPresenter::item(
+                [
+                    'subject'       => "call:3.{$i}",
+                    'parent_run_id' => 93,
+                ] + self::run_row(),
+                0
+            );
+            $reads[] = count( $wpdb->calls );
+        }
+
+        $this->assertSame( 2, $reads[0], 'the run, then its workflow' );
+        $this->assertSame( 2, $reads[19], 'nothing more for the other 19' );
+    }
+
+    public function test_a_called_run_whose_caller_was_pruned_has_no_link(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = [ [] ];
+
+        $item = RunPresenter::item(
+            [
+                'subject'       => 'call:3.1797561621',
+                'parent_run_id' => 92,
+            ] + self::run_row(),
+            0
+        );
+
+        $this->assertSame( 'Called by Run #92 (deleted)', $item['subjectLabel'] );
+        $this->assertNull( $item['subjectUrl'] );
+    }
+
+    public function test_a_call_row_names_the_run_it_started_and_other_rows_have_no_such_key(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = self::parent_reads();
+        $graph         = [
+            'nodes' => [
+                [
+                    'id'   => 'call',
+                    'data' => [ 'block' => 'call_workflow' ],
+                ],
+                [
+                    'id'   => 'email',
+                    'data' => [ 'block' => 'send_email' ],
+                ],
+            ],
+        ];
+        $call          = [
+            'step_id' => 'call',
+            'output'  => [ 'run_id' => 19 ],
+        ] + self::step_row();
+
+        $detail = RunPresenter::detail( self::run_row(), [ $call, self::step_row() ], $graph, self::no_items() );
+
+        $this->assertSame(
+            [
+                'id'         => '19',
+                'workflowId' => '1695',
+                'label'      => 'Run #19 of “Order follow-up”',
+                'url'        => admin_url( 'admin.php?page=yaymatik#/workflows/1695?run=19' ),
+            ],
+            $detail['steps'][0]['calledRun']
+        );
+        $this->assertArrayNotHasKey( 'calledRun', $detail['steps'][1] );
+    }
+
+    public function test_a_call_row_without_a_started_run_has_no_called_run(): void {
+        $graph = [
+            'nodes' => [
+                [
+                    'id'   => 'call',
+                    'data' => [ 'block' => 'call_workflow' ],
+                ],
+            ],
+        ];
+        $skip  = [
+            'step_id' => 'call',
+            'status'  => 'skipped',
+            'output'  => [],
+        ] + self::step_row();
+
+        $detail = RunPresenter::detail( self::run_row(), [ $skip ], $graph, self::no_items() );
+
+        $this->assertNull( $detail['steps'][0]['calledRun'] );
+    }
+
+    public function test_an_alert_run_of_a_deleted_workflow_has_no_link(): void {
+        global $wpdb;
+        $wpdb          = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- a test double.
+        $wpdb->results = [
+            [
+                'position' => null,
+                'scope'    => null,
+            ] + self::run_row(),
+            [],
+        ];
+
+        $item = RunPresenter::item( [ 'subject' => 'run:91' ] + self::run_row(), 0 );
+
+        $this->assertSame( 'Run #91 (deleted)', $item['subjectLabel'] );
+        $this->assertNull( $item['subjectUrl'] );
     }
 
     public function test_a_review_run_links_the_review_until_it_is_gone(): void {
@@ -239,6 +419,35 @@ final class RunPresenterTest extends TestCase {
         $this->assertNull( $url( $cancelled ), 'the order is gone' );
     }
 
+    public function test_a_step_shows_its_retries_and_the_next_try_only_while_the_run_waits_for_it(): void {
+        $graph = [
+            'nodes' => [
+                [
+                    'id'   => 'email',
+                    'data' => [
+                        'block'   => 'send_email',
+                        'retries' => 3,
+                    ],
+                ],
+            ],
+        ];
+        $row   = self::run_row();
+        $step  = [ 'status' => 'waiting' ] + self::step_row();
+
+        $none = RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0];
+        $this->assertSame( [ 3, null ], [ $none['retries'], $none['nextTryAt'] ], 'no marker: not waiting for a try' );
+
+        $row['position']['retry'] = [ 'row' => 3 ];
+        $waits                    = RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0];
+        $this->assertSame( [ 3, '2026-10-13T08:00:00+00:00' ], [ $waits['retries'], $waits['nextTryAt'] ] );
+
+        $other = RunPresenter::detail( $row, [ [ 'id' => 4 ] + $step ], $graph, self::no_items() )['steps'][0];
+        $this->assertNull( $other['nextTryAt'], 'the marker names another row' );
+
+        $row['status'] = 'failed';
+        $this->assertNull( RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0]['nextTryAt'], 'a stale marker on a finished run' );
+    }
+
     public function test_detail_adds_the_subject_and_steps_in_the_rest_shape_with_their_step_type(): void {
         $row                  = self::run_row();
         $row['parent_run_id'] = 7;
@@ -265,7 +474,7 @@ final class RunPresenterTest extends TestCase {
         $this->assertArrayNotHasKey( 'scope', $detail );
         $step = $detail['steps'][0];
         $this->assertSame(
-            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'handle', 'attempt', 'startedAt', 'finishedAt', 'stepType', 'handleLabel' ],
+            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'handle', 'attempt', 'startedAt', 'finishedAt', 'stepType', 'handleLabel', 'retries', 'nextTryAt' ],
             array_keys( $step )
         );
         $this->assertSame( '19', $step['runId'] );
@@ -334,8 +543,10 @@ final class RunPresenterTest extends TestCase {
                 'waitingRuns'   => 0,
                 'skippedTicks'  => 0,
                 'lastSkippedAt' => null,
+                'refusedRuns'   => 0,
+                'lastRefusedAt' => null,
             ],
-            RunPresenter::stats( null, null )
+            RunPresenter::stats( null, null, null )
         );
     }
 
@@ -349,6 +560,8 @@ final class RunPresenterTest extends TestCase {
                 'waitingRuns'   => 1,
                 'skippedTicks'  => 3,
                 'lastSkippedAt' => '2026-10-12T09:00:00+00:00',
+                'refusedRuns'   => 5,
+                'lastRefusedAt' => '2026-10-12T10:00:00+00:00',
             ],
             RunPresenter::stats(
                 [
@@ -361,6 +574,10 @@ final class RunPresenterTest extends TestCase {
                 [
                     'count' => 3,
                     'last'  => 1791795600,
+                ],
+                [
+                    'count' => 5,
+                    'last'  => 1791799200,
                 ]
             )
         );
@@ -436,5 +653,105 @@ final class RunPresenterTest extends TestCase {
             $facts
         );
         $this->assertSame( [], RunPresenter::detail( self::run_row(), [], null, self::no_items() )['facts'] );
+    }
+
+    /**
+     * The items of a loop row over orders, as `items()` lists them: one row per item, each written with the item's ref.
+     *
+     * @param string[] $keys Item ref key per item, from 1.
+     */
+    private static function loop_items( array $keys ): array {
+        $graph = [
+            'nodes' => [
+                [
+                    'id'   => 'loop',
+                    'data' => [
+                        'block'  => 'for_each',
+                        'config' => [ 'source' => 'steps.get.orders' ],
+                    ],
+                ],
+            ],
+        ];
+        $rows  = [];
+        $paths = [];
+        foreach ( array_values( $keys ) as $i => $key ) {
+            $paths[] = (string) ( $i + 1 );
+            $rows[]  = [
+                'step_id' => 'note',
+                'path'    => (string) ( $i + 1 ),
+                'input'   => [
+                    'note'                 => 'Hi',
+                    RunStepStore::ITEM_KEY => $key,
+                ],
+            ] + self::step_row();
+        }
+        $page = fn() => [
+            'total' => count( $keys ),
+            'paths' => $paths,
+            'rows'  => $rows,
+        ];
+        return RunPresenter::items( self::run_row(), [ 'step_id' => 'loop' ] + self::step_row() + [ 'path' => '' ], $graph, $page, 1 )['list'];
+    }
+
+    public function test_a_loop_item_is_named_by_its_order_with_a_link_and_a_gone_one_is_marked(): void {
+        FakeOrder::$found = [
+            12 => new FakeOrder(
+                [
+                    'id'             => 12,
+                    'order_number'   => '1012',
+                    'edit_order_url' => 'https://example.test/wp-admin/post.php?post=12&action=edit',
+                ]
+            ),
+        ];
+        $list             = self::loop_items( [ 'order:12', 'order:13' ] );
+        FakeOrder::$found = [];
+
+        $this->assertSame(
+            [
+                'label'   => 'Order #1012',
+                'url'     => 'https://example.test/wp-admin/post.php?post=12&action=edit',
+                'deleted' => false,
+            ],
+            $list[0]['item']
+        );
+        $this->assertSame(
+            [
+                'label'   => 'Order #13 (deleted)',
+                'url'     => null,
+                'deleted' => true,
+            ],
+            $list[1]['item']
+        );
+    }
+
+    public function test_a_loop_customer_is_named_by_name_or_email_and_an_item_without_a_label_has_none(): void {
+        FakeOrder::$found = [
+            12 => new FakeOrder(
+                [
+                    'id'                 => 12,
+                    'billing_first_name' => 'Ann',
+                    'billing_last_name'  => 'Lee',
+                ]
+            ),
+            14 => new FakeOrder(
+                [
+                    'id'            => 14,
+                    'billing_email' => 'guest@example.test',
+                ]
+            ),
+        ];
+        $list             = self::loop_items( [ 'customer:order:12', 'customer:order:14', 'cart_item:abc' ] );
+        FakeOrder::$found = [];
+
+        $this->assertSame( 'Ann Lee', $list[0]['item']['label'] );
+        $this->assertNull( $list[0]['item']['url'], 'a guest has no account to link' );
+        $this->assertSame( 'guest@example.test', $list[1]['item']['label'] );
+        $this->assertNull( $list[2]['item'] );
+    }
+
+    public function test_the_item_ref_is_not_part_of_a_rows_input(): void {
+        $row = [ 'input' => [ RunStepStore::ITEM_KEY => 'order:12' ] ] + self::step_row();
+
+        $this->assertSame( '{}', wp_json_encode( RunPresenter::detail( self::run_row(), [ $row ], null, self::no_items() )['steps'][0]['input'] ) );
     }
 }

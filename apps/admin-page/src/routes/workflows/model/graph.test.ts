@@ -18,6 +18,7 @@ import {
   stepsInOrder,
   stepsUnder,
   updateNodeConfig,
+  updateNodeRetries,
 } from './graph';
 
 const base = (): WorkflowGraph => structuredClone(highValueOrderAlert.graph);
@@ -109,6 +110,18 @@ describe('graph queries and updates', () => {
   it('updateNodeConfig replaces the config', () => {
     const graph = updateNodeConfig(base(), 'email', { subject: 'Hi' });
     expect(graph.nodes.find((node) => node.id === 'email')!.data.config).toEqual({ subject: 'Hi' });
+  });
+
+  it('updateNodeRetries writes a count above 0, and removes the setting at 0', () => {
+    const three = updateNodeRetries(base(), 'email', 3);
+    expect(three.nodes.find((node) => node.id === 'email')!.data.retries).toBe(3);
+    const none = updateNodeRetries(three, 'email', 0);
+    expect(none.nodes.find((node) => node.id === 'email')!.data).not.toHaveProperty('retries');
+  });
+
+  it('setNodeStep drops the retries the old step had', () => {
+    const graph = setNodeStep(updateNodeRetries(base(), 'email', 3), 'email', 'add_order_note');
+    expect(graph.nodes.find((node) => node.id === 'email')!.data).not.toHaveProperty('retries');
   });
 
   it('setNodeStep swaps the step and resets the config to its defaults', () => {

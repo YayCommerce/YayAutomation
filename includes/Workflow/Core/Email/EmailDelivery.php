@@ -37,16 +37,33 @@ final class EmailDelivery {
         if ( '' === $to ) {
             return StepResult::failed( __( 'No valid email address.', 'yaymatik-automation-for-woocommerce' ) );
         }
+        if ( self::went( $scope ) ) {
+            return StepResult::ok( [ 'to' => $to ] );
+        }
         $customer = EmailStep::AUDIENCE_CUSTOMER === $step->email_audience();
         if ( $customer && ( $this->unsubscribed )( $to ) ) {
             return StepResult::skipped( __( 'The customer unsubscribed from these emails.', 'yaymatik-automation-for-woocommerce' ) );
         }
 
-        $email = $step->compose_email( $config, $scope, $customer ? $this->links()->url( $to ) : '' );
+        $email = $step->compose_email( $config, $scope, $customer ? $this->links()->url( $to ) : '', $scope->is_test() );
+        // Built, so an error in it shows; a test run sends nothing, so no delivery mark.
+        if ( $scope->is_test() ) {
+            return StepResult::ok( [ 'to' => $to ] );
+        }
         if ( ! self::send( $to, $email, $scope->step_key() ) ) {
-            return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ) );
+            return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }
         return StepResult::ok( [ 'to' => $to ] );
+    }
+
+    /**
+     * Whether an earlier try of this step already got its mail accepted; a failed mark doesn't count.
+     *
+     * @param Scope $scope
+     */
+    public static function went( Scope $scope ): bool {
+        $status = $scope->reopened()['delivery']['status'] ?? null;
+        return null !== $status && ! in_array( $status, [ DeliveryStatus::FAILED, DeliveryStatus::BOUNCED ], true );
     }
 
     /**
@@ -58,6 +75,18 @@ final class EmailDelivery {
      */
     public static function send( $to, array $email, string $mark ): bool {
         $email['headers'] .= DeliveryStatus::header( $mark );
+        $sent              = self::dispatch( $to, $email );
+        if ( $sent ) {
+            DeliveryStatus::sent( $mark, $to );
+        }
+        return $sent;
+    }
+
+    /**
+     * @param string|string[] $to
+     * @param array           $email
+     */
+    private static function dispatch( $to, array $email ): bool {
         if ( empty( $email['raw'] ) ) {
             return (bool) WC()->mailer()->send( $to, $email['subject'], $email['body'], $email['headers'] );
         }

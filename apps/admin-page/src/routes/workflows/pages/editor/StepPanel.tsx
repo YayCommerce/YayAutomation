@@ -19,13 +19,13 @@ import {
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { openStepEditor, previewEmail, sendTestEmail } from '../../api/workflow.api';
-import { stepsUnder, updateNodeConfig } from '../../model/graph';
+import { stepsUnder, updateNodeConfig, updateNodeRetries } from '../../model/graph';
 import { needsPro } from '../../model/proUsage';
 import { availableData, sameItems } from '../../model/validation';
 import { kindMeta } from '../../shared/canvas/NodeCardView';
 import { StepEyebrow } from '../../shared/ui/StepTile';
 import { WarningBadge } from '../../shared/ui/WarningBadge';
-import { loopItemOf, outputsOf, steps as stepDefs, stepOf } from '../../steps';
+import { factsOf, loopItemOf, outputsOf, steps as stepDefs, stepOf } from '../../steps';
 import { alwaysAvailable } from '../../steps/core/data';
 import { EditorToolsContext, type EditorTools } from '../../steps/core/fields/editorTools';
 import { EmailToolsContext, type EmailTools } from '../../steps/core/fields/emailTools';
@@ -35,6 +35,7 @@ import { VariableScopeContext, type VariableScope } from '../../steps/core/field
 import { plainSummary } from '../../steps/core/marks';
 import { StepTile } from '../../steps/core/StepTile';
 import { availableLists, availableVariables, fieldsAt, type Variable } from '../../steps/core/variables';
+import { RetriesSelect } from './RetriesSelect';
 import { StepPicker } from './StepPicker';
 import { useWorkflowFormContext } from './useWorkflowForm';
 
@@ -126,7 +127,7 @@ export function StepPanel({
   );
   const variables = useStore(
     form.store,
-    (state) => availableVariables(state.values.graph, nodeId, outputsOf, loopItemOf),
+    (state) => availableVariables(state.values.graph, nodeId, outputsOf, loopItemOf, factsOf),
     sameVariables,
   );
   // Each step's tile and card summary: not positions, so moving cards doesn't rebuild the scope.
@@ -142,7 +143,7 @@ export function StepPanel({
             kind: n.kind,
             icon: def.icon,
             summary: plainSummary(
-              def.summary(n.data.config, fieldsAt(state.values.graph, n.id, outputsOf, loopItemOf)),
+              def.summary(n.data.config, fieldsAt(state.values.graph, n.id, outputsOf, loopItemOf, factsOf)),
             ),
           };
         }
@@ -160,7 +161,7 @@ export function StepPanel({
       provides: triggerStep.provides,
     };
     // What `variables` reads: rebuilt with it, not on every move of a card.
-    const fields = fieldsAt(form.store.state.values.graph, nodeId, outputsOf, loopItemOf);
+    const fields = fieldsAt(form.store.state.values.graph, nodeId, outputsOf, loopItemOf, factsOf);
     const lists = availableLists(form.store.state.values.graph, nodeId, outputsOf);
     return { variables, fields, lists, trigger: trigger ?? null, steps };
   }, [form.store, nodeId, steps, triggerStep, variables]);
@@ -380,6 +381,14 @@ export function StepPanel({
             <p className="text-muted-foreground text-sm">
               {__('No settings needed.', 'yaymatik-automation-for-woocommerce')}
             </p>
+          )}
+          {stepDef.retryable && !needsPro(node) && !stepDef.inactive && (
+            <div className="mt-4">
+              <RetriesSelect
+                value={node.data.retries ?? 0}
+                onChange={(retries) => update((graph) => updateNodeRetries(graph, node.id, retries))}
+              />
+            </div>
           )}
         </div>
       </EditorToolsContext.Provider>

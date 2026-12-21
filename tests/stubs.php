@@ -132,6 +132,26 @@ if ( ! function_exists( 'sanitize_textarea_field' ) ) {
     }
 }
 
+if ( ! function_exists( 'remove_accents' ) ) {
+    // As WordPress does: Latin letters lose their marks, and đ / Đ (no mark to remove) become d / D.
+    function remove_accents( $text ) {
+        return (string) preg_replace(
+            '/\p{Mn}+/u',
+            '',
+            \Normalizer::normalize(
+                strtr(
+                    $text,
+                    [
+                        'đ' => 'd',
+                        'Đ' => 'D',
+                    ]
+                ),
+                \Normalizer::FORM_D
+            )
+        );
+    }
+}
+
 if ( ! function_exists( 'is_email' ) ) {
     function is_email( $email ) {
         return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
@@ -353,6 +373,19 @@ if ( ! function_exists( 'get_term_field' ) ) {
 if ( ! function_exists( 'update_option' ) ) {
     function update_option( $option, $value, $autoload = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as WordPress.
         $GLOBALS['yaymatik_test_options'][ $option ] = $value;
+        if ( isset( $GLOBALS['yaymatik_test_db'] ) ) {
+            $GLOBALS['yaymatik_test_db'][ $option ] = $value;
+        }
+        return true;
+    }
+}
+
+if ( ! function_exists( 'add_option' ) ) {
+    function add_option( $option, $value = '', $deprecated = '', $autoload = 'yes' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- same signature as WordPress.
+        if ( array_key_exists( $option, $GLOBALS['yaymatik_test_options'] ?? [] ) ) {
+            return false;
+        }
+        $GLOBALS['yaymatik_test_options'][ $option ] = $value;
         return true;
     }
 }
@@ -533,7 +566,15 @@ if ( ! function_exists( 'restore_current_blog' ) ) {
 }
 
 if ( ! function_exists( 'wp_cache_delete' ) ) {
-    function wp_cache_delete( $key, $group = '' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as WordPress.
+    // With `$GLOBALS['yaymatik_test_db']` set (the options table, shared by simulated processes), dropping an option from the cache reads it from there again.
+    function wp_cache_delete( $key, $group = '' ) {
+        if ( 'options' === $group && isset( $GLOBALS['yaymatik_test_db'] ) ) {
+            if ( array_key_exists( $key, $GLOBALS['yaymatik_test_db'] ) ) {
+                $GLOBALS['yaymatik_test_options'][ $key ] = $GLOBALS['yaymatik_test_db'][ $key ];
+            } else {
+                unset( $GLOBALS['yaymatik_test_options'][ $key ] );
+            }
+        }
         return true;
     }
 }
@@ -596,8 +637,8 @@ if ( ! class_exists( 'WP_REST_Server' ) ) {
 }
 
 if ( ! class_exists( 'WP_REST_Request' ) ) {
-    /** A request with a JSON body. */
-    class WP_REST_Request {
+    /** A request with a JSON body; route params are read as `$request['id']`, from the same array. */
+    class WP_REST_Request implements \ArrayAccess {
 
         /** @var array */
         private $body;
@@ -618,6 +659,37 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
          */
         public function get_param( $key ) {
             return $this->body[ $key ] ?? null;
+        }
+
+        /**
+         * @param mixed $key
+         */
+        public function offsetExists( $key ): bool {
+            return isset( $this->body[ $key ] );
+        }
+
+        /**
+         * @param mixed $key
+         * @return mixed
+         */
+        #[\ReturnTypeWillChange]
+        public function offsetGet( $key ) {
+            return $this->get_param( $key );
+        }
+
+        /**
+         * @param mixed $key
+         * @param mixed $value
+         */
+        public function offsetSet( $key, $value ): void {
+            $this->body[ $key ] = $value;
+        }
+
+        /**
+         * @param mixed $key
+         */
+        public function offsetUnset( $key ): void {
+            unset( $this->body[ $key ] );
         }
     }
 }

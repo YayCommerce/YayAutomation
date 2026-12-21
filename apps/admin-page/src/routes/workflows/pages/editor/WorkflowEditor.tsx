@@ -35,6 +35,7 @@ import {
   serverWarning,
   withServerIssues,
 } from '../../model/validation';
+import { RunButtons } from '../../shared/actions/RunButtons';
 import { useActivateWorkflow } from '../../shared/actions/useActivateWorkflow';
 import {
   ActivateDialog,
@@ -88,6 +89,10 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const editedLogic = useStore(
     form.store,
     (state) => workflow.everActivated && workflow.draft === null && !sameLogic(state.values.graph, workflow.graph),
+  );
+  const trigger = useStore(
+    form.store,
+    (state) => state.values.graph.nodes.find((node) => node.kind === 'trigger')?.data.block,
   );
   const hasDraft = workflow.everActivated && (workflow.draft !== null || (autosave.status !== 'saved' && editedLogic));
 
@@ -289,6 +294,12 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
           actions={
             <>
               <MoreActionsMenu workflow={workflow} onDeleted={autosave.stop} />
+              <RunButtons
+                workflow={workflow}
+                testTrigger={trigger}
+                before={saveFirst}
+                onStarted={(runId) => navigate(`/workflows/${workflow.id}?run=${runId}`)}
+              />
               {hasDraft ? (
                 <>
                   <Button variant="outline" size="sm" disabled={busy} onClick={() => setConfirm('discard')}>

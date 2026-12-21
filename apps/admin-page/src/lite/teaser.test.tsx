@@ -28,7 +28,7 @@ it('shows the 9 templates in the library and no PRO group', () => {
   act(() => root.unmount());
 });
 
-it('lists 10 triggers and 13 actions in the pickers and no PRO group', () => {
+it('lists 13 triggers and 14 actions in the pickers and no PRO group', () => {
   const container = document.createElement('div');
   const root = createRoot(container);
   const counts = (['trigger', 'action'] as const).map((kind) => {
@@ -40,6 +40,6 @@ it('lists 10 triggers and 13 actions in the pickers and no PRO group', () => {
       0,
     );
   });
-  expect(counts).toEqual([10, 13]);
+  expect(counts).toEqual([13, 14]);
   act(() => root.unmount());
 });

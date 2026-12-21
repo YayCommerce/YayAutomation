@@ -45,6 +45,8 @@ export type WorkflowNodeData = {
   block: StepId | null;
   /** Step settings; may be incomplete while inactive. */
   config: Record<string, unknown>;
+  /** Tries again after a failure that may pass (1–5); absent = none. */
+  retries?: number;
 };
 
 export interface WorkflowNode {
@@ -72,9 +74,19 @@ export interface WorkflowGraph {
 export type WorkflowStatus = 'inactive' | 'active';
 
 export interface WorkflowWarning {
-  code: 'may_refire';
+  code: 'may_refire' | 'call_self' | 'call_target_gone' | 'call_target_off' | 'call_not_called_by' | 'call_inputs_changed';
   nodeId: string;
   message: string;
+}
+
+/** Runs a workflow may start in the last 60 minutes and the last 24 hours; null = no limit. */
+export interface RunLimit {
+  perHour: number | null;
+  perDay: number | null;
+}
+
+export interface WorkflowSettings {
+  runLimit: RunLimit;
 }
 
 /** A saved workflow, as returned by the REST API. */
@@ -94,6 +106,8 @@ export interface Workflow {
   everActivated: boolean;
   /** ISO date the workflow was last activated; null while inactive. */
   activatedAt: string | null;
+  /** Saved at once, outside the graph and its draft. */
+  settings: WorkflowSettings;
   /** ISO date of the newest version (draft saves included): "Last updated". */
   lastVersionAt: string;
   /** What blocks Activate / Update, found by the server: the live graph's, and the draft's (null without one). */
@@ -113,6 +127,10 @@ export interface Workflow {
   skippedTicks: number;
   /** ISO date of the last skipped tick; null when none. */
   lastSkippedAt: string | null;
+  /** Starts refused over the run limit since it was last turned on. */
+  refusedRuns: number;
+  /** ISO date of the last refused start; null when none. */
+  lastRefusedAt: string | null;
   /** Deactivate and Update only: how many waiting runs they cancelled. */
   cancelledRuns?: number;
 }
@@ -241,6 +259,9 @@ export interface EmailTestResult {
 
 export type RunStatus = 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled' | 'skipped';
 
+/** `test`: a test run of the latest saved version, which sent and changed nothing. */
+export type RunMode = 'live' | 'test';
+
 /** One run of a workflow, as `GET /workflows/{id}/runs` lists it. Dates are ISO 8601 in UTC. */
 export interface Run {
   id: string;
@@ -258,6 +279,7 @@ export interface Run {
   parentRunId: string | null;
   rootRunId: string;
   depth: number;
+  mode: RunMode;
   startedAt: string | null;
   finishedAt: string | null;
 }
@@ -304,6 +326,26 @@ export interface WorkflowRunsPage {
   perPage: number;
 }
 
+/** `POST /workflows/{id}/test-run`: the finished test run. */
+export interface TestRunResult {
+  run: RunDetail;
+  /** False: the trigger's settings would not start a live run for this order. */
+  matched: boolean;
+}
+
+/** `GET /workflows/{id}/test-subject?subject=`: what a test run would start on. */
+export interface TestSubjectLookup {
+  /** What the trigger asks for; '' = nothing to pick, null = it offers no test run. */
+  pick: TestPick | null;
+  /** The id looked up; the newest order's when none was asked for. */
+  subject: number;
+  /** "#12 — Jane Doe, $45.00, Processing"; null when there is no such order or customer. */
+  line: string | null;
+}
+
+/** What a trigger's test run starts on: an order or customer id the user picks, or '' for nothing to pick. */
+export type TestPick = 'order' | 'customer' | '';
+
 /** `GET /runs/{id}`. */
 export interface RunDetail extends Run, RunSubject {
   /** The trigger's facts at event time, e.g. "Points earned: 42". */
@@ -312,6 +354,10 @@ export interface RunDetail extends Run, RunSubject {
   stoppedByOrderUrl: string | null;
   /** The pinned version's graph; null when that version is gone. */
   graph: WorkflowGraph | null;
+  /** A failed run that can be run again from its failed step. */
+  canReplay: boolean;
+  /** Why a failed run can't be run again now; null when it can, or when it hasn't failed. */
+  replayBlocked: string | null;
   steps: RunStepRow[];
 }
 
@@ -321,10 +367,23 @@ export interface RunStepRow extends RunStep {
   stepType: StepId | null;
   /** The name of the path it took; null without one, or when this site can't read the step. */
   handleLabel: string | null;
+  /** How many more tries the step has been given (its Retries setting); 0 = none. */
+  retries: number;
+  /** When the step's next try is due; null unless the run is waiting for it. */
+  nextTryAt: string | null;
+  /** A Call workflow row: the run it started, for people; null when it started none. */
+  calledRun?: { id: string; workflowId: string | null; label: string; url: string | null } | null;
   /** A loop's first page of items; null on a loop inside an item, which reads its own by page. */
   items?: RunItemsPage | null;
   /** The item a running loop is on; null when it isn't running. */
   currentItem?: number | null;
+}
+
+/** A loop item for people, named when the run is read. */
+export interface RunItem {
+  label: string;
+  url: string | null;
+  deleted: boolean;
 }
 
 /** One page of a loop's items, 20 a page: `GET /runs/{id}/items?row=&page=`. */
@@ -333,5 +392,6 @@ export interface RunItemsPage {
   /** 1-based. */
   page: number;
   pages: number;
-  list: { index: number; path: string; steps: RunStepRow[] }[];
+  /** `item`: what the loop item was (an order, a customer…); null when the run didn't keep it or it has no name. */
+  list: { index: number; path: string; item?: RunItem | null; steps: RunStepRow[] }[];
 }

@@ -20,6 +20,21 @@ add_action( 'admin_menu', 'yay_mail_log_menu' );
  */
 function yay_mail_log_capture( $short_circuit, $atts ) {
     $headers = implode( "\n", (array) $atts['headers'] );
+    // Dev switch for retry checks: option `yaymatik_dev_mail_fail` = N fails the next N YayMatik mails (the ones with the mark header), `all` fails every one.
+    $fail = get_option( 'yaymatik_dev_mail_fail' );
+    // `yaymatik_dev_mail_skip` = K lets the first K of those mails through before the failures start.
+    $skip = (int) get_option( 'yaymatik_dev_mail_skip' );
+    if ( $fail && $skip > 0 && false !== stripos( $headers, 'X-YayMatik-Mark' ) ) {
+        update_option( 'yaymatik_dev_mail_skip', $skip - 1 );
+        $fail = 0;
+    }
+    if ( $fail && false !== stripos( $headers, 'X-YayMatik-Mark' ) ) {
+        if ( 'all' !== $fail ) {
+            update_option( 'yaymatik_dev_mail_fail', max( 0, (int) $fail - 1 ) );
+        }
+        do_action( 'wp_mail_failed', new WP_Error( 'yay_mail_log_fail', 'The mail log was told to fail this mail.', $atts ) );
+        return false;
+    }
     // wp_mail applies this filter after pre_wp_mail, and WC_Email sets its type through it around the send.
     $is_html = false !== stripos( $headers, 'text/html' ) || 'text/html' === apply_filters( 'wp_mail_content_type', 'text/plain' );
 
@@ -51,6 +66,10 @@ function yay_mail_log_capture( $short_circuit, $atts ) {
     );
     foreach ( $old as $id ) {
         wp_delete_post( $id, true );
+    }
+    // A mailer that short-circuits reports its mail as wp_mail() does.
+    if ( $stored ) {
+        do_action( 'wp_mail_succeeded', $atts );
     }
     // False fails the step that sent it, so a mail the log lost never looks delivered.
     return (bool) $stored;

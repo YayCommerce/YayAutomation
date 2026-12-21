@@ -2,6 +2,7 @@ import { steps as editionSteps } from '@edition/steps';
 import type { StepId, WorkflowNodeData } from '@yaymatik/types';
 
 import { addOrderNoteStep } from './actions/add-order-note';
+import { callWorkflowStep } from './actions/call-workflow';
 import { changeOrderStatusStep } from './actions/change-order-status';
 import { forEachStep } from './actions/for-each';
 import { generateCouponStep } from './actions/generate-coupon';
@@ -17,22 +18,27 @@ import { switchStep } from './conditions/switch';
 import { defineStep } from './core/defineStep';
 import { editorFooter } from './core/fields/EditorFrame';
 import { createRegistry } from './core/registry';
+import { calledByStep } from './triggers/called-by';
 import { cartAbandonedStep } from './triggers/cart-abandoned';
 import { checkoutAbandonedStep } from './triggers/checkout-abandoned';
 import { customerAccountCreatedStep } from './triggers/customer-account-created';
 import { intervalStep } from './triggers/interval';
+import { manualStep } from './triggers/manual';
 import { orderCreatedStep } from './triggers/order-created';
 import { orderNoteAddedStep } from './triggers/order-note-added';
 import { orderPaidStep } from './triggers/order-paid';
 import { orderRefundedStep } from './triggers/order-refunded';
 import { orderStatusChangedStep } from './triggers/order-status-changed';
 import { reviewPostedStep } from './triggers/review-posted';
+import { runFailedStep } from './triggers/run-failed';
 
 export type { Step } from './core/types';
 export { plainSummary, SummaryText } from './core/defineStep';
 
 const coreSteps = [
   intervalStep,
+  calledByStep,
+  manualStep,
   orderCreatedStep,
   orderStatusChangedStep,
   orderPaidStep,
@@ -42,6 +48,7 @@ const coreSteps = [
   checkoutAbandonedStep,
   customerAccountCreatedStep,
   reviewPostedStep,
+  runFailedStep,
   criteriaStep,
   switchStep,
   sendEmailStep,
@@ -57,6 +64,7 @@ const coreSteps = [
   setVariableStep,
   stopStep,
   forEachStep,
+  callWorkflowStep,
   ...editionSteps,
 ];
 
@@ -87,6 +95,12 @@ export const { steps, newNodeData, withStep, stepOf, conditionSteps } = createRe
 export const outputsOf = (data: WorkflowNodeData) => {
   const stepDef = stepOf(data);
   return stepDef && !stepDef.inactive ? stepDef.outputs(data.config) : [];
+};
+
+/** A trigger's facts that its settings define (Called by workflow's inputs), for `availableVariables()` and `fieldsAt()`; null for the others. */
+export const factsOf = (data: WorkflowNodeData) => {
+  const stepDef = stepOf(data);
+  return stepDef && !stepDef.inactive ? stepDef.facts(data.config) : null;
 };
 
 /** The item type of a For each's list, for `availableVariables()` and `fieldsAt()`; null for other steps. */

@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useHeaderSlot } from '@/routes/layout/useHeaderSlot';
 import { useWorkflowQuery } from '../../api/workflow.query';
 import { activateIssues, activateIssueTexts, issueText, stepsNeedingSetup } from '../../model/validation';
+import { RunButtons } from '../../shared/actions/RunButtons';
 import { useActivateWorkflow } from '../../shared/actions/useActivateWorkflow';
 import { ActivateDialog, DeactivateDialog, MoreActionsMenu } from '../../shared/actions/WorkflowActions';
 import { ReadOnlyCanvas } from '../../shared/canvas/ReadOnlyCanvas';
@@ -24,6 +25,8 @@ import { workflowState, WorkflowStatusBadge } from '../../shared/ui/WorkflowStat
 import { plainSummary, stepOf, SummaryText } from '../../steps';
 import { StepTile } from '../../steps/core/StepTile';
 import { RunDetailSheet } from './RunDetailSheet';
+import { RunLimitDialog } from './RunLimitDialog';
+import { RunLimitNotes } from './RunLimitNotes';
 import { SkippedTicks } from './SkippedTicks';
 import { VersionHistory } from './VersionHistory';
 import { WorkflowRuns } from './WorkflowRuns';
@@ -72,6 +75,7 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
   const { activate, deactivate, pending } = useActivateWorkflow(workflow);
   const [activateOpen, setActivateOpen] = useState(false);
   const [deactivateOpen, setDeactivateOpen] = useState(false);
+  const [limitOpen, setLimitOpen] = useState(false);
   const issues = useMemo(() => activateIssues(workflow), [workflow]);
   // What a refused Activate reported: newer than this copy's issues when the workflow changed
   // elsewhere. Kept for this copy only: a refetch shows its own issues again.
@@ -139,6 +143,14 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
             </Link>
           </Button>
           <MoreActionsMenu workflow={workflow} />
+          <RunButtons
+            workflow={workflow}
+            testTrigger={(workflow.draft ?? workflow.graph).nodes.find((node) => node.kind === 'trigger')?.data.block}
+            onStarted={openRun}
+          />
+          <Button variant="outline" size="sm" onClick={() => setLimitOpen(true)}>
+            {__('Run limit', 'yaymatik-automation-for-woocommerce')}
+          </Button>
           {isActive ? (
             <Button variant="destructive-outline" size="sm" onClick={() => setDeactivateOpen(true)}>
               {__('Deactivate', 'yaymatik-automation-for-woocommerce')}
@@ -197,6 +209,8 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
       </div>
       <RunDetailSheet workflowId={workflow.id} runId={runId} onClose={closeRun} />
 
+      {/* Mounted per opening, so it starts from the saved limit. */}
+      {limitOpen && <RunLimitDialog workflow={workflow} onClose={() => setLimitOpen(false)} />}
       <ActivateDialog
         open={activateOpen}
         onOpenChange={setActivateOpen}
@@ -326,6 +340,7 @@ function SummaryRow({ workflow }: { workflow: Workflow }) {
         </SummaryCell>
       </div>
       <SkippedTicks workflow={workflow} />
+      <RunLimitNotes workflow={workflow} />
     </>
   );
 }

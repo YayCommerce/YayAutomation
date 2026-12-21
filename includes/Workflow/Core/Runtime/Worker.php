@@ -7,6 +7,7 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 
 defined( 'ABSPATH' ) || exit;
@@ -121,7 +122,8 @@ final class Worker {
             }
 
             $resolver = ( $this->resolver )();
-            if ( null === $run['position'] ) {
+            // A replayed run has its marker saved, not its queue.
+            if ( ! is_array( $run['position']['queue'] ?? null ) ) {
                 $ended = $this->start( $run, $resolver );
                 if ( $ended ) {
                     return $ended;
@@ -134,13 +136,11 @@ final class Worker {
         } catch ( \Throwable $e ) {
             Logger::error( "Run {$run_id} failed: " . $e->getMessage(), [ 'run_id' => $run_id ] );
             try {
-                $this->runs->save_run(
-                    $run_id,
-                    [
-                        'status' => RunStore::STATUS_FAILED,
-                        'error'  => $e->getMessage(),
-                    ]
-                );
+                try {
+                    $this->runs->close_steps( $run_id, RunStepStore::STATUS_FAILED, $e->getMessage() );
+                } finally {
+                    RunFailure::finish( $this->runs, $run_id, [ 'error' => $e->getMessage() ] );
+                }
             } catch ( \Throwable $ignored ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- already logged.
             }
             return RunStore::STATUS_FAILED;
@@ -182,7 +182,9 @@ final class Worker {
      */
     private function start( array $run, RefResolver $resolver ): ?string {
         $workflow_id = (int) $run['workflow_id'];
-        if ( ! $this->workflows->is_active( $workflow_id ) ) {
+        $test        = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
+        // A test runs the latest saved version, often of a workflow never turned on; it holds no claim to release.
+        if ( ! $test && ! $this->workflows->is_active( $workflow_id ) ) {
             $this->release_claim( $run );
             $reason = $this->workflows->find( $workflow_id )
                 ? Cancellation::turned_off()
@@ -190,7 +192,7 @@ final class Worker {
             return $this->end( (int) $run['id'], RunStore::STATUS_CANCELLED, $reason );
         }
         // Before the refs: a gone cart ends cancelled, not skipped.
-        $reason = Executor::stop_reason( $run, $this->steps ?? [ StepRegistry::class, 'get' ] );
+        $reason = $test ? null : Executor::stop_reason( $run, $this->steps ?? [ StepRegistry::class, 'get' ] );
         if ( null !== $reason ) {
             return $this->end( (int) $run['id'], RunStore::STATUS_CANCELLED, $reason );
         }

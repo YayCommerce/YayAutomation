@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Core\Definition;
 
+use YayMatik\Workflow\Actions\CallWorkflow;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\FieldSource;
@@ -15,6 +16,7 @@ use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Utils\Logger;
 use YayMatik\Workflow\Extension\Health\StepIndex;
+use YayMatik\Workflow\Triggers\CalledBy;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -44,9 +46,9 @@ final class Validator {
     /**
      * Fields present in a PUT body; `status` is ignored (it changes only through activate / deactivate).
      *
-     * @param mixed   $input  { name?, graph? }.
+     * @param mixed   $input  { name?, graph?, settings? }.
      * @param array[] $stored The workflow's saved nodes, live then draft (`GraphSchema::prepare()`).
-     * @return array|\WP_Error [ 'name'? => string, 'graph'? => array ]
+     * @return array|\WP_Error [ 'name'? => string, 'graph'? => array, 'runLimit'? => array{perHour: int|null, perDay: int|null} ]
      */
     public static function prepare_changes( $input, array $stored = [] ) {
         if ( ! is_array( $input ) ) {
@@ -75,22 +77,79 @@ final class Validator {
             }
             $changes['graph'] = $graph;
         }
+        if ( array_key_exists( 'settings', $input ) ) {
+            $run_limit = self::prepare_run_limit( $input['settings'] );
+            if ( is_wp_error( $run_limit ) ) {
+                return $run_limit;
+            }
+            $changes['runLimit'] = $run_limit;
+        }
         return $changes;
+    }
+
+    /**
+     * `{ runLimit: { perHour, perDay } }`, each a whole number 1–100,000 or null; nothing is clamped.
+     *
+     * @param mixed $settings
+     * @return array|\WP_Error
+     */
+    private static function prepare_run_limit( $settings ) {
+        $limit = is_array( $settings ) ? ( $settings['runLimit'] ?? null ) : null;
+        if ( ! is_array( $settings ) || array_diff_key( $settings, [ 'runLimit' => true ] ) || ! is_array( $limit ) || array_diff_key(
+            $limit,
+            [
+                'perHour' => true,
+                'perDay'  => true,
+            ]
+        ) ) {
+            return new \WP_Error(
+                'yaymatik_invalid_settings',
+                __( 'Invalid settings.', 'yaymatik-automation-for-woocommerce' ),
+                [
+                    'status' => 400,
+                    'field'  => 'settings',
+                ]
+            );
+        }
+        $prepared = [];
+        foreach ( [ 'perHour', 'perDay' ] as $field ) {
+            $value = array_key_exists( $field, $limit ) ? $limit[ $field ] : false;
+            if ( null !== $value && null === WorkflowSettings::limit( $value ) ) {
+                return new \WP_Error(
+                    'yaymatik_invalid_settings',
+                    __( 'A run limit is a whole number from 1 to 100,000, or empty.', 'yaymatik-automation-for-woocommerce' ),
+                    [
+                        'status' => 400,
+                        'field'  => "settings.runLimit.{$field}",
+                    ]
+                );
+            }
+            $prepared[ $field ] = $value;
+        }
+        return $prepared;
     }
 
     /**
      * 400 listing everything `errors()` found.
      *
      * @param array[] $errors
-     * @param string  $action `activate` or `apply`.
+     * @param string  $action `activate`, `apply` or `test`.
      */
     public static function issues_error( array $errors, string $action ): \WP_Error {
-        $count   = count( $errors );
-        $message = 'apply' === $action
-            /* translators: %d: number of issues */
-            ? _n( 'Fix %d issue before you update this workflow.', 'Fix %d issues before you update this workflow.', $count, 'yaymatik-automation-for-woocommerce' )
-            /* translators: %d: number of issues */
-            : _n( 'Fix %d issue before you activate this workflow.', 'Fix %d issues before you activate this workflow.', $count, 'yaymatik-automation-for-woocommerce' );
+        $count = count( $errors );
+        switch ( $action ) {
+            case 'apply':
+                /* translators: %d: number of issues */
+                $message = _n( 'Fix %d issue before you update this workflow.', 'Fix %d issues before you update this workflow.', $count, 'yaymatik-automation-for-woocommerce' );
+                break;
+            case 'test':
+                /* translators: %d: number of issues */
+                $message = _n( 'Fix %d issue before you test this workflow.', 'Fix %d issues before you test this workflow.', $count, 'yaymatik-automation-for-woocommerce' );
+                break;
+            default:
+                /* translators: %d: number of issues */
+                $message = _n( 'Fix %d issue before you activate this workflow.', 'Fix %d issues before you activate this workflow.', $count, 'yaymatik-automation-for-woocommerce' );
+        }
         return new \WP_Error(
             'yaymatik_invalid_workflow',
             sprintf( $message, $count ),
@@ -249,25 +308,33 @@ final class Validator {
     }
 
     /**
-     * Things to know that never block Activate: an action that can set off its own workflow's trigger.
+     * Things to know that never block Activate: a step that can refire its trigger, or a Call workflow step that will be skipped.
      *
-     * @param array $graph
+     * @param array    $graph
+     * @param callable $find
+     * @param int      $self_id
      * @return array[] [ [ 'code' => string, 'nodeId' => string, 'message' => string ], … ]
      */
-    public static function warnings( array $graph ): array {
-        $node    = GraphSchema::trigger( $graph['nodes'] );
-        $trigger = self::trigger_step( $graph['nodes'] );
-        if ( ! $trigger instanceof Trigger || ! $trigger->fires_for_own_runs( $node['data']['config'] ) ) {
-            return [];
-        }
+    public static function warnings( array $graph, callable $find, int $self_id = 0 ): array {
+        $node     = GraphSchema::trigger( $graph['nodes'] );
+        $trigger  = self::trigger_step( $graph['nodes'] );
+        $refires  = $trigger instanceof Trigger && $trigger->fires_for_own_runs( $node['data']['config'] );
         $warnings = [];
         foreach ( $graph['nodes'] as $action ) {
             $step = $action['data']['block'] ? StepRegistry::get( $action['data']['block'] ) : null;
-            if ( $step instanceof Action && in_array( $trigger->id(), $step->emits(), true ) ) {
+            if ( $refires && $step instanceof Action && in_array( $trigger->id(), $step->emits(), true ) ) {
                 $warnings[] = [
                     'code'    => 'may_refire',
                     'nodeId'  => $action['id'],
                     'message' => Messages::get( 'mayRefire' ),
+                ];
+            }
+            $call = CallWorkflow::ID === $action['data']['block'] ? self::call_warning( $action['data']['config'], $find, $self_id ) : null;
+            if ( $call ) {
+                $warnings[] = [
+                    'code'    => $call,
+                    'nodeId'  => $action['id'],
+                    'message' => Messages::get( lcfirst( str_replace( '_', '', ucwords( $call, '_' ) ) ) ),
                 ];
             }
         }
@@ -275,16 +342,55 @@ final class Validator {
     }
 
     /**
+     * The warning code for a Call workflow step's config, or null.
+     *
+     * @param array    $config
+     * @param callable $find
+     * @param int      $self_id
+     */
+    private static function call_warning( array $config, callable $find, int $self_id ): ?string {
+        $id = (int) ( $config['workflow'] ?? 0 );
+        if ( $id < 1 ) {
+            return null;
+        }
+        if ( $id === $self_id ) {
+            return 'call_self';
+        }
+        $target = $find( $id );
+        if ( ! $target ) {
+            return 'call_target_gone';
+        }
+        if ( 'active' !== ( $target['status'] ?? '' ) ) {
+            return 'call_target_off';
+        }
+        $node = GraphSchema::trigger( $target['graph']['nodes'] ?? [] );
+        if ( CalledBy::ID !== ( $node['data']['block'] ?? '' ) ) {
+            return 'call_not_called_by';
+        }
+        $declared = [];
+        foreach ( ( new CalledBy() )->sanitize( $node['data']['config'] )['inputs'] as $input ) {
+            $declared[ $input['key'] ] = $input['required'] && '' === $input['default'];
+        }
+        $mapped = array_filter( (array) ( $config['inputs'] ?? [] ), fn( $text ) => '' !== trim( (string) $text ) );
+        if ( array_diff_key( (array) ( $config['inputs'] ?? [] ), $declared ) || array_diff_key( array_filter( $declared ), $mapped ) ) {
+            return 'call_inputs_changed';
+        }
+        return null;
+    }
+
+    /**
      * `warnings()` of a stored workflow's live graph and draft; never throws, as they never block anything.
      *
-     * @param array $workflow id, graph, draft.
+     * @param array    $workflow id, graph, draft.
+     * @param callable $find
      * @return array [ 'live' => warning[], 'draft' => warning[]|null ]
      */
-    public static function list_warnings( array $workflow ): array {
+    public static function list_warnings( array $workflow, callable $find ): array {
         try {
+            $id = (int) ( $workflow['id'] ?? 0 );
             return [
-                'live'  => self::warnings( $workflow['graph'] ),
-                'draft' => isset( $workflow['draft'] ) ? self::warnings( $workflow['draft'] ) : null,
+                'live'  => self::warnings( $workflow['graph'], $find, $id ),
+                'draft' => isset( $workflow['draft'] ) ? self::warnings( $workflow['draft'], $find, $id ) : null,
             ];
         } catch ( \Throwable $e ) {
             Logger::error( 'Could not check workflow ' . ( $workflow['id'] ?? '?' ) . ': ' . $e->getMessage(), [ 'workflow_id' => $workflow['id'] ?? null ] );
@@ -304,7 +410,8 @@ final class Validator {
      */
     public static function variables( array $graph, string $node_id ): array {
         $trigger_step = self::trigger_step( $graph['nodes'] );
-        $items        = array_unique( array_merge( $trigger_step ? $trigger_step->resolved_provides() : [], DataRegistry::ALWAYS ) );
+        $context      = self::context( $graph, $node_id );
+        $items        = array_unique( array_merge( $trigger_step ? $trigger_step->resolved_provides() : [], DataRegistry::ALWAYS, $context['provided'] ) );
 
         $list = [];
         foreach ( $trigger_step ? $trigger_step->facts() : [] as $key => $fact ) {
@@ -314,7 +421,6 @@ final class Validator {
                 'type'  => $fact['value_type']->to_string(),
             ];
         }
-        $context = self::context( $graph, $node_id );
         if ( null !== $context['loop'] ) {
             $list[] = [
                 'key'   => 'loop.index',
@@ -431,19 +537,26 @@ final class Validator {
     }
 
     /**
-     * The steps a step can read (`readable`) and the loop it is in (`loop`, null outside one).
+     * The steps a step can read (`readable`), the loop it is in (`loop`, null outside one), and the data items the items of every loop it is in provide (`provided`).
      *
      * @param array  $graph
      * @param string $node_id
-     * @return array{readable: array, loop: array|null}
+     * @return array{readable: array, loop: array|null, provided: string[]}
      */
     private static function context( array $graph, string $node_id ): array {
-        $by_id  = GraphSchema::by_id( $graph['nodes'] );
-        $parent = $by_id[ $by_id[ $node_id ]['parentId'] ?? '' ] ?? null;
-        $step   = $parent && ! empty( $parent['data']['block'] ) ? StepRegistry::get( $parent['data']['block'] ) : null;
+        $by_id    = GraphSchema::by_id( $graph['nodes'] );
+        $loops    = [];
+        $provided = [];
+        foreach ( array_keys( self::enclosing( $by_id, $node_id ) ) as $container_id ) {
+            $container = $by_id[ $container_id ] ?? null;
+            $step      = $container && ! empty( $container['data']['block'] ) ? StepRegistry::get( $container['data']['block'] ) : null;
+            $loops[]   = $step instanceof Container ? $step->item_type( $step->sanitize( $container['data']['config'] ) ) : null;
+            $provided  = array_merge( $provided, array_keys( DataRegistry::loop_provides( (string) end( $loops ) ) ) );
+        }
         return [
             'readable' => array_fill_keys( array_keys( self::readable_in_order( $graph, $node_id ) ), true ),
-            'loop'     => $parent ? [ 'item' => $step instanceof Container ? $step->item_type( $step->sanitize( $parent['data']['config'] ) ) : null ] : null,
+            'loop'     => $loops ? [ 'item' => $loops[0] ] : null,
+            'provided' => array_values( array_unique( $provided ) ),
         ];
     }
 
@@ -591,8 +704,9 @@ final class Validator {
      * @param array[] $nodes
      */
     private static function trigger_step( array $nodes ): ?Step {
-        $block = GraphSchema::trigger( $nodes )['data']['block'] ?? null;
-        return $block ? StepRegistry::get( $block ) : null;
+        $node = GraphSchema::trigger( $nodes );
+        $step = ( $node['data']['block'] ?? null ) ? StepRegistry::get( $node['data']['block'] ) : null;
+        return $step instanceof Trigger ? $step->configured( (array) $node['data']['config'] ) : $step;
     }
 
     /**
@@ -622,7 +736,9 @@ final class Validator {
         if ( is_wp_error( $valid ) ) {
             return self::config_issue( $valid );
         }
-        $settings = null === $available ? null : $step->context_error( $config, $available, $fields, $variables );
+        // What the loops the step is in add to what the trigger gives.
+        $here     = null === $available ? null : array_values( array_unique( array_merge( $available, $context['provided'] ) ) );
+        $settings = null === $here ? null : $step->context_error( $config, $here, $fields, $variables );
         if ( $settings ) {
             return self::config_issue( $settings );
         }
@@ -632,12 +748,12 @@ final class Validator {
             return $tags;
         }
 
-        $missing = null === $available ? [] : array_diff( $step->uses( $config ), $available );
+        $missing = null === $here ? [] : array_diff( $step->uses( $config ), $here );
         if ( $missing ) {
             $item = DataRegistry::items()[ reset( $missing ) ] ?? null;
             // Only a rules field, or a paths field holding rules, reads data items besides the ones a step always needs.
             $rules = array_filter( $step->fields(), fn( Field $field ) => in_array( $field->type(), [ Field::RULES, Field::PATHS ], true ) );
-            return self::issue( 'missing_data', self::missing_message( $item ? $item->label() : reset( $missing ) ), $rules ? reset( $rules )->key() : null );
+            return self::issue( 'missing_data', Messages::missing_data( $item ? $item->id() : (string) reset( $missing ), $item ? $item->label() : reset( $missing ) ), $rules ? reset( $rules )->key() : null );
         }
         return null;
     }
@@ -657,23 +773,29 @@ final class Validator {
 
         $missing = null;
         foreach ( $step->fields() as $field ) {
-            $text = $config[ $field->key() ] ?? null;
-            if ( ! is_string( $text ) || ! $field->accepts_variables() ) {
+            $value = $config[ $field->key() ] ?? null;
+            if ( ! $field->accepts_variables() ) {
                 continue;
             }
-            $errors = $template->errors( $text );
-            if ( $errors ) {
-                return self::issue( 'invalid_config', $errors[0], $field->key() );
-            }
-            foreach ( $template->paths( $text ) as $path ) {
-                $problem = self::reach( $path, $available, $by_id, $context );
-                if ( null === $problem ) {
+            // A mapping (key => text) holds one template per entry.
+            foreach ( Field::INPUT_VALUES === $field->type() && is_array( $value ) ? $value : [ $value ] as $text ) {
+                if ( ! is_string( $text ) ) {
                     continue;
                 }
-                if ( 'invalid_config' === $problem[0] ) {
-                    return self::issue( 'invalid_config', $problem[1], $field->key() );
+                $errors = $template->errors( $text );
+                if ( $errors ) {
+                    return self::issue( 'invalid_config', $errors[0], $field->key() );
                 }
-                $missing = $missing ?? self::issue( 'missing_data', $problem[1], $field->key() );
+                foreach ( $template->paths( $text ) as $path ) {
+                    $problem = self::reach( $path, $available, $by_id, $context );
+                    if ( null === $problem ) {
+                        continue;
+                    }
+                    if ( 'invalid_config' === $problem[0] ) {
+                        return self::issue( 'invalid_config', $problem[1], $field->key() );
+                    }
+                    $missing = $missing ?? self::issue( 'missing_data', $problem[1], $field->key() );
+                }
             }
         }
         return $missing;
@@ -691,7 +813,8 @@ final class Validator {
      */
     private static function reach( string $path, ?array $available, array $by_id, array $context ) {
         $segments = explode( '.', $path );
-        if ( 'trigger' === $segments[0] ) {
+        $explicit = 'trigger' === $segments[0];
+        if ( $explicit ) {
             array_shift( $segments );
             $node     = GraphSchema::trigger( array_values( $by_id ) );
             $step     = self::trigger_step( array_values( $by_id ) );
@@ -740,7 +863,9 @@ final class Validator {
         if ( ! $item || ! self::has_field( $item, array_slice( $segments, 1 ) ) ) {
             return $unknown;
         }
-        return null === $available || in_array( $item->id(), $available, true ) ? null : [ 'missing_data', self::missing_message( $item->label() ) ];
+        // `trigger.order.id` reads the trigger even inside a loop over orders.
+        $here = null === $available || $explicit ? $available : array_merge( $available, $context['provided'] );
+        return null === $here || in_array( $item->id(), $here, true ) ? null : [ 'missing_data', Messages::missing_data( $item->id(), $item->label() ) ];
     }
 
     /**
@@ -788,10 +913,6 @@ final class Validator {
             $above[ $id ] = true;
         }
         return $above;
-    }
-
-    private static function missing_message( string $label ): string {
-        return Messages::get( 'missingData', $label );
     }
 
     /**

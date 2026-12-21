@@ -26,10 +26,11 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 3 | [for-each](for-each.md) | V11.1 For each over paged list sources, Wait inside a loop | Free | 2 | Jack | ✅ 971e1c2 |
 | 4 | [query-get-data](query-get-data.md) | V11.2 query layer (D10), Get orders / customers / products / coupons, multi-currency totals | Free | 3 | Jack | ✅ c60108d |
 | 5 | [interval-trigger](interval-trigger.md) | V11.3 Interval trigger | Free | 4 | Jack | ✅ 40cc2f5 |
-| 5b | loop-actions | Order / customer actions on `loop.item` inside For each | Free | 5 | Jack | Proposed |
-| 6 | retries-replay | V11.7 retries, replay, run limit per workflow, Workflow run failed trigger | Free | 2 | Jack | — |
-| 7 | call-workflow | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | — |
-| 8 | manual-runs | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | — |
+| 5b | [loop-actions](loop-actions.md) | Order / customer actions on `loop.item` inside For each | Free | 5 | Jack | ✅ 1a6e13e |
+| 6 | [retries-replay](retries-replay.md) | V11.7 retries, replay, Workflow run failed trigger | Free | 2 | Jack | ✅ d5c8f01 |
+| 6b | [run-limit](run-limit.md) | Run limit per workflow, `workflows.settings`, DB 11 | Free | 6 | Jack | ✅ 7fc56fe |
+| 7 | [call-workflow](call-workflow.md) | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | ✅ 4ae4c75 |
+| 8 | [manual-runs](manual-runs.md) | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | ✅ 1cf44ce |
 | 9 | tags-consent | V11.10 customer tags, order tags, consent per channel, opt-in mode, transactional-only workflows | Free | 4 | Jack | — |
 | 10 | template-registry | One template registry; V11.8 templates; backlog items | Free / Pro | 2–9 | Jack | — |
 | 11 | pro-combo-templates (plan in `../ecosystem/`) | V11.9 YayMatik's part: Pro templates 19–21 (D7) on the scaffolds; asks from product teams | Pro | 10 | Jack | Adapters: YayLoyalty, YayPricing, YayWholesale done here; YayMail, YayMagic, YaySMTP by their own team |
@@ -76,12 +77,14 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Inside a For each body, `order` / `customer` data resolve to `loop.item` when its type matches, and a step's `requires` is met by the loop's item type: Add note, Change status, Add tag act on each item of Get orders / Get customers. Core change (`Scope`, `Validator`, TS `availableData` / `fieldsAt`) that plan 9's tag actions and v1.2 segments need to act on each loop item. Independent of plan 9 (its tag actions work on the trigger's customer / order); tagging each loop item works once both have landed, in either order. It lands before v1.2 segments.
 
 ### 6 retries-replay
-- Per-step retries (0–5) with backoff. Only `fail( $reason, retry: true )` and timeouts retry (D29). Same row, `attempt` + 1, run waiting until the next try; the step key stays.
+- Per-step retries (0–5) with backoff. Only `fail( $reason, true )` retries (D29); an interrupted step never retries by itself (it may have acted, or the old worker may be alive) but can be replayed. Same row, `attempt` + 1, run waiting until the next try; the step key stays.
 - Core actions with effects (Generate coupon, Send email) check their key before acting again.
 - Replay a failed run from the failed step on its pinned version; `started_at` stays.
-- Run limit per workflow: runs per hour / day as a workflow setting, beside the rate-limit pause.
 - Workflow run failed trigger: fires after a run's last attempt fails; never for runs of workflows on this trigger.
 - Extension API 1.1.0: `fail( $reason, $retry = false )`, docs, stubs, `SurfaceTest`.
+
+### 6b run-limit
+- Run limit per workflow: runs per hour / day as a workflow setting (`workflows.settings`, DB 11), beside the rate-limit pause. Over it a start is refused and counted.
 
 ### 7 call-workflow
 - Called by workflow trigger with typed inputs (the same declaration a v1.2 webhook-in trigger reuses).
@@ -95,11 +98,12 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 ### 9 tags-consent
 - Tags table for customers (user id, or lowercased email for a guest) and orders (order id); unique per tag and object; queryable for segments (D16).
 - Customer: Add tag, Remove tag, Tag added trigger, `customer.tags` in conditions. Order: Add order tag, Remove order tag, `order.tags` in conditions, tags shown on the order edit screen.
-- Tags page (counts, rename, delete); privacy export and erase; uninstall drops the table. Template 8 (YaySMTP bounce → tag) joins.
+- Tags page (counts, rename, delete); privacy export and erase; uninstall drops the table. Template 8 (YaySMTP bounce → tag) joins. Test runs hold real order and customer data and are exported and erased like live runs; a Manual run's `started_by` (a staff display name) is not found by an erase by email and goes with retention (manual-runs §8).
 - Consent per channel: the unsubscribe store gets a channel (`email` today); 1.0 unsubscribes become `email`.
 - Opt-in mode: a setting, off by default; a consent checkbox at classic and block checkout; with it on, marketing email goes only to customers who opted in.
 - Transactional-only workflows: a workflow flag whose emails skip the marketing consent check.
-- Privacy erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email). Follow-up from control-steps (decisions doc SV).
+- Privacy erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email), and the same text in Call workflow children (`call:` runs, found through `root_run_id`; no schema change). Follow-up from control-steps (decisions doc SV) and call-workflow (decisions doc CW).
+- Privacy index holds ref keys (`order:12`, `user:5`) so export / erase find loop rows and Get data descriptors (follow-up from loop-actions).
 
 ### 10 template-registry
 - One PHP registry for core, Pro and extension templates; the 8 core TS templates move to it; template graphs may hold handles and containers; a workflow keeps its template id. The admin app reads templates from the catalog only.

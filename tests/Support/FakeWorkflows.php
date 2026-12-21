@@ -12,6 +12,9 @@ class FakeWorkflows implements Workflows {
     /** @var int[] Id => live version id. */
     public $versions = [];
 
+    /** @var int[] Id => draft version id. */
+    public $drafts = [];
+
     /** @var int[] Ids turned off. */
     public $deactivated = [];
 
@@ -59,6 +62,10 @@ class FakeWorkflows implements Workflows {
 
     public function live_version_id( int $id ): int {
         return $this->versions[ $id ] ?? 0;
+    }
+
+    public function latest_version_id( int $id ): int {
+        return $this->drafts[ $id ] ?? $this->live_version_id( $id );
     }
 
     public function deactivate( int $id ): void {

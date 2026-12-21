@@ -1,0 +1,697 @@
+{
+  "cases": [
+    {
+      "name": "order actions in a body over Get orders under Interval",
+      "graph": {
+        "nodes": [
+          {
+            "id": "t",
+            "kind": "trigger",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "interval",
+              "config": {}
+            }
+          },
+          {
+            "id": "go",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "get_orders",
+              "config": {}
+            }
+          },
+          {
+            "id": "fe",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "for_each",
+              "config": {
+                "source": "steps.go.orders"
+              }
+            }
+          },
+          {
+            "id": "n",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "Checked"
+              }
+            },
+            "parentId": "fe"
+          },
+          {
+            "id": "s",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "change_order_status",
+              "config": {
+                "status": "completed"
+              }
+            },
+            "parentId": "fe"
+          },
+          {
+            "id": "after",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "Checked"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "t-go",
+            "source": "t",
+            "target": "go"
+          },
+          {
+            "id": "go-fe",
+            "source": "go",
+            "target": "fe"
+          },
+          {
+            "id": "fe-n",
+            "source": "fe",
+            "target": "n",
+            "sourceHandle": "body"
+          },
+          {
+            "id": "n-s",
+            "source": "n",
+            "target": "s"
+          },
+          {
+            "id": "fe-after",
+            "source": "fe",
+            "target": "after",
+            "sourceHandle": "done"
+          }
+        ]
+      },
+      "expect": {
+        "n": [],
+        "s": [],
+        "after": [
+          {
+            "code": "missing_data",
+            "message": "missingDataIn",
+            "args": [
+              "Order",
+              "Get orders"
+            ]
+          }
+        ]
+      },
+      "variables": {
+        "n": {
+          "has": [
+            "order.total",
+            "customer.email"
+          ]
+        },
+        "after": {
+          "hasNot": [
+            "order.total",
+            "customer.email"
+          ]
+        }
+      }
+    },
+    {
+      "name": "customer data from Get orders and Get customers",
+      "graph": {
+        "nodes": [
+          {
+            "id": "t",
+            "kind": "trigger",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "interval",
+              "config": {}
+            }
+          },
+          {
+            "id": "go",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "get_customers",
+              "config": {}
+            }
+          },
+          {
+            "id": "fe",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "for_each",
+              "config": {
+                "source": "steps.go.customers"
+              }
+            }
+          },
+          {
+            "id": "m",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "send_email",
+              "config": {
+                "to": "{{ customer.email }}",
+                "subject": "Hi",
+                "message": "Hi {{ customer.first_name }}"
+              }
+            },
+            "parentId": "fe"
+          },
+          {
+            "id": "after",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "send_email",
+              "config": {
+                "to": "{{ customer.email }}",
+                "subject": "Hi",
+                "message": "Hi {{ customer.first_name }}"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "t-go",
+            "source": "t",
+            "target": "go"
+          },
+          {
+            "id": "go-fe",
+            "source": "go",
+            "target": "fe"
+          },
+          {
+            "id": "fe-m",
+            "source": "fe",
+            "target": "m",
+            "sourceHandle": "body"
+          },
+          {
+            "id": "fe-after",
+            "source": "fe",
+            "target": "after",
+            "sourceHandle": "done"
+          }
+        ]
+      },
+      "expect": {
+        "m": [],
+        "after": [
+          {
+            "code": "missing_data",
+            "message": "missingDataIn",
+            "args": [
+              "Customer",
+              "Get orders, Get customers"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a loop over products gives no order",
+      "graph": {
+        "nodes": [
+          {
+            "id": "t",
+            "kind": "trigger",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "interval",
+              "config": {}
+            }
+          },
+          {
+            "id": "go",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "get_products",
+              "config": {}
+            }
+          },
+          {
+            "id": "fe",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "for_each",
+              "config": {
+                "source": "steps.go.products"
+              }
+            }
+          },
+          {
+            "id": "n",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "Checked"
+              }
+            },
+            "parentId": "fe"
+          },
+          {
+            "id": "after",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "Checked"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "t-go",
+            "source": "t",
+            "target": "go"
+          },
+          {
+            "id": "go-fe",
+            "source": "go",
+            "target": "fe"
+          },
+          {
+            "id": "fe-n",
+            "source": "fe",
+            "target": "n",
+            "sourceHandle": "body"
+          },
+          {
+            "id": "fe-after",
+            "source": "fe",
+            "target": "after",
+            "sourceHandle": "done"
+          }
+        ]
+      },
+      "expect": {
+        "n": [
+          {
+            "code": "missing_data",
+            "message": "missingDataIn",
+            "args": [
+              "Order",
+              "Get orders"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "a loop over customers gives no order",
+      "graph": {
+        "nodes": [
+          {
+            "id": "t",
+            "kind": "trigger",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "interval",
+              "config": {}
+            }
+          },
+          {
+            "id": "go",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "get_customers",
+              "config": {}
+            }
+          },
+          {
+            "id": "fe",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "for_each",
+              "config": {
+                "source": "steps.go.customers"
+              }
+            }
+          },
+          {
+            "id": "n",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "Checked"
+              }
+            },
+            "parentId": "fe"
+          },
+          {
+            "id": "after",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "Checked"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "t-go",
+            "source": "t",
+            "target": "go"
+          },
+          {
+            "id": "go-fe",
+            "source": "go",
+            "target": "fe"
+          },
+          {
+            "id": "fe-n",
+            "source": "fe",
+            "target": "n",
+            "sourceHandle": "body"
+          },
+          {
+            "id": "fe-after",
+            "source": "fe",
+            "target": "after",
+            "sourceHandle": "done"
+          }
+        ]
+      },
+      "expect": {
+        "n": [
+          {
+            "code": "missing_data",
+            "message": "missingDataIn",
+            "args": [
+              "Order",
+              "Get orders"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "an order trigger keeps its order in and after the loop",
+      "graph": {
+        "nodes": [
+          {
+            "id": "t",
+            "kind": "trigger",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "order_created",
+              "config": {}
+            }
+          },
+          {
+            "id": "go",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "get_orders",
+              "config": {}
+            }
+          },
+          {
+            "id": "fe",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "for_each",
+              "config": {
+                "source": "steps.go.orders"
+              }
+            }
+          },
+          {
+            "id": "n",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "Checked"
+              }
+            },
+            "parentId": "fe"
+          },
+          {
+            "id": "after",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "Checked"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "t-go",
+            "source": "t",
+            "target": "go"
+          },
+          {
+            "id": "go-fe",
+            "source": "go",
+            "target": "fe"
+          },
+          {
+            "id": "fe-n",
+            "source": "fe",
+            "target": "n",
+            "sourceHandle": "body"
+          },
+          {
+            "id": "fe-after",
+            "source": "fe",
+            "target": "after",
+            "sourceHandle": "done"
+          }
+        ]
+      },
+      "expect": {
+        "n": [],
+        "after": []
+      }
+    },
+    {
+      "name": "trigger-prefixed tags read the trigger only",
+      "graph": {
+        "nodes": [
+          {
+            "id": "t",
+            "kind": "trigger",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "interval",
+              "config": {}
+            }
+          },
+          {
+            "id": "go",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "get_orders",
+              "config": {}
+            }
+          },
+          {
+            "id": "fe",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "for_each",
+              "config": {
+                "source": "steps.go.orders"
+              }
+            }
+          },
+          {
+            "id": "n",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "{{ trigger.order.number }}"
+              }
+            },
+            "parentId": "fe"
+          },
+          {
+            "id": "after",
+            "kind": "action",
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "data": {
+              "block": "add_order_note",
+              "config": {
+                "note": "Checked"
+              }
+            }
+          }
+        ],
+        "edges": [
+          {
+            "id": "t-go",
+            "source": "t",
+            "target": "go"
+          },
+          {
+            "id": "go-fe",
+            "source": "go",
+            "target": "fe"
+          },
+          {
+            "id": "fe-n",
+            "source": "fe",
+            "target": "n",
+            "sourceHandle": "body"
+          },
+          {
+            "id": "fe-after",
+            "source": "fe",
+            "target": "after",
+            "sourceHandle": "done"
+          }
+        ]
+      },
+      "expect": {
+        "n": [
+          {
+            "code": "missing_data",
+            "message": "missingDataIn",
+            "args": [
+              "Order",
+              "Get orders"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

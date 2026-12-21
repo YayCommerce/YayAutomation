@@ -50,6 +50,7 @@ export function defineStep<TConfig extends Config>({
   Footer,
   handles,
   outputs,
+  facts,
   inactivePlugin,
   loopItem,
   ...spec
@@ -67,10 +68,17 @@ export function defineStep<TConfig extends Config>({
   const normalize = ownNormalize ?? ((config: Config) => ({ ...defaults(), ...keep(config) }) as TConfig);
 
   const variableFields = fields.filter((field) => field.variables).map((field) => field.key);
+  // A text, or the texts of a key => text mapping (Call workflow's inputs), as PHP `Validator::tag_error()` reads them.
+  const textsOf = (value: unknown) =>
+    typeof value === 'string'
+      ? [value]
+      : value && typeof value === 'object' && !Array.isArray(value)
+        ? Object.values(value).filter((text): text is string => typeof text === 'string')
+        : [];
   const tags = (config: Config) =>
     Object.entries(config).flatMap(([field, value]) =>
-      typeof value === 'string' && variableFields.includes(field)
-        ? [...new Set(templatePaths(value))].map((path) => ({ field, path }))
+      variableFields.includes(field)
+        ? [...new Set(textsOf(value).flatMap(templatePaths))].map((path) => ({ field, path }))
         : [],
     );
 
@@ -119,8 +127,10 @@ export function defineStep<TConfig extends Config>({
     provides: catalog.provides ?? [],
     requires,
     outputs: (config) => (outputs ? outputs(normalize(config)) : catalog.outputs),
+    facts: (config) => (facts ? facts(normalize(config)) : null),
     handles: (config) => (handles ? handles(normalize(config)) : catalog.handles),
     container: catalog.container,
+    retryable: catalog.retryable,
     ends: catalog.ends,
     category: catalog.category,
     email: catalog.email,
@@ -132,7 +142,11 @@ export function defineStep<TConfig extends Config>({
     // An issue about one of these shows under it; a custom form draws its own fields.
     drawsField: (key) =>
       !Form &&
-      fields.some((field) => field.key === key && !['notice', 'rules', 'number_unit', 'paths'].includes(field.type)),
+      fields.some(
+        (field) =>
+          field.key === key &&
+          !['notice', 'rules', 'number_unit', 'paths', 'inputs', 'input_values'].includes(field.type),
+      ),
     uses: (config) => {
       const items = uses ? uses(normalize(config)) : requires;
       return [...new Set(items)].filter((item) => !alwaysAvailable.includes(item));

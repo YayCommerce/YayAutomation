@@ -13,6 +13,7 @@ use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Email\DeliveryStatus;
+use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\EndsRun;
@@ -25,6 +26,7 @@ use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\Extension\Health\StepIndex;
+use YayMatik\Workflow\Extension\Register\ExtensionAction;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -34,8 +36,17 @@ final class Executor {
     public const SLICE_SECONDS = 20;
     public const MEMORY_SHARE  = 0.8;
 
+    /** Loop body passes a test run may make, over all its loops, when the setting allows more. */
+    public const TEST_ITEMS = 20;
+
     /** Outcome of a container that has a first item: its body runs next. */
     private const ENTERED = 'entered';
+
+    /** Outcome of a step that failed for a passing reason and is tried again later. */
+    private const RETRY = 'retry';
+
+    /** Seconds before each next try: 1 minute, 5 minutes, 15 minutes, 1 hour, 3 hours. */
+    private const BACKOFF = [ 60, 300, 900, 3600, 10800 ];
 
     /** Step result → `run_steps` status. */
     private const STATUS_OF = [
@@ -100,14 +111,11 @@ final class Executor {
             return $this->slice( $run );
         } catch ( \Throwable $e ) {
             Logger::error( "Run {$id} failed: " . self::message( $e ), [ 'run_id' => $id ] );
-            $this->runs->save_run(
-                $id,
-                [
-                    'status' => RunStore::STATUS_FAILED,
-                    'error'  => self::message( $e ),
-                ]
-            );
-            $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, self::message( $e ) );
+            try {
+                $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, self::message( $e ) );
+            } finally {
+                RunFailure::finish( $this->runs, $id, [ 'error' => self::message( $e ) ] );
+            }
             return RunStore::STATUS_FAILED;
         }
     }
@@ -163,20 +171,26 @@ final class Executor {
         if ( ! $graph || ! is_array( $graph['nodes'] ?? null ) ) {
             return $this->fail( $id, null, null, __( 'The workflow version this run started on no longer exists.', 'yaymatik-automation-for-woocommerce' ) );
         }
-        $nodes   = GraphSchema::by_id( $graph['nodes'] );
-        $edges   = is_array( $graph['edges'] ?? null ) ? $graph['edges'] : [];
-        $scope   = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
+        $nodes = GraphSchema::by_id( $graph['nodes'] );
+        $edges = is_array( $graph['edges'] ?? null ) ? $graph['edges'] : [];
+        $scope = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
+        $test  = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
+        $scope->set_test( $test );
         $trigger = ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) );
-        $scope->set_trigger( $trigger instanceof Trigger ? $trigger : null );
+        $scope->set_trigger( $trigger instanceof Trigger ? $trigger->configured( (array) ( GraphSchema::trigger( $graph['nodes'] )['data']['config'] ?? [] ) ) : null );
         $scope->set_output_display( self::output_display( $nodes, $this->steps ) );
-        $position  = self::position( $run['position'] ?? null, $edges, $graph['nodes'] );
-        $can_slice = $this->queue->available();
+        // A run with no saved queue walks from its trigger, so its marker waits for the step it names.
+        $saved    = is_array( $run['position']['queue'] ?? null );
+        $position = self::position( $run['position'] ?? null, $edges, $graph['nodes'] );
+        // A test never goes on later: its pinned draft may change before a next slice.
+        $can_slice = ! $test && $this->queue->available();
 
         while ( $position['queue'] || $position['frames'] ) {
-            if ( ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
+            // A test runs the latest saved version, often of a workflow never turned on.
+            if ( ! $test && ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
                 return $this->cancel( $id, $position, $scope, Cancellation::turned_off() );
             }
-            $reason = self::stop_reason( $run, $this->steps );
+            $reason = $test ? null : self::stop_reason( $run, $this->steps );
             if ( null !== $reason ) {
                 return $this->cancel( $id, $position, $scope, $reason );
             }
@@ -194,9 +208,34 @@ final class Executor {
                 $step      = $step instanceof Step && Step::KIND_TRIGGER !== $step->kind() ? $step : null;
                 $row       = $this->runs->step( $id, $step_id, $iteration );
                 $this->set_loop( $nodes, $position, $scope );
-                // A run that started on YayMatik Pro stops before a step this site can't run as written.
-                if ( $node && ! $row && ProUsage::node( $node ) ) {
+                $reopened = null;
+                if ( isset( $position['retry'] ) ) {
+                    // A stale marker (another step's, or a row that finished) is dropped.
+                    $marked   = $row && (int) $position['retry']['row'] === (int) $row['id'] && ! in_array( $row['status'], [ RunStepStore::STATUS_COMPLETED, RunStepStore::STATUS_SKIPPED, RunStepStore::STATUS_CANCELLED ], true );
+                    $reopened = $marked ? $row : null;
+                }
+                // A run that started on YayMatik Pro stops before a step this site can't run as written; a second try too.
+                if ( $node && ( ! $row || $reopened ) && ProUsage::node( $node ) ) {
                     return $this->cancel( $id, $position, $scope, __( 'Needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) );
+                }
+                if ( $reopened ) {
+                    // A replay counts its tries again from the first.
+                    $reopened['attempt'] = empty( $position['retry']['replay'] ) ? (int) $row['attempt'] + 1 : 1;
+                    // The marker only says the step hasn't started this try: it goes before the step does, so a crash during it reads as "Interrupted".
+                    if ( ! $this->runs->reopen_step( (int) $row['id'], $reopened['attempt'] ) ) {
+                        throw new \RuntimeException( esc_html__( 'Could not save the step result.', 'yaymatik-automation-for-woocommerce' ) );
+                    }
+                    unset( $position['retry'] );
+                    $this->runs->save_run(
+                        $id,
+                        [
+                            'position'   => $position,
+                            'scope'      => $scope->to_array(),
+                            'wait_until' => null,
+                        ]
+                    );
+                } elseif ( isset( $position['retry'] ) && $saved ) {
+                    unset( $position['retry'] );
                 }
                 $outcome = $this->outcome(
                     $run,
@@ -209,10 +248,14 @@ final class Executor {
                     implode( '.', array_map( fn( array $frame ) => (int) ( $frame['index'] ?? 0 ), $position['frames'] ) ),
                     $node,
                     $step,
-                    $row,
-                    $scope
+                    $reopened ? null : $row,
+                    $scope,
+                    $reopened
                 );
 
+                if ( self::RETRY === $outcome['status'] ) {
+                    return $this->retry_wait( $run, $position, $scope, $outcome );
+                }
                 if ( RunStepStore::STATUS_WAITING === $outcome['status'] ) {
                     return $this->wait( $run, $position, $scope, $outcome );
                 }
@@ -221,8 +264,8 @@ final class Executor {
                 }
 
                 $rest = array_slice( $position['queue'], 1 );
-                if ( self::ENTERED === $outcome['status'] && $position['iterations'] >= self::item_limit() ) {
-                    $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_COMPLETED, self::count_output( $step, $node, 0 ), self::limit_note(), self::exit_handle( $step, $node ) );
+                if ( self::ENTERED === $outcome['status'] && $position['iterations'] >= self::item_limit( $scope ) ) {
+                    $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_COMPLETED, self::count_output( $step, $node, 0 ) + self::cap_mark( $scope ), self::limit_note( $scope ), self::exit_handle( $step, $node ) );
                     $scope->set_step_outputs( $step_id, self::count_output( $step, $node, 0 ) );
                     $position['queue'] = array_merge( $rest, self::past( $edges, $step_id, $node, $step ) );
                 } elseif ( self::ENTERED === $outcome['status'] ) {
@@ -243,6 +286,9 @@ final class Executor {
                     $next              = $step instanceof Container ? self::past( $edges, $step_id, $node, $step ) : self::children( $edges, $step_id, $outcome['handle'] );
                     $position['queue'] = array_merge( $rest, $next );
                 } else {
+                    if ( ! empty( $outcome['sample'] ) ) {
+                        $this->sample_outputs( $scope, $step_id, $node, $step );
+                    }
                     $position['queue'] = array_merge( $rest, self::past( $edges, $step_id, $node, $step ) );
                 }
             }
@@ -283,22 +329,24 @@ final class Executor {
      * @param mixed   $stored
      * @param array[] $edges
      * @param array[] $nodes
-     * @return array{queue: string[], frames: array[], iterations: int}
+     * @return array{queue: string[], frames: array[], iterations: int, retry?: array{row: int, replay?: bool}}
      */
     private static function position( $stored, array $edges, array $nodes ): array {
+        // The row whose next try is due, or whose replay starts: it stays until that try starts.
+        $retry = isset( $stored['retry']['row'] ) ? [ 'retry' => [ 'row' => (int) $stored['retry']['row'] ] + ( empty( $stored['retry']['replay'] ) ? [] : [ 'replay' => true ] ) ] : [];
         if ( ! is_array( $stored['queue'] ?? null ) ) {
             return [
                 'queue'      => self::children( $edges, (string) ( GraphSchema::trigger( $nodes )['id'] ?? '' ) ),
                 'frames'     => [],
                 'iterations' => 0,
-            ];
+            ] + $retry;
         }
         // A run saved by 1.0 has only its queue.
         return [
             'queue'      => array_values( array_map( 'strval', $stored['queue'] ) ),
             'frames'     => is_array( $stored['frames'] ?? null ) ? array_values( $stored['frames'] ) : [],
             'iterations' => (int) ( $stored['iterations'] ?? 0 ),
-        ];
+        ] + $retry;
     }
 
     /**
@@ -312,7 +360,7 @@ final class Executor {
     }
 
     /**
-     * Gives the scope the innermost loop's item and index, or none outside loops.
+     * Gives the scope the item of every loop the step is in and the innermost's index, or none outside loops.
      *
      * @param array[] $nodes
      * @param array   $position
@@ -320,9 +368,13 @@ final class Executor {
      */
     private function set_loop( array $nodes, array $position, Scope $scope ): void {
         $frames = $position['frames'];
-        $frame  = $frames ? end( $frames ) : null;
-        $step   = $frame ? ( $this->steps )( (string) ( $nodes[ $frame['step'] ]['data']['block'] ?? '' ) ) : null;
-        $scope->set_loop( $step instanceof Container ? $step->item( (array) $frame['state'] ) : null, $frame ? (int) ( $frame['index'] ?? 0 ) : 0 );
+        $items  = [];
+        foreach ( $frames as $frame ) {
+            $step    = ( $this->steps )( (string) ( $nodes[ $frame['step'] ]['data']['block'] ?? '' ) );
+            $items[] = $step instanceof Container ? $step->item( (array) $frame['state'] ) : null;
+        }
+        $last = $frames ? end( $frames ) : null;
+        $scope->set_loop( $items, $last ? (int) ( $last['index'] ?? 0 ) : 0 );
     }
 
     /**
@@ -388,14 +440,64 @@ final class Executor {
         return 1 === count( $exits ) ? $exits[0] : null;
     }
 
-    /** Body passes one run may start, over all its loops. */
-    private static function item_limit(): int {
-        return (int) Settings::get( 'loop_item_limit' );
+    /**
+     * Body passes one run may start, over all its loops.
+     *
+     * @param Scope $scope
+     */
+    private static function item_limit( Scope $scope ): int {
+        $limit = (int) Settings::get( 'loop_item_limit' );
+        return $scope->is_test() ? min( $limit, self::TEST_ITEMS ) : $limit;
     }
 
-    private static function limit_note(): string {
+    /**
+     * Whether the test cap, not the setting, is the run's limit.
+     *
+     * @param Scope $scope
+     */
+    private static function test_capped( Scope $scope ): bool {
+        return $scope->is_test() && self::TEST_ITEMS < (int) Settings::get( 'loop_item_limit' );
+    }
+
+    /**
+     * @param Scope $scope
+     */
+    private static function limit_note( Scope $scope ): string {
+        if ( self::test_capped( $scope ) ) {
+            /* translators: %d: most loop items a test run goes through */
+            return sprintf( __( 'Test run: stopped at %d loop items.', 'yaymatik-automation-for-woocommerce' ), self::TEST_ITEMS );
+        }
         /* translators: %d: most loop items one run may go through */
-        return sprintf( __( 'Stopped at %d items, the limit per run (Settings).', 'yaymatik-automation-for-woocommerce' ), self::item_limit() );
+        return sprintf( __( 'Stopped at %d items, the limit per run (Settings).', 'yaymatik-automation-for-woocommerce' ), self::item_limit( $scope ) );
+    }
+
+    /**
+     * The row mark of a loop the test cap closed.
+     *
+     * @param Scope $scope
+     */
+    private static function cap_mark( Scope $scope ): array {
+        return self::test_capped( $scope ) ? [ RunStepStore::TEST_MARK => 'items' ] : [];
+    }
+
+    /**
+     * In a test, a skipped extension action's made-up outputs, so later steps still read values; its row keeps none.
+     *
+     * @param Scope      $scope
+     * @param string     $step_id
+     * @param array|null $node
+     * @param Step|null  $step
+     */
+    private function sample_outputs( Scope $scope, string $step_id, ?array $node, ?Step $step ): void {
+        if ( ! $step instanceof Action ) {
+            return;
+        }
+        try {
+            $config = $step->sanitize( (array) ( $node['data']['config'] ?? [] ) );
+            $scope->set_step_outputs( $step_id, array_intersect_key( $step->sample_outputs( $config ), $step->outputs( $config ) ) );
+        } catch ( \Throwable $e ) {
+            Logger::error( "Test run: no sample outputs for step {$step_id}: " . self::message( $e ) );
+        }
     }
 
     /**
@@ -440,9 +542,9 @@ final class Executor {
         }
 
         // Asked first, so a list that ends exactly at the limit isn't reported as cut short.
-        if ( null !== $state && $position['iterations'] >= self::item_limit() ) {
+        if ( null !== $state && $position['iterations'] >= self::item_limit( $scope ) ) {
             $state = null;
-            $note  = self::limit_note();
+            $note  = self::limit_note( $scope );
         }
         if ( null !== $state ) {
             $scope->forget_step_outputs( self::body_steps( $edges, (string) $frame['step'] ) );
@@ -459,7 +561,7 @@ final class Executor {
         $row    = $this->runs->step( $id, (string) $frame['step'], self::iteration( $position ) );
         $output = RunStepStore::STATUS_COMPLETED === $status ? self::count_output( $step, $nodes[ $frame['step'] ] ?? null, (int) ( $frame['index'] ?? 0 ) ) : [];
         if ( $row ) {
-            $this->runs->finish_step( (int) $row['id'], $status, $output, $error ?? $note, RunStepStore::STATUS_COMPLETED === $status ? self::exit_handle( $step, $nodes[ $frame['step'] ] ?? null ) : null );
+            $this->runs->finish_step( (int) $row['id'], $status, null === $note ? $output : $output + self::cap_mark( $scope ), $error ?? $note, RunStepStore::STATUS_COMPLETED === $status ? self::exit_handle( $step, $nodes[ $frame['step'] ] ?? null ) : null );
         }
         if ( RunStepStore::STATUS_COMPLETED === $status ) {
             $scope->set_step_outputs( (string) $frame['step'], $output );
@@ -485,18 +587,26 @@ final class Executor {
      * @param Step|null  $step      Null when unknown or not runnable.
      * @param array|null $row       From an earlier slice.
      * @param Scope      $scope
+     * @param array|null $reopened  The row of a second try or replay, already reopened: the step runs on it again.
      */
-    private function outcome( array $run, array $graph, string $step_id, int $iteration, string $path, ?array $node, ?Step $step, ?array $row, Scope $scope ): array {
+    private function outcome( array $run, array $graph, string $step_id, int $iteration, string $path, ?array $node, ?Step $step, ?array $row, Scope $scope, ?array $reopened = null ): array {
         $run_id = (int) $run['id'];
         // A step with a row already ran: its stored result applies, so a finished step never runs twice.
         if ( $row ) {
-            // An email's delivery status is run detail, not a value for later steps.
-            $output = array_diff_key( (array) $row['output'], [ 'delivery' => true ] );
+            // An email's delivery status and a test's mark are run detail, not values for later steps.
+            $output = array_diff_key(
+                (array) $row['output'],
+                [
+                    'delivery'              => true,
+                    RunStepStore::TEST_MARK => true,
+                ]
+            );
             switch ( $row['status'] ) {
                 case RunStepStore::STATUS_RUNNING:
                     // Still running from an earlier slice: it was interrupted, and its error policy applies.
                     $error = __( 'Interrupted.', 'yaymatik-automation-for-woocommerce' );
-                    $this->runs->finish_step( (int) $row['id'], RunStepStore::STATUS_FAILED, [], $error );
+                    // The output stays: an email's mark says the mail went, so a replay doesn't send it again.
+                    $this->runs->finish_step( (int) $row['id'], RunStepStore::STATUS_FAILED, (array) $row['output'], $error );
                     return self::result( RunStepStore::STATUS_FAILED, [], $error );
                 case RunStepStore::STATUS_WAITING:
                     $until = empty( $run['wait_until'] ) ? 0 : (int) strtotime( $run['wait_until'] . ' UTC' );
@@ -532,13 +642,14 @@ final class Executor {
         } catch ( \Throwable $e ) {
             $broken = StepResult::failed( self::message( $e ) );
         }
-        $row_id = $this->runs->start_step( $run_id, $step_id, $iteration, $config, $path );
+        $item   = $scope->loop_item();
+        $row_id = $reopened ? (int) $reopened['id'] : $this->runs->start_step( $run_id, $step_id, $iteration, $item ? $config + [ RunStepStore::ITEM_KEY => $item->key() ] : $config, $path );
         if ( ! $row_id ) {
             throw new \RuntimeException( esc_html__( 'Could not save the step result.', 'yaymatik-automation-for-woocommerce' ) );
         }
 
         $key = StepKey::of( $row_id, (string) $run['started_at'] );
-        $scope->set_current_step( $run_id, $step_id, $key, $path );
+        $scope->set_current_step( $run_id, $step_id, $key, $path, $reopened ? (array) $reopened['output'] : null );
         $scope->set_fields( Validator::fields( $graph, $step_id, $scope->trigger() ) );
         $state = null;
         $enter = $step instanceof Container ? function () use ( $step, $config, $scope, &$state ): StepResult {
@@ -546,9 +657,22 @@ final class Executor {
             // No items: the container's own result, which takes its other paths.
             return null === $state ? $step->run( $scope, $config ) : StepResult::ok();
         } : null;
+        // A test run asks an action with effects for its test instead, after the same setting checks.
+        $gated = $scope->is_test() && $step instanceof Action && $step->has_effects();
         DeliveryStatus::start( $key );
-        $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ), $enter );
+        $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ), $enter, $gated );
         $delivery = DeliveryStatus::finish( $key );
+        $mark     = $gated && ! $broken && $result->is_ok() ? 'effect' : null;
+        if ( $scope->is_test() && $result->is_wait() ) {
+            $result = StepResult::ok( $result->outputs() );
+            $mark   = 'wait';
+        }
+        $tries = $reopened ? (int) $reopened['attempt'] : 1;
+        if ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) {
+            $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ] );
+            $outcome['row'] = $row_id;
+            return $outcome;
+        }
         if ( null !== $state && $result->is_ok() ) {
             // The row stays running while the container runs its items; the last one finishes it.
             $outcome          = self::result( self::ENTERED, [] );
@@ -556,14 +680,31 @@ final class Executor {
             $outcome['state'] = $state;
             return $outcome;
         }
-        $status = self::STATUS_OF[ $result->status() ];
-        $output = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs( $config ) : [] ) : [];
-        $error  = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
-        $this->runs->finish_step( $row_id, $status, $delivery ? $output + [ 'delivery' => $delivery ] : $output, $error, $result->handle() );
+        $status   = self::STATUS_OF[ $result->status() ];
+        $output   = $result->is_ok() || $result->is_wait() ? array_intersect_key( $result->outputs(), $step ? $step->outputs( $config ) : [] ) : [];
+        $error    = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
+        $delivery = $delivery ?? self::kept_delivery( $reopened );
+        $stored   = $delivery ? $output + [ 'delivery' => $delivery ] : $output;
+        if ( null !== $mark ) {
+            $stored[ RunStepStore::TEST_MARK ] = $mark;
+        }
+        $this->runs->finish_step( $row_id, $status, $stored, $error, $result->handle() );
         $outcome           = self::result( $status, $output, $error, $result->until() );
         $outcome['row']    = $row_id;
         $outcome['handle'] = $result->handle();
+        // An extension's handle may skip only because it is a test, and its next steps would read nothing; a core action skips for a real reason.
+        $outcome['sample'] = $gated && $result->is_skipped() && $step instanceof ExtensionAction;
         return $outcome;
+    }
+
+    /**
+     * The mark a step's earlier try left, when this try reported none: a send that went stays on the row; a failed one doesn't.
+     *
+     * @param array|null $reopened
+     */
+    private static function kept_delivery( ?array $reopened ): ?array {
+        $delivery = $reopened['output']['delivery'] ?? null;
+        return is_array( $delivery ) && ! in_array( $delivery['status'] ?? '', [ DeliveryStatus::FAILED, DeliveryStatus::BOUNCED ], true ) ? $delivery : null;
     }
 
     /**
@@ -575,8 +716,9 @@ final class Executor {
      * @param Scope         $scope
      * @param callable      $variables
      * @param callable|null $act
+     * @param bool          $test_only Calls the action's `test()` in place of `run()`.
      */
-    private static function run_step( ?array $node, ?Step $step, array $config, Scope $scope, callable $variables, ?callable $act = null ): StepResult {
+    private static function run_step( ?array $node, ?Step $step, array $config, Scope $scope, callable $variables, ?callable $act = null, bool $test_only = false ): StepResult {
         if ( ! $step ) {
             $block    = (string) ( $node['data']['block'] ?? '' );
             $inactive = StepIndex::inactive( $block );
@@ -606,7 +748,7 @@ final class Executor {
             if ( $act ) {
                 return $act();
             }
-            $result = $step->run( $scope, $config );
+            $result = $test_only && $step instanceof Action ? $step->test( $scope, $config ) : $step->run( $scope, $config );
             // A wait can't carry a handle: a step with handles finishes by choosing one.
             if ( ( $result->is_ok() || $result->is_wait() ) && ! self::declares( $step, $config, $result->handle() ) ) {
                 return StepResult::failed(
@@ -631,7 +773,7 @@ final class Executor {
      */
     private static function available( Scope $scope ): array {
         $refs = array_filter( (array) $scope->get( 'trigger' ), fn( $value ) => $value instanceof Ref );
-        return array_values( array_unique( array_merge( array_keys( $refs ), DataRegistry::ALWAYS ) ) );
+        return array_values( array_unique( array_merge( array_keys( $refs ), DataRegistry::ALWAYS, $scope->loop_provides() ) ) );
     }
 
     /**
@@ -698,6 +840,47 @@ final class Executor {
     }
 
     /**
+     * Pauses the run until a failed step's next try.
+     *
+     * @param array $run
+     * @param array $position
+     * @param Scope $scope
+     * @param array $outcome
+     */
+    private function retry_wait( array $run, array $position, Scope $scope, array $outcome ): string {
+        $id                = (int) $run['id'];
+        $until             = (int) $outcome['until'];
+        $position['retry'] = [ 'row' => (int) $outcome['row'] ];
+        // This order keeps every crash point right: before the run is saved, the row is `running` with no marker ("Interrupted");
+        // the row only goes `waiting` if still running, so a Deactivate in between stays cancelled; the active checks come after.
+        $this->runs->save_run(
+            $id,
+            [
+                'status'     => RunStore::STATUS_WAITING,
+                'wait_until' => gmdate( 'Y-m-d H:i:s', $until ),
+                'position'   => $position,
+                'scope'      => $scope->to_array(),
+            ]
+        );
+        // False is a closed row (a cancel got in) or a failed query: only the run itself says which. The marker makes the wake-up retry a row that still reads `running`.
+        $current = $this->runs->wait_step( (int) $outcome['row'], (string) $outcome['error'] ) ? null : $this->runs->find_run( $id );
+        if ( $current && RunStore::STATUS_WAITING !== $current['status'] ) {
+            return RunStore::STATUS_CANCELLED;
+        }
+        if ( ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
+            return $this->cancel( $id, $position, $scope, Cancellation::turned_off() );
+        }
+        $reason = self::stop_reason( $run, $this->steps );
+        if ( null !== $reason ) {
+            return $this->cancel( $id, $position, $scope, $reason );
+        }
+        if ( ! $this->queue->enqueue( $id, $until ) ) {
+            Logger::error( "Run {$id}: could not queue its next try.", [ 'run_id' => $id ] );
+        }
+        return RunStore::STATUS_WAITING;
+    }
+
+    /**
      * @param int        $id
      * @param array|null $position Null keeps the stored one.
      * @param Scope|null $scope    Null keeps the stored one.
@@ -705,7 +888,6 @@ final class Executor {
      */
     private function fail( int $id, ?array $position, ?Scope $scope, string $error ): string {
         $fields = [
-            'status'     => RunStore::STATUS_FAILED,
             'error'      => $error,
             'wait_until' => null,
         ];
@@ -713,9 +895,12 @@ final class Executor {
             $fields['position'] = $position;
             $fields['scope']    = $scope->to_array();
         }
-        $this->runs->save_run( $id, $fields );
-        // A container the run was in is still open.
-        $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, $error );
+        // The steps close first: an alert for the run reads them. A throw while closing still fails the run.
+        try {
+            $this->runs->close_steps( $id, RunStepStore::STATUS_FAILED, $error );
+        } finally {
+            RunFailure::finish( $this->runs, $id, $fields );
+        }
         return RunStore::STATUS_FAILED;
     }
 

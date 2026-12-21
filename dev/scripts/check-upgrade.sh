@@ -94,7 +94,7 @@ out=$(phase verify wp-content/yaymatik-upgrade/before.json "$edition")
 report "$out"
 echo "Changed keys: $(sed -n 's/^CHANGED //p' <<<"$out")"
 report "$(phase opens)"
-report "$(phase finish)"
+report "$(phase finish wp-content/yaymatik-upgrade/before.json)"
 before=$(phase starts | sed -n 's/^BEFORE //p' | tr -d '\r')
 report "$(phase started "$before")"
 [[ $edition == pro ]] && report "$(phase pro wp-content/yaymatik-upgrade/login-no-cart.json)"
@@ -118,6 +118,9 @@ report "$(phase loop-wait)"
 report "$(phase loop-finish "$edition")"
 report "$(phase limit)"
 report "$(phase limit-check)"
+# Order steps in a loop over orders act on each item; a 1.0 workflow without a loop is unchanged.
+report "$(phase actions "$edition")"
+report "$(phase actions-check "$edition")"
 # An Interval workflow on the updated site: one tick action; after the plugin is deactivated and activated, still one.
 report "$(phase interval)"
 step wpenv run cli wp plugin deactivate "$to_folder"
@@ -127,6 +130,14 @@ step wpenv run cli wp plugin activate "$to_folder"
 # The next request repairs the action in Cleanup::ensure(), then the check reads it.
 wp eval 'echo 1;' >/dev/null
 report "$(phase interval-check)"
+# A Called by workflow and a caller saved after the update: one child run, the typed input, and no schema change.
+report "$(phase call)"
+report "$(phase call-check)"
+# A test run of a 1.0 workflow and a Run now saved after the update.
+report "$(phase manual)"
+# The run limit on a 1.0 workflow, last: it refuses the next start of the paid workflow.
+report "$(phase runlimit)"
+report "$(phase runlimit-check)"
 
 new=$(comm -13 <(echo "$baseline") <(logged))
 [[ -z $baseline ]] || echo "Logged before the replace too (not counted): $(echo "$baseline" | cut -c1-160 | paste -sd'|' -)"
