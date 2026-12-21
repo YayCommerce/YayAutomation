@@ -64,7 +64,10 @@ class CustomerTagAdded extends Trigger {
         if ( $error ) {
             return $error;
         }
-        return '' === $config['tag'] || preg_match( TagKey::PATTERN, $config['tag'] ) ? true : $this->invalid( __( 'Choose a tag.', 'yaymatik-automation-for-woocommerce' ), 'tag' );
+        if ( '' !== $config['tag'] && ! preg_match( TagKey::PATTERN, $config['tag'] ) ) {
+            return $this->invalid( __( 'Choose a tag.', 'yaymatik-automation-for-woocommerce' ), 'tag' );
+        }
+        return mb_strlen( $config['name'] ) > TagKey::MAX_NAME ? $this->invalid( __( 'A tag name can have up to 100 characters.', 'yaymatik-automation-for-woocommerce' ), 'name' ) : true;
     }
 
     public function facts(): array {
@@ -117,9 +120,12 @@ class CustomerTagAdded extends Trigger {
     public function listen( callable $emit ): void {
         add_action(
             TagStore::ADDED_HOOK,
-            function ( $event ) use ( $emit ) {
-                $emit( is_array( $event ) ? $event : [] );
-            }
+            function ( $event, $insert = 0 ) use ( $emit ) {
+                // `insert` keeps a remove and re-add in one request two events: the dispatcher folds equal args.
+                $emit( ( is_array( $event ) ? $event : [] ) + [ 'insert' => (int) $insert ] );
+            },
+            10,
+            2
         );
     }
 

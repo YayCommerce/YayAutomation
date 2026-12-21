@@ -141,6 +141,8 @@ describe('tag steps', () => {
     const trigger = step('customer_tag_added');
     expect(trigger.firstError({ tag: '', name: '' })).toBeNull();
     expect(trigger.firstError({ tag: 'Not a key', name: '' })).toBe('Choose a tag.');
+    expect(trigger.summary({ tag: '', name: '' })).toContain('Any tag');
+    expect(trigger.summary({ tag: 'vip', name: 'VIP' })).toContain('VIP');
   });
 
   it('are the four tag actions, each with its own form', () => {

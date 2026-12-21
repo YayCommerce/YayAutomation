@@ -20,6 +20,9 @@ final class TagStore {
     /** Fired once per customer link actually inserted; `customer_tag_added` listens. */
     public const ADDED_HOOK = 'yaymatik_customer_tag_added';
 
+    /** @var int Links this request made, so two adds of one tag to one customer stay two events. */
+    private static $added = 0;
+
     /** Inserts that lose to another request's name or key before giving up. */
     private const MAX_TRIES = 10;
 
@@ -254,7 +257,8 @@ final class TagStore {
                 'email'   => $email,
                 'tag'     => $tag['tag_key'],
                 'name'    => $tag['name'],
-            ]
+            ],
+            ++self::$added
         );
         return true;
     }

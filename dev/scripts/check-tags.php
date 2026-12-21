@@ -67,9 +67,12 @@ add_action(
     }
 );
 $cleanup = function () use ( $wpdb, $tags, $email ) {
-    yaymatik_check_remove_workflows( 'Check tags:' );
-    // Deleting a workflow keeps its runs; only this check starts runs on Customer tag added.
-    $made = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE trigger_id = %s', RunStore::table(), 'customer_tag_added' ) ) );
+    // Deleting a workflow keeps its runs: this check's go first, with their jobs.
+    $flows = array_map( 'intval', array_column( array_filter( WorkflowStore::all(), fn( array $flow ) => 0 === strpos( (string) $flow['name'], 'Check tags:' ) ), 'id' ) );
+    $made  = $flows ? array_map( 'intval', (array) $wpdb->get_col( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id IN (' . implode( ',', $flows ) . ')' ) ) : []; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- ids are ints.
+    foreach ( $made as $run_id ) {
+        as_unschedule_all_actions( YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue::HOOK, [ $run_id ], YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue::GROUP );
+    }
     if ( $made ) {
         $in = implode( ',', $made );
         foreach ( [
@@ -80,6 +83,7 @@ $cleanup = function () use ( $wpdb, $tags, $email ) {
             $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE {$column} IN ({$in})", Schema::table( $name ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed column, ids are ints.
         }
     }
+    yaymatik_check_remove_workflows( 'Check tags:' );
     $bench = $wpdb->esc_like( CHECK_TAGS_PREFIX . '-bench-' ) . '%';
     $wpdb->query( $wpdb->prepare( 'DELETE m FROM %i m JOIN %i u ON u.ID = m.user_id WHERE u.user_login LIKE %s', $wpdb->usermeta, $wpdb->users, $bench ) );
     $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE user_login LIKE %s', $wpdb->users, $bench ) );

@@ -6,6 +6,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { defineStep } from '../defineStep';
+import { value } from '../marks';
 import type { StepFormProps } from '../types';
 import { useShowErrors } from './feedback';
 import { TagSelect } from './TagSelect';
@@ -103,5 +104,14 @@ export const tagStep = (id: StepId, kind: 'action' | 'trigger' = 'action') => {
     defaults: () => ({ tag: '', name: '' }),
     normalize,
     Form: (props) => <TagStepForm {...props} label={label} optional={optional} />,
+    // The summary reads the stored name; a trigger without a tag runs on any tag, which is set, not missing.
+    ...(optional
+      ? {
+          summaryValues: {
+            name: (config) =>
+              value(config.tag === '' ? __('Any tag', 'yaymatik-automation-for-woocommerce') : config.name),
+          },
+        }
+      : {}),
   });
 };

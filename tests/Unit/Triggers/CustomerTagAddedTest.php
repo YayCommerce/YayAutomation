@@ -75,8 +75,9 @@ final class CustomerTagAddedTest extends TestCase {
                 'tag'     => 'vip',
                 'name'    => 'VIP',
             ],
-            $events[0]
+            array_diff_key( $events[0], [ 'insert' => 0 ] )
         );
+        $this->assertNotSame( $events[0], $events[1], 'a remove and re-add in one request stay two events, which the dispatcher would fold if equal' );
     }
 
     public function test_subjects_are_the_account_or_the_hashed_address(): void {
@@ -125,11 +126,18 @@ final class CustomerTagAddedTest extends TestCase {
         $this->assertNull( $trigger->refs( [ 'email' => 'nope' ] ) );
     }
 
-    public function test_a_tag_setting_must_be_a_key(): void {
+    public function test_a_tag_setting_must_be_a_key_with_a_name_of_up_to_100(): void {
         $trigger = new CustomerTagAdded();
         $this->assertTrue( $trigger->validate( self::config() ) );
         $this->assertTrue( $trigger->validate( self::config( 'vip' ) ) );
         $this->assertSame( 'Choose a tag.', $trigger->validate( self::config( 'Not a key' ) )->get_error_message() );
+        $long = $trigger->sanitize(
+            [
+                'tag'  => 'vip',
+                'name' => str_repeat( 'x', 101 ),
+            ]
+        );
+        $this->assertSame( 'A tag name can have up to 100 characters.', $trigger->validate( $long )->get_error_message() );
     }
 
     public function test_add_customer_tag_may_start_this_trigger_again(): void {
