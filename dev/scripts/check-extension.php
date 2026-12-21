@@ -455,7 +455,14 @@ switch ( $phase ) {
         $ok( false === YayMatik::handover( 'acme_rewards_points_email' )['replaced'] && 1 === count( YayMatik::handover( 'acme_rewards_points_email' )['workflows'] ), 'handover: handover() shows the workflow, off' );
         $rest( 'POST', "workflows/{$state['points']}/activate" );
         $ok( YayMatik::is_replaced( 'acme_rewards_points_email' ), 'handover: on again, the workflow sends it again' );
-        $back = $rest( 'POST', "workflows/{$state['points']}/handover", [ 'feature' => 'acme_rewards_points_email', 'handOver' => false ] );
+        $back = $rest(
+            'POST',
+            "workflows/{$state['points']}/handover",
+            [
+                'feature'  => 'acme_rewards_points_email',
+                'handOver' => false,
+            ]
+        );
         $ok( 200 === $back->get_status() && ! YayMatik::is_replaced( 'acme_rewards_points_email' ), 'handover: given back to Acme' );
         break;
 

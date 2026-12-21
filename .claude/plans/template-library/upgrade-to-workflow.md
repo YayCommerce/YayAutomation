@@ -50,6 +50,9 @@ The owner hands over; core detects overlaps and falls back to the plugin.
 - 56: a plugin's template or draft that takes over a feature emails every customer; guideline text, no core check.
 - 58a: the draft copies the plugin's settings through the feature's `draft` callback (reverses the earlier "no prefill").
 - 59: v1.1 banner shows the feature's `ideas` and Learn more → `docs_url`; Mati prompts come with MT13.
+- 60 (auto): in the Activate dialog, "Send it from this workflow only" starts checked; the owner unchecks to keep both.
+- 61 (auto): a second workflow sending the same feature is named in the dialog ("Also sent by … Customers may get both") and on the Overview; no side-by-side step diff and no Turn off button in v1.1 (Mati MT12 combines workflows).
+- 62 (auto): an email counts as reaching everyone when every path from the trigger reaches it (a condition needs it on each branch); otherwise the dialog says only matching customers get it.
 
 ## Meta
 - Target branch: feature/template-library-upgrade-to-workflow
