@@ -30,7 +30,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 6 | [retries-replay](retries-replay.md) | V11.7 retries, replay, Workflow run failed trigger | Free | 2 | Jack | ✅ d5c8f01 |
 | 6b | [run-limit](run-limit.md) | Run limit per workflow, `workflows.settings`, DB 11 | Free | 6 | Jack | ✅ 7fc56fe |
 | 7 | [call-workflow](call-workflow.md) | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | ✅ 4ae4c75 |
-| 8 | manual-runs | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | — |
+| 8 | [manual-runs](manual-runs.md) | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | ✅ dffabe5 |
 | 9 | tags-consent | V11.10 customer tags, order tags, consent per channel, opt-in mode, transactional-only workflows | Free | 4 | Jack | — |
 | 10 | template-registry | One template registry; V11.8 templates; backlog items | Free / Pro | 2–9 | Jack | — |
 | 11 | pro-combo-templates (plan in `../ecosystem/`) | V11.9 YayMatik's part: Pro templates 19–21 (D7) on the scaffolds; asks from product teams | Pro | 10 | Jack | Adapters: YayLoyalty, YayPricing, YayWholesale done here; YayMail, YayMagic, YaySMTP by their own team |
@@ -98,7 +98,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 ### 9 tags-consent
 - Tags table for customers (user id, or lowercased email for a guest) and orders (order id); unique per tag and object; queryable for segments (D16).
 - Customer: Add tag, Remove tag, Tag added trigger, `customer.tags` in conditions. Order: Add order tag, Remove order tag, `order.tags` in conditions, tags shown on the order edit screen.
-- Tags page (counts, rename, delete); privacy export and erase; uninstall drops the table. Template 8 (YaySMTP bounce → tag) joins.
+- Tags page (counts, rename, delete); privacy export and erase; uninstall drops the table. Template 8 (YaySMTP bounce → tag) joins. Test runs hold real order and customer data and are exported and erased like live runs; a Manual run's `started_by` (a staff display name) is not found by an erase by email and goes with retention (manual-runs §8).
 - Consent per channel: the unsubscribe store gets a channel (`email` today); 1.0 unsubscribes become `email`.
 - Opt-in mode: a setting, off by default; a consent checkbox at classic and block checkout; with it on, marketing email goes only to customers who opted in.
 - Transactional-only workflows: a workflow flag whose emails skip the marketing consent check.
