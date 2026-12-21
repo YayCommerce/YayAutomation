@@ -1,0 +1,228 @@
+<?php
+namespace YayMatik\Workflow\Extension\Run;
+
+use YayMatik\Utils\Logger;
+use YayMatik\Utils\OptionCache;
+use YayMatik\Workflow\Core\Definition\GraphSchema;
+use YayMatik\Workflow\Core\Definition\ProCatalog;
+use YayMatik\Workflow\Core\Definition\ProUsage;
+use YayMatik\Workflow\Core\Email\EmailStep;
+use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Core\Storage\WorkflowStore;
+use YayMatik\Workflow\Extension\Register\ExtensionModule;
+use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\ModuleRegistry;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Plugin features handed over to workflows. The answer is built when workflows change, so a plugin's check before each send reads one option.
+ *
+ * @internal
+ */
+final class Handovers {
+
+    public const OPTION = 'yaymatik_handovers';
+
+    /** @var string|null */
+    private static $hash = null;
+
+    /** @var bool */
+    private static $rebuilt = false;
+
+    /**
+     * Whether a workflow that can run sends this feature now; false on any doubt, so the plugin sends.
+     *
+     * @param string $key
+     */
+    public static function is_replaced( string $key ): bool {
+        // During `yaymatik_register` the features are incomplete, so the hash would differ and force a rebuild.
+        if ( Extensions::registering() ) {
+            return false;
+        }
+        $map = get_option( self::OPTION );
+        if ( ! self::current( $map ) && ! self::$rebuilt ) {
+            self::$rebuilt = true;
+            WorkflowStore::refresh_active_triggers();
+            $map = get_option( self::OPTION );
+        }
+        return self::current( $map ) && ! empty( $map['features'][ $key ] );
+    }
+
+    /**
+     * For the plugin's settings: the workflows the owner handed the feature to, and whether one sends it now.
+     *
+     * @param string $key
+     * @return array `replaced`, `workflows`: `id`, `name`, `active`, `url`.
+     */
+    public static function state( string $key ): array {
+        return [
+            'replaced'  => self::is_replaced( $key ),
+            'workflows' => array_map(
+                fn( array $workflow ) => [
+                    'id'     => (int) $workflow['id'],
+                    'name'   => $workflow['name'],
+                    'active' => 'active' === $workflow['status'],
+                    'url'    => admin_url( 'admin.php?page=yaymatik#/workflows/' . (int) $workflow['id'] ),
+                ],
+                WorkflowStore::replacing( $key )
+            ),
+        ];
+    }
+
+    /**
+     * The features a workflow sends or was handed, for its editor.
+     *
+     * @param array $workflow As `WorkflowStore::find()` gives it.
+     * @return array[] `feature`, `label`, `plugin`, `settingsUrl`, `overlaps` (its live graph sends it too), `handedOver`, `alsoSentBy` (other workflows that send it now: `id`, `name`).
+     */
+    public static function of_workflow( array $workflow ): array {
+        $features = self::features();
+        $overlaps = self::overlaps( $workflow['graph'] );
+        $keys     = array_values( array_unique( array_merge( $overlaps, array_intersect( $workflow['settings']['replaces'], array_keys( $features ) ) ) ) );
+        if ( ! $keys ) {
+            return [];
+        }
+        $map = get_option( self::OPTION );
+        $map = self::current( $map ) ? $map['features'] : [];
+        return array_map(
+            function ( string $key ) use ( $workflow, $features, $overlaps, $map ) {
+                $others = array_diff( $map[ $key ] ?? [], [ (int) $workflow['id'] ] );
+                return [
+                    'feature'     => $key,
+                    'label'       => $features[ $key ]['label'],
+                    'plugin'      => $features[ $key ]['plugin'],
+                    'settingsUrl' => esc_url_raw( $features[ $key ]['settings_url'] ),
+                    'overlaps'    => in_array( $key, $overlaps, true ),
+                    'handedOver'  => in_array( $key, $workflow['settings']['replaces'], true ),
+                    'alsoSentBy'  => array_values(
+                        array_filter(
+                            array_map(
+                                function ( int $id ) {
+                                    $other = WorkflowStore::find( $id );
+                                    return $other ? [
+                                        'id'   => (string) $id,
+                                        'name' => $other['name'],
+                                    ] : null;
+                                },
+                                array_values( $others )
+                            )
+                        )
+                    ),
+                ];
+            },
+            $keys
+        );
+    }
+
+    /**
+     * Writes the map from the active workflows; called under the active-trigger lock. A map that can't be built is removed.
+     *
+     * @param array[]|null $active As `WorkflowStore::active()` gives them; null on a query error.
+     */
+    public static function write( ?array $active ): void {
+        if ( null === $active ) {
+            Logger::error( 'Could not build the handover map: a database error.' );
+            delete_option( self::OPTION );
+            return;
+        }
+        global $wpdb;
+        // update_option() skips the write when the value matches this request's cached copy, which another request may have outdated.
+        OptionCache::forget( self::OPTION );
+        update_option( self::OPTION, self::build( $active ), true );
+        if ( '' !== $wpdb->last_error ) {
+            Logger::error( 'Could not write the handover map: ' . $wpdb->last_error );
+            delete_option( self::OPTION );
+        }
+    }
+
+    /**
+     * @param array[] $active Workflows as `WorkflowStore::active()` gives them.
+     * @return array `hash`, `features`: feature key => workflow ids that send it.
+     */
+    public static function build( array $active ): array {
+        $features = [];
+        foreach ( $active as $workflow ) {
+            $graph = $workflow['graph'];
+            if ( ! $workflow['settings']['replaces'] || ProUsage::of( $graph ) ) {
+                continue;
+            }
+            foreach ( array_intersect( $workflow['settings']['replaces'], self::overlaps( $graph ) ) as $key ) {
+                $features[ $key ][] = (int) $workflow['id'];
+            }
+        }
+        return [
+            'hash'     => self::hash(),
+            'features' => $features,
+        ];
+    }
+
+    /**
+     * The features a graph also sends: its trigger is one of theirs and a step emails the customer.
+     *
+     * @param array $graph
+     * @return string[] Feature keys.
+     */
+    public static function overlaps( array $graph ): array {
+        $trigger = (string) ( GraphSchema::trigger( $graph['nodes'] ?? [] )['data']['block'] ?? '' );
+        $sends   = array_filter( $graph['nodes'] ?? [], fn( $node ) => in_array( (string) ( $node['data']['block'] ?? '' ), self::customer_emails(), true ) );
+        if ( '' === $trigger || ! $sends ) {
+            return [];
+        }
+        return array_keys( array_filter( self::features(), fn( array $feature ) => in_array( $trigger, $feature['triggers'], true ) ) );
+    }
+
+    /**
+     * Every declared feature with the module's label.
+     *
+     * @return array[] Key => `label`, `triggers`, `settings_url`, `plugin`.
+     */
+    public static function features(): array {
+        $features = [];
+        foreach ( ModuleRegistry::modules() as $module ) {
+            if ( $module instanceof ExtensionModule ) {
+                foreach ( $module->features() as $key => $feature ) {
+                    $features[ $key ] = $feature + [ 'plugin' => $module->label() ];
+                }
+            }
+        }
+        return $features;
+    }
+
+    /**
+     * Changes when what decides an overlap changes: the features' triggers, the steps that email customers, or the edition.
+     */
+    private static function hash(): string {
+        if ( null === self::$hash ) {
+            self::$hash = md5(
+                (string) wp_json_encode(
+                    [
+                        array_map( fn( array $feature ) => $feature['triggers'], self::features() ),
+                        self::customer_emails(),
+                        (bool) array_filter( ProCatalog::missing() ),
+                    ]
+                )
+            );
+        }
+        return self::$hash;
+    }
+
+    /**
+     * @param mixed $map
+     */
+    private static function current( $map ): bool {
+        return is_array( $map ) && ( $map['hash'] ?? null ) === self::hash() && is_array( $map['features'] ?? null );
+    }
+
+    /** @return string[] Ids of the steps that email the run's customer. */
+    private static function customer_emails(): array {
+        $ids = [];
+        foreach ( StepRegistry::all() as $id => $step ) {
+            if ( $step instanceof EmailStep && EmailStep::AUDIENCE_CUSTOMER === $step->email_audience() ) {
+                $ids[] = (string) $id;
+            }
+        }
+        sort( $ids );
+        return $ids;
+    }
+}

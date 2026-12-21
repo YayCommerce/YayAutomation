@@ -74,6 +74,16 @@ final class Module {
     }
 
     /**
+     * Declares one of the plugin's own automations that a workflow can take over (`YayMatik::is_replaced()`).
+     *
+     * @param string $id
+     * @param array  $args
+     */
+    public function feature( string $id, array $args ): bool {
+        return $this->module ? $this->module->add_feature( $id, $args ) : false;
+    }
+
+    /**
      * Adds a section to the step picker for this module's steps.
      *
      * @param string $id

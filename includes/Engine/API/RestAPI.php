@@ -25,6 +25,7 @@ use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Triggers\Manual;
 use YayMatik\Workflow\Extension\Register\ExtensionAction;
+use YayMatik\Workflow\Extension\Run\Handovers;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -100,6 +101,16 @@ class RestAPI {
                 ]
             );
         }
+
+        register_rest_route(
+            self::REST_NAMESPACE,
+            '/workflows/(?P<id>\d+)/handover',
+            [
+                'methods'             => \WP_REST_Server::CREATABLE,
+                'callback'            => [ $this, 'hand_over' ],
+                'permission_callback' => [ $this, 'can_manage' ],
+            ]
+        );
 
         register_rest_route(
             self::REST_NAMESPACE,
@@ -544,8 +555,9 @@ class RestAPI {
     public function get_workflow( \WP_REST_Request $request ) {
         $workflow = WorkflowStore::find( (int) $request['id'] );
         return $workflow ? $workflow + [
-            'issues'   => Validator::list_issues( $workflow ),
-            'warnings' => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
+            'issues'    => Validator::list_issues( $workflow ),
+            'warnings'  => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
+            'handovers' => Handovers::of_workflow( $workflow ),
         ] + self::stats( $workflow ) : $this->not_found();
     }
 
@@ -707,6 +719,35 @@ class RestAPI {
             }
         );
         return self::with_cancelled( self::with_issues( $workflow ), $cancelled );
+    }
+
+    /**
+     * `{ feature, handOver }`: the workflow sends a plugin feature in the plugin's place, or gives it back. Handing over needs the live graph to send it.
+     *
+     * @param \WP_REST_Request $request
+     */
+    public function hand_over( \WP_REST_Request $request ) {
+        $feature = $request['feature'];
+        $on      = $request['handOver'];
+        if ( ! is_string( $feature ) || ! is_bool( $on ) ) {
+            return new \WP_Error( 'yaymatik_invalid', __( 'Invalid workflow.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+        }
+        return self::with_issues(
+            $this->with_workflow(
+                (int) $request['id'],
+                function ( int $id, array $current ) use ( $feature, $on ) {
+                    $replaces = $current['settings']['replaces'];
+                    $held     = in_array( $feature, $replaces, true );
+                    if ( $held === $on ) {
+                        return true;
+                    }
+                    if ( $on && ! in_array( $feature, Handovers::overlaps( $current['graph'] ), true ) ) {
+                        return new \WP_Error( 'yaymatik_no_overlap', __( 'This workflow doesn’t send what that plugin sends, so it can’t take it over.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 409 ] );
+                    }
+                    return WorkflowStore::save_replaces( $id, $on ? array_merge( $replaces, [ $feature ] ) : array_diff( $replaces, [ $feature ] ) );
+                }
+            )
+        );
     }
 
     /**
@@ -910,8 +951,9 @@ class RestAPI {
      */
     private static function with_issues( $workflow ) {
         return is_array( $workflow ) ? $workflow + [
-            'issues'   => Validator::issues( $workflow ),
-            'warnings' => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
+            'issues'    => Validator::issues( $workflow ),
+            'warnings'  => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
+            'handovers' => Handovers::of_workflow( $workflow ),
         ] + self::stats( $workflow ) : $workflow;
     }
 

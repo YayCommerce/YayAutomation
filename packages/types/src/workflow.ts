@@ -87,6 +87,8 @@ export interface RunLimit {
 
 export interface WorkflowSettings {
   runLimit: RunLimit;
+  /** Plugin features this workflow sends in the plugin's place. */
+  replaces: string[];
 }
 
 /** A saved workflow, as returned by the REST API. */

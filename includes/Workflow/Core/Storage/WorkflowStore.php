@@ -7,6 +7,7 @@ use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Definition\WorkflowSettings;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Extension\Run\Handovers;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -119,6 +120,29 @@ final class WorkflowStore {
     }
 
     /**
+     * Active workflows without their drafts; null on a query error.
+     *
+     * @return array[]|null
+     */
+    public static function active(): ?array {
+        global $wpdb;
+        $rows = self::select( "WHERE w.status = 'active'", [], false );
+        return '' === $wpdb->last_error ? array_map( [ self::class, 'to_array' ], $rows ) : null;
+    }
+
+    /**
+     * Workflows, on or off, whose settings hand them this plugin feature.
+     *
+     * @param string $key
+     * @return array[]
+     */
+    public static function replacing( string $key ): array {
+        global $wpdb;
+        $rows = self::select( 'WHERE w.settings LIKE %s', [ '%' . $wpdb->esc_like( (string) wp_json_encode( $key ) ) . '%' ], false );
+        return array_values( array_filter( array_map( [ self::class, 'to_array' ], $rows ), fn( array $workflow ) => in_array( $key, $workflow['settings']['replaces'], true ) ) );
+    }
+
+    /**
      * Trigger ids with an active workflow, from an autoloaded option built on first read.
      *
      * @return string[]|null Null on a query error, which isn't stored.
@@ -147,7 +171,7 @@ final class WorkflowStore {
         return $ids;
     }
 
-    /** Rewrites the list after a change, under a lock so two writers can't cross; if that fails, the next reader rebuilds it. */
+    /** Rewrites the list and the handover map after a change, under a lock so two writers can't cross; if that fails, the next reader rebuilds them. */
     public static function refresh_active_triggers(): void {
         global $wpdb;
         $lock  = $wpdb->prefix . self::ACTIVE_TRIGGERS_OPTION;
@@ -163,6 +187,7 @@ final class WorkflowStore {
                     // update_option() also returns false when nothing changed, so only the error tells.
                     $ids = '' === $wpdb->last_error ? $ids : null;
                 }
+                Handovers::write( self::active() );
             } finally {
                 $wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK( %s )', $lock ) );
             }
@@ -170,6 +195,9 @@ final class WorkflowStore {
         if ( null === $ids ) {
             Logger::error( 'Could not rewrite the active trigger list: ' . ( '1' === (string) $taken ? 'a database error.' : 'its lock was not taken.' ) );
             delete_option( self::ACTIVE_TRIGGERS_OPTION );
+        }
+        if ( '1' !== (string) $taken ) {
+            delete_option( Handovers::OPTION );
         }
         do_action( 'yaymatik_active_triggers_changed' );
     }
@@ -249,6 +277,17 @@ final class WorkflowStore {
      */
     public static function save_run_limit( int $id, array $run_limit ) {
         return self::transaction( fn() => self::write( $id, [ 'settings' => WorkflowSettings::with_run_limit( self::row( $id )['settings'] ?? null, $run_limit ) ] ) );
+    }
+
+    /**
+     * Sets the plugin features this workflow sends in their place; every other settings key is kept.
+     *
+     * @param int      $id
+     * @param string[] $replaces Feature keys.
+     * @return true|\WP_Error
+     */
+    public static function save_replaces( int $id, array $replaces ) {
+        return self::refreshing_triggers( self::transaction( fn() => self::write( $id, [ 'settings' => WorkflowSettings::with_replaces( self::row( $id )['settings'] ?? null, $replaces ) ] ) ), $id );
     }
 
     /**

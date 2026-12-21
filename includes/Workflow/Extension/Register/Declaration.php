@@ -56,6 +56,8 @@ final class Declaration {
 
     private const EMAIL_KEYS = [ 'audience', 'recipient', 'build' ];
 
+    private const FEATURE_KEYS = [ 'label', 'triggers', 'settings_url' ];
+
     private const TEMPLATE_KEYS = [ 'label', 'description', 'library_category', 'workflow', 'created', 'before', 'steps' ];
 
     /** Browse templates' categories (TS `TemplateCategory`). */
@@ -292,6 +294,37 @@ final class Declaration {
             'created'  => $args['created'] ?? '',
             'before'   => array_values( $args['before'] ?? [] ),
         ] + $args;
+    }
+
+    /**
+     * Normalized feature args, or null when refused.
+     *
+     * @param ExtensionModule $module
+     * @param string          $id
+     * @param array           $args
+     */
+    public static function feature( ExtensionModule $module, string $id, array $args ): ?array {
+        $error    = self::own_id_error( $module->id(), $id );
+        $triggers = $args['triggers'] ?? null;
+        if ( null === $error && ( ! is_string( $args['label'] ?? null ) || '' === trim( $args['label'] ) ) ) {
+            $error = '"label" is required.';
+        }
+        if ( null === $error && ( ! is_array( $triggers ) || ! $triggers || count( array_filter( $triggers, 'is_string' ) ) !== count( $triggers ) ) ) {
+            $error = '"triggers" must be a list of trigger ids.';
+        }
+        if ( null === $error && isset( $args['settings_url'] ) && ! is_string( $args['settings_url'] ) ) {
+            $error = '"settings_url" must be a URL.';
+        }
+        if ( null !== $error ) {
+            self::refuse( $module->id(), "feature {$id}", $error );
+            return null;
+        }
+        self::unknown_keys( $module->id(), "feature {$id}", $args, self::FEATURE_KEYS );
+        return [
+            'label'        => $args['label'],
+            'triggers'     => array_values( array_unique( $triggers ) ),
+            'settings_url' => $args['settings_url'] ?? '',
+        ];
     }
 
     /**

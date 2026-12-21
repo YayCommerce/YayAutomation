@@ -67,13 +67,13 @@ A plugin touches **arrays, one `do_action` and one `Step` object**. Everything e
 | Piece | Surface |
 |---|---|
 | hook `yaymatik_register` → `Registrar` | `module( array ): Module`, `api_version(): string` |
-| `Module` | `ok()`, `trigger( id, array )`, `action( id, array )`, `data_item( id, array )`, `data_fields( item_id, array )`, `template( id, array )`, `category( id, label )`. Each returns `bool` |
+| `Module` | `ok()`, `trigger( id, array )`, `action( id, array )`, `data_item( id, array )`, `data_fields( item_id, array )`, `template( id, array )`, `feature( id, array )` (§7.1, API 1.1), `category( id, label )`. Each returns `bool` |
 | hook **`yaymatik_fire`** | `do_action( 'yaymatik_fire', string $trigger_id, array $payload )` — starts a trigger; the optional payload key `event_id` tells apart two events with the same data, and `email` gives a guest known only by email (§5.3) |
 | header **`X-YayMatik-Mark`** | On every email YayMatik sends: the step's key (`key()`, e.g. `1234.1795775379`), or `test` for Send test. A design plugin leaves a marked email unwrapped; a mail plugin keys its log by it |
 | hook **`yaymatik_email_status`** | `do_action( 'yaymatik_email_status', string $mark, string $status, string $reason = '' )` — `delivered`, `opened`, `clicked`, `bounced`, `sent` or `failed`; run detail shows the furthest stage (sent < delivered < opened < clicked; `failed` and `bounced` are final), so a late report never undoes a later one. Core records `sent` / `failed` itself from `wp_mail` |
 | `Step` (interface) | The one object `handle` and `build` get (§4.3) |
 | `CustomerView`, `CartView` (interfaces) | What data-field callbacks on `customer` / `cart` receive (§6) |
-| `YayMatik` | `YayMatik::API_VERSION`, `YayMatik::references( step_id, field )` (§5.6), `YayMatik::is_trigger_active( trigger_id ): bool` (§5.3) |
+| `YayMatik` | `YayMatik::API_VERSION`, `YayMatik::references( step_id, field )` (§5.6), `YayMatik::is_trigger_active( trigger_id ): bool` (§5.3), `YayMatik::is_replaced( feature_id ): bool` and `YayMatik::handover( feature_id ): array` (§7.1, API 1.1) |
 
 ### 4.1 Settings
 
@@ -387,6 +387,24 @@ $m->template( 'yaymail_order_paid_email', [
 - Core checks each template **on the server** with the same checks as Use template / Activate (`GraphSchema::prepare` + `Validator::errors`). A template is hidden + diagnostic (under `WP_DEBUG` also `_doing_it_wrong()`) when `prepare` fails or it has a structural issue: no trigger, no action, an unlinked or unknown step, missing data, an unknown variable. A step that still needs setup (`setup_issue`, cart tracking off, a required field the template leaves empty) keeps it shown: Use template creates the draft, and Activate is blocked until the step is set up. The check runs when the plugin's steps or templates change, not on every page load.
 - Browse templates shows a module's templates **in the main grid with core's**, each card with its plugins' logos (`pluginsOf`, plugins.ts:6), in the chosen sort (Most popular: after core's). There is no group heading; the **plugin filter** finds them. Templates of an inactive plugin are not shown.
 
+### 7.1 Features a workflow can take over (API 1.1)
+
+A plugin that sends its own automation (YayLoyalty's "points expiring" email) lets a workflow take it over, so the customer gets it once.
+
+```php
+$m->feature( 'acme_points_expiring', [
+    'label'        => __( 'Points expiring email', 'acme' ),
+    'triggers'     => [ 'acme_points_expiring' ],                        // the triggers a workflow sending it starts on
+    'settings_url' => admin_url( 'admin.php?page=acme&tab=emails' ),    // optional: where the plugin's own setting is
+] );
+```
+
+- The id starts with the module id + `_`. `label` and `triggers` are required.
+- **Overlap**: a workflow whose trigger is one of the feature's and that has a step emailing the customer (email capability, audience `customer`, §5.5). Core finds it on the workflow, whether it came from the plugin's template or not.
+- **Handing over is the owner's choice**: the editor asks on Activate, and the workflow keeps it in its settings. Nothing is handed over by itself.
+- **`YayMatik::is_replaced( $feature_id )`** is true only while a workflow holding it is active, still overlaps, and has its YayMatik Pro steps available. Otherwise, an error included, it is false and the plugin sends. A run limit doesn't count: it is the owner's own cap. Core computes the answer when workflows change, so the call reads one autoloaded option, with no query.
+- **`YayMatik::handover( $feature_id )`**: `replaced` and the `workflows` holding it (`id`, `name`, `active`, `url`), for the plugin's settings page.
+
 ## 8. Privacy
 
 - Emails written through the run stores are indexed automatically (033 `run_emails`): export / erase find them. **[Certain]**
@@ -539,7 +557,7 @@ Result: every listed need maps to a contract piece; the gaps are on the plugins'
 ## 16. Changelog
 - 1.0.0 (YayMatik 1.0): first stable version. `yaymatik_register` (`Registrar`, `Module`: triggers, actions, data items, data fields, categories, templates), `yaymatik_fire`, `Step`, `CustomerView`, `CartView`, `Api::VERSION`, `Api::references()`. postMessage schema v1. Example: `dev/example-extension/`. A plugin's templates share the library grid with core's (no group heading), found by the plugin filter. Placeholders in `summary` / `result` / `required` are `{{ config.<field> }}`, `{{ output.<key> }}` and `{{ step }}` (§5.2). Core triggers `user_logged_in`, `customer_logged_in` and data keys `customer.last_added_to_cart`, `customer.cart_item_count` (tier pro).
   Renamed before any extension shipped, so the version stays 1.0.0 (stored ids, config keys and template ids unchanged): interface `Run` → `Step`; action `run` → `handle`, `requires` → `needs`; trigger / action `fields` → `settings`; trigger `sample` → `sample_facts`; template `name` → `label`, `category` → `library_category`; `Registrar::supports()` removed (use `requires_api` or `api_version()`).
-- 1.1.0 (YayMatik 1.1): `Step::fail( $reason, $retry = false )` and the action key `retry` (§4.3, §5.4); a class implementing `Step` (a test double) must add the parameter; in a For each over orders or customers, `Step::order()`, `user()` and `customer_email()` read the loop item's order and customer, not the trigger's (an action in a loop acts on each item; a guest order gives no user); `Step::key()`; hook `yaymatik_email_status`; `validate` gets `$variables`, the step's variable paths; postMessage `preview` both ways (§5.6); merge tags read as written when a rich-text editor stored them with `&quot;`, `&#39;`, `&nbsp;` or inline HTML inside `{{ … }}`. Renamed before any extension shipped: namespace `YayMatik\Api` → `YayMatik\Extension` (`Api` read as the REST API), class `Api` → `YayMatik`, `Api::VERSION` → `YayMatik::API_VERSION` (`VERSION` read as the plugin's). Core alone implements `Step`: a plugin's own class implementing it (a test double) must add `key()`. Payload key `event_id` on `yaymatik_fire`; `YayMatik::is_trigger_active()` (§5.3). Enum step outputs print their option's label in merge tags and `result`, core steps' too (§5.4). Money facts, outputs and data fields with no `display` print as a price (§4.2). Payload key `email` on `yaymatik_fire`: a guest customer known only by email, subject `email:<sha256>` (§5.3, §6.1, §8). Added before 1.1 shipped: hook `yaymatik_workflow_deleted` and `editor.delete_note` (§5.6); Q8 revised, a workflow's delete takes its versions and stops its waiting runs, so what a plugin made for it can go too. Test runs: `handle` runs with real data and `is_test()` true; when it skips, the next steps read its `sample_outputs`; an email action's `build` runs and nothing is sent. Core trigger `manual` (Run now).
+- 1.1.0 (YayMatik 1.1): `Module::feature()`, `YayMatik::is_replaced()` and `YayMatik::handover()` (§7.1). `Step::fail( $reason, $retry = false )` and the action key `retry` (§4.3, §5.4); a class implementing `Step` (a test double) must add the parameter; in a For each over orders or customers, `Step::order()`, `user()` and `customer_email()` read the loop item's order and customer, not the trigger's (an action in a loop acts on each item; a guest order gives no user); `Step::key()`; hook `yaymatik_email_status`; `validate` gets `$variables`, the step's variable paths; postMessage `preview` both ways (§5.6); merge tags read as written when a rich-text editor stored them with `&quot;`, `&#39;`, `&nbsp;` or inline HTML inside `{{ … }}`. Renamed before any extension shipped: namespace `YayMatik\Api` → `YayMatik\Extension` (`Api` read as the REST API), class `Api` → `YayMatik`, `Api::VERSION` → `YayMatik::API_VERSION` (`VERSION` read as the plugin's). Core alone implements `Step`: a plugin's own class implementing it (a test double) must add `key()`. Payload key `event_id` on `yaymatik_fire`; `YayMatik::is_trigger_active()` (§5.3). Enum step outputs print their option's label in merge tags and `result`, core steps' too (§5.4). Money facts, outputs and data fields with no `display` print as a price (§4.2). Payload key `email` on `yaymatik_fire`: a guest customer known only by email, subject `email:<sha256>` (§5.3, §6.1, §8). Added before 1.1 shipped: hook `yaymatik_workflow_deleted` and `editor.delete_note` (§5.6); Q8 revised, a workflow's delete takes its versions and stops its waiting runs, so what a plugin made for it can go too. Test runs: `handle` runs with real data and `is_test()` true; when it skips, the next steps read its `sample_outputs`; an email action's `build` runs and nothing is sent. Core trigger `manual` (Run now).
 
 ## 17. Checkpoints and PRs
 

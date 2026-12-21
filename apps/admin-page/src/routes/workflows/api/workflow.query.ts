@@ -20,6 +20,7 @@ import {
   runNow,
   testRun,
   updateWorkflow,
+  type WorkflowChanges,
 } from './workflow.api';
 
 export const workflowKeys = {
@@ -189,11 +190,7 @@ export const useCreateWorkflowMutation = (callbacks?: MutationCallbacks) =>
   useWorkflowMutation<CreateVariables>(createWorkflow, callbacks);
 
 export const useUpdateWorkflowMutation = (callbacks?: MutationCallbacks) =>
-  useWorkflowMutation(
-    ({ id, ...changes }: { id: string } & Partial<Pick<Workflow, 'name' | 'graph' | 'settings'>>) =>
-      updateWorkflow(id, changes),
-    callbacks,
-  );
+  useWorkflowMutation(({ id, ...changes }: { id: string } & WorkflowChanges) => updateWorkflow(id, changes), callbacks);
 
 /**
  * Autosave's graph save. No ky retries: a failure shows at once (the status pill has Retry, and the
