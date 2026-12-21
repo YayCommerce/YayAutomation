@@ -1,6 +1,6 @@
-# Catalog roadmap
+# Template Library roadmap
 
-Two tracks. Core and connectors ship in YayMatik releases. Each plugin's extension and templates ship when that plugin is ready. Big features ship when ready and never hold a release. [Catalog page](https://claude.ai/artifact/9L2bWSYTCj8u8ypfDEvNzN) · [Big features](https://claude.ai/artifact/9L2bWSYTCj8u8ypfDEvNzN#big-features).
+Two tracks. Core and connectors ship in YayMatik releases. Each plugin's extension and templates ship when that plugin is ready. Big features ship when ready and never hold a release. [Template Library page](https://claude.ai/artifact/9L2bWSYTCj8u8ypfDEvNzN) · [Big features](https://claude.ai/artifact/9L2bWSYTCj8u8ypfDEvNzN#big-features).
 
 ## Extension pipeline
 
@@ -13,13 +13,12 @@ Two tracks. Core and connectors ship in YayMatik releases. Each plugin's extensi
 | YaySMTP | ● | ● Dec 3, stuck | ○ | ○ |
 | YayPricing | ● | ● Dec 7, stuck | ○ | ○ |
 
-Next, in order: 1. YayBoost (add extension; open for the catalog owner: who browse abandonment reaches, as a guest's views stay in a browser cookie), 2. YayReviews (add extension), 3. YayRAQ (add extension), 4. YayReturns (add feature: returns and exchanges in YayReturns 1.1.0 first, order shipping and delivery in YayReturns' version after 1.1.0; delegated per feature). Later, each still needs planning: Notibar, YayBulkOrder, YayPersonalize, YayExtra, YayCheckout. New plugins, still in early brainstorm: YayWishlist. YayGiftCards: skipped.
+Next, in order: 1. YayBoost (add extension; open for Dylan: who browse abandonment reaches, as a guest's views stay in a browser cookie), 2. YayReviews (add extension), 3. YayRAQ (add extension), 4. YayReturns (add feature: returns and exchanges in YayReturns 1.1.0 first, order shipping and delivery in YayReturns' version after 1.1.0; delegated per feature). Later, each still needs planning: Notibar, YayBulkOrder, YayPersonalize, YayExtra, YayCheckout. New plugins, still in early brainstorm: YayWishlist. YayGiftCards: skipped.
 
 ## YayMatik v1.1 (in progress)
 
-- **Jack:** Core: retries and replay, call workflow, manual runs, tags and consent, template registry, Pro combo templates; 16 templates already built or planned in v1.1
-- **Mike:** Step descriptions: example, effect (reads, changes, sends), template goal
-- **Connectors:** Connections (keys, tokens, URLs), remote lists, webhook in, HTTP request; connectors batch 1: Slack, Mailchimp, webhook out (Pro; one goes Free before release)
+- **Jack:** Core: retries and replay, call workflow, manual runs, tags and consent, template registry, Pro combo templates; 16 templates already built or planned in v1.1. Then scheduling ("YayMatik owns time"), from Mike's requirements
+- **Mike:** Step descriptions: example, effect (reads, changes, sends), template goal. Scheduling requirements for the templates that need them. Connector foundation: connections (keys, tokens, URLs), remote lists, webhook in, HTTP request; first connectors: Slack, Mailchimp, webhook out (Pro; one goes Free before release). Then customer segments
 
 New templates that need only v1.1:
 
@@ -35,11 +34,13 @@ New templates that need only v1.1:
 - Team alerts to chat (Slack; Telegram, Discord later)
 - Customers to email marketing lists (Mailchimp; Brevo later)
 - Any event to Zapier or Make (webhook out)
+- Segment broadcasts (VIP, at risk, new)
 
 ## YayMatik v1.2 (next)
 
-- **Jack:** "Install X to use this", template library by goal, double opt-in, replenishment
-- **Connectors:** Connectors batch 2: HubSpot, Brevo, SMS and WhatsApp, Telegram, Discord, subscriptions
+- **Jack:** Mati
+- **Dylan:** Template Library in the app: "Install X to use this", browse by goal
+- Connectors batch 2: HubSpot, Brevo, SMS and WhatsApp, Telegram, Discord, subscriptions; double opt-in, replenishment
 
 Templates that need v1.2:
 
@@ -75,11 +76,11 @@ YayReturns plans its two: exchanges in YayReturns 1.1.0, shipping one version la
 
 ### YayMatik core
 
-No plugin owns these, so YayMatik builds them. Jack owns core, these included.
+No plugin owns these, so YayMatik builds them.
 
 | Feature | Lives in | State | YayMatik adds | Workflows add | Templates waiting |
 |---|---|---|---|---|---|
-| **Segments and broadcasts** — Built on core tags and the v1.1 data queries | YayMatik core | Not built | Data: segment membership. Action: send a broadcast. |  | VIP early access to a sale, Segment broadcasts (VIP, at risk, new) |
+| **Segments and broadcasts** — Built on core tags and the v1.1 data queries; in v1.1, after the connectors | YayMatik core | Planned for v1.1 | Data: segment membership. Action: send a broadcast. |  | VIP early access to a sale |
 | **Predicted lifetime value, churn, next order** — Read from order history; segments use them | YayMatik core | Not built | Data: predicted lifetime value, churn risk, next order date. |  | Predicted lifetime value, churn, next order |
 | **Email open and click tracking** — YayMatik sends these emails, so it tracks them | YayMatik core | Not built | Triggers: opened, clicked. Data: last open and click. |  | Sunset: no opens in 90 days, Clicked but did not buy |
 | **Preference center** — Extends core consent per channel (v1.1) | YayMatik core | Not built | Data: topics and frequency per channel. Condition: customer allows this topic. |  | Preference center |
@@ -95,7 +96,7 @@ No plugin owns these, so YayMatik builds them. Jack owns core, these included.
 
 ## Extensions and templates
 
-The catalog owner (planned: Dylan, decided at the Dec 18 meeting) owns every extension and template: builds the small ones, delegates and reviews the big ones, tests how extensions work together.
+Dylan maintains the Template Library and every extension: builds the small ones, delegates and reviews the big ones, tests how extensions work together.
 
 | Plugin | State | Extension PR | Templates |
 |---|---|---|---|
@@ -115,13 +116,14 @@ The catalog owner (planned: Dylan, decided at the Dec 18 meeting) owns every ext
 | YayExtra | Steps only, can start after v1.1 |  | None; steps only |
 | YayCheckout | Steps only, can start after v1.1 |  | None; steps only |
 
-## Team queues
+## Who owns what
 
-| | Now | Until v1.1 ships | v1.2 | After |
-|---|---|---|---|---|
-| **Mike** (Ideas, catalog, plans ahead) | ● Catalog brainstorm<br>● Talk with the team<br>● Review the catalog with each plugin's team: do the steps and templates match the plugin?<br>◐ Guideline: Upgrade to a workflow (link to a prefilled draft, no duplicate runs). Done when the catalog owner can start from it | ○ Step descriptions: generated once the catalog is confirmed |  | ○ Agree suggested plugin features and new plugins |
-| **Jack** (Core features, core scheduling and Mati; Mati planned, decided at the Dec 18 meeting) | ◐ v1.1 core: retries and replay, call workflow, manual runs, tags and consent, template registry | ○ Review step descriptions and connection shape | ○ v1.2 core: install hints, library by goal, double opt-in, replenishment | ○ Core big features: Segments first, then tracking, preference center, decision steps, risk, predictions, Google sign-in <br>○ Mati UX |
-| **Catalog owner** (Planned: Dylan, decided at the Dec 18 meeting. Owns extensions and templates: builds the small ones, delegates and reviews the big ones, tests how extensions work together) | ○ Get the stuck extension PRs reviewed and merged: YayLoyalty, YayPricing, YaySMTP (YayWholesale is merged) | ○ First extension, YayBoost, once the Upgrade to a workflow guideline is ready | ○ Test and improve how extensions work together | ○ Other extensions, each when its plugin is ready |
-| **Connectors** (Delegated per piece, decided at the Dec 18 meeting) | ○ Connections, remote lists, webhook in, HTTP request | ○ Connector batch 1: Slack, Mailchimp, webhook out | ○ Connector batch 2: HubSpot, Brevo, SMS and WhatsApp, Telegram, Discord | ○ New Yay plugins, when agreed |
+Only work with an owner. Everything else stays above until someone picks it up.
+
+| | Now | Next |
+|---|---|---|
+| **Mike** | ● Template Library brainstorm<br>● Talk with the team<br>● Review the Template Library with each plugin's team: do the steps and templates match the plugin?<br>◐ Guideline: Upgrade to a workflow (link to a prefilled draft, no duplicate runs). Done when Dylan can start from it | ○ Scheduling requirements for the templates that need them<br>○ Connector foundation: connections, remote lists, webhook in, HTTP request<br>○ First connectors: Slack, Mailchimp, webhook out<br>○ Customer segments (v1.1)<br>○ Step descriptions, once the Template Library is confirmed |
+| **Jack** | ◐ v1.1 core: retries and replay, call workflow, manual runs, tags and consent, template registry | ○ Scheduling (v1.1), from Mike's requirements<br>○ Review step descriptions and connection shape<br>○ Mati (v1.2) |
+| **Dylan** | ○ Get the stuck extension PRs reviewed and merged: YayLoyalty, YayPricing, YaySMTP (YayWholesale is merged) | ○ First extension, YayBoost, once the Upgrade to a workflow guideline is ready<br>○ Template Library in the app (v1.2): "Install X to use this", browse by goal |
 
 ● done · ◐ in progress · ○ not started

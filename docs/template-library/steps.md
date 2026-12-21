@@ -1,4 +1,4 @@
-# Catalog steps
+# Template Library steps
 
 Steps each extension adds. Templates use some; power users and Mati build their own workflows from all of them. A step with no "waits for" can start once v1.1 core ships.
 

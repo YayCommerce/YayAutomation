@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>YayMatik catalog plan</title>
-<meta name="claude:search" content="A planning page for a WooCommerce automation catalog: an ideas map placing each workflow idea by store-owner demand and work needed, a roadmap of releases and plugin extensions, and each team member's queue. Click a cell or idea for detail and filter by goal. Looks like an impact–effort matrix and a release board in neutral greys.">
+<title>YayMatik Template Library</title>
+<meta name="claude:search" content="A planning page for a WooCommerce automation template library: an ideas map placing each workflow idea by store-owner demand and work needed, a roadmap of releases and plugin extensions, and each team member's queue. Click a cell or idea for detail and filter by goal. Looks like an impact–effort matrix and a release board in neutral greys.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -126,7 +126,7 @@ td:first-child{font-weight:600}
 @media(max-width:900px){.sm{grid-template-columns:minmax(0,1fr)}.sm>.h{display:none}.sm>div:empty{display:none}}
 .scount{font-size:13px;color:var(--soft)}.scount a{color:var(--ink)}
 .cl{margin-left:auto;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 12px;min-height:36px;cursor:pointer}.cl:hover{background:var(--mid)}
-.sl{display:grid;grid-template-columns:150px repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+.sl{display:grid;grid-template-columns:150px repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 .sl>.h{font-size:13px;font-weight:600;color:var(--soft);padding:0 4px}
 .qw{display:flex;flex-direction:column;gap:2px;padding:8px 4px;border-top:1px solid var(--line)}.qw b{font-size:16px}.qw span{font-size:13px;color:var(--soft)}
 .tqcell{background:var(--deep);border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:56px}
@@ -143,7 +143,7 @@ td:first-child{font-weight:600}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav><div class="wrap"><b>Catalog plan</b><a href="#next" id="t-next">Pipeline</a><a href="#map" id="t-map">Ideas map</a><a href="#roadmap" id="t-roadmap">Roadmap</a><a href="#steps" id="t-steps">Steps</a><a href="#team" id="t-team">Team queues</a></div></nav>
+<nav><div class="wrap"><b>Template Library</b><a href="#next" id="t-next">Pipeline</a><a href="#map" id="t-map">Ideas map</a><a href="#roadmap" id="t-roadmap">Roadmap</a><a href="#steps" id="t-steps">Steps</a><a href="#team" id="t-team">Who owns what</a></div></nav>
 
 <section id="next" hidden>
 <div class="band"><div class="wrap">
@@ -159,7 +159,7 @@ td:first-child{font-weight:600}
 <h1>More than half of the 66 ideas are ready or one small update away.</h1>
 <p class="lede">Each cell counts the ideas at one demand level and one kind of work. Click a cell to list its ideas, then an idea for detail. The Roadmap tab shows where each big feature would live.</p>
 <div class="legend" id="lg1"></div><div class="legend" id="lg0"></div><div class="filters" id="filters"></div>
-<div class="mapwrap"><div class="grid" id="grid"><p>Loading the catalog…</p></div>
+<div class="mapwrap"><div class="grid" id="grid"><p>Loading the Template Library…</p></div>
 <aside id="panel" aria-live="polite"></aside></div>
 </div></div>
 <div class="band alt"><div class="wrap">
@@ -192,7 +192,7 @@ td:first-child{font-weight:600}
 </div></div>
 <div class="band alt"><div class="wrap">
 <details class="sec" open><summary><h2>Extensions and templates</h2></summary>
-<p>Each plugin's templates appear once its extension is active. The catalog owner (planned: Dylan, decided at the Dec 18 meeting) owns every extension and template.</p>
+<p>Each plugin's templates appear once its extension is active. Dylan owns every extension and template.</p>
 <div class="board" id="extboard"></div>
 </details>
 </div></div>
@@ -210,8 +210,8 @@ td:first-child{font-weight:600}
 
 <section id="team" hidden>
 <div class="band"><div class="wrap">
-<h1>Who does what, now and next.</h1>
-<p class="lede">Columns are time. Owner and order of work after v1.1 are confirmed when each piece is picked up. Big features have no owner yet; they stay on the Roadmap.</p>
+<h1>Who owns what, now and next.</h1>
+<p class="lede">Only work with an owner. Everything else stays on the Roadmap until someone picks it up.</p>
 <div class="legend" id="qlg"></div>
 <div class="sl" id="queues"></div>
 </div></div>
@@ -226,7 +226,7 @@ function route(){const h=location.hash.slice(1),t=tabs.includes(h)?h:anchors[h]|
 const jump=()=>{const h=location.hash.slice(1);if(anchors[h]){const el=document.getElementById(h);el.open=true;el.scrollIntoView()}else scrollTo(0,0)};
 addEventListener("hashchange",()=>{route();jump()});route();
 document.addEventListener("click",e=>{const b=e.target.closest(".cl");if(!b)return;e.preventDefault();const url="https://claude.ai/artifact/9L2bWSYTCj8u8ypfDEvNzN#"+b.dataset.a;const done=t=>{b.textContent=t;setTimeout(()=>b.textContent="Copy link",2000)};const old=()=>{const t=document.createElement("textarea");t.value=url;document.body.append(t);t.select();const ok=document.execCommand("copy");t.remove();done(ok?"Copied":"Copy blocked")};navigator.clipboard?navigator.clipboard.writeText(url).then(()=>done("Copied"),old):old()});
-fetch("catalog.json").then(r=>r.json()).then(d=>{start(d);jump()}).catch(()=>{document.getElementById("grid").textContent="The catalog data did not load."});
+fetch("template-library.json").then(r=>r.json()).then(d=>{start(d);jump()}).catch(()=>{document.getElementById("grid").textContent="The Template Library data did not load."});
 function start(d){
 const G=d.goals,W=d.work,D=d.demand,I=d.ideas;
 const sname=x=>x.ship=="ext"?`With ${x.plugin}`:x.ship=="big"?`Big features: ${d.features.find(f=>f.id==x.feature).name}`:x.ship;
@@ -277,7 +277,7 @@ document.getElementById("board").innerHTML=d.releases.map(r=>{const xs=I.filter(
 const fst={built:["Built","var(--w0)"],building:["Being built","var(--w1)"],not:["Not built","var(--w2)"]};
 const fcard=f=>{const xs=I.filter(x=>x.feature==f.id).sort(byDemand);const[cl,cc]=f.home=="new"?["Suggested","var(--w2)"]:fst[f.state];return `<div class="fc"><span class="bdg"><i style="background:${cc}"></i>${cl}</span>${f.home!="core"?`<div class="pl">${esc(f.plugin)}</div>`:""}<h4>${esc(f.name)}</h4><p>${esc(f.why)}</p>${f.adds?`<p class="fa"><b>YayMatik adds</b> ${esc(f.adds)}</p>`:""}${f.rules?`<p class="fa"><b>Workflows add</b> ${esc(f.rules)}</p>`:""}<div class="wt">${f.state=="built"?"Templates, with the extension":"Templates waiting"} · ${xs.length}</div><div class="chips">${xs.map(chip).join("")}</div></div>`};
 const FS=d.features,box=(t,n,fs,c)=>`<div class="home ${c}"><h3>${t}</h3>${n?`<small>${n}</small>`:""}<div class="fg">${fs.map(fcard).join("")}</div></div>`;
-document.getElementById("bigf").innerHTML=box("Built in Yay plugins","YayMatik adds the steps in that plugin's extension; its templates ship with the extension",FS.filter(f=>f.state=="built"),"wide")+box("In Yay plugins: being built or suggested","YayReturns is building its two. Payment terms is confirmed; when and in which plugin are open",FS.filter(f=>f.home=="plugin"&&f.state!="built"),"sug")+box("YayMatik core","No plugin owns these, so YayMatik builds them. Jack owns core, these included",FS.filter(f=>f.home=="core"),"wide")+box("Suggested: new Yay plugins","Names and scope not yet agreed",FS.filter(f=>f.home=="new"),"sug");
+document.getElementById("bigf").innerHTML=box("Built in Yay plugins","YayMatik adds the steps in that plugin's extension; its templates ship with the extension",FS.filter(f=>f.state=="built"),"wide")+box("In Yay plugins: being built or suggested","YayReturns is building its two. Payment terms is confirmed; when and in which plugin are open",FS.filter(f=>f.home=="plugin"&&f.state!="built"),"sug")+box("YayMatik core","No plugin owns these, so YayMatik builds them",FS.filter(f=>f.home=="core"),"wide")+box("Suggested: new Yay plugins","Names and scope not yet agreed",FS.filter(f=>f.home=="new"),"sug");
 const K=[["t","Triggers"],["a","Actions"],["c","Conditions and data"],["o","Other"]];
 const scount=ss=>{const c=K.map(([k,l])=>[l,ss.filter(x=>x.kind==k).length]).filter(x=>x[1]);const nb=ss.filter(x=>x.built!="y").length;return ss.length?`<div class="scount"><a href="#steps">Steps</a>: ${c.map(([l,n])=>n+" "+l.toLowerCase()).join(" · ")}${nb?` (${nb} not built)`:""}</div>`:""};
 const stok=x=>{const used=x.used?I.find(i=>i.name.startsWith(x.used)):null;const tip=[x.purpose,used?"Used by: "+used.name:""].filter(Boolean).join(" · ");return `<span class="sp" data-b="${x.built}" title="${esc(tip)}">${dot(x.built)}${esc(x.name)}${x.waits?`<span class="wtg">↳ ${esc(x.waits)}</span>`:""}</span>`};

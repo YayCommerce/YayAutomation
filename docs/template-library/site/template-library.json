@@ -104,7 +104,7 @@
    "size": "S",
    "ship": "v1.1",
    "plugin": "YayMagic",
-   "waits": "YayMagic extension (v1.1 catalog)",
+   "waits": "YayMagic extension (v1.1)",
    "planned": true
   },
   {
@@ -326,7 +326,7 @@
    "size": "S",
    "ship": "v1.1",
    "plugin": "YayLoyalty",
-   "waits": "YayLoyalty extension (v1.1 catalog)",
+   "waits": "YayLoyalty extension (v1.1)",
    "planned": true
   },
   {
@@ -424,7 +424,7 @@
    "why": "Good for VIP tiers; needs segments first.",
    "size": "B",
    "ship": "big",
-   "waits": "Segments (big feature, YayMatik core), plus a YayPricing rule for the segment",
+   "waits": "Segments (YayMatik core, v1.1), plus a YayPricing rule for the segment",
    "feature": "segments"
   },
   {
@@ -439,7 +439,7 @@
    "size": "S",
    "ship": "v1.1",
    "plugin": "YayMagic",
-   "waits": "YayMagic extension (v1.1 catalog)",
+   "waits": "YayMagic extension (v1.1)",
    "planned": true
   },
   {
@@ -454,7 +454,7 @@
    "size": "S",
    "ship": "v1.1",
    "plugin": "YayLoyalty",
-   "waits": "YayLoyalty extension (v1.1 catalog)",
+   "waits": "YayLoyalty extension (v1.1)",
    "planned": true
   },
   {
@@ -580,7 +580,7 @@
    "size": "S",
    "ship": "v1.1",
    "plugin": "YayWholesale",
-   "waits": "YayWholesale extension (v1.1 catalog)",
+   "waits": "YayWholesale extension (v1.1)",
    "planned": true
   },
   {
@@ -692,7 +692,7 @@
    "size": "S",
    "ship": "v1.1",
    "plugin": "YaySMTP",
-   "waits": "YaySMTP extension (v1.1 catalog)",
+   "waits": "YaySMTP extension (v1.1)",
    "planned": true
   },
   {
@@ -707,7 +707,7 @@
    "size": "S",
    "ship": "v1.1",
    "plugin": "YayPricing",
-   "waits": "YayPricing extension (v1.1 catalog)",
+   "waits": "YayPricing extension (v1.1)",
    "planned": true
   },
   {
@@ -831,8 +831,8 @@
    "host": "Core",
    "why": "Every email platform has them.",
    "size": "B",
-   "ship": "big",
-   "waits": "Segments and broadcasts (big feature, YayMatik core); open: send ourselves or sync segments to Mailchimp or Klaviyo",
+   "ship": "v1.1",
+   "waits": "Segments and broadcasts (YayMatik core, v1.1); open: send ourselves or sync segments to Mailchimp or Klaviyo",
    "feature": "segments"
   },
   {
@@ -972,15 +972,11 @@
    "items": [
     [
      "Jack",
-     "Core: retries and replay, call workflow, manual runs, tags and consent, template registry, Pro combo templates; 16 templates already built or planned in v1.1"
+     "Core: retries and replay, call workflow, manual runs, tags and consent, template registry, Pro combo templates; 16 templates already built or planned in v1.1. Then scheduling (\"YayMatik owns time\"), from Mike's requirements"
     ],
     [
      "Mike",
-     "Step descriptions: example, effect (reads, changes, sends), template goal"
-    ],
-    [
-     "Connectors",
-     "Connections (keys, tokens, URLs), remote lists, webhook in, HTTP request; connectors batch 1: Slack, Mailchimp, webhook out (Pro; one goes Free before release)"
+     "Step descriptions: example, effect (reads, changes, sends), template goal. Scheduling requirements for the templates that need them. Connector foundation: connections (keys, tokens, URLs), remote lists, webhook in, HTTP request; first connectors: Slack, Mailchimp, webhook out (Pro; one goes Free before release). Then customer segments"
     ]
    ]
   },
@@ -991,11 +987,15 @@
    "items": [
     [
      "Jack",
-     "\"Install X to use this\", template library by goal, double opt-in, replenishment"
+     "Mati"
     ],
     [
-     "Connectors",
-     "Connectors batch 2: HubSpot, Brevo, SMS and WhatsApp, Telegram, Discord, subscriptions"
+     "Dylan",
+     "Template Library in the app: \"Install X to use this\", browse by goal"
+    ],
+    [
+     "",
+     "Connectors batch 2: HubSpot, Brevo, SMS and WhatsApp, Telegram, Discord, subscriptions; double opt-in, replenishment"
     ]
    ]
   }
@@ -1622,12 +1622,12 @@
  "queues": [
   {
    "who": "Mike",
-   "role": "Ideas, catalog, plans ahead",
+   "role": "Ideas, Template Library, requirements, connectors",
    "cells": [
     [
      [
       "y",
-      "Catalog brainstorm"
+      "Template Library brainstorm"
      ],
      [
       "y",
@@ -1635,31 +1635,40 @@
      ],
      [
       "y",
-      "Review the catalog with each plugin's team: do the steps and templates match the plugin?"
+      "Review the Template Library with each plugin's team: do the steps and templates match the plugin?"
      ],
      [
       "p",
-      "Guideline: Upgrade to a workflow (link to a prefilled draft, no duplicate runs). Done when the catalog owner can start from it"
+      "Guideline: Upgrade to a workflow (link to a prefilled draft, no duplicate runs). Done when Dylan can start from it"
      ]
     ],
     [
      [
       "n",
-      "Step descriptions: generated once the catalog is confirmed"
-     ]
-    ],
-    [],
-    [
+      "Scheduling requirements for the templates that need them"
+     ],
      [
       "n",
-      "Agree suggested plugin features and new plugins"
+      "Connector foundation: connections, remote lists, webhook in, HTTP request"
+     ],
+     [
+      "n",
+      "First connectors: Slack, Mailchimp, webhook out"
+     ],
+     [
+      "n",
+      "Customer segments (v1.1)"
+     ],
+     [
+      "n",
+      "Step descriptions, once the Template Library is confirmed"
      ]
     ]
    ]
   },
   {
    "who": "Jack",
-   "role": "Core features, core scheduling and Mati (Mati planned, decided at the Dec 18 meeting)",
+   "role": "Core",
    "cells": [
     [
      [
@@ -1670,30 +1679,22 @@
     [
      [
       "n",
-      "Review step descriptions and connection shape"
-     ]
-    ],
-    [
-     [
-      "n",
-      "v1.2 core: install hints, library by goal, double opt-in, replenishment"
-     ]
-    ],
-    [
-     [
-      "n",
-      "Core big features: Segments first, then tracking, preference center, decision steps, risk, predictions, Google sign-in"
+      "Scheduling (v1.1), from Mike's requirements"
      ],
      [
       "n",
-      "Mati UX"
+      "Review step descriptions and connection shape"
+     ],
+     [
+      "n",
+      "Mati (v1.2)"
      ]
     ]
    ]
   },
   {
-   "who": "Catalog owner",
-   "role": "Planned: Dylan, decided at the Dec 18 meeting. Owns extensions and templates: builds the small ones, delegates and reviews the big ones, tests how extensions work together",
+   "who": "Dylan",
+   "role": "Maintains the Template Library and extensions: builds the small ones, delegates and reviews the big ones, tests how extensions work together",
    "cells": [
     [
      [
@@ -1705,49 +1706,10 @@
      [
       "n",
       "First extension, YayBoost, once the Upgrade to a workflow guideline is ready"
-     ]
-    ],
-    [
+     ],
      [
       "n",
-      "Test and improve how extensions work together"
-     ]
-    ],
-    [
-     [
-      "n",
-      "Other extensions, each when its plugin is ready",
-      "steps"
-     ]
-    ]
-   ]
-  },
-  {
-   "who": "Connectors",
-   "role": "Delegated per piece, decided at the Dec 18 meeting",
-   "cells": [
-    [
-     [
-      "n",
-      "Connections, remote lists, webhook in, HTTP request"
-     ]
-    ],
-    [
-     [
-      "n",
-      "Connector batch 1: Slack, Mailchimp, webhook out"
-     ]
-    ],
-    [
-     [
-      "n",
-      "Connector batch 2: HubSpot, Brevo, SMS and WhatsApp, Telegram, Discord"
-     ]
-    ],
-    [
-     [
-      "n",
-      "New Yay plugins, when agreed"
+      "Template Library in the app (v1.2): \"Install X to use this\", browse by goal"
      ]
     ]
    ]
@@ -1771,7 +1733,7 @@
    "plugin": "",
    "conf": "sure",
    "name": "Segments and broadcasts",
-   "why": "Built on core tags and the v1.1 data queries",
+   "why": "Built on core tags and the v1.1 data queries; in v1.1, after the connectors",
    "state": "not",
    "adds": "Data: segment membership. Action: send a broadcast."
   },
@@ -1969,9 +1931,7 @@
  ],
  "phases": [
   "Now",
-  "Until v1.1 ships",
-  "v1.2",
-  "After"
+  "Next"
  ],
  "pipeline": {
   "stages": [
@@ -2080,7 +2040,7 @@
    {
     "name": "YayBoost",
     "ready": "ready",
-    "note": "Triggers: lead captured, viewed a product, exit offer shown. Open for the catalog owner: who browse abandonment reaches, as a guest's views stay in a browser cookie"
+    "note": "Triggers: lead captured, viewed a product, exit offer shown. Open for Dylan: who browse abandonment reaches, as a guest's views stay in a browser cookie"
    },
    {
     "name": "YayReviews",

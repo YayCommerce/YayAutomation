@@ -1,6 +1,6 @@
-# Catalog ideas
+# Template Library ideas
 
-Workflow templates by store-owner goal. The [catalog page](https://claude.ai/artifact/9L2bWSYTCj8u8ypfDEvNzN) shows the same data as a map.
+Workflow templates by store-owner goal. The [Template Library page](https://claude.ai/artifact/9L2bWSYTCj8u8ypfDEvNzN) shows the same data as a map.
 
 ● built · ◐ partly built · ○ not built
 
