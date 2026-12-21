@@ -188,6 +188,9 @@ Small choices made while building:
 - CP2: tag search and include read through `TagStore::search()` / `by_keys()`, so the SQL stays in the store.
 - CP2: check-tags converts `wp_users` from the shell (a `users-collation` mode), restores it in the EXIT trap and checks the restore with its own PASS line.
 
+## Reviews
+- CP1 `/code-review high` (fixed in 9b47591): the hash of a lossy key now uses the name without case, accents or punctuation ("Đại lý 日本" = "Dai ly 日本"); `ensure()` refuses a key outside `TagKey::PATTERN` (an over-long key would be cut by INSERT IGNORE); `rename()` answers 409 only for a taken name, a database error throws; a link is inserted from the tag row (`INSERT … SELECT`), so a tag deleted meanwhile gets none; `remove_user_from_blog` also drops account links (a network delete never fires `delete_user`); docblocks cut to one line, `@param` types only. Kept: punctuation-only differences ("C++", "C") are one tag, as T2 says (non-alphanumerics → `-`); the class docblock now says so and a test pins it.
+
 ## Meta
 - Target branch: feature/v11-tags
 - Base branch: develop
