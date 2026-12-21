@@ -141,8 +141,20 @@ final class HandoversTest extends TestCase {
                 );
                 $declared = [
                     $module->feature( 'acme_birthday', [ 'label' => 'Birthday email' ] ),
-                    $module->feature( 'birthday', [ 'label' => 'Birthday email', 'triggers' => [ 'acme_birthday' ] ] ),
-                    $module->feature( 'acme_birthday', [ 'label' => 'Birthday email', 'triggers' => [ 'acme_birthday' ] ] ),
+                    $module->feature(
+                        'birthday',
+                        [
+                            'label'    => 'Birthday email',
+                            'triggers' => [ 'acme_birthday' ],
+                        ]
+                    ),
+                    $module->feature(
+                        'acme_birthday',
+                        [
+                            'label'    => 'Birthday email',
+                            'triggers' => [ 'acme_birthday' ],
+                        ]
+                    ),
                 ];
             }
         );
