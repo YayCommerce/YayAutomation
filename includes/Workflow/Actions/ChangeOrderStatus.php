@@ -89,12 +89,6 @@ class ChangeOrderStatus extends Action {
     }
 
     /**
-     * Setting the status the order already has changes nothing.
-     *
-     * @param Scope $scope
-     * @param array $config
-     */
-    /**
      * @param Scope $scope
      * @param array $config
      */
@@ -102,6 +96,12 @@ class ChangeOrderStatus extends Action {
         return $scope->entity( OrderData::ID ) ? null : StepResult::skipped( __( 'There is no order to change.', 'yaymatik-automation-for-woocommerce' ) );
     }
 
+    /**
+     * Setting the status the order already has changes nothing.
+     *
+     * @param Scope $scope
+     * @param array $config
+     */
     public function run( Scope $scope, array $config ): StepResult {
         $stop = $this->precheck( $scope, $config );
         if ( $stop ) {

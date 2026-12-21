@@ -54,7 +54,12 @@ final class TestSubject {
         $number = (string) $order->get_order_number();
         return sprintf(
             '#%s — %s, %s, %s',
-            (string) $id === $number || '' === $number ? $id : "{$id} (Order #{$number})",
+            (string) $id === $number || '' === $number ? $id : sprintf(
+                /* translators: 1: order id, 2: the order number a plugin gave it. */
+                __( '%1$d (Order #%2$s)', 'yaymatik-automation-for-woocommerce' ),
+                $id,
+                $number
+            ),
             '' !== $name ? $name : __( 'Guest', 'yaymatik-automation-for-woocommerce' ),
             html_entity_decode( wp_strip_all_tags( wc_price( (float) $order->get_total(), [ 'currency' => $order->get_currency() ] ) ), ENT_QUOTES, 'UTF-8' ),
             wc_get_order_status_name( $order->get_status() )
