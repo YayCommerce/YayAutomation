@@ -2,7 +2,8 @@
 /**
  * Tags on a real site (wp-cli). `store`: tables, tag rows and their suffix rules, customer links, the user delete;
  * `orders <store>`: order links and every order delete path on the current order store; `actions <store>`: the four tag
- * actions on an account, a guest and an order, and a test run that writes nothing; `filters <store>`: Get orders and
+ * actions on an account, a guest and an order, and a test run that writes nothing; `trigger`: Customer tag added from the
+ * action, its subjects, and two workflows that add each other's tags; `filters <store>`: Get orders and
  * Get customers tag rules equal the run's read; `customers <label>`: the customer rules only, with their EXPLAIN (run with
  * `wp_users` in another collation); `users-collation [<collation>]`: prints the users table's collation, converted first when
  * one is given; `bench`: EXPLAIN of the three customer queries on 20,000 accounts and 50,000 links.
@@ -16,7 +17,12 @@ use YayMatik\Workflow\Core\Data\Operators;
 use YayMatik\Workflow\Core\Query\Lists;
 use YayMatik\Workflow\Core\Query\WpdbRunner;
 use YayMatik\Workflow\Core\Storage\Schema;
+use YayMatik\Workflow\Core\Runtime\Runtime;
+use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\WorkflowStore;
 use YayMatik\Workflow\Core\Tags\TagStore;
+
+require_once __DIR__ . '/check-run.php';
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.WP.GlobalVariablesOverride.Prohibited -- a dev check on a wp-env site.
 
@@ -60,6 +66,19 @@ add_action(
     }
 );
 $cleanup = function () use ( $wpdb, $tags, $email ) {
+    yaymatik_check_remove_workflows( 'Check tags:' );
+    // Deleting a workflow keeps its runs; only this check starts runs on Customer tag added.
+    $made = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE trigger_id = %s', RunStore::table(), 'customer_tag_added' ) ) );
+    if ( $made ) {
+        $in = implode( ',', $made );
+        foreach ( [
+            Schema::RUN_STEPS  => 'run_id',
+            Schema::RUN_EMAILS => 'run_id',
+            Schema::RUNS       => 'id',
+        ] as $name => $column ) {
+            $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE {$column} IN ({$in})", Schema::table( $name ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed column, ids are ints.
+        }
+    }
     $bench = $wpdb->esc_like( CHECK_TAGS_PREFIX . '-bench-' ) . '%';
     $wpdb->query( $wpdb->prepare( 'DELETE m FROM %i m JOIN %i u ON u.ID = m.user_id WHERE u.user_login LIKE %s', $wpdb->usermeta, $wpdb->users, $bench ) );
     $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE user_login LIKE %s', $wpdb->users, $bench ) );
@@ -203,6 +222,96 @@ try {
         }
         $ok( null !== TagStore::find( 'check-tags-vip' ) && 'Check tags VIP' === TagStore::find( 'check-tags-vip' )['name'], 'add made the tag from the stored key and name' );
         $ok( 0 === $count( TagStore::CUSTOMER, $ann ) && 0 === $count( TagStore::CUSTOMER, 0, $email( 'order' ) ) && 0 === $count( TagStore::ORDER, $mine->get_id() ), 'nothing left linked' );
+    } elseif ( 'trigger' === $mode ) {
+        $since = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
+        $node  = fn( string $id, string $kind, string $block, array $config ) => [
+            'id'       => $id,
+            'kind'     => $kind,
+            'type'     => $kind,
+            'position' => [
+                'x' => 0,
+                'y' => 0,
+            ],
+            'data'     => [
+                'block'  => $block,
+                'config' => (object) $config,
+            ],
+        ];
+        $edge  = fn( string $source, string $target ) => [
+            'id'           => "{$source}-{$target}",
+            'source'       => $source,
+            'target'       => $target,
+            'sourceHandle' => null,
+        ];
+        $tag   = fn( string $letter ) => [
+            'tag'  => "check-tags-{$letter}",
+            'name' => 'Check tags ' . strtoupper( $letter ),
+        ];
+        $flow  = function ( string $name, array $trigger, array $steps ) use ( $node, $edge ) {
+            $nodes = [ $node( 't', 'trigger', 'customer_tag_added', $trigger ) ];
+            $edges = [];
+            $last  = 't';
+            foreach ( $steps as $i => list( $block, $config ) ) {
+                $nodes[] = $node( "s{$i}", 'action', $block, $config );
+                $edges[] = $edge( $last, "s{$i}" );
+                $last    = "s{$i}";
+            }
+            $made = WorkflowStore::create(
+                "Check tags: {$name} (temporary)",
+                [
+                    'nodes' => $nodes,
+                    'edges' => $edges,
+                ]
+            );
+            $id   = is_array( $made ) ? (int) $made['id'] : 0;
+            return $id && true === WorkflowStore::activate( $id ) ? $id : 0;
+        };
+        // Runs every queued run of these workflows, as the queue would, until no new one starts.
+        $drain   = function ( array $flows ) use ( $wpdb, $since ) {
+            $done = [];
+            for ( $round = 0; $round < 10; $round++ ) {
+                Runtime::dispatcher()->flush();
+                $queued = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id IN (' . implode( ',', array_map( 'intval', $flows ) ) . ') AND id > %d AND status = %s', RunStore::table(), $since, 'queued' ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- ids are ints.
+                if ( ! $queued ) {
+                    break;
+                }
+                foreach ( $queued as $run_id ) {
+                    for ( $i = 0; $i < 10; $i++ ) {
+                        if ( ! in_array( (string) Runtime::worker()->run( $run_id ), [ 'queued', 'running' ], true ) ) {
+                            break;
+                        }
+                    }
+                    $done[] = $run_id;
+                }
+            }
+            return $done;
+        };
+        $runs_of = fn( int $flow_id ) => (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, subject, status, scope FROM %i WHERE workflow_id = %d AND id > %d ORDER BY id', RunStore::table(), $flow_id, $since ), ARRAY_A );
+
+        $one = $flow( 'adds B when A is added', $tag( 'a' ), [ [ 'add_customer_tag', $tag( 'b' ) ] ] );
+        $two = $flow( 'removes and adds A when B is added', $tag( 'b' ), [ [ 'remove_customer_tag', $tag( 'a' ) ], [ 'add_customer_tag', $tag( 'a' ) ] ] );
+        $any = $flow( 'any tag', [], [] );
+        $ok( $one && $two && $any, 'three listening workflows activate' );
+        $ann = $user( 'ann' );
+        $a   = TagStore::ensure( 'check-tags-a', 'Check tags A' );
+        TagStore::add_customer( TagStore::owner( new WC_Customer( $ann ) ), $a );
+        $drain( [ $one, $two, $any ] );
+        $ok( 1 === count( $runs_of( $one ) ) && 1 === count( $runs_of( $two ) ), 'the add / remove loop of two workflows ends with one run each (' . count( $runs_of( $one ) ) . ', ' . count( $runs_of( $two ) ) . ')' );
+        $first = $runs_of( $one )[0] ?? [];
+        $ok( "user:{$ann}" === ( $first['subject'] ?? '' ) && 'completed' === ( $first['status'] ?? '' ), 'the run is about the account and completes (' . ( $first['subject'] ?? '' ) . ', ' . ( $first['status'] ?? '' ) . ')' );
+        $ok( isset( TagStore::customer_tags( TagStore::owner( new WC_Customer( $ann ) ) )['check-tags-b'] ), 'the first workflow added B' );
+        $ok( 2 <= count( $runs_of( $any ) ), 'a workflow on any tag ran for A and for B (' . count( $runs_of( $any ) ) . ')' );
+
+        $before = count( $runs_of( $any ) );
+        TagStore::add_customer( TagStore::owner( new WC_Customer( $ann ) ), $a );
+        $drain( [ $any ] );
+        $ok( count( $runs_of( $any ) ) === $before, 'adding a tag the customer has starts nothing' );
+
+        TagStore::add_customer( TagStore::owner( new YayMatik\Workflow\Core\Data\EmailCustomer( $email( 'guest' ) ) ), $a );
+        $drain( [ $one, $two, $any ] );
+        $guest = array_values( array_filter( $runs_of( $any ), fn( array $run ) => 0 === strpos( $run['subject'], 'email:' ) ) );
+        $ok( $guest && ! array_filter( $guest, fn( array $run ) => false !== strpos( $run['subject'], '@' ) ), 'a guest’s runs are about the hashed address, never the address (' . count( $guest ) . ' runs)' );
+        $ok( $guest && false !== strpos( (string) $guest[0]['scope'], '"tag":"Check tags A"' ), 'the run keeps the tag’s name at the time' );
     } elseif ( 'filters' === $mode || 'customers' === $mode ) {
         $vip  = TagStore::find_or_create( 'Check tags VIP' );
         $gold = TagStore::find_or_create( 'Check tags Gold' );

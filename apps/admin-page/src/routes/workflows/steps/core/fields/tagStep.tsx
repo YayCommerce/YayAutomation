@@ -3,7 +3,8 @@ import type { StepId } from '@yaymatik/types';
 import * as v from 'valibot';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { Field, FieldError, FieldLabel } from '@/components/ui/field';
+import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
 import { defineStep } from '../defineStep';
 import type { StepFormProps } from '../types';
 import { useShowErrors } from './feedback';
@@ -26,8 +27,8 @@ const needsTag = (label: string) =>
     label,
   );
 
-/** Mirrors PHP `TagAction::validate()`. */
-const schemaFor = (label: string) =>
+/** Mirrors PHP `TagAction::validate()`, and `CustomerTagAdded::validate()` when the tag is optional. */
+const schemaFor = (label: string, optional: boolean) =>
   v.pipe(
     v.record(v.string(), v.unknown()),
     v.rawCheck(({ dataset, addIssue }) => {
@@ -35,7 +36,9 @@ const schemaFor = (label: string) =>
       const { tag, name } = normalize(dataset.value);
       const problem =
         tag === ''
-          ? needsTag(label)
+          ? optional
+            ? null
+            : needsTag(label)
           : !KEY.test(tag)
             ? __('Choose a tag.', 'yaymatik-automation-for-woocommerce')
             : [...name].length > 100
@@ -50,10 +53,19 @@ const schemaFor = (label: string) =>
     }),
   ) as unknown as v.GenericSchema<TagConfig>;
 
-function TagStepForm({ label, config, onChange }: StepFormProps<TagConfig> & { label: string }) {
+function TagStepForm({
+  label,
+  optional,
+  config,
+  onChange,
+}: StepFormProps<TagConfig> & { label: string; optional: boolean }) {
   const [value, setValue] = useState(() => normalize(config));
   const showErrors = useShowErrors();
-  const problem = showErrors && value.tag === '' ? needsTag(label) : null;
+  const problem = showErrors && !optional && value.tag === '' ? needsTag(label) : null;
+  const update = (next: TagConfig) => {
+    setValue(next);
+    onChange(next);
+  };
   return (
     <Field data-invalid={!!problem}>
       <FieldLabel htmlFor="step-tag">{__('Tag', 'yaymatik-automation-for-woocommerce')}</FieldLabel>
@@ -61,26 +73,35 @@ function TagStepForm({ label, config, onChange }: StepFormProps<TagConfig> & { l
         id="step-tag"
         value={{ key: value.tag, name: value.name }}
         invalid={!!problem}
-        onChange={(tag) => {
-          const next = { tag: tag.key, name: tag.name };
-          setValue(next);
-          onChange(next);
-        }}
+        onChange={(tag) => update({ tag: tag.key, name: tag.name })}
       />
+      {optional && (
+        <FieldDescription className="flex items-center gap-2">
+          {value.tag === ''
+            ? __('Any tag.', 'yaymatik-automation-for-woocommerce')
+            : __('Only this tag.', 'yaymatik-automation-for-woocommerce')}
+          {value.tag !== '' && (
+            <Button variant="link" size="sm" className="h-auto p-0" onClick={() => update({ tag: '', name: '' })}>
+              {__('Any tag', 'yaymatik-automation-for-woocommerce')}
+            </Button>
+          )}
+        </FieldDescription>
+      )}
       {problem && <FieldError>{problem}</FieldError>}
     </Field>
   );
 }
 
-/** A step that adds or removes one tag: PHP `TagAction`. */
-export const tagStep = (id: StepId) => {
+/** A step set to one tag: an action that adds or removes it (PHP `TagAction`), or the trigger, where no tag means any. */
+export const tagStep = (id: StepId, kind: 'action' | 'trigger' = 'action') => {
   const label = window.yayMatikMeta.automation.steps[id]?.label ?? '';
+  const optional = kind === 'trigger';
   return defineStep<TagConfig>({
     id,
-    kind: 'action',
-    schema: schemaFor(label),
+    kind,
+    schema: schemaFor(label, optional),
     defaults: () => ({ tag: '', name: '' }),
     normalize,
-    Form: (props) => <TagStepForm {...props} label={label} />,
+    Form: (props) => <TagStepForm {...props} label={label} optional={optional} />,
   });
 };

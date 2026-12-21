@@ -26,6 +26,7 @@ use YayMatik\Workflow\DataItems\ReviewData;
 use YayMatik\Workflow\Triggers\CartAbandoned;
 use YayMatik\Workflow\Triggers\CheckoutAbandoned;
 use YayMatik\Workflow\Triggers\CustomerAccountCreated;
+use YayMatik\Workflow\Triggers\CustomerTagAdded;
 use YayMatik\Workflow\Triggers\OrderCreated;
 use YayMatik\Workflow\Triggers\OrderNoteAdded;
 use YayMatik\Workflow\Triggers\OrderPaid;
@@ -73,6 +74,7 @@ class WoocommerceModule extends Module {
             CartAbandoned::class,
             CheckoutAbandoned::class,
             CustomerAccountCreated::class,
+            CustomerTagAdded::class,
             ReviewPosted::class,
         ];
     }

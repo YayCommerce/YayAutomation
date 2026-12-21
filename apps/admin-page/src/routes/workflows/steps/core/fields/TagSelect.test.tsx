@@ -137,6 +137,12 @@ describe('tag steps', () => {
     expect(issue({ tag: 'vip', name: 'VIP' })).toBeNull();
   });
 
+  it('let the trigger leave the tag empty for any tag', () => {
+    const trigger = step('customer_tag_added');
+    expect(trigger.firstError({ tag: '', name: '' })).toBeNull();
+    expect(trigger.firstError({ tag: 'Not a key', name: '' })).toBe('Choose a tag.');
+  });
+
   it('are the four tag actions, each with its own form', () => {
     const ids = ['add_customer_tag', 'remove_customer_tag', 'add_order_tag', 'remove_order_tag'];
     expect(ids.map((id) => !!step(id).Form)).toEqual([true, true, true, true]);

@@ -36,6 +36,7 @@ run() {
   grep -q '^PASS done' <<<"$out" || { echo "FAIL $*: no result"; echo "$out" | tail -8; fails=$((fails + 1)); }
 }
 run store
+run trigger
 for store in posts hpos-sync hpos; do
   case $store in
     posts) move no no >/dev/null ;;

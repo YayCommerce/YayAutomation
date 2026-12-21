@@ -26,6 +26,7 @@ import { calledByStep } from './triggers/called-by';
 import { cartAbandonedStep } from './triggers/cart-abandoned';
 import { checkoutAbandonedStep } from './triggers/checkout-abandoned';
 import { customerAccountCreatedStep } from './triggers/customer-account-created';
+import { customerTagAddedStep } from './triggers/customer-tag-added';
 import { intervalStep } from './triggers/interval';
 import { manualStep } from './triggers/manual';
 import { orderCreatedStep } from './triggers/order-created';
@@ -51,6 +52,7 @@ const coreSteps = [
   cartAbandonedStep,
   checkoutAbandonedStep,
   customerAccountCreatedStep,
+  customerTagAddedStep,
   reviewPostedStep,
   runFailedStep,
   criteriaStep,

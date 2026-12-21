@@ -1058,6 +1058,37 @@ final class ValidatorTest extends TestCase {
         $this->assertNotSame( [], self::issues( $graph( '{{ order.total | nofilter }}' ), [ self::edge( 't', 'c' ) ] ) );
     }
 
+    public function test_add_customer_tag_under_customer_tag_added_may_start_it_again(): void {
+        $graph = GraphSchema::prepare(
+            [
+                'nodes' => [
+                    self::node( 't', 'trigger', 'customer_tag_added', [ 'tag' => 'gold' ] ),
+                    self::node(
+                        'a',
+                        'action',
+                        'add_customer_tag',
+                        [
+                            'tag'  => 'vip',
+                            'name' => 'VIP',
+                        ]
+                    ),
+                    self::node(
+                        'r',
+                        'action',
+                        'remove_customer_tag',
+                        [
+                            'tag'  => 'vip',
+                            'name' => 'VIP',
+                        ]
+                    ),
+                ],
+                'edges' => [ self::edge( 't', 'a' ), self::edge( 'a', 'r' ) ],
+            ]
+        );
+
+        $this->assertSame( [ [ 'may_refire', 'a' ] ], array_map( fn( array $warning ) => [ $warning['code'], $warning['nodeId'] ], Validator::warnings( $graph, self::no_workflows() ) ) );
+    }
+
     public function test_emits_drives_the_may_refire_warning(): void {
         $warnings = self::with_acme(
             [ 'emits' => [ 'acme_points' ] ],

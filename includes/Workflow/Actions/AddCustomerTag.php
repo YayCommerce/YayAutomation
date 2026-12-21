@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Actions;
 
 use YayMatik\Workflow\Core\Tags\TagStore;
+use YayMatik\Workflow\Triggers\CustomerTagAdded;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,6 +21,10 @@ class AddCustomerTag extends TagAction {
 
     public function description(): string {
         return __( 'Tag the customer: their account, or their email for a guest.', 'yaymatik-automation-for-woocommerce' );
+    }
+
+    public function emits(): array {
+        return [ CustomerTagAdded::ID ];
     }
 
     protected function adds(): bool {

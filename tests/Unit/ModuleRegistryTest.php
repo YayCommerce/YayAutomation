@@ -36,6 +36,7 @@ final class ModuleRegistryTest extends TestCase {
         'cart_abandoned',
         'checkout_abandoned',
         'customer_account_created',
+        'customer_tag_added',
         'review_posted',
         'send_email',
         'send_internal_email',
@@ -79,7 +80,7 @@ final class ModuleRegistryTest extends TestCase {
         $this->assertSame(
             [
                 'yaymatik'    => 11,
-                'woocommerce' => 22,
+                'woocommerce' => 23,
             ],
             array_count_values( $plugins )
         );

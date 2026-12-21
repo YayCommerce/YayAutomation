@@ -152,6 +152,16 @@
             "outputs": [],
             "tier": "pro"
         },
+        "customer_tag_added": {
+            "kind": "trigger",
+            "category": "customer",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [],
+            "tier": "lite"
+        },
         "customer_total_spend_reaches": {
             "kind": "trigger",
             "category": "customer",
