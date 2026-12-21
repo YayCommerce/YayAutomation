@@ -12,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useHeaderSlot } from '@/routes/layout/useHeaderSlot';
 import { useWorkflowQuery } from '../../api/workflow.query';
 import { activateIssues, activateIssueTexts, issueText, stepsNeedingSetup } from '../../model/validation';
+import { RunButtons } from '../../shared/actions/RunButtons';
 import { useActivateWorkflow } from '../../shared/actions/useActivateWorkflow';
 import { ActivateDialog, DeactivateDialog, MoreActionsMenu } from '../../shared/actions/WorkflowActions';
 import { ReadOnlyCanvas } from '../../shared/canvas/ReadOnlyCanvas';
@@ -142,6 +143,11 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
             </Link>
           </Button>
           <MoreActionsMenu workflow={workflow} />
+          <RunButtons
+            workflow={workflow}
+            testTrigger={(workflow.draft ?? workflow.graph).nodes.find((node) => node.kind === 'trigger')?.data.block}
+            onStarted={openRun}
+          />
           <Button variant="outline" size="sm" onClick={() => setLimitOpen(true)}>
             {__('Run limit', 'yaymatik-automation-for-woocommerce')}
           </Button>

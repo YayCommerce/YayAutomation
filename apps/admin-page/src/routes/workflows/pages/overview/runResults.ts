@@ -175,6 +175,16 @@ export function stepResult(step: RunStepRow, run: RunContext): string {
   // Waiting for its next try: the error that sent it here.
   if (step.nextTryAt) return step.error ?? '';
   if (step.status === 'skipped' || step.status === 'failed' || step.status === 'cancelled') return step.error ?? '';
+  const mark = testMark(step);
+  if (mark === 'effect' && isEmailStep(step)) {
+    return sprintf(
+      /* translators: %s: one or more email addresses, comma-separated */
+      __('Would send to %s', 'yaymatik-automation-for-woocommerce'),
+      placeholderText(step.output.to),
+    );
+  }
+  // Not "resumed": a test run never waits.
+  if (mark === 'wait') return summary(step, run);
   if (step.status !== 'running') {
     const result = step.stepType && results[step.stepType];
     if (result) return result(step, run);
@@ -191,6 +201,22 @@ export function stepResult(step: RunStepRow, run: RunContext): string {
     }
   }
   return summary(step, run);
+}
+
+/** How a test run held a step back: `output['test-run']`, set on the server. */
+const testMark = (step: RunStepRow) => step.output['test-run'];
+
+const isEmailStep = (step: RunStepRow) =>
+  step.stepType === 'send_email' ||
+  step.stepType === 'send_internal_email' ||
+  (!!step.stepType && !!window.yayMatikMeta.automation.steps[step.stepType]?.email);
+
+/** "Not done — test run" or "Didn't wait — test run"; a loop's cap has its own line (the row's error). */
+export function testNote(step: RunStepRow): string | undefined {
+  const mark = testMark(step);
+  if (mark === 'effect') return __('Not done — test run', 'yaymatik-automation-for-woocommerce');
+  if (mark === 'wait') return __('Didn’t wait — test run', 'yaymatik-automation-for-woocommerce');
+  return undefined;
 }
 
 /** "Tried 2 of 4 times. Next try at …": a step with Retries that was tried again, or waits for its next try. */

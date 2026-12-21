@@ -68,6 +68,7 @@ const run: RunDetail = {
   parentRunId: null,
   rootRunId: '31',
   depth: 0,
+  mode: 'live',
   startedAt: '2026-10-09T15:00:00+00:00',
   finishedAt: '2026-10-09T15:00:02+00:00',
   steps: [
@@ -482,6 +483,110 @@ describe('RunDetailSheet', () => {
       await vi.waitFor(() => expect(button('next').disabled, 'Next enabled at the end').toBe(false));
       expect(button('previous').disabled).toBe(page === 1);
     });
+  });
+
+  describe('a test run', () => {
+    const tested = (steps: RunStepRow[], overrides: Partial<RunDetail> = {}): RunDetail => ({
+      ...run,
+      mode: 'test',
+      steps,
+      ...overrides,
+    });
+    const lines = () =>
+      [...document.body.querySelectorAll('[data-slot="sheet-content"] li')].map((li) => li.textContent);
+
+    it('has the banner, and each held-back step says so', async () => {
+      vi.mocked(getRun).mockResolvedValue(
+        tested([
+          { ...run.steps[0], output: { to: 'jane@example.com', 'test-run': 'effect' } },
+          {
+            ...run.steps[0],
+            id: '2',
+            stepType: 'add_order_note',
+            input: { note: 'Hi' },
+            output: { 'test-run': 'effect' },
+          },
+          {
+            ...run.steps[0],
+            id: '3',
+            stepType: 'wait',
+            input: { amount: 1, unit: 'days' },
+            output: { 'test-run': 'wait' },
+          },
+        ]),
+      );
+      await open('31');
+      await vi.waitFor(() => expect(lines()).toHaveLength(4));
+      expect(document.body.textContent).toContain('Test run — nothing was sent or changed');
+      expect(lines()[1]).toContain('Would send to jane@example.com');
+      expect(lines()[1]).not.toContain('Sent to');
+      expect(lines()[1]).toContain('Not done — test run');
+      expect(lines()[2]).toContain('Not done — test run');
+      expect(lines()[3]).toContain('Didn’t wait — test run');
+      expect(lines()[3]).not.toContain('resumed');
+    });
+
+    it('leaves a live run as it was: "Sent to", no banner', async () => {
+      vi.mocked(getRun).mockResolvedValue(run);
+      await open('31');
+      await vi.waitFor(() => expect(lines()).toHaveLength(3));
+      expect(lines()[1]).toContain('Sent to a@b.com');
+      expect(lines()[1]).not.toContain('Would send');
+      expect(document.body.textContent).not.toContain('Test run — nothing was sent or changed');
+    });
+
+    it('says where the loop cap stopped a loop', async () => {
+      vi.mocked(getRun).mockResolvedValue(
+        tested([
+          {
+            ...run.steps[0],
+            id: '5',
+            stepType: 'for_each',
+            input: { source: 'order.items' },
+            output: { count: 20, 'test-run': 'items' },
+            error: 'Test run: stopped at 20 loop items',
+            items: { count: 0, page: 1, pages: 1, list: [] },
+            currentItem: null,
+          },
+        ]),
+      );
+      await open('31');
+      await vi.waitFor(() => expect(lines()).toHaveLength(2));
+      expect(lines()[1]).toContain('20 items');
+      expect(lines()[1]).toContain('Test run: stopped at 20 loop items');
+    });
+
+    it('offers no Replay on a failed test, only a new test', async () => {
+      vi.mocked(getRun).mockResolvedValue(
+        tested([run.steps[0]], {
+          status: 'failed',
+          error: 'Couldn’t send the email.',
+          canReplay: false,
+          replayBlocked: 'Start a new test run.',
+        }),
+      );
+      await open('31');
+      await vi.waitFor(() => expect(document.body.textContent).toContain('Start a new test run.'));
+      expect([...document.body.querySelectorAll('button')].some((b) => b.textContent === 'Replay run')).toBe(false);
+    });
+  });
+
+  it('reads a queued run again until it ends, then stops', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.mocked(getRun)
+        .mockReset()
+        .mockResolvedValueOnce({ ...run, status: 'queued', steps: [] })
+        .mockResolvedValue(run);
+      await open('31');
+      await vi.waitFor(() => expect(getRun).toHaveBeenCalledTimes(1));
+      await act(() => vi.advanceTimersByTimeAsync(2100));
+      await vi.waitFor(() => expect(getRun).toHaveBeenCalledTimes(2));
+      await act(() => vi.advanceTimersByTimeAsync(6000));
+      expect(getRun).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('says "Run not found." and closes for a missing run or another workflow’s run', async () => {
