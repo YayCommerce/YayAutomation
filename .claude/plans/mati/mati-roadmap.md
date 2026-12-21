@@ -17,3 +17,4 @@ Jack owns. Rows are a draft until Jack confirms them. Status: `draft | todo | do
 | MT9 | Diagnose a running workflow: tools over runs, health check, test run | 1–2 | MT1 | draft |
 | MT10 | Design a system of workflows: outline, draft each, check them together | 2 | MT3 | draft |
 | MT11 | Mati judge step at runtime: one question per run, risk signals as rules first, the model only for unclear items, medium confidence goes to staff (E8) | 3 | MT6 | draft |
+| MT12 | Combine workflows: Mati finds workflows that could be one (same event, different audiences or small differences) and drafts the combined workflow as a new draft, never editing the originals. A replay of past events through the old workflows and the draft, in dry run, shows the same messages reach the same customers or lists each difference; the owner tests and activates, then turns the old ones off | 2 | MT3, v1.1 dry run (workflow-core 8) | draft |
