@@ -10,10 +10,12 @@ use YayMatik\Workflow\Core\Email\TestRecipient;
 use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Runtime\Cancellation;
+use YayMatik\Workflow\Core\Runtime\DbRunRepository;
 use YayMatik\Workflow\Core\Runtime\IntervalJob;
 use YayMatik\Workflow\Core\Runtime\RefusedStarts;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
 use YayMatik\Workflow\Core\Runtime\Runtime;
+use YayMatik\Workflow\Core\Runtime\StaleTest;
 use YayMatik\Workflow\Core\Runtime\TestSubject;
 use YayMatik\Workflow\Core\Runtime\VersionGraphSource;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
@@ -189,7 +191,7 @@ class RestAPI {
             [
                 'methods'             => \WP_REST_Server::READABLE,
                 'callback'            => [ $this, 'test_subject' ],
-                'permission_callback' => [ $this, 'can_email' ],
+                'permission_callback' => [ $this, 'can_test' ],
                 'args'                => [
                     // 0: the latest order.
                     'subject' => [
@@ -750,7 +752,10 @@ class RestAPI {
             'mode'        => (string) $request['mode'],
         ];
         $rows   = RunStore::list( $filter + [ 'page' => (int) $request['page'] ] );
-        $steps  = RunStepStore::counts( array_column( $rows, 'id' ) );
+        $closed = array_map( fn( array $run ) => StaleTest::close( new DbRunRepository(), $run, time() ), $rows );
+        // A run that ended here may have left the status filter: read the page again.
+        $rows  = $closed === $rows ? $rows : RunStore::list( $filter + [ 'page' => (int) $request['page'] ] );
+        $steps = RunStepStore::counts( array_column( $rows, 'id' ) );
         return rest_ensure_response(
             [
                 'items'   => array_map( fn( array $run ) => RunPresenter::item( $run, $steps[ $run['id'] ] ?? 0 ), $rows ),
@@ -780,7 +785,7 @@ class RestAPI {
         if ( ! $run ) {
             return new \WP_Error( 'yaymatik_not_found', __( 'Run not found.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
         }
-        return rest_ensure_response( self::run_detail( $run ) );
+        return rest_ensure_response( self::run_detail( StaleTest::close( new DbRunRepository(), $run, time() ) ) );
     }
 
     /**

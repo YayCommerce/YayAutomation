@@ -404,6 +404,26 @@ try {
         $replay = $rest( 'POST', "runs/{$done_id}/replay" );
         $ok( 409 === $replay->get_status() && 'Start a new test run.' === ( $replay->get_data()['message'] ?? '' ), 'a failed test run refuses Replay: ' . ( $replay->get_data()['message'] ?? $replay->get_status() ) );
 
+        // A test run whose request died ends Failed where it is read: the run detail, then the runs list.
+        $stale  = function () use ( $test, $never, $wpdb ): int {
+            $id = (int) ( $test( $never )->get_data()['run']['id'] ?? 0 );
+            $wpdb->update(
+                RunStore::table(),
+                [
+                    'status'     => RunStore::STATUS_RUNNING,
+                    'started_at' => gmdate( 'Y-m-d H:i:s', time() - 600 ),
+                ],
+                [ 'id' => $id ]
+            );
+            $wpdb->update( RunStepStore::table(), [ 'status' => RunStepStore::STATUS_RUNNING ], [ 'run_id' => $id ] );
+            return $id;
+        };
+        $detail = $rest( 'GET', 'runs/' . $stale() )->get_data();
+        $ok( RunStore::STATUS_FAILED === ( $detail['status'] ?? '' ) && 'The test run stopped before it finished.' === ( $detail['error'] ?? '' ) && [ RunStepStore::STATUS_FAILED ] === array_values( array_unique( array_column( $detail['steps'] ?? [], 'status' ) ) ), 'a stale test run reads Failed in its detail, its steps closed' );
+        $listed = $stale();
+        $items  = array_column( $rest( 'GET', "workflows/{$never}/runs", [ 'mode' => 'test' ] )->get_data()['items'] ?? [], null, 'id' );
+        $ok( RunStore::STATUS_FAILED === ( $items[ (string) $listed ]['status'] ?? '' ) && 'The test run stopped before it finished.' === ( $items[ (string) $listed ]['error'] ?? '' ), 'a stale test run reads Failed in the runs list' );
+
         // 8. The loop cap: 150 orders, 20 body passes in the whole test run.
         for ( $i = 0; $i < 150; $i++ ) {
             $order( 'on-hold', CHECK_MANUAL_TOTAL );
@@ -503,6 +523,7 @@ try {
         ( new WP_User( (int) $owner ) )->add_cap( 'manage_options' );
         $ok( 403 === $test( $never, 0, (int) $owner )->get_status(), 'test-run: 403 for a user who can manage YayMatik but not WooCommerce' );
         $ok( 403 === $test( $never, 0, (int) $manager )->get_status(), 'test-run: 403 for a shop manager without the YayMatik capability' );
+        $ok( 403 === $rest( 'GET', "workflows/{$effects}/test-subject", [ 'subject' => 0 ], (int) $owner )->get_status() && 403 === $rest( 'GET', "workflows/{$effects}/test-subject", [ 'subject' => 0 ], (int) $manager )->get_status(), 'test-subject: 403 for each of them too' );
     }
 } catch ( Throwable $e ) {
     $ok( false, 'a step threw: ' . $e->getMessage() );

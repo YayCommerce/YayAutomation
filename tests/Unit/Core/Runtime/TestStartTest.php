@@ -527,8 +527,9 @@ final class TestStartTest extends TestCase {
         $this->assertFalse( $can( 'test-run', [ 'manage_woocommerce' ] ), 'without can_manage' );
         $this->assertTrue( $can( 'run-now', [ 'manage_options' ] ) );
         $this->assertFalse( $can( 'run-now', [ 'manage_woocommerce' ] ) );
-        $this->assertTrue( $can( 'test-subject', [ 'manage_woocommerce' ] ) );
-        $this->assertFalse( $can( 'test-subject', [ 'manage_options' ] ) );
+        $this->assertTrue( $can( 'test-subject', [ 'manage_options', 'manage_woocommerce' ] ) );
+        $this->assertFalse( $can( 'test-subject', [ 'manage_options' ] ), 'test-subject without can_email' );
+        $this->assertFalse( $can( 'test-subject', [ 'manage_woocommerce' ] ), 'test-subject without can_manage' );
     }
 
     public function test_the_issues_text_of_a_test(): void {
