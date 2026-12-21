@@ -58,8 +58,9 @@ $expected = [
     'yaymatik_cart_tracking_resumed_at',
     'yaymatik_cart_tracking_licensed',
     'yaymatik_cart_tracking_paused',
-    // dbDelta adds `run_steps.handle`, `path` and their indexes and `workflows.settings`, and DB 10 drops `KEY run_id`; the rows are checked below.
+    // dbDelta adds `run_steps.handle`, `path` and their indexes, `workflows.settings` and `runs.mode`, and DB 10 drops `KEY run_id`; the rows are checked below.
     'yaymatik_db_version',
+    $wpdb->prefix . 'yaymatik_runs',
     $wpdb->prefix . 'yaymatik_run_steps',
     $wpdb->prefix . 'yaymatik_workflows',
 ];
@@ -875,6 +876,7 @@ switch ( $phase ) {
         $mode_column = $wpdb->get_row( "SHOW COLUMNS FROM {$runs_table} LIKE 'mode'", ARRAY_A );
         $ok( $mode_column && RunStore::MODE_LIVE === $mode_column['Default'], 'runs: the mode column exists, default live' );
         $ok( 0 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$runs_table} WHERE mode <> %s", RunStore::MODE_LIVE ) ), 'runs: every row from before the update is live' );
+        $ok( $before['tables'][ $runs_table ]['count'] === $after['tables'][ $runs_table ]['count'], 'runs: no row added or lost' );
         $flows_table = Schema::table( Schema::WORKFLOWS );
         $ok( null !== $wpdb->get_row( "SHOW COLUMNS FROM {$flows_table} LIKE 'settings'" ), 'workflows: the settings column exists' );
         $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$flows_table} WHERE settings IS NOT NULL" ), 'workflows: no row has settings yet' );
