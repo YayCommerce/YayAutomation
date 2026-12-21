@@ -36,7 +36,7 @@ final class OrderTagsBoxTest extends TestCase {
         $GLOBALS['yaymatik_test_options'] = [];
         FakeOrder::$found                 = [];
         $_POST                            = [];
-        unset( $GLOBALS['yaymatik_test_caps'] );
+        unset( $GLOBALS['yaymatik_test_caps'], $GLOBALS['yaymatik_test_caps_asked'] );
     }
 
     /**
@@ -113,12 +113,14 @@ final class OrderTagsBoxTest extends TestCase {
     }
 
     public function test_manage_woocommerce_alone_is_enough_and_the_settings_capability_is_not_needed(): void {
-        $GLOBALS['yaymatik_test_caps'] = [ 'manage_woocommerce' ];
+        $GLOBALS['yaymatik_test_caps']       = [ 'manage_woocommerce' ];
+        $GLOBALS['yaymatik_test_caps_asked'] = [];
         self::post( [ 'vip' ], [] );
         $this->db->results = [ self::tag( 'vip' ), 1 ];
         OrderTagsBox::save( 7 );
         $this->assertCount( 1, $this->writes() );
-        $this->assertNotContains( 'manage_options', $GLOBALS['yaymatik_test_caps'] );
+        $this->assertNotContains( 'manage_options', $GLOBALS['yaymatik_test_caps_asked'] );
+        $this->assertSame( [ 'edit_shop_order', 'manage_woocommerce' ], $GLOBALS['yaymatik_test_caps_asked'] );
     }
 
     public function test_a_typed_name_is_found_or_made_on_save(): void {
@@ -129,6 +131,13 @@ final class OrderTagsBoxTest extends TestCase {
         $writes = $this->writes();
         $this->assertStringContainsString( "VALUES ('rush-order', 'rush-order', 'Rush order',", $writes[0] );
         $this->assertStringStartsWith( 'INSERT IGNORE INTO `wp_yaymatik_tag_links`', $writes[1] );
+    }
+
+    public function test_a_tag_storage_error_is_logged_and_the_order_still_saves(): void {
+        self::post( [ 'vip' ], [] );
+        $this->db->results = [ self::tag( 'vip' ), false ];
+        OrderTagsBox::save( 7 );
+        $this->assertCount( 1, $this->writes(), 'tried, failed, no exception out of the hook' );
     }
 
     public function test_a_value_that_is_not_a_key_or_a_new_name_is_ignored(): void {

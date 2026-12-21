@@ -361,6 +361,27 @@ final class TagStore {
     }
 
     /**
+     * The names of these orders' tags, order id => names, newest order first.
+     *
+     * @param int[] $order_ids
+     */
+    public static function orders_tags( array $order_ids ): array {
+        self::ready();
+        global $wpdb;
+        $tags = [];
+        foreach ( array_chunk( array_map( 'intval', $order_ids ), 1000 ) as $chunk ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own tables; the IN list is placeholders.
+            $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT l.object_id, t.name FROM %i l JOIN %i t ON t.id = l.tag_id WHERE l.object_type = %s AND l.object_id IN (' . Schema::in( count( $chunk ) ) . ') ORDER BY l.object_id DESC, t.name', array_merge( [ self::links(), self::tags(), self::ORDER ], $chunk ) ), ARRAY_A );
+            self::failed();
+            foreach ( (array) $rows as $row ) {
+                $tags[ (int) $row['object_id'] ][] = (string) $row['name'];
+            }
+        }
+        krsort( $tags );
+        return $tags;
+    }
+
+    /**
      * Deletes what `customer_tags()` reads for this owner, every tag: a privacy erase. How many links went.
      *
      * @param array $owner

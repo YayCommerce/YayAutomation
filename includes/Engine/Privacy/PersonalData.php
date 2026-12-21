@@ -193,8 +193,8 @@ class PersonalData {
             ),
             __( 'These records may also hold other details about you that a workflow step saved, such as your name, until they are deleted.', 'yaymatik-automation-for-woocommerce' ),
             __( 'Some automated emails are sent once per customer, for example when your orders reach a number. To remember that one was sent to a guest, we keep a one-way hash of your email address, never the address itself.', 'yaymatik-automation-for-woocommerce' ),
-            __( 'Workflows may tag you with a label, such as “VIP”. Tags are stored with your account or your email address, and removed when you ask us to erase your personal data; tags on your orders stay with the orders.', 'yaymatik-automation-for-woocommerce' ),
             __( 'When you ask us to erase your personal data, your carts and those hashes are deleted, and your email address is removed from those records; the records stay without it. Automated emails still scheduled for you are cancelled. If you unsubscribed from our emails, that record is kept so you get no more emails from us.', 'yaymatik-automation-for-woocommerce' ),
+            __( 'Workflows may tag you with a label, such as “VIP”. Tags are stored with your account or your email address, and removed when you ask us to erase your personal data; tags on your orders stay with the orders.', 'yaymatik-automation-for-woocommerce' ),
         ];
         $html       = implode( '', array_map( fn( string $text ) => '<p>' . esc_html( $text ) . '</p>', $paragraphs ) );
         wp_add_privacy_policy_content( 'YayMatik', wp_kses_post( $html ) );

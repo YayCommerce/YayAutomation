@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Engine\BEPages;
 
+use YayMatik\Utils\Logger;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Tags\TagKey;
 use YayMatik\Workflow\Core\Tags\TagsNotReady;
@@ -19,21 +20,26 @@ final class OrderTagsBox {
     private const HANDLE  = 'yaymatik-order-tags';
     private const NEW_TAG = 'new:';
 
+    /** @var bool Whether this screen got the box, so the script loads only there (HPOS's list and edit screens share an id). */
+    private static $added = false;
+
     public static function register(): void {
         add_action( 'add_meta_boxes', [ self::class, 'add' ] );
         add_action( 'admin_enqueue_scripts', [ self::class, 'enqueue' ] );
-        add_action( 'woocommerce_process_shop_order_meta', [ self::class, 'save' ], 10, 2 );
+        // After WooCommerce's own boxes (40, 50): a tag error must not stop the order's other edits saving.
+        add_action( 'woocommerce_process_shop_order_meta', [ self::class, 'save' ], 60 );
         add_action( 'wp_ajax_' . self::SEARCH, [ self::class, 'search' ] );
     }
 
     public static function add(): void {
         if ( self::on_order_screen() ) {
+            self::$added = true;
             add_meta_box( self::HANDLE, __( 'Tags', 'yaymatik-automation-for-woocommerce' ), [ self::class, 'render' ], self::screen(), 'side', 'default' );
         }
     }
 
     public static function enqueue(): void {
-        if ( ! self::on_order_screen() ) {
+        if ( ! self::$added ) {
             return;
         }
         // selectWoo is WooCommerce's own, already on the order screen.
@@ -68,8 +74,13 @@ final class OrderTagsBox {
         } catch ( TagsNotReady $e ) {
             echo '<p>' . esc_html__( 'Tags are being set up; reload in a minute.', 'yaymatik-automation-for-woocommerce' ) . '</p>';
             return;
+        } catch ( \RuntimeException $e ) {
+            Logger::error( 'Could not read an order’s tags: ' . $e->getMessage(), [ 'order_id' => $order->get_id() ] );
+            echo '<p>' . esc_html__( 'Couldn’t load the tags. Reload the page to try again.', 'yaymatik-automation-for-woocommerce' ) . '</p>';
+            return;
         }
-        wp_nonce_field( self::NONCE, self::NONCE . '_nonce' );
+        // No second referer field: the order form has its own.
+        wp_nonce_field( self::NONCE, self::NONCE . '_nonce', false );
         echo '<input type="hidden" name="' . esc_attr( self::MARKER ) . '" value="1" />';
         echo '<input type="hidden" name="' . esc_attr( self::SHOWN ) . '" value="' . esc_attr( implode( ',', array_keys( $tags ) ) ) . '" />';
         echo '<select multiple name="' . esc_attr( self::FIELD ) . '[]" class="yaymatik-order-tags" style="width:100%" aria-label="' . esc_attr__( 'Tags', 'yaymatik-automation-for-woocommerce' ) . '">';
@@ -82,10 +93,9 @@ final class OrderTagsBox {
     /**
      * Saves what changed in the box since the page loaded.
      *
-     * @param int                     $order_id
-     * @param \WC_Order|\WP_Post|null $order_or_post
+     * @param int $order_id
      */
-    public static function save( $order_id, $order_or_post = null ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- WooCommerce's signature.
+    public static function save( $order_id ): void {
         // A diff, not a replace: a tag a workflow added while the page was open is in neither list and stays. Without the box's
         // marker (another form, a REST save) nothing is touched.
         // phpcs:disable WordPress.Security.NonceVerification.Missing -- the nonce is checked right below, before anything is read.
@@ -100,6 +110,22 @@ final class OrderTagsBox {
         if ( ! $order || ! self::can_edit( $order ) || ! Schema::tags_ready() ) {
             return;
         }
+        try {
+            self::apply( $order );
+        } catch ( \RuntimeException $e ) {
+            Logger::error( 'Could not save an order’s tags: ' . $e->getMessage(), [ 'order_id' => $order->get_id() ] );
+            self::notice( __( 'Couldn’t save the order’s tags. Try again.', 'yaymatik-automation-for-woocommerce' ) );
+        }
+    }
+
+    /**
+     * Adds and removes the box's diff.
+     *
+     * @param \WC_Order $order
+     * @throws \RuntimeException When the tag storage fails.
+     */
+    private static function apply( \WC_Order $order ): void {
+        // phpcs:disable WordPress.Security.NonceVerification.Missing -- save() checked the nonce.
         $shown     = array_filter( explode( ',', sanitize_text_field( wp_unslash( $_POST[ self::SHOWN ] ?? '' ) ) ), fn( string $key ) => (bool) preg_match( TagKey::PATTERN, $key ) );
         $submitted = [];
         // An empty multi-select posts nothing: with the marker, that is "no tags".
@@ -126,6 +152,7 @@ final class OrderTagsBox {
         foreach ( array_diff( $shown, array_keys( $submitted ) ) as $key ) {
             TagStore::remove_order( $id, $key );
         }
+        // phpcs:enable
     }
 
     /** AJAX: tags whose name holds `term`, for the box: `{ items: [ { key, name } ] }`. */
@@ -137,6 +164,9 @@ final class OrderTagsBox {
             $rows = TagStore::search( sanitize_text_field( wp_unslash( $_GET['term'] ?? '' ) ), 20, 0 );
         } catch ( TagsNotReady $e ) {
             wp_send_json_error( null, 503 );
+        } catch ( \RuntimeException $e ) {
+            Logger::error( 'Could not search tags: ' . $e->getMessage() );
+            wp_send_json_error( null, 500 );
         }
         wp_send_json(
             [

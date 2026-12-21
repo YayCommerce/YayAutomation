@@ -1,7 +1,4 @@
-/**
- * The order screen's Tags box: WooCommerce's selectWoo over the order's tags, searched through admin-ajax. A typed name the list
- * doesn't have is sent as `new:<name>`; the server finds or makes the tag on save.
- */
+/** The order screen's Tags box: selectWoo over the order's tags; a typed name goes as `new:<name>`, made into a tag on save. */
 ( function ( $ ) {
 	var config = window.yayMatikOrderTags;
 	if ( ! $ || ! $.fn.selectWoo || ! config ) {
@@ -18,7 +15,10 @@
 				return name ? { id: config.newPrefix + name, text: name, newTag: true } : null;
 			},
 			templateResult: function ( item ) {
-				return item.newTag ? config.create.replace( '%s', item.text ) : item.text;
+				// A function, so `$&` in a typed name isn't read as a replacement pattern.
+				return item.newTag ? config.create.replace( '%s', function () {
+					return item.text;
+				} ) : item.text;
 			},
 			ajax: {
 				url: config.ajaxUrl,

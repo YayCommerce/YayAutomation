@@ -592,8 +592,9 @@ if ( ! function_exists( 'get_current_user_id' ) ) {
 }
 
 if ( ! function_exists( 'current_user_can' ) ) {
-    // Capabilities a test set in `$GLOBALS['yaymatik_test_caps']`.
+    // Capabilities a test set in `$GLOBALS['yaymatik_test_caps']`; each one asked goes in `yaymatik_test_caps_asked`.
     function current_user_can( $capability ) {
+        $GLOBALS['yaymatik_test_caps_asked'][] = $capability;
         return in_array( $capability, $GLOBALS['yaymatik_test_caps'] ?? [], true );
     }
 }
@@ -720,11 +721,10 @@ if ( ! function_exists( 'get_post_type_object' ) ) {
 }
 
 if ( ! function_exists( 'get_user_by' ) ) {
-    // A user a test set in `$GLOBALS['yaymatik_test_users']`, by `user_email` (as WordPress, case-insensitively).
-    function get_user_by( $field, $value ) {
-        foreach ( $GLOBALS['yaymatik_test_users'] ?? [] as $id => $user ) {
-            if ( 'email' === $field && strtolower( (string) ( $user->user_email ?? '' ) ) === strtolower( (string) $value ) ) {
-                $user->ID = $user->ID ?? $id;
+    // By email only, from `$GLOBALS['yaymatik_test_users']`.
+    function get_user_by( $field, $value ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- same signature as WordPress.
+        foreach ( $GLOBALS['yaymatik_test_users'] ?? [] as $user ) {
+            if ( ( $user->user_email ?? '' ) === $value ) {
                 return $user;
             }
         }

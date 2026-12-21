@@ -10,11 +10,11 @@ defined( 'ABSPATH' ) || exit;
 /** The tags of a person for WordPress's privacy tools: the account whose email it is, the address's own links, its orders'. */
 final class TagPrivacy {
 
-    /** Orders read for an export, per request. */
+    /** Tagged orders an export lists; the rest are counted. */
     public const MAX_ORDERS = 200;
 
     /**
-     * Export items: the customer's tags, then each tagged order's; none while the tables are being installed.
+     * Export items: the customer's tags, then the tagged orders'; none while the tables are being installed.
      *
      * @param string $email Normalized.
      */
@@ -22,23 +22,27 @@ final class TagPrivacy {
         if ( ! Schema::tags_ready() ) {
             return [];
         }
+        try {
+            $tags   = TagStore::customer_tags( self::owner( $email ) );
+            $orders = TagStore::orders_tags( self::order_ids( $email ) );
+        } catch ( \RuntimeException $e ) {
+            // The rest of the export (carts, runs) still goes out.
+            Logger::error( 'Export could not read tags: ' . $e->getMessage() );
+            return [];
+        }
         $items = [];
-        $tags  = TagStore::customer_tags( self::owner( $email ) );
         if ( $tags ) {
             $items[] = self::item( 'yaymatik-tags-customer', [ self::value( __( 'Customer tags', 'yaymatik-automation-for-woocommerce' ), implode( ', ', $tags ) ) ] );
         }
-        list( $orders, $more ) = self::orders( $email );
-        $rows                  = [];
-        foreach ( $orders as $order_id ) {
-            $order_tags = TagStore::order_tags( $order_id );
-            if ( $order_tags ) {
-                /* translators: %d: order number */
-                $rows[] = self::value( sprintf( __( 'Order #%d', 'yaymatik-automation-for-woocommerce' ), $order_id ), implode( ', ', $order_tags ) );
-            }
+        $rows = [];
+        foreach ( array_slice( $orders, 0, self::MAX_ORDERS, true ) as $order_id => $names ) {
+            $order = wc_get_order( $order_id );
+            /* translators: %s: order number */
+            $rows[] = self::value( sprintf( __( 'Order #%s', 'yaymatik-automation-for-woocommerce' ), $order ? $order->get_order_number() : $order_id ), implode( ', ', $names ) );
         }
-        if ( $more ) {
-            /* translators: %d: number of orders */
-            $rows[] = self::value( __( 'Orders not listed', 'yaymatik-automation-for-woocommerce' ), sprintf( __( 'and %d more', 'yaymatik-automation-for-woocommerce' ), $more ) );
+        if ( count( $orders ) > self::MAX_ORDERS ) {
+            /* translators: %d: number of tagged orders */
+            $rows[] = self::value( __( 'Orders not listed', 'yaymatik-automation-for-woocommerce' ), sprintf( __( 'and %d more', 'yaymatik-automation-for-woocommerce' ), count( $orders ) - self::MAX_ORDERS ) );
         }
         if ( $rows ) {
             $items[] = self::item( 'yaymatik-tags-orders', $rows );
@@ -55,32 +59,25 @@ final class TagPrivacy {
     public static function erase( string $email ): array {
         $result = [
             'removed'  => false,
-            'retained' => false,
-            'messages' => [],
+            'retained' => true,
+            'messages' => [ __( 'Some customer tags could not be erased. See WooCommerce → Status → Logs (yaymatik).', 'yaymatik-automation-for-woocommerce' ) ],
         ];
         if ( ! Schema::tags_ready() ) {
             Logger::error( 'Erase could not remove tags: the tag tables are being installed.' );
-            $result['retained']   = true;
-            $result['messages'][] = __( 'Some customer tags could not be erased. See WooCommerce → Status → Logs (yaymatik).', 'yaymatik-automation-for-woocommerce' );
             return $result;
         }
         try {
-            $result['removed'] = TagStore::erase_customer( self::owner( $email ) ) > 0;
+            $removed = TagStore::erase_customer( self::owner( $email ) ) > 0;
+            $kept    = (bool) TagStore::orders_tags( self::order_ids( $email ) );
         } catch ( \RuntimeException $e ) {
             Logger::error( 'Erase could not remove tags: ' . $e->getMessage() );
-            $result['retained']   = true;
-            $result['messages'][] = __( 'Some customer tags could not be erased. See WooCommerce → Status → Logs (yaymatik).', 'yaymatik-automation-for-woocommerce' );
             return $result;
         }
-        list( $orders ) = self::orders( $email );
-        foreach ( $orders as $order_id ) {
-            if ( TagStore::order_tags( $order_id ) ) {
-                $result['retained']   = true;
-                $result['messages'][] = __( 'Tags on this customer’s orders are kept with the orders: they are store labels, not personal data.', 'yaymatik-automation-for-woocommerce' );
-                break;
-            }
-        }
-        return $result;
+        return [
+            'removed'  => $removed,
+            'retained' => $kept,
+            'messages' => $kept ? [ __( 'Tags on this customer’s orders are kept with the orders: they are store labels, not personal data.', 'yaymatik-automation-for-woocommerce' ) ] : [],
+        ];
     }
 
     /**
@@ -97,26 +94,26 @@ final class TagPrivacy {
     }
 
     /**
-     * Order ids with this billing email, up to MAX_ORDERS, and how many more there are.
+     * The ids of the orders with this billing email.
      *
      * @param string $email
-     * @return array{0: int[], 1: int}
+     * @return int[]
      */
-    private static function orders( string $email ): array {
+    private static function order_ids( string $email ): array {
         if ( ! function_exists( 'wc_get_orders' ) ) {
-            return [ [], 0 ];
+            return [];
         }
-        $found = wc_get_orders(
-            [
-                'billing_email' => $email,
-                'limit'         => self::MAX_ORDERS,
-                'paginate'      => true,
-                'return'        => 'ids',
-                'type'          => 'shop_order',
-            ]
+        return array_map(
+            'intval',
+            (array) wc_get_orders(
+                [
+                    'billing_email' => $email,
+                    'limit'         => -1,
+                    'return'        => 'ids',
+                    'type'          => 'shop_order',
+                ]
+            )
         );
-        $ids   = array_map( 'intval', (array) ( $found->orders ?? [] ) );
-        return [ $ids, max( 0, (int) ( $found->total ?? 0 ) - count( $ids ) ) ];
     }
 
     /**

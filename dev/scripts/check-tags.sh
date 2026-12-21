@@ -52,13 +52,13 @@ done
 
 # The order box: its real form, loaded and posted from the host as a shop manager, then by a customer (refused).
 box() {
-  local store=$1 out order url manager nocap posted
+  local store=$1 out order url manager nocap posted checked
   out=$("${WP[@]}" eval-file dev/scripts/check-tags.php box-prepare "$store" 2>/dev/null)
   order=$(sed -n 's/^INFO order=//p' <<<"$out")
   url=$(sed -n 's/^INFO url=//p' <<<"$out")
   manager=$(sed -n 's/^INFO manager=//p' <<<"$out")
   nocap=$(sed -n 's/^INFO nocap=//p' <<<"$out")
-  [[ -n $order && -n $url ]] || { echo "FAIL [$store] box: no order to save"; fails=$((fails + 1)); return; }
+  [[ -n $order && -n $url ]] || { echo "FAIL [$store] box: no order to save"; fails=$((fails + 1)); "${WP[@]}" eval-file dev/scripts/check-tags.php box-done >/dev/null 2>&1; return; }
   # Picks two (one typed), then a customer posts the form the manager loaded with none (refused), then the manager removes all.
   for step in "manager|check-tags-vip,new:Check tags Fragile|check-tags-fragile,check-tags-vip" "nocap|-|check-tags-fragile,check-tags-vip" "manager|-|-"; do
     IFS='|' read -r who values want <<<"$step"
@@ -67,7 +67,8 @@ box() {
       grep -q 'form=yes' <<<"$posted" && grep -q 'status=302' <<<"$posted" && echo "PASS [$store] a shop manager saves the order form ($values)" || { echo "FAIL [$store] the shop manager's save: $(tr '\n' ' ' <<<"$posted")"; fails=$((fails + 1)); }
     else
       posted=$(php dev/scripts/lib/order-form-post.php "$url" "$manager" "$values" "$nocap")
-      # WooCommerce sends a customer out of wp-admin (302 on posts) or WordPress refuses (HPOS); the tags below must not change.
+      # WooCommerce's and WordPress's own gates refuse it first (a customer is sent out of wp-admin, the nonces are the
+      # manager's); the box's own capability check is PHPUnit's. The tags below must not change.
       echo "INFO [$store] a customer posts the form: $(tr '\n' ' ' <<<"$posted")"
     fi
     checked=$("${WP[@]}" eval-file dev/scripts/check-tags.php box-check "$store" "$order" "$want" 2>&1 | grep -E '^(PASS|FAIL) ')

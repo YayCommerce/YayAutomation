@@ -1,10 +1,8 @@
 <?php
 /**
- * Saves an order screen as a browser would (host PHP, not wp-cli): loads the edit page with the given cookies, keeps every
- * field of its form as the page filled it, sets the Tags box to the given values, and posts the form, as another user when a
- * second cookie header is given (someone who can't open the screen posting a form they got).
- *   php order-form-post.php <edit url> <cookie header> <values, comma-separated; "-" for none> [<cookie header to post with>]
- * Prints `status=<code>` and `form=<yes|no>`.
+ * Saves an order screen's form as a browser would, from the host, with the Tags box set to the given values.
+ *
+ * Usage: php order-form-post.php <edit url> <cookies> <values, comma-separated; "-" for none> [<cookies to post with>]
  *
  * @package YayMatik
  */
@@ -40,7 +38,8 @@ list( , $html ) = $fetch( 'GET', $url, '', $cookie );
 $dom            = new DOMDocument();
 libxml_use_internal_errors( true );
 if ( '' !== $html ) {
-    $dom->loadHTML( $html );
+    // Without the hint DOMDocument reads the page as ISO-8859-1 and would post non-ASCII values back garbled.
+    $dom->loadHTML( '<?xml encoding="UTF-8">' . $html );
 }
 $form = null;
 foreach ( $dom->getElementsByTagName( 'form' ) as $candidate ) {
@@ -55,17 +54,23 @@ if ( ! $form ) {
 
 $fields = [];
 $xpath  = new DOMXPath( $dom );
-foreach ( $xpath->query( './/input|.//select|.//textarea', $form ) as $control ) {
+foreach ( $xpath->query( './/input|.//select|.//textarea|.//button', $form ) as $control ) {
     $name = $control->getAttribute( 'name' );
     if ( '' === $name || $control->hasAttribute( 'disabled' ) || 'yaymatik_order_tags[]' === $name ) {
         continue;
     }
     $type = strtolower( $control->getAttribute( 'type' ) );
+    // The "Update" / "Save" button the user clicks (`name="save"`, an input on posts, a button on HPOS); other buttons don't post.
+    if ( 'button' === $control->nodeName ) {
+        if ( 'save' === $name ) {
+            $fields[] = [ $name, $control->getAttribute( 'value' ) ];
+        }
+        continue;
+    }
     if ( 'input' === $control->nodeName ) {
         if ( in_array( $type, [ 'checkbox', 'radio' ], true ) && ! $control->hasAttribute( 'checked' ) ) {
             continue;
         }
-        // The "Update" / "Save" button the user clicks; other buttons don't post.
         if ( in_array( $type, [ 'submit', 'button', 'image', 'reset', 'file' ], true ) && 'save' !== $name ) {
             continue;
         }
