@@ -27,7 +27,7 @@ Mike writes these from the templates the Template Library needs; Jack decides ho
 - **Need:** a series ("remind, then remind again with a coupon") must stop the moment the customer does what it asks. Today only a cart's order stops a waiting run, so other series keep sending after the customer has acted.
 - **Templates:** second-order nudge, inactive → escalating offer, lapsed VIP, quote offered → accepted, review request, "Your N points are waiting", download not used.
 - **Must:** the owner picks the goal per workflow from events about the same customer or order (ordered, quote accepted, review posted, points used). A run that reaches its goal ends as completed with the goal as its reason, and run detail and the overview show it. No step runs after the goal event, including a step already due in the same minute. Replay and test runs follow the same rule.
-- **Open:** does a goal count as a conversion the overview reports ("12 customers came back")?
+- **Must (reporting):** a reached goal counts as a conversion the overview reports ("12 customers came back").
 
 ### SC6 Replenishment
 
@@ -67,4 +67,4 @@ Mike writes these from the templates the Template Library needs; Jack decides ho
 - **Templates:** every "before a date" template: coupon, points and quote expiring, sale ending, invoice due, subscription renewal.
 - **Must:** when an extension reports a new date, waiting runs move to it; when it reports the item gone, they end with that reason. An extension that can't report changes is checked again right before the message goes out. Covered by an upgrade-safe test per extension.
 
-Not scheduling, noted for its own area: a cap on how many marketing messages one customer gets per week across workflows (subscribers).
+A cap on marketing messages per customer per week is subscribers SB4.
