@@ -3,7 +3,7 @@ namespace YayMatik\Workflow\DataItems;
 
 use YayMatik\Workflow\Core\Cart\CartCustomer;
 use YayMatik\Workflow\Core\Data\DataItem;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Tags\TagStore;
 
 defined( 'ABSPATH' ) || exit;
@@ -23,11 +23,11 @@ class CustomerData extends DataItem {
 
     /**
      * @param callable|null $paid_orders  fn( array $query ): int[]; null = `find_paid_orders()`.
-     * @param callable|null $unsubscribed fn( string $email ): bool; null = `UnsubscribeStore::has()`.
+     * @param callable|null $unsubscribed fn( string $email ): bool; null = the stored status. Throws `ConsentUnavailable` on a failed read.
      */
     public function __construct( ?callable $paid_orders = null, ?callable $unsubscribed = null ) {
         $this->paid_orders  = $paid_orders ?? [ self::class, 'find_paid_orders' ];
-        $this->unsubscribed = $unsubscribed ?? [ UnsubscribeStore::class, 'has' ];
+        $this->unsubscribed = $unsubscribed ?? fn( string $email ): bool => ConsentStore::UNSUBSCRIBED === ConsentStore::status( $email );
     }
 
     public function id(): string {

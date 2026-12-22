@@ -22,7 +22,7 @@ final class SendEmailTest extends TestCase {
     }
 
     private function step(): SendEmail {
-        return new SendEmail( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) );
+        return new SendEmail( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) ? 'unsubscribed' : null );
     }
 
     private function scope( string $email = 'Ann@X.com' ): Scope {

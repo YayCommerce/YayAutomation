@@ -3,10 +3,10 @@ namespace YayMatik\Engine\FEPages;
 
 use YayMatik\Utils\SingletonTrait;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
-use YayMatik\Workflow\Core\Runtime\Cancellation;
-use YayMatik\Workflow\Core\Storage\CartStore;
+use YayMatik\Workflow\Core\Consent\Consent;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\Core\Storage\Settings;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -47,9 +47,9 @@ class UnsubscribePage {
         if ( self::STATE_INVALID === $request ) {
             $state = self::STATE_INVALID;
         } elseif ( self::UNSUBSCRIBE === $request ) {
-            $state = self::unsubscribe( $email ) ? self::STATE_DONE : self::STATE_ERROR;
+            $state = Consent::unsubscribe( $email, 'link' ) ? self::STATE_DONE : self::STATE_ERROR;
         } else {
-            $state = UnsubscribeStore::has( $email ) ? self::STATE_DONE : self::STATE_CONFIRM;
+            $state = self::state( $email );
         }
 
         $codes = [
@@ -95,17 +95,16 @@ class UnsubscribePage {
     }
 
     /**
-     * Records the address and stops its carts' waiting runs, so none later makes a coupon nobody gets.
+     * What a GET shows: done only for a stored unsubscribe; a failed read shows the button, which does no harm.
      *
      * @param string $email
      */
-    public static function unsubscribe( string $email ): bool {
-        if ( ! UnsubscribeStore::add( $email ) ) {
-            return false;
+    public static function state( string $email ): string {
+        try {
+            return ConsentStore::UNSUBSCRIBED === ConsentStore::status( $email ) ? self::STATE_DONE : self::STATE_CONFIRM;
+        } catch ( ConsentUnavailable $e ) {
+            return self::STATE_CONFIRM;
         }
-        $carts = CartStore::for_email( UnsubscribeLink::normalize( $email ) );
-        Cancellation::carts( array_map( 'intval', array_column( $carts, 'id' ) ), Cancellation::unsubscribed() );
-        return true;
     }
 
     /**

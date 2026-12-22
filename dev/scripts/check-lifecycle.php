@@ -22,7 +22,7 @@ use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 if ( ! function_exists( 'WC' ) ) {
@@ -438,7 +438,7 @@ $ok( [] === $runs_of( "user:{$added}" ), 'wp_insert_user: no run' );
 // Billing details filled in memory.
 $ok( "shopper@{$domain}" === $customer_field( $shopper, 'email' ) && 'Ann' === $customer_field( $shopper, 'first_name' ), 'empty billing: email and first name come from the account' );
 $ok( '' === get_user_meta( $shopper, 'billing_email', true ) && '' === get_user_meta( $shopper, 'billing_first_name', true ), 'reading never saves billing details' );
-UnsubscribeStore::add( "shopper@{$domain}" );
+ConsentStore::unsubscribe( "shopper@{$domain}", 'link' );
 $ok( true === $customer_field( $shopper, 'unsubscribed' ), 'unsubscribed reads the account email' );
 $wpdb->delete( Schema::table( Schema::UNSUBSCRIBES ), [ 'email' => "shopper@{$domain}" ] );
 $ok( 0.0 === $customer_field( $shopper, 'paid_order_count' ) && false === $customer_field( $shopper, 'is_first_order' ), 'no paid order: count 0, not a first order' );

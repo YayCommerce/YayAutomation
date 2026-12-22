@@ -16,7 +16,6 @@
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.GlobalVariablesOverride.Prohibited
 
 use YayMatik\Engine\FEPages\RestoreCart;
-use YayMatik\Engine\FEPages\UnsubscribePage;
 use YayMatik\Engine\Privacy\PersonalData;
 use YayMatik\Workflow\Core\Cart\CartSnapshot;
 use YayMatik\Workflow\Core\Cart\CartSweep;
@@ -36,7 +35,8 @@ use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Storage\Settings;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Consent\Consent;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 if ( ! function_exists( 'WC' ) ) {
@@ -902,7 +902,7 @@ $step_er = $new_run( [], [ [ 'error' => "Could not send to <{$bob}>" ] ] );
 $step_in = $new_run( [], [ [ 'input' => $json( [ 'to' => $bob ] ) ] ] );
 $cart_b  = $saved( $prefix . 'bob', [ $line( $p1, 1 ) ] );
 $wpdb->update( $table, [ 'email' => $bob ], [ 'id' => (int) $cart_b['id'] ] );
-UnsubscribeStore::add( $bob );
+ConsentStore::unsubscribe( $bob, 'link' );
 
 $export = $privacy->export( strtoupper( $bob ), 1 );
 $items  = array_column( $export['data'], 'data', 'item_id' );
@@ -925,7 +925,7 @@ $erased       = $privacy->erase( $bob, 1 );
 $after_all    = $run_row( $all );
 $after_step   = $step_row( $all );
 $ok( $erased['done'] && $erased['items_removed'] && $erased['items_retained'] && [ 'The unsubscribe record is kept so this address gets no more workflow emails.' ] === $erased['messages'], 'erase: removed, retained with the unsubscribe note, done' );
-$ok( null === $row( $prefix . 'bob' ) && UnsubscribeStore::has( $bob ), 'erase: the cart deleted, the unsubscribe record kept' );
+$ok( null === $row( $prefix . 'bob' ) && ( ConsentStore::UNSUBSCRIBED === ConsentStore::status( $bob ) ), 'erase: the cart deleted, the unsubscribe record kept' );
 $ok(
     false !== strpos( $after_all['scope'], '"email":"[deleted]"' ) && false !== strpos( $after_all['scope'], $jim ) && 'Mail to [deleted] failed' === $after_all['error']
         && $json( [ 'to' => '[deleted]' ] ) === $after_step['input'] && $json( [ 'to' => '[deleted]' ] ) === $after_step['output'] && '[deleted] bounced' === $after_step['error'],
@@ -1342,7 +1342,7 @@ $ok( 1 === count( $started( (int) $r['id'] ) ) && [ $cart_text, $cart_text ] ===
 
 // Series per email.
 $unsub = "unsub@{$domain}";
-UnsubscribeStore::add( $unsub );
+ConsentStore::unsubscribe( $unsub, 'link' );
 $due_row( 'unsub', "email = '{$unsub}'" );
 $sweep();
 $r = $row( $sw . 'unsub' );
@@ -1520,13 +1520,13 @@ $left_order = $new_run(
     ],
     [ [ 'status' => 'waiting' ] ]
 );
-$ok( UnsubscribePage::unsubscribe( strtoupper( $left_mail ) ) && UnsubscribeStore::has( $left_mail ), 'unsubscribe: recorded, any case' );
+$ok( Consent::unsubscribe( strtoupper( $left_mail ), 'link' ) && ( ConsentStore::UNSUBSCRIBED === ConsentStore::status( $left_mail ) ), 'unsubscribe: recorded, any case' );
 $ok( 'cancelled' === $run_row( $left_run )['status'] && $left === $run_row( $left_run )['error'] && 'cancelled' === $step_row( $left_run )['status'], 'unsubscribe: the waiting cart run cancelled at once' );
 $ok( 'waiting' === $run_row( $left_order )['status'] && 'waiting' === $step_row( $left_order )['status'], 'unsubscribe: a waiting order run untouched' );
 $ok( null === YayMatik\Workflow\Core\Steps\StepRegistry::get( 'order_created' )->stop_reason( 'order:' . ( $fake + 42 ) ), 'unsubscribe: an order trigger has no stop reason' );
 $ok( 'waiting' === $run_row( $back_run )['status'], 'unsubscribe: another email\'s cart run untouched' );
-$ok( UnsubscribePage::unsubscribe( "nocart@{$domain}" ), 'unsubscribe: an email with no carts' );
-$ok( ! UnsubscribePage::unsubscribe( 'not an email' ), 'unsubscribe: not an email is refused' );
+$ok( Consent::unsubscribe( "nocart@{$domain}", 'link' ), 'unsubscribe: an email with no carts' );
+$ok( ! Consent::unsubscribe( 'not an email', 'link' ), 'unsubscribe: not an email is refused' );
 
 // Queued, then running: stopped by the trigger hook.
 $due_row( 'queued' );
@@ -1549,7 +1549,7 @@ $late_mail = "late@{$domain}";
 $due_row( 'late', "email = '{$late_mail}'" );
 $sweep();
 $late_run = $started( (int) $row( $sw . 'late' )['id'] )[0];
-UnsubscribeStore::add( $late_mail );
+ConsentStore::unsubscribe( $late_mail, 'link' );
 as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $late_run ], ActionSchedulerQueue::GROUP );
 $ok( 'cancelled' === Runtime::worker()->run( $late_run ) && $left === $run_row( $late_run )['error'], 'queued run + unsubscribed email: Cancelled at start' );
 

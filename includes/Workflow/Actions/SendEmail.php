@@ -24,11 +24,11 @@ class SendEmail extends Action implements EmailStep {
     private $delivery;
 
     /**
-     * @param UnsubscribeLink|null $links        Null = with the stored secret.
-     * @param callable|null        $unsubscribed fn( string $email ): bool; null = `UnsubscribeStore::has()`.
+     * @param UnsubscribeLink|null $links   Null = with the stored secret.
+     * @param callable|null        $consent fn( string $email ): ?string; null = `ConsentStore::status()`.
      */
-    public function __construct( ?UnsubscribeLink $links = null, ?callable $unsubscribed = null ) {
-        $this->delivery = new EmailDelivery( $links, $unsubscribed );
+    public function __construct( ?UnsubscribeLink $links = null, ?callable $consent = null ) {
+        $this->delivery = new EmailDelivery( $links, $consent );
     }
 
     public function id(): string {

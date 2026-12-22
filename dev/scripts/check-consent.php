@@ -1,0 +1,296 @@
+<?php
+/**
+ * Consent on a real site (wp-cli), one mode per call. `schema`: a 1.0-shaped `unsubscribes` built by hand under a temporary
+ * table prefix, then installed: rows read `email` / `unsubscribed`, the old key is gone, a second channel fits; `store`:
+ * upserts on the real table; `install <store>`: while another load installs DB 14, an order email waits for a retry and
+ * sends after; `page-prepare` / `page-check <state>` / `page-done`: the unsubscribe page, posted from the host by
+ * check-consent.sh, while installing and after. Prints PASS / FAIL / INFO lines.
+ *
+ * @package YayMatik
+ */
+
+use YayMatik\Workflow\Core\Email\UnsubscribeLink;
+use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
+use YayMatik\Workflow\Core\Runtime\Runtime;
+use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
+use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\Schema;
+use YayMatik\Workflow\Core\Storage\WorkflowStore;
+
+require_once __DIR__ . '/check-run.php';
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.WP.GlobalVariablesOverride.Prohibited -- a dev check on a wp-env site.
+
+const CHECK_CONSENT_PREFIX  = 'Check consent:';
+const CHECK_CONSENT_DOMAIN  = 'check-consent.test';
+const CHECK_CONSENT_SUBJECT = 'check-consent mail';
+
+global $wpdb;
+$mode  = (string) ( $args[0] ?? 'store' );
+$store = (string) ( $args[1] ?? '' );
+$fails = 0;
+$ok    = function ( $pass, string $what ) use ( &$fails, $store ) {
+    echo ( $pass ? 'PASS ' : 'FAIL ' ), $store ? "[{$store}] " : '', $what, "\n";
+    $fails += $pass ? 0 : 1;
+};
+$email   = fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN;
+$unsubs  = Schema::table( Schema::UNSUBSCRIBES );
+$row     = fn( string $address ) => $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE email = %s AND channel = %s', $unsubs, $address, 'email' ), ARRAY_A );
+// The site's version, kept aside while a call pretends to install, so a later call puts it back.
+$version = (string) get_option( 'yaymatik_check_consent_version', get_option( 'yaymatik_db_version' ) );
+// Another load installing DB 14: the old version saved, the install lock fresh, so this load's code meets the old schema.
+$installing = function () use ( $version ) {
+    update_option( 'yaymatik_check_consent_version', $version, false );
+    update_option( 'yaymatik_db_version', '13' );
+    update_option( 'yaymatik_db_installing', time(), false );
+};
+$installed  = function () use ( $version ) {
+    update_option( 'yaymatik_db_version', $version );
+    delete_option( 'yaymatik_db_installing' );
+    delete_option( 'yaymatik_check_consent_version' );
+};
+/** Mails the dev log holds with the check's subject, to the address given. */
+$mails   = fn( string $to ) => count(
+    array_filter(
+        get_posts(
+            [
+                'post_type'   => 'yay_mail_log',
+                'post_status' => 'private',
+                'numberposts' => -1,
+                's'           => CHECK_CONSENT_SUBJECT,
+            ]
+        ),
+        fn( WP_Post $mail ) => false !== stripos( $mail->post_excerpt, $to )
+    )
+);
+$node    = fn( string $id, string $kind, string $block, array $config, array $extra = [] ) => [
+    'id'       => $id,
+    'kind'     => $kind,
+    'type'     => $kind,
+    'position' => [
+        'x' => 0,
+        'y' => 0,
+    ],
+    'data'     => [
+        'block'  => $block,
+        'config' => $config,
+    ] + $extra,
+];
+$edge    = fn( string $from, string $to, ?string $handle = null ) => [
+    'id'           => "{$from}-{$to}",
+    'source'       => $from,
+    'target'       => $to,
+    'sourceHandle' => $handle,
+];
+/** An active temporary workflow, or 0. */
+$workflow = function ( string $name, array $nodes, array $edges ): int {
+    $flow = WorkflowStore::create(
+        CHECK_CONSENT_PREFIX . " {$name} (temporary)",
+        [
+            'nodes' => $nodes,
+            'edges' => $edges,
+        ]
+    );
+    return is_array( $flow ) && true === WorkflowStore::activate( (int) $flow['id'] ) ? (int) $flow['id'] : 0;
+};
+$pending = function ( int $run_id ): int {
+    $found = as_get_scheduled_actions(
+        [
+            'hook'   => ActionSchedulerQueue::HOOK,
+            'args'   => [ $run_id ],
+            'group'  => ActionSchedulerQueue::GROUP,
+            'status' => 'pending',
+        ],
+        'ids'
+    );
+    return $found ? (int) reset( $found ) : 0;
+};
+/** The run's wait is up and its job runs, as Action Scheduler would. */
+$due = function ( int $run_id ) use ( $wpdb, $pending ) {
+    $action = $pending( $run_id );
+    $wpdb->query( $wpdb->prepare( 'UPDATE %i SET wait_until = %s WHERE id = %d', RunStore::table(), gmdate( 'Y-m-d H:i:s', time() - 1 ), $run_id ) );
+    if ( $action ) {
+        ActionScheduler::runner()->process_action( $action );
+    }
+};
+$since   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
+$cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
+    $installed();
+    $flows = array_map( 'intval', array_column( array_filter( WorkflowStore::all(), fn( array $flow ) => 0 === strpos( (string) $flow['name'], CHECK_CONSENT_PREFIX ) ), 'id' ) );
+    if ( $flows ) {
+        yaymatik_check_remove_runs( $since, $flows );
+    }
+    yaymatik_check_remove_workflows( CHECK_CONSENT_PREFIX );
+    $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE email LIKE %s', $unsubs, '%@' . $wpdb->esc_like( CHECK_CONSENT_DOMAIN ) ) );
+    foreach ( wc_get_orders(
+        [
+            'limit'         => -1,
+            'billing_email' => array_map( fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN, [ 'order', 'page' ] ),
+        ]
+    ) as $left ) {
+        $left->delete( true );
+    }
+    foreach ( get_posts(
+        [
+            'post_type'   => 'yay_mail_log',
+            'post_status' => 'private',
+            'numberposts' => -1,
+            'fields'      => 'ids',
+            's'           => CHECK_CONSENT_SUBJECT,
+        ]
+    ) as $mail ) {
+        wp_delete_post( $mail, true );
+    }
+};
+
+try {
+    switch ( $mode ) {
+        case 'schema':
+            // Every table under a temporary prefix: the real ones are never touched, the version option is put back after.
+            $real          = $wpdb->prefix;
+            $wpdb->prefix  = $real . 'ckc_';
+            $temp          = Schema::table( Schema::UNSUBSCRIBES );
+            $drop_temp     = function () use ( $wpdb ) {
+                foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'yaymatik_' ) . '%' ) ) as $table ) {
+                    $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
+                }
+            };
+            try {
+                $drop_temp();
+                $wpdb->query( "CREATE TABLE {$temp} ( id bigint(20) unsigned NOT NULL AUTO_INCREMENT, email varchar(190) NOT NULL, created_at datetime NOT NULL, PRIMARY KEY (id), UNIQUE KEY email (email) ) " . $wpdb->get_charset_collate() );
+                $wpdb->query( $wpdb->prepare( "INSERT INTO {$temp} (email, created_at) VALUES (%s, %s), (%s, %s)", $email( 'one' ), '2025-06-01 10:00:00', $email( 'two' ), '2025-07-01 10:00:00' ) );
+                update_option( 'yaymatik_db_version', '13' );
+                delete_option( 'yaymatik_db_installing' );
+                Schema::maybe_install();
+                $ok( '14' === get_option( 'yaymatik_db_version' ), 'a 1.0-shaped table installs to 14' );
+                $rows = $wpdb->get_results( "SELECT email, channel, status, source, created_at, updated_at FROM {$temp} ORDER BY id", ARRAY_A );
+                $ok( 2 === count( $rows ) && [ 'email' ] === array_unique( array_column( $rows, 'channel' ) ) && [ 'unsubscribed' ] === array_unique( array_column( $rows, 'status' ) ), '1.0 rows read email / unsubscribed' );
+                $ok( '2025-06-01 10:00:00' === ( $rows[0]['created_at'] ?? '' ) && null === $rows[0]['updated_at'] && '' === $rows[0]['source'], 'their date kept, no source, no update date' );
+                $keys = array_unique( array_column( (array) $wpdb->get_results( "SHOW INDEX FROM {$temp}", ARRAY_A ), 'Key_name' ) );
+                sort( $keys );
+                $ok( [ 'PRIMARY', 'email_channel' ] === $keys, 'the old email key is gone, email_channel is there: ' . implode( ', ', $keys ) );
+                $second = $wpdb->query( $wpdb->prepare( "INSERT INTO {$temp} (email, channel, status, created_at) VALUES (%s, 'sms', 'subscribed', %s)", $email( 'one' ), current_time( 'mysql', true ) ) );
+                $ok( 1 === $second, 'a second channel row for the same address is stored' );
+                $wpdb->suppress_errors( true );
+                $twice = $wpdb->query( $wpdb->prepare( "INSERT INTO {$temp} (email, channel, created_at) VALUES (%s, 'email', %s)", $email( 'one' ), current_time( 'mysql', true ) ) );
+                $wpdb->suppress_errors( false );
+                $ok( false === $twice, 'a second email row for the address is refused by email_channel' );
+                Schema::maybe_install();
+                $ok( '14' === get_option( 'yaymatik_db_version' ) && 3 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$temp}" ), 'installing again changes nothing' );
+            } finally {
+                $drop_temp();
+                $wpdb->prefix = $real;
+                update_option( 'yaymatik_db_version', $version );
+            }
+            break;
+
+        case 'store':
+            $cleanup();
+            $a = $email( 'store-a' );
+            $b = $email( 'store-b' );
+            $wpdb->insert(
+                $unsubs,
+                [
+                    'email'      => $a,
+                    'status'     => 'subscribed',
+                    'source'     => 'checkout',
+                    'created_at' => '2026-01-01 10:00:00',
+                ]
+            );
+            $ok( 'subscribed' === ConsentStore::status( strtoupper( $a ) ), 'a subscribed row reads subscribed, any case' );
+            $ok( ConsentStore::unsubscribe( $a, 'link' ) && 'unsubscribed' === ConsentStore::status( $a ), 'unsubscribe over a subscribed row stores the unsubscribe' );
+            $first = $row( $a );
+            $ok( 'link' === $first['source'] && null !== $first['updated_at'] && '2026-01-01 10:00:00' === $first['created_at'], 'it takes the source and an update date; the first date stays' );
+            $wpdb->update( $unsubs, [ 'updated_at' => '2026-02-01 10:00:00' ], [ 'id' => $first['id'] ] );
+            $ok( ConsentStore::unsubscribe( $a, 'workflow' ) && 'link' === $row( $a )['source'] && '2026-02-01 10:00:00' === $row( $a )['updated_at'], 'unsubscribing again keeps the source and date' );
+            $ok( ConsentStore::unsubscribe( $b, 'link' ) && null === ConsentStore::status( $email( 'store-c' ) ), 'a new address is stored; one with no row reads null' );
+            $ok( 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE email = %s', $unsubs, $b ) ), 'one row per address and channel' );
+            $installing();
+            try {
+                ConsentStore::status( $a );
+                $ok( false, 'a read while installing throws' );
+            } catch ( \YayMatik\Workflow\Core\Consent\ConsentUnavailable $e ) {
+                $ok( true, 'a read while installing throws' );
+            }
+            $ok( ! ConsentStore::unsubscribe( $email( 'store-d' ), 'link' ) && null === $row( $email( 'store-d' ) ), 'a write while installing writes nothing and says so' );
+            $installed();
+            break;
+
+        case 'install':
+            $cleanup();
+            $to    = $email( 'order' );
+            $order = wc_create_order();
+            $order->set_billing_email( $to );
+            $order->save();
+            $flow = $workflow(
+                'order email',
+                [
+                    $node( 'trigger', 'trigger', 'order_created', [] ),
+                    $node(
+                        'mail',
+                        'action',
+                        'send_email',
+                        [
+                            'to'      => '{{ customer.email }}',
+                            'subject' => CHECK_CONSENT_SUBJECT,
+                            'message' => 'Hello',
+                        ]
+                    ),
+                ],
+                [ $edge( 'trigger', 'mail' ) ]
+            );
+            $ok( (bool) $flow, 'the workflow activates' );
+            $installing();
+            $run_id = Runtime::dispatcher()->start_run( WorkflowStore::find( $flow ), StepRegistry::get( 'order_created' ), [ 'order_id' => $order->get_id() ] );
+            as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
+            Runtime::worker()->run( $run_id );
+            $run  = RunStore::find( $run_id );
+            $step = RunStepStore::find( $run_id, 'mail', 0 );
+            $ok( 'waiting' === $run['status'] && 'waiting' === ( $step['status'] ?? '' ) && 'Couldn’t check the customer’s email consent.' === $step['error'], 'while installing, the email waits with the consent error' );
+            $ok( abs( strtotime( $run['wait_until'] . ' UTC' ) - ( time() + 120 ) ) <= 10 && $pending( $run_id ), 'a job about two minutes away' );
+            $ok( 0 === $mails( $to ), 'nothing sent' );
+            $installed();
+            $due( $run_id );
+            $step = RunStepStore::find( $run_id, 'mail', 0 );
+            $ok( 'completed' === RunStore::find( $run_id )['status'] && 2 === (int) $step['attempt'], 'after the install the retry runs: completed, attempt 2' );
+            $ok( 1 === $mails( $to ), 'one mail' );
+            break;
+
+        case 'page-prepare':
+            $cleanup();
+            $link = UnsubscribeLink::from_options()->url( $email( 'page' ) );
+            echo 'INFO url=', $link, "\n";
+            $ok( (bool) $link, 'a signed link' );
+            break;
+
+        case 'page-installing':
+            $installing();
+            $ok( true, 'installing' );
+            break;
+
+        case 'page-check':
+            // `error`: the POST while installing stored nothing; `done`: the POST after stored the unsubscribe.
+            $installed();
+            $stored = $row( $email( 'page' ) );
+            if ( 'error' === $store ) {
+                $ok( null === $stored, 'the POST while installing stored nothing' );
+            } else {
+                $ok( $stored && 'unsubscribed' === $stored['status'] && 'link' === $stored['source'], 'the POST stored the unsubscribe, source link' );
+            }
+            break;
+
+        case 'cleanup':
+            $cleanup();
+            $ok( true, 'cleaned up' );
+            break;
+    }
+} catch ( \Throwable $e ) {
+    $ok( false, get_class( $e ) . ': ' . $e->getMessage() );
+} finally {
+    if ( ! in_array( $mode, [ 'page-prepare', 'page-installing' ], true ) ) {
+        $cleanup();
+    }
+}
+echo $fails ? 'FAIL done' : 'PASS done', "\n";

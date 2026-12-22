@@ -25,7 +25,7 @@ use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 const CHECK_ORDERS_PREFIX = 'Check orders:';
@@ -196,7 +196,7 @@ try {
     $product->set_regular_price( '1' );
     $product_id = $product->save();
 
-    UnsubscribeStore::add( CHECK_ORDERS_UNSUB );
+    ConsentStore::unsubscribe( CHECK_ORDERS_UNSUB, 'link' );
     foreach ( [
         'high'         => [ 600, 'zed.checkorder@example.test' ],
         'low'          => [ 100, 'zed.checkorder@example.test' ],
@@ -283,7 +283,7 @@ $left = [
     'orders'   => count( array_filter( array_map( 'wc_get_order', $orders ) ) ),
     'product'  => $product_id && wc_get_product( $product_id ) ? 1 : 0,
     'runs'     => $left['runs'],
-    'unsub'    => UnsubscribeStore::has( CHECK_ORDERS_UNSUB ) ? 1 : 0,
+    'unsub'    => ( ConsentStore::UNSUBSCRIBED === ConsentStore::status( CHECK_ORDERS_UNSUB ) ) ? 1 : 0,
     'jobs'     => $left['jobs'],
 ];
 // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fwrite

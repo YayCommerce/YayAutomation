@@ -3,6 +3,7 @@ namespace YayMatik\Tests\Unit\Engine\FEPages;
 
 use PHPUnit\Framework\TestCase;
 use YayMatik\Engine\FEPages\UnsubscribePage;
+use YayMatik\Tests\Support\FakeWpdb;
 
 /** What an unsubscribe request may do: the button needs its nonce, a mail app's one-click only the signed link. */
 final class UnsubscribePageTest extends TestCase {
@@ -46,5 +47,26 @@ final class UnsubscribePageTest extends TestCase {
 
     private function nonce(): string {
         return 'nonce:yaymatik_unsubscribe_' . md5( self::EMAIL );
+    }
+
+    public function test_a_get_shows_done_only_for_a_stored_unsubscribe_and_the_button_when_the_read_fails(): void {
+        $db                               = new FakeWpdb();
+        $GLOBALS['wpdb']                  = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        try {
+            $db->results = [ 'unsubscribed' ];
+            $this->assertSame( 'done', UnsubscribePage::state( self::EMAIL ) );
+            $db->results = [ 'subscribed' ];
+            $this->assertSame( 'confirm', UnsubscribePage::state( self::EMAIL ) );
+            $db->results    = [ null ];
+            $db->last_error = 'Lost connection';
+            $this->assertSame( 'confirm', UnsubscribePage::state( self::EMAIL ), 'a failed read' );
+            $db->last_error                   = '';
+            $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+            $this->assertSame( 'confirm', UnsubscribePage::state( self::EMAIL ), 'another load installs' );
+        } finally {
+            $GLOBALS['wpdb'] = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the bootstrap's empty one.
+            unset( $GLOBALS['yaymatik_test_options'] );
+        }
     }
 }

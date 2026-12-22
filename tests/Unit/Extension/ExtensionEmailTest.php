@@ -56,7 +56,7 @@ final class ExtensionEmailTest extends TestCase {
         if ( null === $args ) {
             return null;
         }
-        return new ExtensionEmailAction( 'acme', 'acme_mail', $args, new EmailDelivery( new UnsubscribeLink( 'secret' ), fn( string $email ) => 'gone@example.test' === $email ) );
+        return new ExtensionEmailAction( 'acme', 'acme_mail', $args, new EmailDelivery( new UnsubscribeLink( 'secret' ), fn( string $email ) => 'gone@example.test' === $email ? 'unsubscribed' : null ) );
     }
 
     /**

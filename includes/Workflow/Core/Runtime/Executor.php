@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Utils\Logger;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\GoneEntity;
@@ -47,6 +48,9 @@ final class Executor {
 
     /** Seconds before each next try: 1 minute, 5 minutes, 15 minutes, 1 hour, 3 hours. */
     private const BACKOFF = [ 60, 300, 900, 3600, 10800 ];
+
+    /** Seconds before each try again of a step whose consent read failed (2, 5, 15 minutes), whatever its Retries. */
+    private const CONSENT_BACKOFF = [ 120, 300, 900 ];
 
     /** Step result → `run_steps` status. */
     private const STATUS_OF = [
@@ -667,9 +671,11 @@ final class Executor {
             $result = StepResult::ok( $result->outputs() );
             $mark   = 'wait';
         }
-        $tries = $reopened ? (int) $reopened['attempt'] : 1;
-        if ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) {
-            $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ] );
+        $tries   = $reopened ? (int) $reopened['attempt'] : 1;
+        $consent = $result->is_failed() && $result->is_unavailable() && ! $scope->is_test() && $tries <= count( self::CONSENT_BACKOFF ) && $this->queue->available();
+        if ( $consent || ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) ) {
+            $delay          = $consent ? self::CONSENT_BACKOFF[ $tries - 1 ] : self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ];
+            $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + $delay );
             $outcome['row'] = $row_id;
             return $outcome;
         }
@@ -761,6 +767,8 @@ final class Executor {
             return $result;
         } catch ( GoneEntity $gone ) {
             return StepResult::skipped( self::gone_message( $gone ) );
+        } catch ( ConsentUnavailable $e ) {
+            return StepResult::unavailable( ConsentUnavailable::step_message() );
         } catch ( \Throwable $e ) {
             return StepResult::failed( self::message( $e ) );
         }

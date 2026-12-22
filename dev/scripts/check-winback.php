@@ -23,7 +23,7 @@ use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 if ( ! function_exists( 'WC' ) ) {
@@ -533,7 +533,7 @@ $away_email = $person();
 $away       = $order( $away_email, ( CHECK_DAYS + 81 ) * CHECK_DAY );
 $gone_email = $person();
 $gone       = $order( $gone_email, ( CHECK_DAYS + 81 ) * CHECK_DAY );
-UnsubscribeStore::add( $gone_email );
+ConsentStore::unsubscribe( $gone_email, 'link' );
 $sweep();
 $run_of = function ( int $flow_id, int $order_id ) use ( $wpdb ): int {
     return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id = %d AND subject = %s', $flow_id, "order:{$order_id}" ) );

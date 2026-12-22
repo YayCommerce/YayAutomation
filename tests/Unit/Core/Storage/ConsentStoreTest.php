@@ -1,0 +1,101 @@
+<?php
+namespace YayMatik\Tests\Unit\Core\Storage;
+
+use PHPUnit\Framework\TestCase;
+use YayMatik\Tests\Support\FakeWpdb;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
+
+/** Consent reads fail closed (throw), writes are upserts; nothing runs before the DB 14 install. */
+final class ConsentStoreTest extends TestCase {
+
+    /** @var FakeWpdb */
+    private $db;
+
+    protected function setUp(): void {
+        $this->db                         = new FakeWpdb();
+        $GLOBALS['wpdb']                  = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+    }
+
+    protected function tearDown(): void {
+        $GLOBALS['wpdb'] = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the bootstrap's empty one.
+        unset( $GLOBALS['yaymatik_test_options'] );
+    }
+
+    public function test_status_reads_the_channel_row_of_the_normalized_address(): void {
+        $this->db->results = [ 'unsubscribed' ];
+        $this->assertSame( 'unsubscribed', ConsentStore::status( ' Ann@Example.TEST ' ) );
+        $this->assertSame( "SELECT status FROM `wp_yaymatik_unsubscribes` WHERE email = 'ann@example.test' AND channel = 'email'", $this->db->last_sql() );
+
+        $this->db->results = [ null ];
+        $this->assertNull( ConsentStore::status( 'ann@example.test' ), 'no row' );
+    }
+
+    public function test_status_of_no_address_reads_nothing(): void {
+        $this->assertNull( ConsentStore::status( 'not an email' ) );
+        $this->assertSame( [], $this->db->calls );
+    }
+
+    public function test_a_failed_read_throws_instead_of_reading_as_no_row(): void {
+        $this->db->results    = [ null ];
+        $this->db->last_error = 'Lost connection to MySQL server';
+        $this->expectException( ConsentUnavailable::class );
+        ConsentStore::status( 'ann@example.test' );
+    }
+
+    public function test_a_read_while_another_load_installs_throws_and_queries_nothing(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        try {
+            ConsentStore::status( 'ann@example.test' );
+            $this->fail( 'no exception' );
+        } catch ( ConsentUnavailable $e ) {
+            $this->assertSame( [], $this->db->calls );
+        }
+        $this->expectException( ConsentUnavailable::class );
+        ConsentStore::find( 'ann@example.test' );
+    }
+
+    public function test_find_lists_every_channel_and_throws_on_a_failed_read(): void {
+        $rows              = [
+            [
+                'channel'    => 'email',
+                'status'     => 'subscribed',
+                'source'     => 'checkout',
+                'created_at' => '2026-12-01 10:00:00',
+                'updated_at' => null,
+            ],
+        ];
+        $this->db->results = [ $rows ];
+        $this->assertSame( $rows, ConsentStore::find( 'Ann@example.test' ) );
+        $this->assertStringContainsString( "WHERE email = 'ann@example.test' ORDER BY id", $this->db->last_sql() );
+
+        $this->db->results    = [ null ];
+        $this->db->last_error = 'Table is marked as crashed';
+        $this->expectException( ConsentUnavailable::class );
+        ConsentStore::find( 'ann@example.test' );
+    }
+
+    public function test_unsubscribe_is_an_upsert_that_turns_any_row_unsubscribed(): void {
+        $this->db->results = [ 2 ];
+        $this->assertTrue( ConsentStore::unsubscribe( 'Ann@example.test', 'link' ) );
+        $sql = $this->db->last_sql();
+        $this->assertStringStartsWith( "INSERT INTO `wp_yaymatik_unsubscribes` (email, channel, status, source, created_at, updated_at) VALUES ('ann@example.test', 'email', 'unsubscribed', 'link',", $sql );
+        $this->assertStringNotContainsString( 'IGNORE', $sql );
+        // A `subscribed` row takes the new source and date; `status` is assigned last, so the IFs read the old one.
+        $this->assertMatchesRegularExpression( "/ON DUPLICATE KEY UPDATE source = IF\\(status = 'unsubscribed', source, 'link'\\), updated_at = IF\\(status = 'unsubscribed', updated_at, '[0-9: -]+'\\), status = 'unsubscribed'$/", $sql );
+    }
+
+    public function test_unsubscribe_refuses_no_address_an_unready_table_and_a_failed_write(): void {
+        $this->assertFalse( ConsentStore::unsubscribe( 'nope', 'link' ) );
+        $this->assertSame( [], $this->db->calls );
+
+        $this->db->results = [ false ];
+        $this->assertFalse( ConsentStore::unsubscribe( 'ann@example.test', 'link' ) );
+
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $this->db->calls                  = [];
+        $this->assertFalse( ConsentStore::unsubscribe( 'ann@example.test', 'link' ) );
+        $this->assertSame( [], $this->db->calls, 'no write on the old table' );
+    }
+}

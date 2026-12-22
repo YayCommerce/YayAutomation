@@ -5,6 +5,7 @@ use PHPUnit\Framework\TestCase;
 use YayMatik\Workflow\Core\Cart\CartCustomer;
 use YayMatik\Workflow\Core\Data\EmailCustomer;
 use YayMatik\Workflow\Core\Cart\SavedCart;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\DataItems\CustomerData;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
@@ -240,5 +241,15 @@ final class CustomerDataTest extends TestCase {
 
         $this->assertTrue( $value( $this->order( 10, 0, 'Ann@x.com' ) ) );
         $this->assertFalse( $value( $this->order( 11, 0, 'bob@x.com' ) ) );
+    }
+
+    public function test_unsubscribed_throws_on_a_failed_read_instead_of_reading_false(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        try {
+            $this->expectException( ConsentUnavailable::class );
+            ( ( new CustomerData() )->fields()['unsubscribed']['value'] )( new EmailCustomer( 'rev@x.com' ) );
+        } finally {
+            unset( $GLOBALS['yaymatik_test_options'] );
+        }
     }
 }

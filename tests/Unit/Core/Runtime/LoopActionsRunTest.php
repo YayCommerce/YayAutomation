@@ -39,7 +39,7 @@ final class LoopActionsRunTest extends TestCase {
             'add_note'   => new AddOrderNote(),
             'set_status' => new ChangeOrderStatus(),
             'coupon'     => new GenerateCoupon( $this->coupons, fn() => 1792189800, new \DateTimeZone( 'UTC' ) ),
-            'mail'       => new SendEmail( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) ),
+            'mail'       => new SendEmail( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) ? 'unsubscribed' : null ),
         ];
         // Orders 11 to 13 are the loop's; 5 is the trigger's (`slice()` builds it).
         foreach ( [

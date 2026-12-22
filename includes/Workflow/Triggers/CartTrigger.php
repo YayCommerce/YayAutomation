@@ -3,12 +3,13 @@ namespace YayMatik\Workflow\Triggers;
 
 use YayMatik\Workflow\Core\Cart\CartCustomer;
 use YayMatik\Workflow\Core\Cart\SavedCart;
+use YayMatik\Workflow\Core\Consent\Consent;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Runtime\Cancellation;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Storage\Settings;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
 use YayMatik\Workflow\DataItems\CartData;
 use YayMatik\Workflow\DataItems\CustomerData;
 
@@ -100,8 +101,14 @@ abstract class CartTrigger extends Trigger {
         if ( CartStore::ORDERED === $row['status'] ) {
             return Cancellation::order_placed( (int) $row['order_id'] );
         }
-        if ( UnsubscribeStore::has( $row['email'] ) ) {
-            return Cancellation::unsubscribed();
+        try {
+            $block = Consent::marketing_block( (string) $row['email'] );
+        } catch ( ConsentUnavailable $e ) {
+            // A skip reason makes claim() refuse: no series starts, `series_at` stays empty and the next abandon tries again.
+            return __( 'Couldn’t check the shopper’s email consent.', 'yaymatik-automation-for-woocommerce' );
+        }
+        if ( null !== $block ) {
+            return $block;
         }
         // Events are claimed in order, so the older cart of a sweep starts and blocks the next.
         if ( CartStore::series_taken( $row['email'], $id, gmdate( 'Y-m-d H:i:s', time() - self::SERIES_EVERY ) ) ) {
@@ -137,6 +144,11 @@ abstract class CartTrigger extends Trigger {
         if ( CartStore::ORDERED === $row['status'] ) {
             return Cancellation::order_placed( (int) $row['order_id'] );
         }
-        return UnsubscribeStore::has( $row['email'] ) ? Cancellation::unsubscribed() : null;
+        try {
+            return Consent::marketing_block( (string) $row['email'] );
+        } catch ( ConsentUnavailable $e ) {
+            // A blip must not cancel a series; each email checks consent again and holds back on a failed read.
+            return null;
+        }
     }
 }

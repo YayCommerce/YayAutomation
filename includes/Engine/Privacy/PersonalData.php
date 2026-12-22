@@ -3,14 +3,15 @@ namespace YayMatik\Engine\Privacy;
 
 use YayMatik\Utils\Logger;
 use YayMatik\Utils\SingletonTrait;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 use YayMatik\Workflow\Core\Runtime\PersonSubjects;
 use YayMatik\Workflow\Core\Storage\CartStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -74,15 +75,22 @@ class PersonalData {
             foreach ( CartStore::for_email( $email ) as $cart ) {
                 $data[] = $this->cart_item( $cart );
             }
-            $unsubscribe = UnsubscribeStore::find( $email );
-            if ( $unsubscribe ) {
+            try {
+                $consents = ConsentStore::find( $email );
+            } catch ( ConsentUnavailable $e ) {
+                $consents = [];
+            }
+            foreach ( $consents as $consent ) {
+                if ( ConsentStore::UNSUBSCRIBED !== $consent['status'] ) {
+                    continue;
+                }
                 $data[] = [
                     'group_id'    => 'yaymatik-unsubscribe',
                     'group_label' => __( 'Unsubscribe', 'yaymatik-automation-for-woocommerce' ),
                     'item_id'     => 'yaymatik-unsubscribe',
                     'data'        => [
-                        $this->value( __( 'Email', 'yaymatik-automation-for-woocommerce' ), $unsubscribe['email'] ),
-                        $this->value( __( 'Unsubscribed', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( $unsubscribe['created_at'] ) ),
+                        $this->value( __( 'Email', 'yaymatik-automation-for-woocommerce' ), $email ),
+                        $this->value( __( 'Unsubscribed', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( (string) ( $consent['updated_at'] ?? $consent['created_at'] ) ) ),
                     ],
                 ];
             }
@@ -128,9 +136,18 @@ class PersonalData {
             return $result;
         }
         // WordPress merges the pages' results, so the unsubscribe message is added once.
-        if ( 1 === max( 1, (int) $page ) && UnsubscribeStore::has( $email ) ) {
-            $result['items_retained'] = true;
-            $result['messages'][]     = __( 'The unsubscribe record is kept so this address gets no more workflow emails.', 'yaymatik-automation-for-woocommerce' );
+        if ( 1 === max( 1, (int) $page ) ) {
+            try {
+                $kept = ConsentStore::UNSUBSCRIBED === ConsentStore::status( $email );
+                $note = __( 'The unsubscribe record is kept so this address gets no more workflow emails.', 'yaymatik-automation-for-woocommerce' );
+            } catch ( ConsentUnavailable $e ) {
+                $kept = true;
+                $note = __( 'The email consent record couldn’t be read. Erase again in a few minutes.', 'yaymatik-automation-for-woocommerce' );
+            }
+            if ( $kept ) {
+                $result['items_retained'] = true;
+                $result['messages'][]     = $note;
+            }
         }
         // Read on every page: the carts, whose ids are run subjects, stay until the last one.
         $subjects  = PersonSubjects::for_email( $email );

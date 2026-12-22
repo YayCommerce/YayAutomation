@@ -29,7 +29,7 @@ final class CustomerProData extends CustomerData {
 
     /**
      * @param callable|null $paid_orders  fn( array $query ): int[]; null = `find_paid_orders()`.
-     * @param callable|null $unsubscribed fn( string $email ): bool; null = `UnsubscribeStore::has()`.
+     * @param callable|null $unsubscribed fn( string $email ): bool; null = the stored status.
      * @param callable|null $stats        fn( int $user_id, string $email ): array; null = `CustomerStats::totals()`.
      */
     public function __construct( ?callable $paid_orders = null, ?callable $unsubscribed = null, ?callable $stats = null ) {

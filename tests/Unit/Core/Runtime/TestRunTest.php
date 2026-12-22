@@ -88,7 +88,7 @@ final class TestRunTest extends TestCase {
         $this->workflows->versions[2]  = 22;
         $dispatcher                    = $this->dispatcher;
         $this->steps                  += [
-            'mail'       => new SendEmail( new UnsubscribeLink( 'secret' ), fn() => false ),
+            'mail'       => new SendEmail( new UnsubscribeLink( 'secret' ), fn() => null ),
             'staff_mail' => new SendInternalEmail(),
             'coupon'     => new GenerateCoupon( $this->coupons, fn() => 1792189800, new \DateTimeZone( 'UTC' ) ),
             'add_note'   => new AddOrderNote(),

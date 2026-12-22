@@ -42,6 +42,7 @@ use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Storage\Settings;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
@@ -1027,7 +1028,7 @@ switch ( $phase ) {
         $run_queue();
         $controls = get_option( 'yaymatik_upgrade_controls' );
         $edition  = $args[1] ?? 'lite';
-        $ok( UnsubscribeStore::has( 'gone@upgrade.test' ), 'The 1.0 unsubscribe is still there' );
+        $ok( ConsentStore::UNSUBSCRIBED === ConsentStore::status( 'gone@upgrade.test' ), 'The 1.0 unsubscribe is still there' );
         $by_order = [];
         foreach ( $runs_of( (int) $controls['workflow'] ) as $run_id ) {
             $run = RunStore::find( $run_id );

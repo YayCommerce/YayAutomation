@@ -26,7 +26,7 @@ final class EmailDeliveryTest extends TestCase {
     }
 
     private function delivery(): EmailDelivery {
-        return new EmailDelivery( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) );
+        return new EmailDelivery( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) ? 'unsubscribed' : null );
     }
 
     /**
