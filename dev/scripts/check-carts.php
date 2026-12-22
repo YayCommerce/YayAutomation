@@ -907,8 +907,8 @@ ConsentStore::unsubscribe( $bob, 'link' );
 $export = $privacy->export( strtoupper( $bob ), 1 );
 $items  = array_column( $export['data'], 'data', 'item_id' );
 $ok(
-    $export['done'] && array_keys( $items ) === [ 'yaymatik-cart-' . $cart_b['id'], 'yaymatik-unsubscribe', "yaymatik-run-{$all}", "yaymatik-run-{$mixed}", "yaymatik-run-{$run_err}", "yaymatik-run-{$step_er}", "yaymatik-run-{$step_in}" ],
-    'export: the cart, the unsubscribe record and every run erase would change (error texts, a step input only), in one page'
+    $export['done'] && array_keys( $items ) === [ 'yaymatik-cart-' . $cart_b['id'], 'yaymatik-consent-email', "yaymatik-run-{$all}", "yaymatik-run-{$mixed}", "yaymatik-run-{$run_err}", "yaymatik-run-{$step_er}", "yaymatik-run-{$step_in}" ],
+    'export: the cart, the consent record and every run erase would change (error texts, a step input only), in one page'
 );
 $ok( in_array( $bob, array_column( $items[ "yaymatik-run-{$all}" ], 'value' ), true ) && ! in_array( 'Sent to', array_column( $items[ "yaymatik-run-{$mixed}" ], 'name' ), true ) && 'Deleted workflow' === $items[ "yaymatik-run-{$all}" ][0]['value'], 'export: "sent to" only where a step sent to it; a deleted workflow named so' );
 $ok(
