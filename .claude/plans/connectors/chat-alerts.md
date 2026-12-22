@@ -20,7 +20,6 @@ A store owner posts a team alert to Slack, Discord or Google Chat by pasting the
 
 ## Meta
 - Target branch: feature/connectors-chat-alerts
-- Base branch: feature/lane-b
-- Unattended: yes
+- Base branch: develop
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=slack`, `#/drafts?screen=discord-gchat`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: http-request
+- After: http-request (build on develop once it is merged)

@@ -23,7 +23,6 @@ Any outside service can start a workflow by calling a URL, and later steps use t
 
 ## Meta
 - Target branch: feature/connectors-webhook-received
-- Base branch: feature/lane-b
-- Unattended: yes
+- Base branch: develop
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=webhook-in`, `#/drafts?screen=incoming`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: accounts
+- After: accounts (build on develop once it is merged)

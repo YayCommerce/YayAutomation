@@ -25,6 +25,5 @@ A store owner groups customers and guests (VIP, lapsed, first-time) from a templ
 
 ## Meta
 - Target branch: feature/segments-customers-and-segments
-- Base branch: feature/lane-c
-- Unattended: yes
+- Base branch: develop
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=list`, `#/drafts?screen=templates`, `#/drafts?screen=editor`, `#/drafts?screen=workflow`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it

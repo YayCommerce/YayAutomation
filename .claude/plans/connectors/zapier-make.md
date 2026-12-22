@@ -18,7 +18,6 @@ A store owner sends any event to Zapier or Make by pasting one URL.
 
 ## Meta
 - Target branch: feature/connectors-zapier-make
-- Base branch: feature/lane-b
-- Unattended: yes
+- Base branch: develop
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=zapier`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: http-request
+- After: http-request (build on develop once it is merged)

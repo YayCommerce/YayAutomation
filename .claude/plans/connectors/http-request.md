@@ -20,7 +20,6 @@ A workflow can call any outside API, signed in with a saved API key, and later s
 
 ## Meta
 - Target branch: feature/connectors-http-request
-- Base branch: feature/lane-b
-- Unattended: yes
+- Base branch: develop
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=http`, `#/drafts?screen=run-detail`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: webhook-received
+- After: webhook-received (build on develop once it is merged)
