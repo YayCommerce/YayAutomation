@@ -1626,6 +1626,32 @@
                     }
                 ]
             },
+            "unsubscribe_customer": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "customer",
+                "requires": [
+                    "customer"
+                ],
+                "label": "Unsubscribe customer",
+                "description": "Stop workflow emails to the customer’s email address, as their unsubscribe link does. Transactional-only workflows still email them.",
+                "icon": "bell",
+                "summary": "",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [],
+                "outputs": [
+                    {
+                        "key": "changed",
+                        "label": "Newly unsubscribed",
+                        "type": "boolean"
+                    }
+                ]
+            },
             "generate_coupon": {
                 "kind": "action",
                 "plugin": "woocommerce",

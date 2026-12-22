@@ -4,7 +4,8 @@
  * table prefix, then installed: rows read `email` / `unsubscribed`, the old key is gone, a second channel fits; `store`:
  * upserts on the real table; `install <store>`: while another load installs DB 14, an order email waits for a retry and
  * sends after; `page-prepare` / `page-check <state>` / `page-done`: the unsubscribe page, posted from the host by
- * check-consent.sh, while installing and after. Prints PASS / FAIL / INFO lines.
+ * check-consent.sh, while installing and after; `action <store>`: Unsubscribe customer on an account's and a guest's order.
+ * Prints PASS / FAIL / INFO lines.
  *
  * @package YayMatik
  */
@@ -127,10 +128,14 @@ $cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
     foreach ( wc_get_orders(
         [
             'limit'         => -1,
-            'billing_email' => array_map( fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN, [ 'order', 'page' ] ),
+            'billing_email' => array_map( fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN, [ 'order', 'page', 'account', 'guest' ] ),
         ]
     ) as $left ) {
         $left->delete( true );
+    }
+    require_once ABSPATH . 'wp-admin/includes/user.php';
+    foreach ( get_users( [ 'search' => '*@' . CHECK_CONSENT_DOMAIN ] ) as $left ) {
+        wp_delete_user( $left->ID );
     }
     foreach ( get_posts(
         [
@@ -256,6 +261,47 @@ try {
             $step = RunStepStore::find( $run_id, 'mail', 0 );
             $ok( 'completed' === RunStore::find( $run_id )['status'] && 2 === (int) $step['attempt'], 'after the install the retry runs: completed, attempt 2' );
             $ok( 1 === $mails( $to ), 'one mail' );
+            break;
+
+        case 'action':
+            $cleanup();
+            $user  = wp_insert_user(
+                [
+                    'user_login' => 'check-consent-account',
+                    'user_email' => $email( 'account' ),
+                    'user_pass'  => wp_generate_password(),
+                    'role'       => 'customer',
+                ]
+            );
+            $flow  = $workflow(
+                'unsubscribe action',
+                [
+                    $node( 'trigger', 'trigger', 'order_created', [] ),
+                    $node( 'unsub', 'action', 'unsubscribe_customer', [] ),
+                ],
+                [ $edge( 'trigger', 'unsub' ) ]
+            );
+            $start = function ( int $customer, string $who ) use ( $flow, $email ) {
+                $order = wc_create_order( [ 'customer_id' => $customer ] );
+                $order->set_billing_email( strtoupper( $email( $who ) ) );
+                $order->save();
+                $run_id = Runtime::dispatcher()->start_run( WorkflowStore::find( $flow ), StepRegistry::get( 'order_created' ), [ 'order_id' => $order->get_id() ] );
+                as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
+                Runtime::worker()->run( $run_id );
+                return RunStepStore::find( $run_id, 'unsub', 0 );
+            };
+            $ok( $flow && ! is_wp_error( $user ), 'the workflow activates; an account' );
+            foreach ( [
+                'account' => (int) $user,
+                'guest'   => 0,
+            ] as $who => $customer ) {
+                $first  = $start( $customer, $who );
+                $second = $start( $customer, $who );
+                $stored = $row( $email( $who ) );
+                $ok( 'completed' === ( $first['status'] ?? '' ) && true === ( $first['output']['changed'] ?? null ), "{$who}: the action unsubscribes the billing email (changed)" );
+                $ok( $stored && 'unsubscribed' === $stored['status'] && 'workflow' === $stored['source'], "{$who}: stored unsubscribed, source workflow" );
+                $ok( 'completed' === ( $second['status'] ?? '' ) && false === ( $second['output']['changed'] ?? null ), "{$who}: a second time changes nothing" );
+            }
             break;
 
         case 'page-prepare':
