@@ -8,7 +8,7 @@ use YayMatik\Workflow\Core\Storage\Schema;
 /** The install records its DB version only when every table and the `settings` column are there. */
 final class SchemaTest extends TestCase {
 
-    private const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails' ];
+    private const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails', 'accounts' ];
 
     /** @var FakeWpdb */
     private $db;
@@ -53,11 +53,11 @@ final class SchemaTest extends TestCase {
         $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_workflows` LIKE 'settings'", $this->db->last_sql() );
     }
 
-    public function test_with_the_column_the_version_moves_to_12(): void {
+    public function test_with_the_column_the_version_moves_to_13(): void {
         $this->found( 'settings' );
         Schema::maybe_install();
 
-        $this->assertSame( '12', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '13', get_option( 'yaymatik_db_version' ) );
     }
 
     public function test_a_missing_runs_mode_column_keeps_the_old_version(): void {

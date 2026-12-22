@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Definition;
 
 use YayMatik\Workflow\Conditions\Criteria;
+use YayMatik\Workflow\Core\Apps\AppTypes;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 
@@ -56,6 +57,21 @@ final class ProCatalog {
 
     /** Condition features, as `Criteria::features()` names them: groups, comparing with another field. */
     public const FEATURES = [ 'groups', 'variables' ];
+
+    /** App types YayMatik Pro adds that aren't registered now, shown locked: `id`, `label`, `description`, `icon`, `kind`. */
+    public static function apps(): array {
+        $apps       = [
+            [
+                'id'          => 'other_apis',
+                'label'       => __( 'Other APIs', 'yaymatik-automation-for-woocommerce' ),
+                'description' => __( 'API keys for outside services that have no app here.', 'yaymatik-automation-for-woocommerce' ),
+                'icon'        => 'key-round',
+                'kind'        => 'api',
+            ],
+        ];
+        $registered = AppTypes::all();
+        return array_values( array_filter( $apps, fn( array $app ) => ! isset( $registered[ $app['id'] ] ) ) );
+    }
 
     /**
      * A Pro step as a workflow that keeps it draws it: `module`, `plugin`, `kind`, `label`, `outputs` (`key`, `label`), `facts`.
