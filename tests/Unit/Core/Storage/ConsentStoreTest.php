@@ -121,4 +121,27 @@ final class ConsentStoreTest extends TestCase {
         $this->assertFalse( ConsentStore::subscribe( 'ann@example.test', 'checkout', true ) );
         $this->assertSame( [], $this->db->calls );
     }
+
+    public function test_delete_subscribed_deletes_only_the_opt_ins(): void {
+        $this->db->results = [ 1 ];
+        $this->assertSame( 1, ConsentStore::delete_subscribed( 'Bob@example.test' ) );
+        $this->assertSame( "DELETE FROM `wp_yaymatik_unsubscribes` WHERE email = 'bob@example.test' AND status = 'subscribed'", $this->db->last_sql() );
+
+        $this->db->results = [ false ];
+        $this->assertFalse( ConsentStore::delete_subscribed( 'bob@example.test' ), 'a failed delete' );
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $this->db->calls                  = [];
+        $this->assertFalse( ConsentStore::delete_subscribed( 'bob@example.test' ), 'another load is installing' );
+        $this->assertSame( [], $this->db->calls );
+        $this->assertSame( 0, ConsentStore::delete_subscribed( 'nope' ) );
+    }
+
+    public function test_the_opted_in_count_is_null_when_unreadable(): void {
+        $this->db->results = [ [ [ 'n' => '3' ] ] ];
+        $this->assertSame( 3, ConsentStore::subscribed_count() );
+        $this->db->results = [ false ];
+        $this->assertNull( ConsentStore::subscribed_count() );
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $this->assertNull( ConsentStore::subscribed_count() );
+    }
 }

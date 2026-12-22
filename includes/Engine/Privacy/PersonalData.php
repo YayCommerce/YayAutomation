@@ -82,18 +82,7 @@ class PersonalData {
                 return new \WP_Error( 'yaymatik_consent_unavailable', __( 'The email consent record couldn’t be read. Export again in a few minutes.', 'yaymatik-automation-for-woocommerce' ) );
             }
             foreach ( $consents as $consent ) {
-                if ( ConsentStore::UNSUBSCRIBED !== $consent['status'] ) {
-                    continue;
-                }
-                $data[] = [
-                    'group_id'    => 'yaymatik-unsubscribe',
-                    'group_label' => __( 'Unsubscribe', 'yaymatik-automation-for-woocommerce' ),
-                    'item_id'     => 'yaymatik-unsubscribe',
-                    'data'        => [
-                        $this->value( __( 'Email', 'yaymatik-automation-for-woocommerce' ), $email ),
-                        $this->value( __( 'Unsubscribed', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( (string) ( $consent['updated_at'] ?? $consent['created_at'] ) ) ),
-                    ],
-                ];
+                $data[] = $this->consent_item( $consent, $email );
             }
             $milestones = TriggerClaimStore::find_keys( $email );
             if ( $milestones ) {
@@ -136,19 +125,9 @@ class PersonalData {
         if ( '' === $email ) {
             return $result;
         }
-        // WordPress merges the pages' results, so the unsubscribe message is added once.
+        // WordPress merges the pages' results, so the consent messages are added once.
         if ( 1 === max( 1, (int) $page ) ) {
-            try {
-                $kept = ConsentStore::UNSUBSCRIBED === ConsentStore::status( $email );
-                $note = __( 'The unsubscribe record is kept so this address gets no more workflow emails.', 'yaymatik-automation-for-woocommerce' );
-            } catch ( ConsentUnavailable $e ) {
-                $kept = true;
-                $note = __( 'The email consent record couldn’t be read. Erase again in a few minutes.', 'yaymatik-automation-for-woocommerce' );
-            }
-            if ( $kept ) {
-                $result['items_retained'] = true;
-                $result['messages'][]     = $note;
-            }
+            $result = $this->erase_consent( $email, $result );
         }
         // Read on every page: the carts, whose ids are run subjects, stay until the last one.
         $subjects  = PersonSubjects::for_email( $email );
@@ -170,7 +149,7 @@ class PersonalData {
             $result['items_retained'] = true;
             $result['messages'][]     = __( 'Some workflow runs could not be erased. See WooCommerce → Status → Logs (yaymatik).', 'yaymatik-automation-for-woocommerce' );
         } else {
-            $result['items_removed'] = $changed > 0;
+            $result['items_removed'] = $changed > 0 || $result['items_removed'];
             $result['done']          = count( $ids ) < self::PER_PAGE;
         }
         if ( ! $result['done'] ) {
@@ -196,6 +175,34 @@ class PersonalData {
         return $result;
     }
 
+    /**
+     * Opt-ins are deleted; an unsubscribe is kept, so the store goes on honouring it.
+     *
+     * @param string $email
+     * @param array  $result
+     */
+    private function erase_consent( string $email, array $result ): array {
+        try {
+            $kept = in_array( ConsentStore::UNSUBSCRIBED, array_column( ConsentStore::find( $email ), 'status' ), true );
+        } catch ( ConsentUnavailable $e ) {
+            $result['items_retained'] = true;
+            $result['messages'][]     = __( 'The email consent record couldn’t be read. Erase again in a few minutes.', 'yaymatik-automation-for-woocommerce' );
+            return $result;
+        }
+        if ( $kept ) {
+            $result['items_retained'] = true;
+            $result['messages'][]     = __( 'The unsubscribe record is kept so this address gets no more workflow emails.', 'yaymatik-automation-for-woocommerce' );
+        }
+        $deleted = ConsentStore::delete_subscribed( $email );
+        if ( false === $deleted ) {
+            $result['items_retained'] = true;
+            $result['messages'][]     = __( 'The marketing opt-in couldn’t be erased. Erase again in a few minutes.', 'yaymatik-automation-for-woocommerce' );
+        } elseif ( $deleted > 0 ) {
+            $result['items_removed'] = true;
+        }
+        return $result;
+    }
+
     public function policy_text(): void {
         if ( ! function_exists( 'wp_add_privacy_policy_content' ) ) {
             return;
@@ -212,10 +219,37 @@ class PersonalData {
             __( 'These records may also hold other details about you that a workflow step saved, such as your name, until they are deleted.', 'yaymatik-automation-for-woocommerce' ),
             __( 'Some automated emails are sent once per customer, for example when your orders reach a number. To remember that one was sent to a guest, we keep a one-way hash of your email address, never the address itself.', 'yaymatik-automation-for-woocommerce' ),
             __( 'When you ask us to erase your personal data, your carts and those hashes are deleted, and your email address is removed from those records; the records stay without it. Automated emails still scheduled for you are cancelled. If you unsubscribed from our emails, that record is kept so you get no more emails from us.', 'yaymatik-automation-for-woocommerce' ),
+            __( 'If our checkout asks whether you want marketing emails and you tick the box, we record that your email address opted in, and the order keeps whether you ticked it. You can unsubscribe from any marketing email and subscribe again from the same page. When you ask us to erase your personal data, the opt-in is deleted; the tick stays with the order like its other details.', 'yaymatik-automation-for-woocommerce' ),
             __( 'Workflows may tag you with a label, such as “VIP”. Tags are stored with your account or your email address, and removed when you ask us to erase your personal data; tags on your orders stay with the orders.', 'yaymatik-automation-for-woocommerce' ),
         ];
         $html       = implode( '', array_map( fn( string $text ) => '<p>' . esc_html( $text ) . '</p>', $paragraphs ) );
         wp_add_privacy_policy_content( 'YayMatik', wp_kses_post( $html ) );
+    }
+
+    /**
+     * @param array  $consent A `ConsentStore::find()` row.
+     * @param string $email
+     */
+    private function consent_item( array $consent, string $email ): array {
+        $sources    = [
+            'link'     => __( 'Email link', 'yaymatik-automation-for-woocommerce' ),
+            'workflow' => __( 'Workflow', 'yaymatik-automation-for-woocommerce' ),
+            'checkout' => __( 'Checkout', 'yaymatik-automation-for-woocommerce' ),
+        ];
+        $subscribed = ConsentStore::SUBSCRIBED === $consent['status'];
+        return [
+            'group_id'    => 'yaymatik-consent',
+            'group_label' => __( 'Email consent', 'yaymatik-automation-for-woocommerce' ),
+            'item_id'     => 'yaymatik-consent-' . $consent['channel'],
+            'data'        => [
+                $this->value( __( 'Email', 'yaymatik-automation-for-woocommerce' ), $email ),
+                $this->value( __( 'Channel', 'yaymatik-automation-for-woocommerce' ), ConsentStore::EMAIL === $consent['channel'] ? __( 'Email', 'yaymatik-automation-for-woocommerce' ) : (string) $consent['channel'] ),
+                $this->value( __( 'Status', 'yaymatik-automation-for-woocommerce' ), $subscribed ? __( 'Opted in to marketing emails', 'yaymatik-automation-for-woocommerce' ) : __( 'Unsubscribed', 'yaymatik-automation-for-woocommerce' ) ),
+                $this->value( __( 'Source', 'yaymatik-automation-for-woocommerce' ), $sources[ $consent['source'] ] ?? (string) $consent['source'] ),
+                $this->value( __( 'Recorded', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( (string) $consent['created_at'] ) ),
+                $this->value( __( 'Last changed', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( (string) $consent['updated_at'] ) ),
+            ],
+        ];
     }
 
     /**

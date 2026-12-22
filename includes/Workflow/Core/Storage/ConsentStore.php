@@ -92,6 +92,26 @@ final class ConsentStore {
     }
 
     /**
+     * Deletes the address's opt-ins; its unsubscribes stay.
+     *
+     * @param string $email
+     * @return int|false Rows deleted; false when the table isn't ready or the delete failed.
+     */
+    public static function delete_subscribed( string $email ) {
+        $email = UnsubscribeLink::normalize( $email );
+        if ( '' === $email ) {
+            return 0;
+        }
+        if ( ! Schema::consent_ready() ) {
+            return false;
+        }
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table.
+        $deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE email = %s AND status = %s', self::table(), $email, self::SUBSCRIBED ) );
+        return false === $deleted ? false : (int) $deleted;
+    }
+
+    /**
      * Records an opt-in where the address has no row or a subscribed one; with `$lift`, over an unsubscribe too.
      *
      * @param string $email   Any case.

@@ -731,3 +731,10 @@ if ( ! function_exists( 'get_user_by' ) ) {
         return false;
     }
 }
+
+if ( ! function_exists( 'get_date_from_gmt' ) ) {
+    // UTC as the site's time.
+    function get_date_from_gmt( $date_string, $format = 'Y-m-d H:i:s' ) {
+        return gmdate( $format, (int) strtotime( $date_string . ' UTC' ) );
+    }
+}

@@ -7,7 +7,8 @@
  * check-consent.sh, while installing and after; `action <store>`: Unsubscribe customer on an account's and a guest's order;
  * `transactional <store>`: a transactional-only workflow and a marketing one on an unsubscribed and a new customer's orders,
  * Preview and Send test, and the cart trigger refused on PUT, Activate and Apply; `optin-prepare` / `optin-tracking` /
- * `optin-check`: the checkout checkbox, posted from the host; `optin-cart <store>`: opt-in mode on abandoned carts.
+ * `optin-check`: the checkout checkbox, posted from the host; `optin-cart <store>`: opt-in mode on abandoned carts;
+ * `privacy <store>`: consent in WordPress's export and erase, and the opt-in tick after a remove-all uninstall.
  * Prints PASS / FAIL / INFO lines.
  *
  * @package YayMatik
@@ -426,6 +427,52 @@ try {
             $apply = $rest( 'POST', "/workflows/{$tx}/apply" );
             $ok( 400 === $apply->get_status() && in_array( 'transactional_cart', array_column( $apply->get_data()['data']['errors'] ?? [], 'code' ), true ), 'Apply refuses a draft that moves it to a cart trigger' );
             $ok( 'order_created' === WorkflowStore::find( $tx )['graph']['nodes'][0]['data']['block'], 'the live graph stays on Order created' );
+            break;
+
+        case 'privacy':
+            // Ann unsubscribed, Bob opted in: WordPress's exporter and eraser, as Tools › Export / Erase Personal Data calls them.
+            $cleanup();
+            ConsentStore::unsubscribe( $email( 'ann' ), 'link' );
+            ConsentStore::subscribe( $email( 'bob' ), 'checkout', true );
+            $exporter = apply_filters( 'wp_privacy_personal_data_exporters', [] )['yaymatik']['callback'] ?? null;
+            $eraser   = apply_filters( 'wp_privacy_personal_data_erasers', [] )['yaymatik']['callback'] ?? null;
+            $ok( is_callable( $exporter ) && is_callable( $eraser ), 'WordPress lists the exporter and the eraser' );
+            $status_of = function ( string $who ) use ( $exporter, $email ): array {
+                $items = array_values( array_filter( $exporter( strtoupper( $email( $who ) ), 1 )['data'], fn( array $item ) => 'yaymatik-consent' === $item['group_id'] ) );
+                return array_map( fn( array $item ) => array_column( $item['data'], 'value', 'name' )['Status'] ?? '', $items );
+            };
+            $ok( [ 'Unsubscribed' ] === $status_of( 'ann' ), 'ann: export lists her unsubscribe' );
+            $ok( [ 'Opted in to marketing emails' ] === $status_of( 'bob' ), 'bob: export lists his opt-in' );
+            $ann = $eraser( $email( 'ann' ), 1 );
+            $bob = $eraser( $email( 'bob' ), 1 );
+            $ok( $ann['items_retained'] && in_array( 'The unsubscribe record is kept so this address gets no more workflow emails.', $ann['messages'], true ) && 'unsubscribed' === ( $row( $email( 'ann' ) )['status'] ?? '' ), 'ann: erase keeps her unsubscribe, retained, with the message' );
+            $ok( $bob['items_removed'] && ! $bob['items_retained'] && null === $row( $email( 'bob' ) ), 'bob: erase deletes his opt-in, removed' );
+            $ok( [] === $status_of( 'bob' ), 'bob: a second export lists no consent' );
+
+            // Remove-all uninstall, under a temporary table prefix: the opt-in tick goes from both order stores' meta, other meta stays.
+            $real = $wpdb->prefix;
+            $wpdb->set_prefix( $real . 'ckc_' );
+            $temps = [ $wpdb->options, $wpdb->postmeta, $wpdb->usermeta, $wpdb->prefix . 'wc_orders_meta' ];
+            try {
+                foreach ( $temps as $temp ) {
+                    $wpdb->query( "DROP TABLE IF EXISTS {$temp}" );
+                    $wpdb->query( "CREATE TABLE {$temp} LIKE " . $real . substr( $temp, strlen( $wpdb->prefix ) ) );
+                }
+                foreach ( [ $wpdb->postmeta => 'post_id', $wpdb->prefix . 'wc_orders_meta' => 'order_id' ] as $table => $column ) {
+                    $wpdb->query( $wpdb->prepare( "INSERT INTO {$table} ({$column}, meta_key, meta_value) VALUES (1, %s, '1'), (1, '_billing_email', %s), (1, '_wc_other/other-plugin/field', 'x')", OptIn::META, $email( 'ann' ) ) );
+                }
+                \YayMatik\Uninstaller::site( true );
+                foreach ( [ $wpdb->postmeta => 'posts', $wpdb->prefix . 'wc_orders_meta' => 'HPOS' ] as $table => $label ) {
+                    $left = $wpdb->get_col( "SELECT meta_key FROM {$table} ORDER BY meta_key" );
+                    $ok( [ '_billing_email', '_wc_other/other-plugin/field' ] === $left, "remove-all uninstall: the opt-in tick gone from {$label} order meta, other meta kept" );
+                }
+            } finally {
+                foreach ( $temps as $temp ) {
+                    $wpdb->query( "DROP TABLE IF EXISTS {$temp}" );
+                }
+                $wpdb->set_prefix( $real );
+            }
+            $ok( $real === $wpdb->prefix && (bool) get_option( 'siteurl' ), 'the real tables are back' );
             break;
 
         case 'optin-cart':

@@ -161,6 +161,7 @@ for store in posts hpos; do
   run transactional "$store"
   optin "$store"
   run optin-cart "$store"
+  run privacy "$store"
 done
 
 [[ $fails -eq 0 ]] || { echo "$fails check(s) failed."; exit 1; }
