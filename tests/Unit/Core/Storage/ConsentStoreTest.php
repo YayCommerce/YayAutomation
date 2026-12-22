@@ -87,6 +87,7 @@ final class ConsentStoreTest extends TestCase {
 
     public function test_unsubscribe_refuses_no_address_an_unready_table_and_a_failed_write(): void {
         $this->assertFalse( ConsentStore::unsubscribe( 'nope', 'link' ) );
+        $this->assertFalse( ConsentStore::unsubscribe( 'ann@' . implode( '.', array_fill( 0, 4, str_repeat( 'b', 50 ) ) ) . '.test', 'link' ), 'longer than the column' );
         $this->assertSame( [], $this->db->calls );
 
         $this->db->results = [ false ];

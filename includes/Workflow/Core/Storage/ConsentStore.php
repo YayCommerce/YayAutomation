@@ -13,6 +13,9 @@ final class ConsentStore {
 
     public const UNSUBSCRIBED = 'unsubscribed';
 
+    /** Longer addresses aren't stored: the column would cut them, and a read of the whole address would find nothing. */
+    public const MAX_EMAIL = 190;
+
     /**
      * The address's status on the channel; null = no row.
      *
@@ -54,11 +57,11 @@ final class ConsentStore {
      * @param string $email   Any case.
      * @param string $source  `link` or `workflow`.
      * @param string $channel
-     * @return bool False when it isn't an email, the table isn't ready or the write failed.
+     * @return bool False when it isn't an email, is longer than MAX_EMAIL, the table isn't ready or the write failed.
      */
     public static function unsubscribe( string $email, string $source, string $channel = self::EMAIL ): bool {
         $email = UnsubscribeLink::normalize( $email );
-        if ( '' === $email || ! Schema::consent_ready() ) {
+        if ( '' === $email || strlen( $email ) > self::MAX_EMAIL || ! Schema::consent_ready() ) {
             return false;
         }
         global $wpdb;

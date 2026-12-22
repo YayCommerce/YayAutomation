@@ -75,8 +75,12 @@ class UnsubscribeCustomer extends Action {
      * @param array $config
      */
     protected function precheck( Scope $scope, array $config ): ?StepResult { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the contract every action shares.
-        if ( '' === self::email( $scope ) ) {
+        $email = self::email( $scope );
+        if ( '' === $email ) {
             return StepResult::skipped( __( 'The customer has no email address.', 'yaymatik-automation-for-woocommerce' ) );
+        }
+        if ( strlen( $email ) > ConsentStore::MAX_EMAIL ) {
+            return StepResult::skipped( __( 'This customer’s email is too long to store an unsubscribe for.', 'yaymatik-automation-for-woocommerce' ) );
         }
         return Schema::consent_ready() ? null : StepResult::unavailable( ConsentUnavailable::step_message() );
     }

@@ -75,6 +75,13 @@ final class UnsubscribeCustomerTest extends TestCase {
         $this->assertSame( [], $this->db->calls );
     }
 
+    public function test_an_email_too_long_to_store_skips_and_writes_nothing(): void {
+        $result = ( new UnsubscribeCustomer() )->run( self::scope( 'ann@' . implode( '.', array_fill( 0, 4, str_repeat( 'b', 50 ) ) ) . '.test' ), [] );
+        $this->assertTrue( $result->is_skipped() );
+        $this->assertSame( 'This customer’s email is too long to store an unsubscribe for.', $result->message() );
+        $this->assertSame( [], $this->db->calls );
+    }
+
     public function test_not_ready_or_a_failed_write_is_unavailable_and_a_failed_read_throws(): void {
         $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
         $result                           = ( new UnsubscribeCustomer() )->run( self::scope( 'ann@x.test' ), [] );
