@@ -13,6 +13,7 @@ import { isFieldVisible } from './catalogSchema';
 import { ConfigField } from './ConfigField';
 import { FieldIssueContext, useMarkInvalid, useShowErrors } from './feedback';
 import { MultiSelect } from './MultiSelect';
+import { RemoteSelect } from './RemoteSelect';
 import { RichTextEditor } from './RichTextEditor';
 import { useValidateOnMount } from './useValidateOnMount';
 import { Notice, SecretField, TextField, ToggleField } from './widgets';
@@ -25,6 +26,8 @@ interface WidgetProps {
   onChange: (value: unknown) => void;
   onBlur: () => void;
   invalid: boolean;
+  /** For a `remote` select: the step's account field's app and its value. */
+  source: { app: string; account: number | null };
 }
 
 /**
@@ -49,6 +52,10 @@ export function StepForm({
   // A rule only the server checks (e.g. a percentage over 100), after the last save.
   const fieldIssue = useContext(FieldIssueContext);
   const values = useStore(form.store, (state) => state.values);
+  const source = {
+    app: fields.find((field) => field.type === 'account')?.app ?? '',
+    account: typeof values.account === 'number' ? values.account : null,
+  };
 
   return (
     <FieldGroup>
@@ -57,7 +64,19 @@ export function StepForm({
         .map((field) => {
           if (field.type === 'notice') return <Notice key={field.key} label={field.label} text={field.text ?? ''} />;
           return (
-            <form.Field key={field.key} name={field.key}>
+            <form.Field
+              key={field.key}
+              name={field.key}
+              listeners={
+                // Another account's service has other items, so its remote picks start blank.
+                field.type === 'account'
+                  ? {
+                      onChange: () =>
+                        fields.filter((other) => other.remote).forEach((other) => form.setFieldValue(other.key, null)),
+                    }
+                  : undefined
+              }
+            >
               {(api) => (
                 <Widget
                   field={field}
@@ -66,6 +85,7 @@ export function StepForm({
                   onChange={api.handleChange}
                   onBlur={api.handleBlur}
                   invalid={markInvalid(api.state.meta) || (showErrors && fieldIssue?.field === field.key)}
+                  source={source}
                   errors={[...api.state.meta.errors, fieldIssue?.field === field.key ? fieldIssue : undefined]}
                 />
               )}
@@ -135,6 +155,21 @@ function Widget({ errors, ...props }: WidgetProps & { errors: ({ message?: strin
         />
       );
     case 'select':
+      if (field.remote) {
+        return (
+          <RemoteSelect
+            key={props.source.account}
+            field={field}
+            id={id}
+            app={props.source.app}
+            account={props.source.account}
+            value={value}
+            onChange={onChange}
+            invalid={invalid}
+            errors={errors}
+          />
+        );
+      }
       return labelled(<SelectWidget {...props} />);
     case 'multiselect':
       return labelled(

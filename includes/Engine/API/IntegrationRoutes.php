@@ -4,6 +4,7 @@ namespace YayMatik\Engine\API;
 use YayMatik\Utils\SingletonTrait;
 use YayMatik\Workflow\Core\Apps\Accounts;
 use YayMatik\Workflow\Core\Apps\AppTypes;
+use YayMatik\Workflow\Core\Apps\RemoteLists;
 use YayMatik\Workflow\Core\Definition\ProCatalog;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
@@ -13,7 +14,7 @@ use YayMatikScoped\YayCommerce\AdminShell\Pages\RecommendedPluginsPage;
 
 defined( 'ABSPATH' ) || exit;
 
-/** GET /apps; /accounts: list, create, update, delete, check. No response carries a secret. */
+/** GET /apps; /accounts: list, create, update, delete, check; GET /remote-lists. No response carries a secret. */
 class IntegrationRoutes {
 
     use SingletonTrait;
@@ -85,6 +86,31 @@ class IntegrationRoutes {
                 'callback'            => [ $this, 'check_account' ],
                 'permission_callback' => $can,
             ]
+        );
+        register_rest_route(
+            RestAPI::REST_NAMESPACE,
+            '/remote-lists/(?P<app>[a-z0-9_]+)/(?P<list>[a-z0-9_-]+)',
+            [
+                'methods'             => \WP_REST_Server::READABLE,
+                'callback'            => [ $this, 'remote_list' ],
+                'permission_callback' => $can,
+            ]
+        );
+    }
+
+    /**
+     * A list for a step's dropdown, read with `account`; `refresh=1` skips the hour's cache.
+     *
+     * @param \WP_REST_Request $request
+     */
+    public function remote_list( \WP_REST_Request $request ) {
+        return rest_ensure_response(
+            RemoteLists::get(
+                (string) $request['app'],
+                (string) $request['list'],
+                (int) $request['account'],
+                ! empty( $request['refresh'] )
+            )
         );
     }
 

@@ -88,7 +88,7 @@ function fieldError(field: StepFieldMeta, config: Config, stepLabel: string): st
       return invalid === undefined ? null : sprintf(messages.invalidEmail, invalid);
     }
     case 'select':
-      return known(field, [value]) ? null : messages.chooseOption;
+      return field.remote || known(field, [value]) ? null : messages.chooseOption;
     case 'multiselect':
       return Array.isArray(value) && known(field, value) ? null : messages.chooseOptions;
     case 'number':

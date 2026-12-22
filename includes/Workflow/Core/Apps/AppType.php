@@ -38,6 +38,18 @@ abstract class AppType {
      */
     abstract public function check( string $secret, array $meta ): array;
 
+    /**
+     * A list's items (`value`, `label`, `hint`) for a `remote()` select, or why the service refused.
+     *
+     * @param string $list
+     * @param string $secret
+     * @param array  $meta
+     * @return array[]|\WP_Error
+     */
+    public function remote_list( string $list, string $secret, array $meta ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- an app with lists reads them.
+        return new \WP_Error( 'yaymatik_unknown_list', __( 'This list isn’t available.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
+    }
+
     /** Shape of `AppTypeMeta` in apps/admin-page/src/routes/integrations/api/integrations.api.ts. */
     public function to_client(): array {
         $fields = [];

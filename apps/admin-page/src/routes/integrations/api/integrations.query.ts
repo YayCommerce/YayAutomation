@@ -6,6 +6,7 @@ import {
   deleteAccount,
   getAccounts,
   getApps,
+  getRemoteList,
   updateAccount,
   type AccountInput,
 } from './integrations.api';
@@ -46,3 +47,25 @@ export function useDeleteAccount(app: string) {
 
 export const useCheckAccount = () =>
   useMutation({ mutationFn: ({ input, id }: { input: AccountInput; id?: number }) => checkAccount(input, id) });
+
+const remoteListKey = (app: string, list: string, account: number | null) =>
+  ['remote-list', app, list, account] as const;
+
+/** The server keeps a list an hour, so it isn't refetched on focus; Refresh asks the service again. */
+export function useRemoteList(app: string, list: string, account: number | null) {
+  const queryClient = useQueryClient();
+  const key = remoteListKey(app, list, account);
+  const query = useQuery({
+    queryKey: key,
+    queryFn: () => getRemoteList(app, list, account!),
+    enabled: !!app && account !== null,
+    staleTime: Infinity,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const refresh = useMutation({
+    mutationFn: () => getRemoteList(app, list, account!, true),
+    onSuccess: (items) => queryClient.setQueryData(key, items),
+  });
+  return { query, refresh };
+}
