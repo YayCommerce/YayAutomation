@@ -16,7 +16,7 @@ A store owner sends messages from their own Telegram bot to a chat or group, pic
 
 ## Decisions
 - 10 (revised Dec 22) from [connectors-brainstorm.md](connectors-brainstorm.md).
-- Chats the bot has seen are kept in one option by bot id (`yaymatik_telegram_chats`), not a table or the account's meta (saving the account replaces its meta); re-entering a token for the same bot keeps them. — confirmed (auto)
+- Chats the bot has seen are kept in an option per bot id (`yaymatik_telegram_chats_<bot id>`), not a table or the account's meta (saving the account replaces its meta); re-entering a token for the same bot keeps them. — confirmed (auto)
 - A bot with a webhook set: `getUpdates` answers 409 and the Chat field shows "This bot has a webhook set…" under it; no separate `getWebhookInfo` call. — confirmed (auto)
 - Refresh reads `getUpdates` without an offset or `allowed_updates`, so it never marks updates read or changes what another app polling the same bot receives; it sees at most the 100 oldest unread updates of the last 24 h. — confirmed (auto, review): safest for a shared bot; a busy bot may need a quiet moment before a new chat shows.
 - Messages go as plain text (no parse mode), cut at Telegram's 4,096 characters. A 401 or 404 (malformed token) empties the token so the account shows "Re-enter the key". — confirmed (auto)

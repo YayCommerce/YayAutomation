@@ -201,6 +201,38 @@ final class TelegramTest extends TestCase {
         $this->assertSame( [], self::chats() );
     }
 
+    public function test_a_group_whose_service_message_says_the_bot_left_is_dropped(): void {
+        $chat = [
+            'id'    => -1009917,
+            'type'  => 'group',
+            'title' => 'Warehouse',
+        ];
+        $this->answer(
+            [
+                self::updates(
+                    [
+                        [
+                            'update_id' => 1,
+                            'message'   => [ 'chat' => $chat ],
+                        ],
+                        [
+                            'update_id' => 2,
+                            'message'   => [
+                                'chat'             => $chat,
+                                'left_chat_member' => [ 'id' => 123456 ],
+                            ],
+                        ],
+                    ]
+                ),
+            ]
+        );
+        $this->assertSame( [], self::chats() );
+    }
+
+    public function test_another_app_polling_the_bot_is_not_called_a_webhook(): void {
+        $this->assertStringContainsString( 'Another app is reading', Telegram::error_message( 409, 'Conflict: terminated by other getUpdates request; make sure that only one bot instance is running' ) );
+    }
+
     public function test_a_bot_with_a_webhook_set_says_so(): void {
         $this->answer(
             [

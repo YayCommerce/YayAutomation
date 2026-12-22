@@ -139,6 +139,16 @@ final class SendTelegramMessageTest extends TestCase {
         $this->assertSame( '', $update[0][2]['secret'] ?? null );
     }
 
+    public function test_a_long_message_is_cut_at_telegrams_length_counting_an_emoji_as_two(): void {
+        $this->telegram( [ 'ok' => true ] );
+        $this->account();
+        $config            = self::config();
+        $config['message'] = str_repeat( 'a', 4095 ) . "\u{1F600}b";
+        ( new SendTelegramMessage() )->run( new Scope( [] ), $config );
+
+        $this->assertSame( str_repeat( 'a', 4095 ), json_decode( $this->sent[0][1]['body'], true )['text'] );
+    }
+
     public function test_a_busy_telegram_is_tried_again(): void {
         $this->telegram(
             [

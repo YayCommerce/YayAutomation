@@ -15,8 +15,8 @@ final class Telegram extends AppType {
     /** HTTP statuses that mean the token itself is no good: 404 is Telegram's answer to a malformed one. */
     public const TOKEN_ERRORS = [ 401, 404 ];
 
-    /** Chats each bot has seen, by bot id: chat id => `label`, `hint`. */
-    private const CHATS = 'yaymatik_telegram_chats';
+    /** Option per bot id: the chats it has seen, chat id => `label`, `hint`. */
+    private const CHATS = 'yaymatik_telegram_chats_';
 
     public function id(): string {
         return self::ID;
@@ -98,7 +98,6 @@ final class Telegram extends AppType {
 
     /**
      * `chats`: every chat the bot has seen, kept as found, since `getUpdates` only gives the last day's messages.
-     * Read without an offset: an offset would mark them read for any other app polling the same bot.
      *
      * @param string $list
      * @param string $secret
@@ -109,18 +108,17 @@ final class Telegram extends AppType {
         if ( 'chats' !== $list ) {
             return parent::remote_list( $list, $secret, $meta );
         }
+        // No offset: it would mark the updates read for any other app polling the same bot.
         $updates = self::call( 'getUpdates', $secret, [ 'timeout' => 0 ] );
         if ( is_wp_error( $updates ) ) {
             return $updates;
         }
-        $bot   = strtok( $secret, ':' );
-        $all   = (array) get_option( self::CHATS, [] );
-        $chats = (array) ( $all[ $bot ] ?? [] );
+        $bot   = (string) strtok( $secret, ':' );
+        $chats = (array) get_option( self::CHATS . $bot, [] );
         foreach ( array_filter( (array) $updates, 'is_array' ) as $update ) {
-            $chats = self::seen( $chats, $update );
+            $chats = self::seen( $chats, $update, $bot );
         }
-        $all[ $bot ] = $chats;
-        update_option( self::CHATS, $all, false );
+        update_option( self::CHATS . $bot, $chats, false );
         $items = [];
         foreach ( $chats as $id => $chat ) {
             $items[] = [
@@ -136,12 +134,15 @@ final class Telegram extends AppType {
     /**
      * What a refusal means for the store owner.
      *
-     * @param int    $code        Telegram's `error_code`.
-     * @param string $description Telegram's `description`.
+     * @param int    $code
+     * @param string $description
      */
     public static function error_message( int $code, string $description ): string {
         if ( in_array( $code, self::TOKEN_ERRORS, true ) ) {
             return __( 'Telegram refused the bot token. Re-enter it in Integrations › Telegram.', 'yaymatik-automation-for-woocommerce' );
+        }
+        if ( 409 === $code && false === stripos( $description, 'webhook' ) ) {
+            return __( 'Another app is reading this bot’s messages right now. Refresh again later, or use a bot only for YayMatik.', 'yaymatik-automation-for-woocommerce' );
         }
         if ( 409 === $code ) {
             return __( 'This bot has a webhook set, so YayMatik can’t read the chats it’s in. Remove the webhook or use another bot, then Refresh.', 'yaymatik-automation-for-woocommerce' );
@@ -172,10 +173,11 @@ final class Telegram extends AppType {
     /**
      * The chats after one update: a chat that wrote or added the bot is kept, one that removed it is dropped.
      *
-     * @param array $chats
-     * @param array $update
+     * @param array  $chats
+     * @param array  $update
+     * @param string $bot
      */
-    private static function seen( array $chats, array $update ): array {
+    private static function seen( array $chats, array $update, string $bot ): array {
         foreach ( [ 'message', 'edited_message', 'channel_post', 'my_chat_member' ] as $kind ) {
             $chat = $update[ $kind ]['chat'] ?? null;
             if ( ! is_array( $chat ) || ! isset( $chat['id'] ) ) {
@@ -183,7 +185,8 @@ final class Telegram extends AppType {
             }
             $id = (string) $chat['id'];
             // A group upgraded to a supergroup goes on under a new id, found by its own next message.
-            if ( isset( $update[ $kind ]['migrate_to_chat_id'] ) || in_array( $update[ $kind ]['new_chat_member']['status'] ?? '', [ 'left', 'kicked' ], true ) ) {
+            $removed = in_array( $update[ $kind ]['new_chat_member']['status'] ?? '', [ 'left', 'kicked' ], true ) || (string) ( $update[ $kind ]['left_chat_member']['id'] ?? '' ) === $bot;
+            if ( $removed || isset( $update[ $kind ]['migrate_to_chat_id'] ) ) {
                 unset( $chats[ $id ] );
                 continue;
             }
@@ -212,7 +215,7 @@ final class Telegram extends AppType {
     }
 
     /**
-     * @param string $type Telegram's chat type.
+     * @param string $type
      */
     private static function chat_kind( string $type ): string {
         switch ( $type ) {
@@ -230,7 +233,7 @@ final class Telegram extends AppType {
      * @param string $method
      * @param string $token
      * @param array  $args
-     * @return mixed|\WP_Error The answer's `result`.
+     * @return mixed|\WP_Error
      */
     private static function call( string $method, string $token, array $args ) {
         $response = wp_remote_post(

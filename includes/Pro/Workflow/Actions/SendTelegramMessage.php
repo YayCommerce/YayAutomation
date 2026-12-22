@@ -15,11 +15,14 @@ class SendTelegramMessage extends SendChatMessage {
 
     public const ID = 'send_telegram_message';
 
-    // Telegram refuses a longer message.
+    // Telegram refuses a longer message; it counts UTF-16 code units, so an emoji is two.
     private const MAX = 4096;
 
     /** @var string The sealed token of the last request built, so a refusal empties only that token. */
     private $sealed = '';
+
+    /** @var string The same token, opened: kept out of any error text run history shows. */
+    private $token = '';
 
     public function id(): string {
         return self::ID;
@@ -72,6 +75,7 @@ class SendTelegramMessage extends SendChatMessage {
         $account      = (array) AccountStore::find( (int) $config['account'] );
         $this->sealed = (string) ( $account['secret'] ?? '' );
         $token        = SecretBox::open( $this->sealed );
+        $this->token  = (string) $token;
         if ( null === $token ) {
             /* translators: %s: account name, e.g. "Store alerts bot" */
             return sprintf( __( 'The bot token of “%s” can’t be used. Re-enter it in Integrations › Telegram.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
@@ -98,6 +102,11 @@ class SendTelegramMessage extends SendChatMessage {
      * @param array $config
      */
     public function answered( array $sent, array $config ): array {
+        if ( '' !== $this->token ) {
+            // A transport error may quote the address, and the token is in it.
+            $sent['message']        = str_replace( $this->token, '••••', $sent['message'] );
+            $sent['detail']['line'] = str_replace( $this->token, '••••', $sent['detail']['line'] );
+        }
         $answer = json_decode( $sent['body'], true );
         if ( ! is_array( $answer ) || ! empty( $answer['ok'] ) ) {
             return $sent;
@@ -131,7 +140,16 @@ class SendTelegramMessage extends SendChatMessage {
      * @param string $message
      */
     protected function payload( string $message ): array {
-        return [ 'text' => mb_substr( $message, 0, self::MAX ) ];
+        $units = (string) mb_convert_encoding( $message, 'UTF-16LE', 'UTF-8' );
+        if ( strlen( $units ) <= self::MAX * 2 ) {
+            return [ 'text' => $message ];
+        }
+        $units = substr( $units, 0, self::MAX * 2 );
+        // A cut between the two halves of an emoji drops its first half too.
+        if ( ord( $units[ self::MAX * 2 - 1 ] ) >= 0xD8 && ord( $units[ self::MAX * 2 - 1 ] ) <= 0xDB ) {
+            $units = substr( $units, 0, -2 );
+        }
+        return [ 'text' => (string) mb_convert_encoding( $units, 'UTF-8', 'UTF-16LE' ) ];
     }
 
     /**
