@@ -43,7 +43,7 @@ final class WorkflowStoreTest extends TestCase {
         $this->assertTrue( WorkflowStore::delete( 7 ) );
         $this->assertSame( [ [ 7, [ [ 'nodes' => [ [ 'id' => 'live' ] ] ], [ 'nodes' => [ [ 'id' => 'draft' ] ] ] ] ] ], $this->deleted );
         $deletes = array_values( array_filter( $this->db->calls, fn( $call ) => 'delete' === $call[0] ) );
-        $this->assertSame( [ [ 'delete', 'wp_yaymatik_workflow_versions', [ 'workflow_id' => 7 ] ], [ 'delete', 'wp_yaymatik_workflows', [ 'id' => 7 ] ] ], $deletes );
+        $this->assertSame( [ [ 'delete', 'wp_yaymatik_workflow_versions', [ 'workflow_id' => 7 ] ], [ 'delete', 'wp_yaymatik_workflows', [ 'id' => 7 ] ], [ 'delete', 'wp_yaymatik_hooks', [ 'workflow_id' => 7 ] ] ], $deletes );
     }
 
     public function test_lists_and_lookups_leave_hidden_workflows_out_unless_asked(): void {

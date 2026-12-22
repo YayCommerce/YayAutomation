@@ -20,6 +20,13 @@ Any outside service can start a workflow by calling a URL, and later steps use t
 ## Decisions
 - 2, 3, 9 from [connectors-brainstorm.md](connectors-brainstorm.md).
 - 23 (auto): payload cap 64 KB, repeat-id window one day.
+- Group: the trigger sits in the YayMatik module (category Flow), not a new "HTTP" group as in the picker draft. A new module shows as an app card and needs its own parity plumbing; the first plan with a second HTTP step adds the group. confirmed (auto, review)
+- Storage: one `hooks` table (DB 16), a row per workflow, made when the trigger's panel first opens. confirmed (auto)
+- Listening lasts 15 min; a listening hook takes a call even while the workflow is off (learns, no run). confirmed (auto)
+- Learning: a list by its first item, at most 50 fields, depth 5, only keys a merge tag can name; `__ref` keys dropped. confirmed (auto)
+- Rate limit (60 a minute, signed calls only) and repeat ids use transients. confirmed (auto)
+- Make a new secret asks first; admins see the full secret; the feature needs a licence. confirmed (auto)
+- A run's subject is `hook:<id field>`, shown as "Incoming webhook call". confirmed (auto)
 
 ## Meta
 - Target branch: feature/connectors-webhook-received

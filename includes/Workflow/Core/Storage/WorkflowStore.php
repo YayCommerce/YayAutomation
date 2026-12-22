@@ -429,7 +429,7 @@ final class WorkflowStore {
     }
 
     /**
-     * Permanent delete with its versions; its runs stay. Then fires `yaymatik_workflow_deleted`.
+     * Permanent delete with its versions and incoming webhook; its runs stay. Then fires `yaymatik_workflow_deleted`.
      *
      * @param int $id
      * @return true|\WP_Error
@@ -440,7 +440,7 @@ final class WorkflowStore {
             self::transaction(
                 function () use ( $id ) {
                     global $wpdb;
-                    return VersionStore::delete_for_workflow( $id ) && false !== $wpdb->delete( self::table(), [ 'id' => $id ], [ '%d' ] );
+                    return VersionStore::delete_for_workflow( $id ) && false !== $wpdb->delete( self::table(), [ 'id' => $id ], [ '%d' ] ) && HookStore::delete_for_workflow( $id );
                 }
             ),
             $id

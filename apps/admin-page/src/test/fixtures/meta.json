@@ -451,6 +451,31 @@
                 "fields": [],
                 "outputs": []
             },
+            "webhook_received": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "flow",
+                "label": "Webhook received",
+                "description": "Starts when another service calls this workflow’s incoming webhook.",
+                "icon": "webhook",
+                "summary": "When another service calls this workflow’s incoming webhook",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": "",
+                "fields": [
+                    {
+                        "key": "fields",
+                        "type": "inputs",
+                        "label": "Fields from a test call",
+                        "default": []
+                    }
+                ],
+                "outputs": []
+            },
             "condition": {
                 "kind": "condition",
                 "plugin": "yaymatik",

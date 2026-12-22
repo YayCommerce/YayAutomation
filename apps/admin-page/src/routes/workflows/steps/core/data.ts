@@ -166,7 +166,8 @@ export const loopIndexLabel = __('Item number', 'yaymatik-automation-for-woocomm
 /** `trigger.<key>`: a fact, which only the workflow's trigger can define. */
 export const isFactPath = (path: string) => {
   const [first, key, ...rest] = path.split('.');
-  return first === 'trigger' && !!key && !rest.length;
+  // A fact learned from a nested body is keyed with dots (`trigger.reward.code`); a data item's path never is a fact.
+  return first === 'trigger' && !!key && (!rest.length || !dataItems.some((item) => item.id === key));
 };
 
 /** The trigger to check fact rules against: none while its plugin is off, as PHP skips `context_error()` then. */
@@ -215,7 +216,7 @@ export const isStepPath = (segments: string[]) => segments[0] === 'steps';
  * `Validator::has_field()`.
  */
 function resolvePath(path: string, trigger?: string | null, configured: ConfiguredFacts = null) {
-  const fact = isFactPath(path) ? fieldByKey(path, trigger, configured) : undefined;
+  const fact = path.startsWith('trigger.') ? fieldByKey(path, trigger, configured) : undefined;
   if (fact) return { field: fact };
   const [first, ...rest] = pathSegments(path);
   let item = dataItems.find((i) => i.id === first);
@@ -249,7 +250,7 @@ export const pathLabel = (
 /**
  * The first problem with the merge tags in these texts, or null: a malformed tag or unknown filter,
  * then a path nothing defines. Per text, like PHP `Validator::tag_error()`; whether the step can reach
- * the data, and whether the trigger has a fact, is the workflow's check (`reachProblem()`).
+ * the data, and any `trigger.` path, is the workflow's check (`reachProblem()`).
  */
 export function tagError(texts: string[]) {
   for (const text of texts) {
@@ -260,7 +261,9 @@ export function tagError(texts: string[]) {
       if (isStepPath(segments)) return segments.length !== 3;
       // What the loop's item has depends on the For each it is in: the workflow's check.
       if (segments[0] === 'loop') return false;
-      return !isFactPath(path) && !resolvePath(path);
+      // The trigger's facts, learned ones too (`trigger.customer.phone_alt`), are the workflow's check.
+      if (path.startsWith('trigger.')) return false;
+      return !resolvePath(path);
     });
     if (unknown) return sprintf(messages.unknownVariable, variableTag(unknown));
   }

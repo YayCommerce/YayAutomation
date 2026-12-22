@@ -4,6 +4,7 @@ namespace YayMatik\Pro\Workflow\Modules;
 use YayMatik\Pro\Workflow\Actions\WaitUntil;
 use YayMatik\Pro\Workflow\Conditions\AbSplit;
 use YayMatik\Pro\Workflow\Conditions\CriteriaPro;
+use YayMatik\Pro\Workflow\Triggers\WebhookReceived;
 use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\Modules\YayMatikModule;
 
@@ -11,6 +12,10 @@ defined( 'ABSPATH' ) || exit;
 
 /** YayMatik steps and data in YayMatik Pro: the free ones plus Pro's. */
 class YayMatikProModule extends YayMatikModule {
+
+    public function triggers(): array {
+        return array_merge( parent::triggers(), [ WebhookReceived::class ] );
+    }
 
     public function conditions(): array {
         return [ CriteriaPro::class, SwitchCases::class, AbSplit::class ];

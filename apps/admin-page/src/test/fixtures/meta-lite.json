@@ -1873,6 +1873,14 @@
                 "outputs": [],
                 "facts": []
             },
+            "webhook_received": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "trigger",
+                "label": "Webhook received",
+                "outputs": [],
+                "facts": []
+            },
             "wait_until": {
                 "module": "yaymatik",
                 "plugin": "YayMatik Pro",
@@ -5917,6 +5925,7 @@
                 "customer_total_spend_reaches",
                 "user_logged_in",
                 "customer_logged_in",
+                "webhook_received",
                 "wait_until",
                 "resend_wc_email",
                 "update_order_meta",
