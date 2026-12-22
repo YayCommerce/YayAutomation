@@ -90,7 +90,9 @@ function OptInDialog({ open, onCancel, onConfirm }: { open: boolean; onCancel: (
         </div>
         <AlertDialogFooter>
           <AlertDialogCancel>{__('Cancel', 'yaymatik-automation-for-woocommerce')}</AlertDialogCancel>
-          <AlertDialogAction onClick={onConfirm}>{__('Turn on', 'yaymatik-automation-for-woocommerce')}</AlertDialogAction>
+          <AlertDialogAction onClick={onConfirm}>
+            {__('Turn on', 'yaymatik-automation-for-woocommerce')}
+          </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

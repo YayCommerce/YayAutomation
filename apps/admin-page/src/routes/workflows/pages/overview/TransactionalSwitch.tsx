@@ -76,7 +76,10 @@ export function TransactionalSwitch({ workflow }: { workflow: Workflow }) {
       ) : (
         control
       )}
-      <AlertDialog open={confirming} onOpenChange={(open) => !open && !updateMutation.isPending && setConfirming(false)}>
+      <AlertDialog
+        open={confirming}
+        onOpenChange={(open) => !open && !updateMutation.isPending && setConfirming(false)}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -94,7 +97,11 @@ export function TransactionalSwitch({ workflow }: { workflow: Workflow }) {
               {__('Cancel', 'yaymatik-automation-for-woocommerce')}
             </AlertDialogCancel>
             {/* Not AlertDialogAction: that closes the dialog before the request finishes. */}
-            <LoadingButton loading={updateMutation.isPending} disabled={updateMutation.isPending} onClick={() => save(true)}>
+            <LoadingButton
+              loading={updateMutation.isPending}
+              disabled={updateMutation.isPending}
+              onClick={() => save(true)}
+            >
               {__('Turn on', 'yaymatik-automation-for-woocommerce')}
             </LoadingButton>
           </AlertDialogFooter>
