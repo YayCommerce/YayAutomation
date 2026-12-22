@@ -874,7 +874,7 @@ switch ( $phase ) {
         $unexpected = array_values( array_filter( $changed, fn( string $key ) => ! in_array( substr( $key, strpos( $key, ':' ) + 1 ), $expected, true ) ) );
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
-        $ok( Schema::DB_VERSION === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is ' . Schema::DB_VERSION . ' (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $ok( '14' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 14 (' . get_option( 'yaymatik_db_version' ) . ')' );
         foreach ( [ Schema::TAGS, Schema::TAG_LINKS ] as $name ) {
             $table = Schema::table( $name );
             $ok( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) && 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ), "{$table}: made, empty" );
@@ -1730,7 +1730,7 @@ switch ( $phase ) {
         $kid = $child ? RunStore::find( $child[0] ) : null;
         $ok( 1 === count( $child ) && $kid && 0 === strpos( (string) $kid['subject'], 'call:' ) && ( $caller[0] ?? 0 ) === (int) $kid['parent_run_id'], 'Call: one child run, on a call: subject, with the caller as parent' );
         $ok( $kid && RunStore::STATUS_COMPLETED === $kid['status'] && 42.5 === (float) ( $kid['scope']['trigger']['qty'] ?? 0 ), 'Call: the child completes with the typed input (' . wp_json_encode( $kid['scope']['trigger'] ?? null ) . ')' );
-        $ok( Schema::DB_VERSION === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still ' . Schema::DB_VERSION );
+        $ok( '14' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 14' );
         foreach ( [ (int) $call['caller'], (int) $call['child'] ] as $flow_id ) {
             WorkflowStore::deactivate( $flow_id );
             WorkflowStore::delete( $flow_id );
