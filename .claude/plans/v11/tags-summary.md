@@ -18,14 +18,14 @@ Plan: [tags.md](tags.md). Branch `feature/v11-tags`.
 | fix | 3c507670 | The order box reads the form only in `save()`, after its nonce (WordPress.org code gate) |
 | 9 | 80125294 | `check-upgrade` checks the tag tables after the update |
 | 9 fix | 9050efcd | `check-run-limit` reads DB 13 |
+| review fix | 46909387 | Tag keys keep symbols: names fold case, spacing and accents only ("A+", "A" and "A-" are three tags) |
+| test fix | 9cbe9113 | The TagsPage test waits for the list, not a fixed 10 ms |
+| browser fix | 5dbeba70 | The tag field shows the chosen tag as a chip with × ("Remove tag"); Backspace clears it; the list marks it with a check |
 
 Customers and orders carry tags. Four actions add and remove them, Customer tag added starts a workflow when a customer gets one, and `customer.tags` / `order.tags` work in conditions and in Get orders / Get customers filters. Admins manage tags on the Tags page; anyone who can edit an order tags it in the order screen's Tags box. An account reads its own links and its account email's; a guest reads its billing email's; never an order's billing email for an account.
 
 ## Verification
 
-After 9050efcd: `test:php` 2026, `test:php:lite` 1760, `pnpm test` 790, `test:lite` 669; lint, lint:php, build, `check-lite-zip` clean. `check-edition` 32 PASS, `check-tags --wp-env --bench` 179 PASS (EXPLAIN: no full scan of `tag_links` or `tags` on 20,000 accounts and 50,000 links), `check-all --wp-env` 24/24. `check-upgrade` Lite→Lite, Pro→Pro, Lite→Pro (DB 8 → 13) and DB 12 → 13 from a develop 7463468 build: all pass.
+After 5dbeba70 (Dec 22, one after another): `test:php` 2028, `test:php:lite` 1762, `pnpm test` 795, `test:lite` 674; lint (0 errors), lint:php, build, `check-lite-zip` clean. `check-edition` 32 PASS, `check-tags --wp-env` 169 PASS, `check-all --wp-env` 24/24. `check-upgrade` Lite→Lite 117, Pro→Pro 129, Lite→Pro 125 (DB 8 → 13) and 117 for DB 12 → 13 from a develop 7463468 build. Earlier, after 9050efcd: `check-tags --wp-env --bench` 179 PASS (EXPLAIN: no full scan of `tag_links` or `tags` on 20,000 accounts and 50,000 links).
 
-## Follow-ups
-
-- Jack's browser test (plan steps 1–15).
-- README row 9 ✅ after the review and browser test.
+Browser test: Jack, Dec 22, steps 1–36 on HPOS and posts, TagSelect retest 7/7.

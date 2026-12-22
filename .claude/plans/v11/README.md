@@ -31,7 +31,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 6b | [run-limit](run-limit.md) | Run limit per workflow, `workflows.settings`, DB 11 | Free | 6 | Jack | ✅ 7fc56fe |
 | 7 | [call-workflow](call-workflow.md) | V11.4 Call workflow, Called by workflow trigger | Free | 6 | Jack | ✅ 4ae4c75 |
 | 8 | [manual-runs](manual-runs.md) | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | ✅ 1cf44ce |
-| 9 | [tags](tags.md) | V11.10 customer tags, order tags, Tags page, tag filters in Get data, Template 8 | Free | 4 | Jack | — |
+| 9 | [tags](tags.md) | V11.10 customer tags, order tags, Tags page, tag filters in Get data, Template 8 | Free | 4 | Jack | ✅ 5dbeba70 |
 | 9b | consent | Consent per channel, opt-in mode, transactional-only workflows, the privacy follow-ups | Free | 9 | Jack | — |
 | 10 | template-registry | One template registry; V11.8 templates; backlog items | Free / Pro | 2–9 | Jack | — |
 | 11 | pro-combo-templates (plan in `../ecosystem/`) | V11.9 YayMatik's part: Pro templates 19–21 (D7) on the scaffolds; asks from product teams | Pro | 10 | Jack | Adapters: YayLoyalty, YayPricing, YayWholesale done here; YayMail, YayMagic, YaySMTP by their own team |
