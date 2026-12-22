@@ -26,6 +26,7 @@ use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\Triggers\CartTrigger;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\Extension\Register\ExtensionAction;
 
@@ -169,6 +170,28 @@ final class Executor {
         return $trigger instanceof Trigger ? $trigger->stop_reason( (string) ( $run['subject'] ?? '' ) ) : null;
     }
 
+    /**
+     * Transactional-only when the run's workflow and every run that called it have the switch on and none began with a
+     * cart trigger: a cart reminder must not reach an unsubscribed shopper through a called workflow, nor through a run
+     * pinned to a cart version of a workflow switched on later.
+     *
+     * @param array $run
+     */
+    private function transactional( array $run ): bool {
+        for ( $depth = 0; $run && $depth <= Dispatcher::MAX_DEPTH; ++$depth ) {
+            if ( ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) ) instanceof CartTrigger
+                || empty( $this->workflows->find( (int) $run['workflow_id'] )['settings']['transactional'] ) ) {
+                return false;
+            }
+            $parent = (int) ( $run['parent_run_id'] ?? 0 );
+            if ( ! $parent ) {
+                return true;
+            }
+            $run = $this->runs->find_run( $parent );
+        }
+        return false;
+    }
+
     private function slice( array $run ): string {
         $id    = (int) $run['id'];
         $graph = $this->graphs->graph( (int) $run['version_id'] );
@@ -181,7 +204,7 @@ final class Executor {
         $test  = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
         $scope->set_test( $test );
         // Read each slice: a waiting run follows the switch as it is when it resumes.
-        $scope->set_transactional( ! empty( $this->workflows->find( (int) $run['workflow_id'] )['settings']['transactional'] ) );
+        $scope->set_transactional( $this->transactional( $run ) );
         $trigger = ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) );
         $scope->set_trigger( $trigger instanceof Trigger ? $trigger->configured( (array) ( GraphSchema::trigger( $graph['nodes'] )['data']['config'] ?? [] ) ) : null );
         $scope->set_output_display( self::output_display( $nodes, $this->steps ) );

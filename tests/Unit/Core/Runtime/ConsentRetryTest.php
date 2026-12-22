@@ -15,6 +15,7 @@ use YayMatik\Workflow\Core\Runtime\Replay;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Triggers\CartAbandoned;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 3 ) . '/Support/fake-wc.php';
@@ -122,10 +123,11 @@ final class ConsentRetryTest extends TestCase {
      * A run on order 5, its customer the order's.
      *
      * @param string $mode
+     * @param array  $run  More run fields: `trigger_id`, `parent_run_id`.
      */
-    private function customer_run( string $mode = RunStore::MODE_LIVE ): int {
+    private function customer_run( string $mode = RunStore::MODE_LIVE, array $run = [] ): int {
         $id = $this->runs->create_run(
-            [
+            $run + [
                 'workflow_id' => 9,
                 'version_id'  => 3,
                 'mode'        => $mode,
@@ -202,6 +204,87 @@ final class ConsentRetryTest extends TestCase {
         $this->assertCount( 1, FakeMailer::$current->sent );
         $this->assertStringNotContainsString( 'Unsubscribe', FakeMailer::$current->sent[0][2] );
         $this->assertStringNotContainsString( 'List-Unsubscribe', FakeMailer::$current->headers[0] );
+    }
+
+    /**
+     * @dataProvider marketing_chains
+     * @param array $run    The run's own fields.
+     * @param array $parent The run that called it: its workflow's switch and trigger; empty = none.
+     */
+    public function test_a_cart_run_or_a_run_a_cart_or_marketing_run_called_reads_consent_whatever_its_switch( array $run, array $parent ): void {
+        $this->install( true );
+        $this->db->results                         = [ [ [ 'status' => 'unsubscribed' ] ] ];
+        // A cart trigger that reads no cart: only what it is matters here.
+        $this->steps['cart_abandoned']             = new class() extends CartAbandoned {
+            public function stop_reason( string $subject ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
+                return null;
+            }
+        };
+        $this->workflows->workflows[9]['settings'] = [ 'transactional' => true ];
+        if ( $parent ) {
+            $this->workflows->workflows[8] = [
+                'id'       => '8',
+                'status'   => 'active',
+                'graph'    => [],
+                'settings' => [ 'transactional' => $parent['transactional'] ],
+            ];
+            $run['parent_run_id']          = $this->runs->create_run(
+                [
+                    'workflow_id' => 8,
+                    'version_id'  => 2,
+                    'trigger_id'  => $parent['trigger'],
+                ]
+            );
+        }
+        $this->chain( 'mail', 0 );
+        $id = $this->customer_run( RunStore::MODE_LIVE, $run );
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( [ 'skipped', 'The customer unsubscribed from these emails.' ], [ $this->row( $id, 'step' )['status'], $this->row( $id, 'step' )['error'] ] );
+        $this->assertSame( [], FakeMailer::$current->sent );
+    }
+
+    public function marketing_chains(): array {
+        return [
+            'pinned to a cart version'               => [ [ 'trigger_id' => 'cart_abandoned' ], [] ],
+            'called by a cart run'                   => [
+                [ 'trigger_id' => 'called_by' ],
+                [
+                    'transactional' => true,
+                    'trigger'       => 'cart_abandoned',
+                ],
+            ],
+            'called by a marketing run'              => [
+                [ 'trigger_id' => 'called_by' ],
+                [
+                    'transactional' => false,
+                    'trigger'       => 'order_created',
+                ],
+            ],
+            'its caller gone: strict, as a marketing one' => [ [ 'parent_run_id' => 99 ], [] ],
+        ];
+    }
+
+    public function test_a_run_a_transactional_run_called_is_transactional(): void {
+        $this->workflows->workflows[9]['settings'] = [ 'transactional' => true ];
+        $this->workflows->workflows[8]             = [
+            'id'       => '8',
+            'status'   => 'active',
+            'graph'    => [],
+            'settings' => [ 'transactional' => true ],
+        ];
+        $parent                                    = $this->runs->create_run(
+            [
+                'workflow_id' => 8,
+                'version_id'  => 2,
+                'trigger_id'  => 'order_created',
+            ]
+        );
+        $this->chain( 'mail', 0 );
+        $id = $this->customer_run( RunStore::MODE_LIVE, [ 'parent_run_id' => $parent ] );
+
+        $this->assertSame( 'completed', $this->slice( $id ), 'consent unreadable: not read' );
+        $this->assertCount( 1, FakeMailer::$current->sent );
     }
 
     public function test_a_transactional_test_run_sends_nothing(): void {
