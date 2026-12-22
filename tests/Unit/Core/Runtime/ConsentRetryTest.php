@@ -30,19 +30,19 @@ final class ConsentRetryTest extends TestCase {
 
     protected function setUp(): void {
         $this->set_up_runs();
-        $this->db                         = new FakeWpdb();
-        $GLOBALS['wpdb']                  = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
-        FakeMailer::$current              = new FakeMailer();
-        $this->orders[5]                  = new FakeOrder(
+        $this->db                             = new FakeWpdb();
+        $GLOBALS['wpdb']                      = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        FakeMailer::$current                  = new FakeMailer();
+        $this->orders[5]                      = new FakeOrder(
             [
                 'id'            => 5,
                 'total'         => 20.0,
                 'billing_email' => 'ann@x.com',
             ]
         );
-        $this->steps['mail']              = new SendEmail( new UnsubscribeLink( 'secret' ) );
-        $this->steps['check']             = new Criteria();
-        $this->steps['flaky_mail']        = new FakeStep(
+        $this->steps['mail']                  = new SendEmail( new UnsubscribeLink( 'secret' ) );
+        $this->steps['check']                 = new Criteria();
+        $this->steps['flaky_mail']            = new FakeStep(
             'flaky_mail',
             function () {
                 // Reads consent as Send email does, then the send itself fails.
@@ -153,7 +153,11 @@ final class ConsentRetryTest extends TestCase {
         return (bool) array_filter( $this->runs->steps( $id ), fn( array $row ) => $row['step_id'] === $step_id );
     }
 
-    /** Seconds from now to the run's wake-up. */
+    /**
+     * Seconds from now to the run's wake-up.
+     *
+     * @param int $id
+     */
     private function delay( int $id ): int {
         return (int) strtotime( $this->runs->find_run( $id )['wait_until'] . ' UTC' ) - $this->clock->now;
     }
@@ -209,11 +213,11 @@ final class ConsentRetryTest extends TestCase {
     /**
      * @dataProvider marketing_chains
      * @param array $run    The run's own fields.
-     * @param array $parent The run that called it: its workflow's switch and trigger; empty = none.
+     * @param array $caller The run that called it: its workflow's switch and trigger; empty = none.
      */
-    public function test_a_cart_run_or_a_run_a_cart_or_marketing_run_called_reads_consent_whatever_its_switch( array $run, array $parent ): void {
+    public function test_a_cart_run_or_a_run_a_cart_or_marketing_run_called_reads_consent_whatever_its_switch( array $run, array $caller ): void {
         $this->install( true );
-        $this->db->results                         = [ [ [ 'status' => 'unsubscribed' ] ] ];
+        $this->db->results = [ [ [ 'status' => 'unsubscribed' ] ] ];
         // A cart trigger that reads no cart: only what it is matters here.
         $this->steps['cart_abandoned']             = new class() extends CartAbandoned {
             public function stop_reason( string $subject ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
@@ -221,18 +225,18 @@ final class ConsentRetryTest extends TestCase {
             }
         };
         $this->workflows->workflows[9]['settings'] = [ 'transactional' => true ];
-        if ( $parent ) {
+        if ( $caller ) {
             $this->workflows->workflows[8] = [
                 'id'       => '8',
                 'status'   => 'active',
                 'graph'    => [],
-                'settings' => [ 'transactional' => $parent['transactional'] ],
+                'settings' => [ 'transactional' => $caller['transactional'] ],
             ];
             $run['parent_run_id']          = $this->runs->create_run(
                 [
                     'workflow_id' => 8,
                     'version_id'  => 2,
-                    'trigger_id'  => $parent['trigger'],
+                    'trigger_id'  => $caller['trigger'],
                 ]
             );
         }
@@ -246,15 +250,15 @@ final class ConsentRetryTest extends TestCase {
 
     public function marketing_chains(): array {
         return [
-            'pinned to a cart version'               => [ [ 'trigger_id' => 'cart_abandoned' ], [] ],
-            'called by a cart run'                   => [
+            'pinned to a cart version'                    => [ [ 'trigger_id' => 'cart_abandoned' ], [] ],
+            'called by a cart run'                        => [
                 [ 'trigger_id' => 'called_by' ],
                 [
                     'transactional' => true,
                     'trigger'       => 'cart_abandoned',
                 ],
             ],
-            'called by a marketing run'              => [
+            'called by a marketing run'                   => [
                 [ 'trigger_id' => 'called_by' ],
                 [
                     'transactional' => false,

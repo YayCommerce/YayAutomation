@@ -12,9 +12,9 @@ final class PersonSubjectsTest extends TestCase {
 
     protected function setUp(): void {
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
-        $GLOBALS['wpdb']                       = new FakeWpdb();
-        $GLOBALS['yaymatik_test_order_ids']    = [ 31 ];
-        $GLOBALS['yaymatik_test_users']        = [
+        $GLOBALS['wpdb']                    = new FakeWpdb();
+        $GLOBALS['yaymatik_test_order_ids'] = [ 31 ];
+        $GLOBALS['yaymatik_test_users']     = [
             // A: the address is its login email.
             7 => (object) [
                 'ID'         => 7,

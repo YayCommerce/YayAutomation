@@ -303,7 +303,7 @@ final class RunEmailsTest extends TestCase {
 
     public function test_erase_blanks_set_variable_text_and_rule_values_of_a_run_about_two_people(): void {
         // Ann's order run: a Set variable holds her name, a Get data filter names Bea.
-        $filters           = [
+        $filters  = [
             'match' => 'all',
             'rules' => [
                 [
@@ -313,12 +313,12 @@ final class RunEmailsTest extends TestCase {
                 ],
             ],
         ];
-        $variable          = [
+        $variable = [
             'name'  => 'Contact',
             'type'  => 'text',
             'value' => 'Contact {{ customer.full_name }}',
         ];
-        $scope             = [
+        $scope    = [
             'trigger' => [ 'order' => ( new Ref( 'order', '12' ) )->to_json() ],
             'steps'   => [
                 'v1' => [ 'value' => 'Contact Ann Lee' ],
@@ -533,7 +533,10 @@ final class RunEmailsTest extends TestCase {
             'type'  => 'text',
             'value' => 'Contact {{ customer.full_name }}',
         ];
-        foreach ( [ 'failed' => true, 'completed' => false ] as $status => $marked ) {
+        foreach ( [
+            'failed'    => true,
+            'completed' => false,
+        ] as $status => $marked ) {
             $this->db->calls   = [];
             $this->db->results = [
                 [ '4' ],
@@ -616,7 +619,10 @@ final class RunEmailsTest extends TestCase {
     }
 
     public function test_erase_blanks_a_called_runs_text_inputs_only(): void {
-        foreach ( [ 'called_by' => '[deleted]', 'order_paid' => 'Gift for Ann Lee' ] as $trigger => $note ) {
+        foreach ( [
+            'called_by'  => '[deleted]',
+            'order_paid' => 'Gift for Ann Lee',
+        ] as $trigger => $note ) {
             $this->db->calls   = [];
             $this->db->results = [
                 [ '4' ],

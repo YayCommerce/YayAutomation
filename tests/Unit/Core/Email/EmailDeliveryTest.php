@@ -190,18 +190,18 @@ final class EmailDeliveryTest extends TestCase {
         $no_opt_in = 'The customer hasn’t opted in to marketing emails.';
         $unsub     = 'The customer unsubscribed from these emails.';
         return [
-            'the customer, not opted in'                => [ 'customer@example.test', 'trigger', null, true, false, $no_opt_in ],
-            'the customer, opted in'                    => [ 'customer@example.test', 'trigger', 'subscribed', true, false, null ],
-            'the customer, mode off'                    => [ 'customer@example.test', 'trigger', null, false, false, null ],
-            'the customer, unsubscribed, mode off'      => [ 'customer@example.test', 'trigger', 'unsubscribed', false, false, $unsub ],
-            'the customer, transactional'               => [ 'customer@example.test', 'trigger', 'unsubscribed', true, true, null ],
-            'a fixed address'                           => [ 'partner@example.test', 'trigger', null, true, false, null ],
-            'a fixed address that unsubscribed'         => [ 'partner@example.test', 'trigger', 'unsubscribed', true, false, $unsub ],
-            'a fixed address equal to the customer’s'   => [ 'customer@example.test', 'trigger', null, true, false, $no_opt_in ],
-            'no customer in the run'                    => [ 'partner@example.test', 'none', null, true, false, null ],
-            'the loop item’s customer'                  => [ 'looped@example.test', 'loop', null, true, false, $no_opt_in ],
-            'the trigger’s customer inside the loop'    => [ 'customer@example.test', 'loop', null, true, false, null ],
-            'a customer that can’t be read: strict'     => [ 'partner@example.test', 'gone', null, true, false, $no_opt_in ],
+            'the customer, not opted in'              => [ 'customer@example.test', 'trigger', null, true, false, $no_opt_in ],
+            'the customer, opted in'                  => [ 'customer@example.test', 'trigger', 'subscribed', true, false, null ],
+            'the customer, mode off'                  => [ 'customer@example.test', 'trigger', null, false, false, null ],
+            'the customer, unsubscribed, mode off'    => [ 'customer@example.test', 'trigger', 'unsubscribed', false, false, $unsub ],
+            'the customer, transactional'             => [ 'customer@example.test', 'trigger', 'unsubscribed', true, true, null ],
+            'a fixed address'                         => [ 'partner@example.test', 'trigger', null, true, false, null ],
+            'a fixed address that unsubscribed'       => [ 'partner@example.test', 'trigger', 'unsubscribed', true, false, $unsub ],
+            'a fixed address equal to the customer’s' => [ 'customer@example.test', 'trigger', null, true, false, $no_opt_in ],
+            'no customer in the run'                  => [ 'partner@example.test', 'none', null, true, false, null ],
+            'the loop item’s customer'                => [ 'looped@example.test', 'loop', null, true, false, $no_opt_in ],
+            'the trigger’s customer inside the loop'  => [ 'customer@example.test', 'loop', null, true, false, null ],
+            'a customer that can’t be read: strict'   => [ 'partner@example.test', 'gone', null, true, false, $no_opt_in ],
         ];
     }
 

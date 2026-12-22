@@ -4,6 +4,7 @@ namespace YayMatik\Tests\Unit\Core\Storage;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Workflow\Core\Storage\RunScrub;
 
+/** What erase blanks in a run's steps and scope. */
 final class RunScrubTest extends TestCase {
 
     private static function json( array $value ): string {
@@ -11,7 +12,7 @@ final class RunScrubTest extends TestCase {
     }
 
     public function test_a_text_variable_is_blanked_in_its_row_and_the_scope(): void {
-        $input           = self::json(
+        $input            = self::json(
             [
                 'name'  => 'Contact',
                 'type'  => 'text',
@@ -25,9 +26,9 @@ final class RunScrubTest extends TestCase {
         $scope = self::json(
             [
                 'steps' => [
-                    'v1'  => [ 'value' => 'Contact Ann Lee' ],
-                    'n1'  => [ 'value' => 12 ],
-                    'm1'  => [ 'value' => 'other step' ],
+                    'v1' => [ 'value' => 'Contact Ann Lee' ],
+                    'n1' => [ 'value' => 12 ],
+                    'm1' => [ 'value' => 'other step' ],
                 ],
             ]
         );
@@ -55,7 +56,7 @@ final class RunScrubTest extends TestCase {
     }
 
     public function test_free_text_rule_values_are_blanked_and_typed_ones_stay(): void {
-        $condition = self::json(
+        $condition     = self::json(
             [
                 'match' => 'all',
                 'rules' => [
@@ -106,7 +107,7 @@ final class RunScrubTest extends TestCase {
     }
 
     public function test_switch_cases_and_the_get_data_descriptor_are_walked(): void {
-        $rule = [
+        $rule          = [
             'field'    => 'customer.full_name',
             'operator' => 'is',
             'value'    => 'Bea Hill',

@@ -55,9 +55,9 @@ final class PersonalDataTest extends TestCase {
             [ '4' ],
             1,
         ];
-        $result = PersonalData::get_instance()->erase( 'ann@x.test', 2 );
-        $sql    = array_column( $this->db->calls, 1 );
-        $cancel = array_values( array_filter( $sql, fn( $query ) => is_string( $query ) && 0 === strpos( $query, 'UPDATE' ) && false !== strpos( $query, "status = 'cancelled'" ) ) );
+        $result            = PersonalData::get_instance()->erase( 'ann@x.test', 2 );
+        $sql               = array_column( $this->db->calls, 1 );
+        $cancel            = array_values( array_filter( $sql, fn( $query ) => is_string( $query ) && 0 === strpos( $query, 'UPDATE' ) && false !== strpos( $query, "status = 'cancelled'" ) ) );
         $this->assertCount( 2, $cancel );
         $this->assertStringContainsString( 'IN (5)', $cancel[0], 'the run and its steps: only her own run' );
         $this->assertStringContainsString( 'IN (5)', $cancel[1] );

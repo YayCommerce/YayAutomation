@@ -31,10 +31,10 @@ final class SchemaTest extends TestCase {
      * What the install's checks read: every table, the columns, then the keys (run_steps' `run_id`; `email` before its drop, the ALTER,
      * `email_channel`, `email` after).
      *
-     * @param string|null   $column
-     * @param string|null   $mode
-     * @param array         $consent The four consent columns, null for a missing one.
-     * @param array|null    $keys    `email` before, ALTER result, `email_channel`, `email` after; null = the swap went through.
+     * @param string|null $column
+     * @param string|null $mode
+     * @param array       $consent The four consent columns, null for a missing one.
+     * @param array|null  $keys    `email` before, ALTER result, `email_channel`, `email` after; null = the swap went through.
      */
     private function found( ?string $column, ?string $mode = 'mode', array $consent = [ 'channel', 'status', 'source', 'updated_at' ], ?array $keys = null ): void {
         $keys              = $keys ?? [ 'email', 1, 'email_channel', null ];

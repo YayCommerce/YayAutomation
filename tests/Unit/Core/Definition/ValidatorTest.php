@@ -225,7 +225,7 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( [ 't' => 'transactional_cart' ], self::codes_with_tracking( $transactional + self::cart_workflow( 'inactive' ), true ) );
         $issues = Validator::issues( $order_live );
         $this->assertSame( [], $issues['live'], 'an order trigger may be transactional' );
-        $draft  = array_column( $issues['draft'], 'message', 'code' );
+        $draft = array_column( $issues['draft'], 'message', 'code' );
         $this->assertSame( Messages::get( 'transactionalCart' ), $draft['transactional_cart'] ?? null, 'Apply refuses a draft that moves it to a cart trigger' );
         $this->assertSame( [], self::codes_with_tracking( [ 'settings' => [ 'transactional' => false ] ] + self::cart_workflow( 'inactive' ), true ) );
         $this->assertTrue( Validator::has_cart_trigger( self::live_graph( 'cart_abandoned' ) ) );

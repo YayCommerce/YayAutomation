@@ -103,7 +103,7 @@ final class WorkflowStoreTest extends TestCase {
 
         $this->assertSame(
             [
-                'runLimit' => [
+                'runLimit'      => [
                     'perHour' => null,
                     'perDay'  => null,
                 ],

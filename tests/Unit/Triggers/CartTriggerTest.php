@@ -177,7 +177,7 @@ final class CartTriggerTest extends TestCase {
     }
 
     public function test_turning_opt_in_on_stops_a_running_series_of_a_shopper_who_never_opted_in(): void {
-        $row = [
+        $row               = [
             'id'     => '7',
             'email'  => 'ann@x.test',
             'status' => 'abandoned',
@@ -198,7 +198,7 @@ final class CartTriggerTest extends TestCase {
     }
 
     public function test_a_failed_consent_read_never_stops_a_running_series(): void {
-        $row = [
+        $row                              = [
             'id'     => '7',
             'email'  => 'ann@x.test',
             'status' => 'abandoned',

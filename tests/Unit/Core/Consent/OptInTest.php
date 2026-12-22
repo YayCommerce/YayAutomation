@@ -89,7 +89,8 @@ final class OptInTest extends TestCase {
         $writes = [];
         foreach ( $this->db->calls as $call ) {
             if ( 'query' === $call[0] && preg_match( "/VALUES \\('([^']+)', 'email', 'subscribed', 'checkout'/", $call[1], $found ) ) {
-                $writes[] = [ $found[1], false === strpos( $call[1], 'status = status' ) ];
+                $kept     = false !== strpos( $call[1], 'status = status' );
+                $writes[] = [ $found[1], ! $kept ];
             }
         }
         return $writes;
@@ -163,9 +164,9 @@ final class OptInTest extends TestCase {
     }
 
     public function test_the_block_checkout_reads_its_own_field(): void {
-        $ticked                                                = $this->order( 0, 'guest@example.test' );
-        $ticked->meta['_wc_other/yaymatik/marketing-opt-in']   = '1';
-        $unticked                                              = $this->order( 0, 'other@example.test' );
+        $ticked = $this->order( 0, 'guest@example.test' );
+        $ticked->meta['_wc_other/yaymatik/marketing-opt-in'] = '1';
+        $unticked = $this->order( 0, 'other@example.test' );
         $unticked->meta['_wc_other/yaymatik/marketing-opt-in'] = '0';
 
         self::place( $ticked );
@@ -175,8 +176,8 @@ final class OptInTest extends TestCase {
     }
 
     public function test_paying_an_existing_order_never_replays_its_tick(): void {
-        $GLOBALS['yaymatik_test_user_id']                  = 7;
-        $order                                             = $this->order( 7, 'acct@example.test' );
+        $GLOBALS['yaymatik_test_user_id'] = 7;
+        $order                            = $this->order( 7, 'acct@example.test' );
         $order->meta['_wc_other/yaymatik/marketing-opt-in'] = '1';
 
         OptIn::block_request( $order );

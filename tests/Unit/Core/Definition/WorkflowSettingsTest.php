@@ -9,7 +9,7 @@ use YayMatik\Workflow\Core\Definition\WorkflowSettings;
 final class WorkflowSettingsTest extends TestCase {
 
     private const NONE = [
-        'runLimit' => [
+        'runLimit'      => [
             'perHour' => null,
             'perDay'  => null,
         ],
@@ -43,7 +43,7 @@ final class WorkflowSettingsTest extends TestCase {
     public function test_a_stored_limit_reads_typed(): void {
         $this->assertSame(
             [
-                'runLimit' => [
+                'runLimit'      => [
                     'perHour' => 100,
                     'perDay'  => null,
                 ],

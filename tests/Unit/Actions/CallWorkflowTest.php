@@ -144,7 +144,10 @@ final class CallWorkflowTest extends TestCase {
     public function test_a_call_in_a_loop_links_each_child_to_its_item_and_outside_one_to_the_trigger(): void {
         $config = $this->config( [ 'note' => 'For {{ loop.index }}' ] );
         $about  = fn( int $run ) => $this->runs->runs[ $run ]['about'];
-        foreach ( [ 1 => new Ref( 'order', '12' ), 2 => new Ref( 'customer', 'user:13' ) ] as $index => $item ) {
+        foreach ( [
+            1 => new Ref( 'order', '12' ),
+            2 => new Ref( 'customer', 'user:13' ),
+        ] as $index => $item ) {
             $scope = new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', '99' ) ] ] );
             $scope->set_loop( [ $item ], $index );
             $scope->set_current_step( 1, 'call', "7.{$index}", (string) $index );
