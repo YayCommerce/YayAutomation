@@ -534,7 +534,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Template stored, rendered on read (above).
 - Indexing emails inside text values now: covers addresses, not names, and not order runs.
 
-**Cost.** Until erase handles it (plan tags-consent), an erase request leaves text Set variable values in run history until cleanup deletes the run.
+**Cost.** Erase blanks text values in the runs it handles (CN, P3); a failed run it changed can't run again.
 
 ## CS. Control steps
 
@@ -609,7 +609,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Offset paging: skips and repeats rows when the set changes.
 - Reading CURCY: its order meta direction could not be confirmed from its code.
 
-**Cost.** Order count, total spent, taxonomy and item-based fields are not filterable in 1.1. Privacy erase does not reach filter values saved in a descriptor (plan 9).
+**Cost.** Order count, total spent, taxonomy and item-based fields are not filterable in 1.1. Erase blanks free-text filter values in a descriptor (CN, P3), except in a waiting run about several people, which still reads them.
 
 ## LA. Loop actions
 
@@ -633,7 +633,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Innermost loop only: a loop over `order.items` inside a loop over orders would silently act on the trigger's order.
 - Raising `CEILING`: a runaway still has to stop, and a number big enough for a loop of 5,000 is too big for events.
 
-**Cost.** Two loops of the largest size started in one minute make a listener miss runs past the cap (noted on the root run). Privacy export and erase find loop rows by the emails in their outputs; rows that name a person only by an item ref are found when the index holds ref keys (plan 9).
+**Cost.** Two loops of the largest size started in one minute make a listener miss runs past the cap (noted on the root run). Privacy export and erase find loop rows by their item's ref key (CN, P1); in a run about several people erase blanks only the person's rows (P4).
 
 ## IT. Interval trigger
 
@@ -761,7 +761,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 **Rejected.**
 - A `call_id` column or a lookup table (a schema change for what the step key already is); running the child inline when there is no queue; refusing text over the limit (it would skip a call over a long note); order and customer inputs in 1.1; a Call that waits.
 
-**Cost.** Each call reads the target workflow with its graph, the live version and the chain; 150 calls cost about 0.6 s and 11 queries each on the check site. Free text mapped into a text input is not blanked by erase (the Set variable gap; the tags plan finds Call children through `root_run_id`).
+**Cost.** Each call reads the target workflow with its graph, the live version and the chain; 150 calls cost about 0.6 s and 11 queries each on the check site. Erase finds a child by the caller's loop item or trigger refs, indexed on the child when it starts, and blanks its text inputs (CN, P5); a child called from a run with neither is found only by the emails it holds.
 
 ## MR. Manual runs
 
@@ -807,6 +807,38 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **Rejected.**
 - A tag stored by name (a rename would break workflows); symbols folded into the key ("A+" would find "A"); user meta (no guests, no order tags, no indexed filter); a hash of the email (a guest couldn't be sent to); a profile editing surface in 1.1 (its own nonce and capability path).
+
+## CN. Consent
+
+**Decision.** Confirmed (Dec 22). Plan: `.claude/plans/v11/consent.md`.
+
+- **C1 One table, consent per channel (DB 14).** `unsubscribes` gains `channel`, `status`, `source` and `updated_at`, with `UNIQUE email_channel` in place of `email`. The defaults make 1.0 rows read `email` / `unsubscribed` with no UPDATE. The install checks the columns and the key swap before saving the version, since a leftover `email` key would make a second channel's insert a silent duplicate. `ConsentStore` writes upserts, and `Consent` sits on top.
+- **C2 Fail closed, then retry.** A failed or not-ready read throws `ConsentUnavailable`, never "no record". A step that meets it ends `unavailable` and retries at 2, 5 and 15 minutes whatever its Retries, then is Failed and replayable. A cart claim refuses with a reason, a stop reads nothing, and the page shows an error.
+- **C3 Opt-in mode.** One setting adds the checkout checkbox and enforces it. It applies only when the rendered recipient equals the run's `customer.email` (strict when unreadable); unsubscribe applies to every customer-audience recipient. A tick writes `subscribed`. An account lifts its own unsubscribe; a guest or a billing address never lifts one. Opting in later is a later order or "Subscribe again" on the signed page. The classic checkout saves the block field's meta key, and the order screen shows it read-only.
+- **C4 Cart claim.** With the mode on the claim refuses a shopper who never opted in. No series, no coupon; a guest cart with no earlier order is skipped.
+- **C5 Transactional-only workflows.** `settings.transactional` applies at once. The email skips the consent check, the footer and List-Unsubscribe. It is refused on cart triggers on every path that joins the two, because the claim is shared by every workflow.
+- **C6 Unsubscribe action.** `unsubscribe_customer` takes no settings. There is no Subscribe action: consent must come from the person.
+- **C8 Export, erase, uninstall.** Every row is exported. Erase keeps `unsubscribed` and deletes `subscribed`. The opt-in order meta stays with the order and goes on a remove-all uninstall.
+- **P1 Ref keys in the index.** `run_emails` also holds `order:N`, `cart:N`, `review:N` and `user:N` from a run's refs and loop items; product and coupon refs are never indexed. **P1b** Export and erase use the person's strict keys: the account whose login email it is, never one only billed to it. The wider set only cancels waiting runs that mail the address.
+- **P2 Paging.** Erase deletes the index rows of the keys it used, so the next page doesn't find the run again.
+- **P3 Text and rule values.** Erase blanks text Set variable values and free-text values in every `rules` list (Condition, Switch, Get data and its descriptor). Numbers, money, yes/no, dates and keys stay, and the workflow's own graph stays. A failed run it changed can't run again, as a blanked filter would match nearly every order.
+- **P4 Loop rows.** A run about several people (loop rows over orders, customers, carts or reviews, and a subject not the person's) is not cancelled. Erase blanks only her rows and inner rows of her iteration, and a step's scope value only when her row is its last. A waiting one keeps its scope's rule values and its index rows, and erase reports it retained. A run whose subject is hers is blanked whole, other people's loop rows included (over-erase).
+- **P5 Call children.** The child is indexed with the caller's loop item, else its trigger refs. Erase blanks its text inputs; numbers, yes/no and addresses stay.
+- **P6 No backfill.** 1.1 dev runs written before DB 14 lack ref rows; dev sites reset.
+
+**Why.**
+- A store that asks for consent must be able to prove that marketing reaches only those who gave it. A read that fails open would mail exactly the people who said no.
+- Erase reached only whole email strings. v1.1 runs hold names in variables, filters and inputs, and link people through refs.
+
+**Rejected.**
+- A new `consents` table plus a copy: idempotent copying, two tables to read while the install runs, one more table for every lifecycle path.
+- A separate "show checkbox" setting before enforcing, a My account box, a Subscribe action, and `YayMatik::may_email_marketing()` in 1.1 (no caller).
+- Blanking only Get data values; cancelling a waiting loop about several people; narrowing the over-erase in the person's own run.
+
+**Cost.**
+- Opt-in mode quietly stops marketing to everyone who hasn't ticked yet; the dialog lists the workflows and the count.
+- A waiting run linked to the person only by a ref in a step value, with no loop rows, counts as hers and is cancelled.
+- Over-erase in the person's own run loses some history about others.
 
 ## VS. v1.1 scope
 
