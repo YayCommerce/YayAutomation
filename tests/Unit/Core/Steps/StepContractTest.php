@@ -217,6 +217,7 @@ final class StepContractTest extends TestCase {
             'change_customer_role'         => [ 'role' => '' ],
             'resend_wc_email'              => [ 'email' => '' ],
             'send_http_request'            => [ 'url' => '' ],
+            'send_to_zapier_make'          => [ 'url' => '' ],
             'wait_until'                   => [ 'hour' => '9' ],
             'interval'                     => [],
             'set_variable'                 => [ 'name' => '' ],

@@ -1971,6 +1971,14 @@
                 ],
                 "facts": []
             },
+            "send_to_zapier_make": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send to Zapier or Make",
+                "outputs": [],
+                "facts": []
+            },
             "ab_split": {
                 "module": "yaymatik",
                 "plugin": "YayMatik Pro",
@@ -5945,6 +5953,7 @@
                 "update_customer_meta",
                 "change_customer_role",
                 "send_http_request",
+                "send_to_zapier_make",
                 "ab_split"
             ],
             "fields": [

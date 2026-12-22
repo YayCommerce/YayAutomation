@@ -361,6 +361,15 @@
             ],
             "tier": "lite"
         },
+        "send_to_zapier_make": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "url"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
         "set_variable": {
             "kind": "action",
             "category": "flow",

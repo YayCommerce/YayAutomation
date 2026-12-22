@@ -20,7 +20,7 @@ final class OutgoingRequestTest extends TestCase {
      * @param array|\WP_Error $response
      */
     private function answer( $response ): void {
-        $this->sent              = [];
+        $this->sent               = [];
         $GLOBALS['yaymatik_http'] = function ( string $url, array $args ) use ( $response ) {
             $this->sent[] = [
                 'url'  => $url,

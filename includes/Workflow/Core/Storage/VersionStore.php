@@ -62,7 +62,7 @@ final class VersionStore {
             [
                 'workflow_id' => $workflow_id,
                 'action'      => $action,
-                'graph'       => wp_json_encode( GraphSchema::logic( $graph ) ),
+                'graph'       => wp_json_encode( GraphSchema::sealed( GraphSchema::logic( $graph ) ) ),
                 'layout'      => wp_json_encode( GraphSchema::layout( $graph ) ),
                 'user_id'     => get_current_user_id(),
                 'created_at'  => $time,
@@ -85,7 +85,7 @@ final class VersionStore {
             $id,
             [
                 'action'  => $action,
-                'graph'   => wp_json_encode( GraphSchema::logic( $graph ) ),
+                'graph'   => wp_json_encode( GraphSchema::sealed( GraphSchema::logic( $graph ) ) ),
                 'layout'  => wp_json_encode( GraphSchema::layout( $graph ) ),
                 'user_id' => get_current_user_id(),
             ]

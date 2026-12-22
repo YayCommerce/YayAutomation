@@ -23,9 +23,10 @@ final class OutgoingRequest {
      * @param array       $headers Name => value.
      * @param string|null $body    Null sends none.
      * @param string[]    $secret  Header names whose value is a secret; `Authorization` always is.
+     * @param bool        $hide_url The address after its host is a secret too.
      * @return array `ok`, `retry` (the failure may pass), `status` (0 without an answer), `reason`, `ms`, `body`, `message` (the run history line), `detail`.
      */
-    public static function send( string $method, string $url, array $headers, ?string $body, array $secret ): array {
+    public static function send( string $method, string $url, array $headers, ?string $body, array $secret, bool $hide_url = false ): array {
         $start    = microtime( true );
         $args     = [
             'method'      => $method,
@@ -37,8 +38,9 @@ final class OutgoingRequest {
         $args    += null === $body ? [] : [ 'body' => $body ];
         $response = wp_remote_request( $url, $args );
         $ms       = (int) round( ( microtime( true ) - $start ) * 1000 );
-        $where    = $method . ' ' . self::short_url( $url );
-        $request  = self::describe_request( $method, $url, $headers, $body, $secret );
+        $shown    = $hide_url ? self::hidden_url( $url ) : $url;
+        $where    = $method . ' ' . ( $hide_url ? $shown : self::short_url( $url ) );
+        $request  = self::describe_request( $method, $shown, $headers, $body, $secret );
 
         if ( is_wp_error( $response ) ) {
             $message = sprintf(
@@ -127,6 +129,16 @@ final class OutgoingRequest {
         }
         /* translators: %d: size in KB, e.g. 10 */
         return mb_strcut( $text, 0, self::CAP, 'UTF-8' ) . "\n" . sprintf( __( '… cut at %d KB', 'yaymatik-automation-for-woocommerce' ), self::CAP / 1024 );
+    }
+
+    /**
+     * `hooks.zapier.com/•••• 3xk9`: host, then the rest masked.
+     *
+     * @param string $url
+     */
+    private static function hidden_url( string $url ): string {
+        preg_match( '#^(?:https?://)?(?:[^/?\#@]*@)?([^/?\#]*)[/?\#]?(.*)$#is', $url, $parts );
+        return ( $parts[1] ?? '' ) . '/' . self::mask( rtrim( $parts[2] ?? '', '/' ) );
     }
 
     /**

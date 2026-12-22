@@ -76,6 +76,7 @@ final class CatalogTest extends TestCase {
             'change_customer_role' => true,
             'call_workflow'        => true,
             'send_http_request'    => true,
+            'send_to_zapier_make'  => true,
             'get_orders'           => false,
             'get_customers'        => false,
             'get_products'         => false,

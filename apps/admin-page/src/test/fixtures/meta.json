@@ -1035,6 +1035,35 @@
                     }
                 ]
             },
+            "send_to_zapier_make": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send to Zapier or Make",
+                "description": "Send this workflow’s data to a Zapier or Make destination URL.",
+                "icon": "zap",
+                "summary": "Send all trigger data, as JSON",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "Destination URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Destination URL.",
+                        "placeholder": "https://hooks.zapier.com/hooks/catch/…",
+                        "help": "Zapier: a “Webhooks by Zapier · Catch Hook” trigger. Make: a “Custom webhook” module.",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
             "order_created": {
                 "kind": "trigger",
                 "plugin": "woocommerce",

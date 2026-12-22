@@ -67,7 +67,7 @@ function Headers({ rows, onChange }: { rows: HttpHeader[]; onChange: (rows: Http
 }
 
 /** A test call's result: ok or failed line, then a monospace body. */
-function TestResult({ ok, title, meta, body }: { ok: boolean; title: string; meta?: string; body?: string }) {
+export function TestResult({ ok, title, meta, body }: { ok: boolean; title: string; meta?: string; body?: string }) {
   return (
     <div className="flex flex-col gap-2 rounded-lg border p-3">
       <div className="flex items-center gap-2 text-[13px]">

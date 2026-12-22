@@ -271,13 +271,54 @@ class SendHttpRequest extends Action {
     }
 
     /**
-     * Each variable's text escaped for a JSON string; the text around stays as typed.
+     * Each variable's text escaped for the JSON string it sits in; outside a string, a number or true/false as it is, other text quoted and an empty value null. The text around stays as typed.
      *
      * @param string $json
      * @param Values $values
      */
     private static function render_json( string $json, Values $values ): string {
-        return self::render_each( $json, $values, fn( string $text ) => substr( (string) wp_json_encode( $text, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ), 1, -1 ) );
+        $template  = new Template();
+        $out       = '';
+        $in_string = false;
+        foreach ( $template->parse( $json ) as $token ) {
+            if ( 'text' === $token['type'] || null !== $token['error'] ) {
+                $text = 'text' === $token['type'] ? $token['text'] : $token['raw'];
+                $out .= $text;
+                // Variables never add a bare quote: only the typed text opens and closes strings.
+                $in_string = self::ends_in_string( $text, $in_string );
+                continue;
+            }
+            $value  = $template->render( $token['raw'], $values );
+            $quoted = (string) wp_json_encode( $value, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+            if ( $in_string ) {
+                $out .= substr( $quoted, 1, -1 );
+            } elseif ( '' === $value ) {
+                $out .= 'null';
+            } elseif ( 'true' === $value || 'false' === $value || preg_match( '/^-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?$/D', $value ) ) {
+                $out .= $value;
+            } else {
+                $out .= $quoted;
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * Whether JSON text that starts inside a string (or not) ends inside one.
+     *
+     * @param string $text
+     * @param bool   $in_string
+     */
+    private static function ends_in_string( string $text, bool $in_string ): bool {
+        $length = strlen( $text );
+        for ( $i = 0; $i < $length; $i++ ) {
+            if ( $in_string && '\\' === $text[ $i ] ) {
+                ++$i;
+            } elseif ( '"' === $text[ $i ] ) {
+                $in_string = ! $in_string;
+            }
+        }
+        return $in_string;
     }
 
     /**

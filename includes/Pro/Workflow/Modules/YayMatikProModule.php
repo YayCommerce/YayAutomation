@@ -2,6 +2,7 @@
 namespace YayMatik\Pro\Workflow\Modules;
 
 use YayMatik\Pro\Workflow\Actions\SendHttpRequest;
+use YayMatik\Pro\Workflow\Actions\SendToZapierMake;
 use YayMatik\Pro\Workflow\Actions\WaitUntil;
 use YayMatik\Pro\Workflow\Conditions\AbSplit;
 use YayMatik\Pro\Workflow\Conditions\CriteriaPro;
@@ -23,6 +24,6 @@ class YayMatikProModule extends YayMatikModule {
     }
 
     public function actions(): array {
-        return array_merge( parent::actions(), [ WaitUntil::class, SendHttpRequest::class ] );
+        return array_merge( parent::actions(), [ WaitUntil::class, SendHttpRequest::class, SendToZapierMake::class ] );
     }
 }

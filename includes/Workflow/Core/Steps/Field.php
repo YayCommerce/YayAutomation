@@ -5,6 +5,7 @@ use YayMatik\Workflow\Core\Data\Template;
 use YayMatik\Workflow\Core\Storage\AccountStore;
 use YayMatik\Workflow\Core\Definition\Catalog;
 use YayMatik\Workflow\Core\Definition\Messages;
+use YayMatik\Utils\SecretBox;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -76,6 +77,11 @@ final class Field {
 
     /** @var string The app an `account` field picks from. */
     private $app = '';
+
+    /** @var bool Stored sealed in the version row (`seal()`), plain everywhere else. */
+    private $secret = false;
+
+    private const SEALED = 'sealed:';
 
     private function __construct( string $type, string $key, string $label ) {
         $this->type  = $type;
@@ -264,6 +270,40 @@ final class Field {
         return $this;
     }
 
+    /** A text field stored encrypted: a version row holds it sealed, sanitize() opens it. */
+    public function secret(): self {
+        $this->secret = true;
+        return $this;
+    }
+
+    /**
+     * The value as a version row stores it.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public function seal( $value ) {
+        if ( ! $this->secret || ! is_string( $value ) || '' === $value || 0 === strpos( $value, self::SEALED ) ) {
+            return $value;
+        }
+        return self::SEALED . SecretBox::seal( $value );
+    }
+
+    /**
+     * A config with each secret field sealed, as version rows and run history store it.
+     *
+     * @param Field[] $fields
+     * @param array   $config
+     */
+    public static function seal_all( array $fields, array $config ): array {
+        foreach ( $fields as $field ) {
+            if ( isset( $config[ $field->key ] ) ) {
+                $config[ $field->key ] = $field->seal( $config[ $field->key ] );
+            }
+        }
+        return $config;
+    }
+
     public function placeholder( string $placeholder ): self {
         $this->placeholder = $placeholder;
         return $this;
@@ -365,6 +405,10 @@ final class Field {
         switch ( $this->type ) {
             case self::TEXT:
                 $text = self::scalar_text( $raw );
+                if ( $this->secret && 0 === strpos( $text, self::SEALED ) ) {
+                    // Unreadable since the site moved: empty, so the step asks for it again.
+                    $text = (string) SecretBox::open( substr( $text, strlen( self::SEALED ) ) );
+                }
                 return $this->variables ? self::single_line( $text ) : sanitize_text_field( $text );
             case self::TEXTAREA:
                 $text = str_replace( "\r\n", "\n", self::scalar_text( $raw ) );
