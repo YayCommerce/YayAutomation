@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '14';
+    private const DB_VERSION        = '15';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
@@ -27,6 +27,7 @@ final class Schema {
     public const RUN_EMAILS        = 'run_emails';
     public const ACCOUNTS          = 'accounts';
     public const SEGMENTS          = 'segments';
+    public const BROADCASTS        = 'broadcasts';
 
     /**
      * @param string $name One of the table constants.
@@ -73,7 +74,7 @@ final class Schema {
         $charset = $wpdb->get_charset_collate();
         dbDelta( array_map( fn( string $columns ) => $columns . " {$charset};", self::tables() ) );
         // Without every table, keep the old version so the next load tries again.
-        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::ACCOUNTS, self::SEGMENTS ] as $name ) {
+        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::ACCOUNTS, self::SEGMENTS, self::BROADCASTS ] as $name ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
             if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
@@ -82,7 +83,7 @@ final class Schema {
             }
         }
         // dbDelta() can leave an added column out without an error: the run limit would read as none, and every run insert would fail.
-        foreach ( [ [ self::WORKFLOWS, 'settings' ], [ self::RUNS, 'mode' ] ] as list( $name, $column ) ) {
+        foreach ( [ [ self::WORKFLOWS, 'settings' ], [ self::WORKFLOWS, 'hidden' ], [ self::RUNS, 'mode' ] ] as list( $name, $column ) ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
             if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column ) ) ) {
@@ -125,9 +126,10 @@ final class Schema {
         $emails    = self::table( self::RUN_EMAILS );
         $accounts  = self::table( self::ACCOUNTS );
         $segments  = self::table( self::SEGMENTS );
+        $broadcast = self::table( self::BROADCASTS );
         return [
             // `trigger_id` is the live graph's trigger. `settings` is JSON the graph doesn't hold (`runLimit`). A draft exists only once turned on (`activated_at`
-            // set); never turned on, edits go to the live row in place.
+            // set); never turned on, edits go to the live row in place. `hidden` 1: a broadcast's, run but never listed.
             "CREATE TABLE {$workflows} (
                 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
                 name text NOT NULL,
@@ -137,6 +139,7 @@ final class Schema {
                 draft_version_id bigint(20) unsigned NOT NULL DEFAULT 0,
                 activated_at datetime NULL,
                 settings text NULL,
+                hidden tinyint(1) unsigned NOT NULL DEFAULT 0,
                 created_at datetime NOT NULL,
                 updated_at datetime NOT NULL,
                 PRIMARY KEY  (id),
@@ -274,6 +277,20 @@ final class Schema {
                 created_at datetime NOT NULL,
                 updated_at datetime NOT NULL,
                 PRIMARY KEY  (id)
+            )",
+            // YayMatik Pro's one-time emails to a segment, each sent by its hidden workflow. `email` is JSON `{ subject, preheader, heading, message }`.
+            // `send_at` is set while scheduled; `run_id` once sending starts, which locks the broadcast.
+            "CREATE TABLE {$broadcast} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                workflow_id bigint(20) unsigned NOT NULL DEFAULT 0,
+                segment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+                email longtext NOT NULL,
+                send_at datetime NULL,
+                run_id bigint(20) unsigned NOT NULL DEFAULT 0,
+                created_at datetime NOT NULL,
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (id),
+                KEY segment_id (segment_id)
             )",
         ];
     }

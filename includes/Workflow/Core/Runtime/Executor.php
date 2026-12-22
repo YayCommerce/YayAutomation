@@ -259,12 +259,12 @@ final class Executor {
                 if ( RunStepStore::STATUS_WAITING === $outcome['status'] ) {
                     return $this->wait( $run, $position, $scope, $outcome );
                 }
-                if ( RunStepStore::STATUS_FAILED === $outcome['status'] && ( ! $step || Step::ON_ERROR_CONTINUE !== $step->on_error() ) ) {
+                if ( RunStepStore::STATUS_FAILED === $outcome['status'] && ( ! $step || Step::ON_ERROR_CONTINUE !== ( $node['data']['onError'] ?? $step->on_error() ) ) ) {
                     return $this->fail( $id, $position, $scope, (string) $outcome['error'] );
                 }
 
                 $rest = array_slice( $position['queue'], 1 );
-                if ( self::ENTERED === $outcome['status'] && $position['iterations'] >= self::item_limit( $scope ) ) {
+                if ( self::ENTERED === $outcome['status'] && self::at_limit( $scope, $node, $position['iterations'] ) ) {
                     $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_COMPLETED, self::count_output( $step, $node, 0 ) + self::cap_mark( $scope ), self::limit_note( $scope ), self::exit_handle( $step, $node ) );
                     $scope->set_step_outputs( $step_id, self::count_output( $step, $node, 0 ) );
                     $position['queue'] = array_merge( $rest, self::past( $edges, $step_id, $node, $step ) );
@@ -441,6 +441,20 @@ final class Executor {
     }
 
     /**
+     * Whether a loop stops before its next item; a live run of a loop with `data.allItems` (a broadcast's) never does.
+     *
+     * @param Scope $scope
+     * @param array $node
+     * @param int   $iterations
+     */
+    private static function at_limit( Scope $scope, array $node, int $iterations ): bool {
+        if ( ! $scope->is_test() && ! empty( $node['data']['allItems'] ) ) {
+            return false;
+        }
+        return $iterations >= self::item_limit( $scope );
+    }
+
+    /**
      * Body passes one run may start, over all its loops.
      *
      * @param Scope $scope
@@ -542,7 +556,7 @@ final class Executor {
         }
 
         // Asked first, so a list that ends exactly at the limit isn't reported as cut short.
-        if ( null !== $state && $position['iterations'] >= self::item_limit( $scope ) ) {
+        if ( null !== $state && self::at_limit( $scope, $nodes[ $frame['step'] ], $position['iterations'] ) ) {
             $state = null;
             $note  = self::limit_note( $scope );
         }

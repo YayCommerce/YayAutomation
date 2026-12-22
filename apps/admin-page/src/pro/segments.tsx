@@ -3,6 +3,7 @@ import { NavLink, type RouteObject } from 'react-router';
 import { __ } from '@wordpress/i18n';
 
 import { HeaderNavMenuItem } from '@/components/ui/navmenu-header';
+import BroadcastPage from './routes/segments/broadcasts/BroadcastPage';
 import SegmentEditorPage from './routes/segments/SegmentEditorPage';
 import SegmentsPage from './routes/segments/SegmentsPage';
 import SegmentTemplatesPage from './routes/segments/SegmentTemplatesPage';
@@ -18,6 +19,7 @@ export const segmentRoutes: RouteObject[] = licensed
           { index: true, element: <SegmentsPage /> },
           { path: 'templates', element: <SegmentTemplatesPage /> },
           { path: 'new', element: <SegmentEditorPage /> },
+          { path: 'broadcasts/:broadcastId', element: <BroadcastPage /> },
           { path: ':segmentId', element: <SegmentEditorPage /> },
         ],
       },

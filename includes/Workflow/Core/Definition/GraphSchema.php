@@ -121,7 +121,9 @@ final class GraphSchema {
                 'data'     => [
                     'block'  => $step ? $step->id() : ( null === $kept ? null : (string) $step_id ),
                     'config' => $kept ?? ( $step ? $step->sanitize( $data['config'] ?? [] ) : [] ),
-                ] + ( $retries ? [ 'retries' => $retries ] : [] ),
+                ] + ( $retries ? [ 'retries' => $retries ] : [] )
+                    + ( Step::KIND_ACTION === $kind && Step::ON_ERROR_CONTINUE === ( $data['onError'] ?? null ) ? [ 'onError' => Step::ON_ERROR_CONTINUE ] : [] )
+                    + ( Step::KIND_ACTION === $kind && true === ( $data['allItems'] ?? null ) ? [ 'allItems' => true ] : [] ),
             ];
         }
 
