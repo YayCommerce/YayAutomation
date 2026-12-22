@@ -1979,6 +1979,30 @@
                 "outputs": [],
                 "facts": []
             },
+            "send_slack_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Slack message",
+                "outputs": [],
+                "facts": []
+            },
+            "send_discord_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Discord message",
+                "outputs": [],
+                "facts": []
+            },
+            "send_google_chat_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Google Chat message",
+                "outputs": [],
+                "facts": []
+            },
             "ab_split": {
                 "module": "yaymatik",
                 "plugin": "YayMatik Pro",
@@ -5954,6 +5978,9 @@
                 "change_customer_role",
                 "send_http_request",
                 "send_to_zapier_make",
+                "send_slack_message",
+                "send_discord_message",
+                "send_google_chat_message",
                 "ab_split"
             ],
             "fields": [

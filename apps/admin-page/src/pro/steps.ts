@@ -1,5 +1,10 @@
 import type { Step } from '@/routes/workflows/steps/core/types';
 import { changeCustomerRoleStep } from './routes/workflows/steps/actions/change-customer-role';
+import {
+  sendDiscordMessageStep,
+  sendGoogleChatMessageStep,
+  sendSlackMessageStep,
+} from './routes/workflows/steps/actions/chat-message';
 import { resendWcEmailStep } from './routes/workflows/steps/actions/resend-wc-email';
 import { sendHttpRequestStep } from './routes/workflows/steps/actions/send-http-request';
 import { sendToZapierMakeStep } from './routes/workflows/steps/actions/send-to-zapier-make';
@@ -29,6 +34,9 @@ export const steps: Step[] = window.yayMatikPro.licensed
       changeCustomerRoleStep(),
       sendHttpRequestStep(),
       sendToZapierMakeStep(),
+      sendSlackMessageStep(),
+      sendDiscordMessageStep(),
+      sendGoogleChatMessageStep(),
       waitUntilStep(),
       abSplitStep(),
     ]

@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { __ } from '@wordpress/i18n';
 
+import { Button } from '@/components/ui/button';
 import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
@@ -106,6 +108,86 @@ export function TextField({
       ) : (
         <Input {...control} />
       )}
+    </ConfigField>
+  );
+}
+
+/** `•••• /Xk2`: the last 4 characters of a long secret, none of a short one, as PHP `SecretBox::last4()`. */
+const masked = (secret: string) => (secret.length > 8 ? `•••• ${secret.slice(-4)}` : '••••');
+
+/** Text stored encrypted: once filled, its last 4 characters and Change; left blank, the old value stays. */
+export function SecretField({
+  id,
+  label,
+  help,
+  placeholder,
+  value,
+  onChange,
+  onBlur,
+  invalid,
+  errors,
+}: {
+  id: string;
+  label: string;
+  help?: string;
+  placeholder?: string;
+  value: string;
+  onChange: (value: string) => void;
+  onBlur: () => void;
+  invalid: boolean;
+  errors: FieldErrors;
+}) {
+  const [kept, setKept] = useState(value === '' ? null : value);
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (editing) ref.current?.focus();
+  }, [editing]);
+
+  if (kept !== null && !editing) {
+    return (
+      <ConfigField label={label} htmlFor={id} description={help} errors={errors}>
+        <div className="flex items-center justify-between gap-2 rounded-md border px-3 py-2">
+          <span className="text-muted-foreground font-mono text-xs">{masked(value)}</span>
+          <Button
+            id={id}
+            type="button"
+            variant="link"
+            size="sm"
+            className="h-auto px-0 text-[12.5px]"
+            onClick={() => setEditing(true)}
+          >
+            {__('Change', 'yaymatik-automation-for-woocommerce')}
+          </Button>
+        </div>
+      </ConfigField>
+    );
+  }
+  return (
+    <ConfigField label={label} htmlFor={id} description={help} errors={errors}>
+      <Input
+        ref={ref}
+        id={id}
+        placeholder={placeholder}
+        autoComplete="off"
+        value={kept === null ? value : draft}
+        onChange={(event) => {
+          const text = event.target.value;
+          if (kept === null) return onChange(text);
+          setDraft(text);
+          onChange(text === '' ? kept : text);
+        }}
+        onBlur={() => {
+          if (kept !== null) {
+            if (draft !== '') setKept(draft);
+            setDraft('');
+            setEditing(false);
+          }
+          onBlur();
+        }}
+        aria-invalid={invalid}
+      />
     </ConfigField>
   );
 }

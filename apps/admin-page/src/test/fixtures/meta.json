@@ -1057,8 +1057,142 @@
                         "label": "Destination URL",
                         "required": true,
                         "requiredMessage": "{{ step }} needs a Destination URL.",
+                        "secret": true,
                         "placeholder": "https://hooks.zapier.com/hooks/catch/…",
                         "help": "Zapier: a “Webhooks by Zapier · Catch Hook” trigger. Make: a “Custom webhook” module.",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
+            "send_slack_message": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send Slack message",
+                "description": "Post to a Slack channel by its webhook URL.",
+                "icon": "hash",
+                "summary": "{{ config.message }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "post_with",
+                        "type": "select",
+                        "label": "Post with",
+                        "help": "A webhook URL posts to its one channel.",
+                        "options": [
+                            {
+                                "value": "url",
+                                "label": "A webhook URL"
+                            }
+                        ],
+                        "default": "url"
+                    },
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "Webhook URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a webhook URL.",
+                        "secret": true,
+                        "placeholder": "https://hooks.slack.com/services/…",
+                        "help": "Slack › your app › Incoming Webhooks › Add New Webhook. Stored encrypted; hidden after you save.",
+                        "default": ""
+                    },
+                    {
+                        "key": "message",
+                        "type": "textarea",
+                        "label": "Message",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a message.",
+                        "variables": true,
+                        "placeholder": "New order #{{ order.number }} from {{ customer.first_name }}",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
+            "send_discord_message": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send Discord message",
+                "description": "Post to a Discord channel by its webhook URL.",
+                "icon": "message-circle",
+                "summary": "{{ config.message }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "Webhook URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a webhook URL.",
+                        "secret": true,
+                        "placeholder": "https://discord.com/api/webhooks/…",
+                        "help": "Discord › Channel settings › Integrations › Webhooks › New webhook. Stored encrypted; hidden after you save.",
+                        "default": ""
+                    },
+                    {
+                        "key": "message",
+                        "type": "textarea",
+                        "label": "Message",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a message.",
+                        "variables": true,
+                        "placeholder": "New order #{{ order.number }} from {{ customer.first_name }}",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
+            "send_google_chat_message": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send Google Chat message",
+                "description": "Post to a Google Chat space by its webhook URL.",
+                "icon": "messages-square",
+                "summary": "{{ config.message }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "Webhook URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a webhook URL.",
+                        "secret": true,
+                        "placeholder": "https://chat.googleapis.com/v1/spaces/…",
+                        "help": "Google Chat › Space › Apps & integrations › Webhooks. Stored encrypted; hidden after you save.",
+                        "default": ""
+                    },
+                    {
+                        "key": "message",
+                        "type": "textarea",
+                        "label": "Message",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a message.",
+                        "variables": true,
+                        "placeholder": "New order #{{ order.number }} from {{ customer.first_name }}",
                         "default": ""
                     }
                 ],

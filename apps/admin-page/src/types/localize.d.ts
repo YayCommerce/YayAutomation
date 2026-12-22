@@ -44,6 +44,8 @@ export interface StepFieldMeta {
   requiredMessage?: string;
   /** Accepts merge tags. */
   variables?: true;
+  /** text: stored encrypted; once filled, shown as its last 4 characters until Change. */
+  secret?: true;
   placeholder?: string;
   /** text: suggestions the app loads; any other text can be typed. */
   suggest?: 'customer-meta-keys';
