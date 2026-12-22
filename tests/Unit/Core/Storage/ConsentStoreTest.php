@@ -98,4 +98,27 @@ final class ConsentStoreTest extends TestCase {
         $this->assertFalse( ConsentStore::unsubscribe( 'ann@example.test', 'link' ) );
         $this->assertSame( [], $this->db->calls, 'no write on the old table' );
     }
+
+    public function test_subscribe_lifts_an_unsubscribe_only_when_asked(): void {
+        $this->db->results = [ 1, 1 ];
+
+        $this->assertTrue( ConsentStore::subscribe( 'Ann@example.test', 'link', true ) );
+        $lift = $this->db->last_sql();
+        $this->assertTrue( ConsentStore::subscribe( 'Ann@example.test', 'checkout', false ) );
+        $keep = $this->db->last_sql();
+
+        $this->assertStringStartsWith( "INSERT INTO `wp_yaymatik_unsubscribes` (email, channel, status, source, created_at, updated_at) VALUES ('ann@example.test', 'email', 'subscribed', 'link',", $lift );
+        $this->assertMatchesRegularExpression( "/ON DUPLICATE KEY UPDATE source = IF\\(status = 'subscribed', source, 'link'\\), updated_at = IF\\(status = 'subscribed', updated_at, '[0-9: -]+'\\), status = 'subscribed'$/", $lift );
+        $this->assertStringEndsWith( 'ON DUPLICATE KEY UPDATE status = status', $keep, 'an existing row, unsubscribed or not, stays as it is' );
+    }
+
+    public function test_subscribe_refuses_no_address_an_unready_table_and_a_failed_write(): void {
+        $this->assertFalse( ConsentStore::subscribe( 'nope', 'checkout', false ) );
+        $this->db->results = [ false ];
+        $this->assertFalse( ConsentStore::subscribe( 'ann@example.test', 'checkout', false ) );
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $this->db->calls                  = [];
+        $this->assertFalse( ConsentStore::subscribe( 'ann@example.test', 'checkout', true ) );
+        $this->assertSame( [], $this->db->calls );
+    }
 }

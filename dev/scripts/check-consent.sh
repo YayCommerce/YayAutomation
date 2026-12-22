@@ -15,6 +15,7 @@ was_sync=$("${WP[@]}" option get "$sync_option" 2>/dev/null | tail -1)
 move() { "${WP[@]}" eval-file dev/scripts/check-query-store.php "$1" "$2" 2>&1 | tail -3; }
 restore() {
   "${WP[@]}" eval-file dev/scripts/check-consent.php cleanup >/dev/null 2>&1
+  [[ -n $jars ]] && rm -rf "$jars"
   move "${was_hpos:-no}" "${was_sync:-no}" >/dev/null
 }
 trap restore EXIT
@@ -31,7 +32,7 @@ run() {
 
 # The unsubscribe page as a mail app's one-click posts it: while another load installs, then after.
 page() {
-  local url code body
+  local url code body nonce
   run page-prepare
   url=$(sed -n 's/^INFO url=//p' <<<"$last_out")
   [[ -n $url ]] || return
@@ -46,6 +47,97 @@ page() {
   code=$(tail -1 <<<"$body")
   [[ $code == 200 ]] && grep -q 'You’re unsubscribed' <<<"$body" && echo "PASS the page POST after the install: You’re unsubscribed" || { echo "FAIL the page POST after the install: $code"; fails=$((fails + 1)); }
   run page-check done
+  # The done state's Subscribe again: its own nonce, and it lifts the unsubscribe.
+  body=$(curl -s "$url")
+  nonce=$(grep -oE 'name="_wpnonce" value="[^"]*"' <<<"$body" | sed -E 's/.*value="([^"]*)"/\1/')
+  grep -q 'Subscribe again' <<<"$body" && pass "the done page offers Subscribe again" || fail "the done page has no Subscribe again"
+  body=$(curl -s -o - -w '\n%{http_code}' -X POST --data-urlencode "_wpnonce=$nonce" -d 'yaymatik_subscribe=1' "$url")
+  [[ $(tail -1 <<<"$body") == 200 ]] && grep -q 'You’re subscribed again' <<<"$body" && pass "Subscribe again: You’re subscribed again" || fail "Subscribe again: $(tail -1 <<<"$body")"
+  run page-check subscribed
+  run cleanup
+}
+
+home=$("${WP[@]}" option get home 2>/dev/null | tail -1 | tr -d '\r')
+jars=$(mktemp -d -t check-consent.XXXXXX)
+pass() { echo "PASS $*"; }
+fail() { echo "FAIL $*"; fails=$((fails + 1)); }
+info() { sed -n "s/^INFO $1=//p" <<<"$last_out"; }
+jget() { php -r '$v = json_decode( stream_get_contents( STDIN ), true ); foreach ( array_slice( $argv, 1 ) as $k ) { $v = is_array( $v ) ? ( $v[ $k ] ?? null ) : null; } echo is_bool( $v ) ? var_export( $v, true ) : ( is_array( $v ) ? json_encode( $v ) : (string) $v );' "$@"; }
+# The Store API's nonce for this cookie jar's session.
+store_nonce() { curl -s -D - -o /dev/null -b "$1" -c "$1" "$home/?rest_route=/wc/store/v1/cart" | tr -d '\r' | sed -n 's/^[Nn]once: //p'; }
+store_add() { curl -s -o /dev/null -b "$1" -c "$1" -H "Nonce: $2" -H 'Content-Type: application/json' -d "{\"id\":$product,\"quantity\":1}" "$home/?rest_route=/wc/store/v1/cart/add-item"; }
+# A Store API checkout, as the Checkout block posts it. $1 jar, $2 billing email, $3 ticked (true / false). Sets order_id.
+block_checkout() {
+  local nonce address
+  nonce=$(store_nonce "$1")
+  store_add "$1" "$nonce"
+  address="{\"first_name\":\"Check\",\"last_name\":\"Consent\",\"address_1\":\"1 Main St\",\"city\":\"Austin\",\"state\":\"TX\",\"postcode\":\"78701\",\"country\":\"US\",\"email\":\"$2\",\"phone\":\"5550100\"}"
+  curl -s -b "$1" -c "$1" -H "Nonce: $nonce" -H 'Content-Type: application/json' \
+    -d "{\"billing_address\":$address,\"shipping_address\":$address,\"payment_method\":\"cod\",\"additional_fields\":{\"yaymatik/marketing-opt-in\":$3}}" \
+    "$home/?rest_route=/wc/store/v1/checkout" | jget order_id >"$jars/order"
+  order_id=$(cat "$jars/order")
+}
+# The classic checkout form posted to wc-ajax=checkout. $1 jar, $2 billing email, $3 ticked (1 / empty). Sets order_id.
+classic_checkout() {
+  local page nonce tick=()
+  curl -s -o /dev/null -b "$1" -c "$1" "$home/?add-to-cart=$product"
+  page=$(curl -s -b "$1" -c "$1" "$classic")
+  grep -q 'name="yaymatik_marketing_opt_in"' <<<"$page" && pass "[$store] classic: the checkout shows the checkbox ($2)" || fail "[$store] classic: no checkbox on the checkout ($2)"
+  nonce=$(grep -oE 'name="woocommerce-process-checkout-nonce" value="[^"]*"' <<<"$page" | sed -E 's/.*value="([^"]*)"/\1/')
+  [[ -n $3 ]] && tick=(-d 'yaymatik_marketing_opt_in=1')
+  curl -s -b "$1" -c "$1" --data-urlencode "billing_email=$2" -d 'billing_first_name=Check&billing_last_name=Consent&billing_country=US&billing_address_1=1+Main+St&billing_city=Austin&billing_state=TX&billing_postcode=78701&billing_phone=5550100&payment_method=cod' \
+    "${tick[@]}" --data-urlencode "woocommerce-process-checkout-nonce=$nonce" "$home/?wc-ajax=checkout" | jget redirect | grep -oE 'order-received(/|=)[0-9]+' | grep -oE '[0-9]+$' >"$jars/order"
+  order_id=$(cat "$jars/order")
+}
+login() { # $1 jar, $2 login, $3 password
+  curl -s -o /dev/null -c "$1" "$home/wp-login.php"
+  curl -s -o /dev/null -b "$1" -c "$1" --data-urlencode "log=$2" --data-urlencode "pwd=$3" -d 'wp-submit=Log+In&testcookie=1' "$home/wp-login.php"
+}
+# Checkouts on both forms, guest and account, ticked and not, tracking on and off; then the order screen and the store.
+optin() {
+  local store=$1 j=$jars/$1 id ids=() edit html nonce
+  mkdir -p "$j"
+  run optin-prepare "$store"
+  product=$(info product) classic=$(info classic)
+  [[ -n $product && -n $classic ]] || return
+  for who in optin-block:true nooptin-block:false optout:true; do
+    block_checkout "$j/${who%%:*}" "${who%%:*}@check-consent.test" "${who##*:}"
+    id=$order_id
+    [[ -n $id ]] && pass "[$store] block: ${who%%:*} placed order $id" || fail "[$store] block: ${who%%:*} placed no order"
+    ids+=("$id")
+  done
+  login "$j/acct" "$(info login)" "$(info password)"
+  block_checkout "$j/acct" optacct@check-consent.test true
+  id=$order_id
+  [[ -n $id ]] && pass "[$store] block: the account placed order $id" || fail "[$store] block: the account placed no order"
+  # The account's next checkout: a fresh draft order, so the box isn't ticked again.
+  nonce=$(store_nonce "$j/acct")
+  store_add "$j/acct" "$nonce"
+  [[ $(curl -s -b "$j/acct" -c "$j/acct" -H "Nonce: $nonce" "$home/?rest_route=/wc/store/v1/checkout" | jget additional_fields yaymatik/marketing-opt-in) != true ]] \
+    && pass "[$store] block: the account's next checkout isn't ticked" || fail "[$store] block: the account's next checkout comes ticked"
+  for who in optin-classic:1 nooptin-classic:; do
+    classic_checkout "$j/${who%%:*}" "${who%%:*}@check-consent.test" "${who##*:}"
+    id=$order_id
+    [[ -n $id ]] && pass "[$store] classic: ${who%%:*} placed order $id" || fail "[$store] classic: ${who%%:*} placed no order"
+  done
+  run optin-tracking off
+  block_checkout "$j/off" optin-off@check-consent.test true
+  id=$order_id
+  [[ -n $id ]] && pass "[$store] block, tracking off: order $id" || fail "[$store] block, tracking off: no order"
+  classic_checkout "$j/coff" optin-classic-off@check-consent.test 1
+  id=$order_id
+  [[ -n $id ]] && pass "[$store] classic, tracking off: order $id" || fail "[$store] classic, tracking off: no order"
+  run optin-tracking on
+  # The order screen as an admin sees it: the line, read-only.
+  login "$j/admin" admin password
+  for pair in "${ids[0]}:Marketing emails: opted in at checkout" "${ids[1]}:Marketing emails: not ticked at checkout"; do
+    id=${pair%%:*}
+    [[ $store == hpos ]] && edit="$home/wp-admin/admin.php?page=wc-orders&action=edit&id=$id" || edit="$home/wp-admin/post.php?post=$id&action=edit"
+    html=$(curl -s -b "$j/admin" -c "$j/admin" "$edit")
+    grep -q "${pair#*:}" <<<"$html" && pass "[$store] order screen $id reads “${pair#*:}”" || fail "[$store] order screen $id lacks “${pair#*:}”"
+    grep -q 'name="_wc_other/yaymatik/marketing-opt-in"' <<<"$html" && fail "[$store] order screen $id has an editable opt-in input" || pass "[$store] order screen $id has no editable opt-in input"
+  done
+  run optin-check "$store"
 }
 
 run schema
@@ -59,6 +151,7 @@ for store in posts hpos; do
   run install "$store"
   run action "$store"
   run transactional "$store"
+  optin "$store"
 done
 
 [[ $fails -eq 0 ]] || { echo "$fails check(s) failed."; exit 1; }

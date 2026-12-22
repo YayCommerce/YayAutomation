@@ -45,6 +45,46 @@ final class UnsubscribePageTest extends TestCase {
         $this->assertSame( UnsubscribePage::UNSUBSCRIBE, UnsubscribePage::request( self::EMAIL, true, [ 'List-Unsubscribe' => 'One-Click' ] ) );
     }
 
+    public function test_subscribe_again_needs_its_own_nonce_and_one_click_never_subscribes(): void {
+        $subscribe = 'nonce:yaymatik_subscribe_' . md5( self::EMAIL );
+
+        $this->assertSame(
+            UnsubscribePage::SUBSCRIBE,
+            UnsubscribePage::request(
+                self::EMAIL,
+                true,
+                [
+                    '_wpnonce'           => $subscribe,
+                    'yaymatik_subscribe' => '1',
+                ]
+            )
+        );
+        $this->assertSame(
+            'confirm',
+            UnsubscribePage::request(
+                self::EMAIL,
+                true,
+                [
+                    '_wpnonce'           => $this->nonce(),
+                    'yaymatik_subscribe' => '1',
+                ]
+            ),
+            'the unsubscribe nonce doesn’t subscribe'
+        );
+        $this->assertSame(
+            UnsubscribePage::UNSUBSCRIBE,
+            UnsubscribePage::request(
+                self::EMAIL,
+                true,
+                [
+                    'List-Unsubscribe'   => 'One-Click',
+                    'yaymatik_subscribe' => '1',
+                ]
+            )
+        );
+        $this->assertSame( 'confirm', UnsubscribePage::request( self::EMAIL, true, [ '_wpnonce' => $subscribe ] ), 'the subscribe nonce doesn’t unsubscribe' );
+    }
+
     private function nonce(): string {
         return 'nonce:yaymatik_unsubscribe_' . md5( self::EMAIL );
     }

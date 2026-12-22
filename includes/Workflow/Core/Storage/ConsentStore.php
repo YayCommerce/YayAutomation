@@ -13,6 +13,8 @@ final class ConsentStore {
 
     public const UNSUBSCRIBED = 'unsubscribed';
 
+    public const SUBSCRIBED = 'subscribed';
+
     /** Longer addresses aren't stored: the column would cut them, and a read of the whole address would find nothing. */
     public const MAX_EMAIL = 190;
 
@@ -86,6 +88,62 @@ final class ConsentStore {
                 self::UNSUBSCRIBED
             )
         );
+        return false !== $done;
+    }
+
+    /**
+     * Records an opt-in where the address has no row or a subscribed one; with `$lift`, over an unsubscribe too.
+     *
+     * @param string $email   Any case.
+     * @param string $source  `checkout` or `link`.
+     * @param bool   $lift    Only for proof the address is the person's: their account's own address, or their signed link.
+     * @param string $channel
+     * @return bool False when it isn't an email, is longer than MAX_EMAIL, the table isn't ready or the write failed.
+     */
+    public static function subscribe( string $email, string $source, bool $lift, string $channel = self::EMAIL ): bool {
+        $email = UnsubscribeLink::normalize( $email );
+        if ( '' === $email || strlen( $email ) > self::MAX_EMAIL || ! Schema::consent_ready() ) {
+            return false;
+        }
+        global $wpdb;
+        $now = current_time( 'mysql', true );
+        if ( $lift ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
+            $done = $wpdb->query(
+                $wpdb->prepare(
+                    'INSERT INTO %i (email, channel, status, source, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)
+                    ON DUPLICATE KEY UPDATE source = IF(status = %s, source, %s), updated_at = IF(status = %s, updated_at, %s), status = %s',
+                    self::table(),
+                    $email,
+                    $channel,
+                    self::SUBSCRIBED,
+                    $source,
+                    $now,
+                    $now,
+                    self::SUBSCRIBED,
+                    $source,
+                    self::SUBSCRIBED,
+                    $now,
+                    self::SUBSCRIBED
+                )
+            );
+        } else {
+            // Anyone can type an address at checkout: an unsubscribe of it stays.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
+            $done = $wpdb->query(
+                $wpdb->prepare(
+                    'INSERT INTO %i (email, channel, status, source, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)
+                    ON DUPLICATE KEY UPDATE status = status',
+                    self::table(),
+                    $email,
+                    $channel,
+                    self::SUBSCRIBED,
+                    $source,
+                    $now,
+                    $now
+                )
+            );
+        }
         return false !== $done;
     }
 

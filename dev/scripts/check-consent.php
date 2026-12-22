@@ -12,6 +12,7 @@
  * @package YayMatik
  */
 
+use YayMatik\Workflow\Core\Consent\OptIn;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
 use YayMatik\Workflow\Core\Runtime\Runtime;
@@ -20,6 +21,7 @@ use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
+use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 require_once __DIR__ . '/check-run.php';
@@ -119,8 +121,27 @@ $due = function ( int $run_id ) use ( $wpdb, $pending ) {
     }
 };
 $since   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
+// Billing emails of every order the check places.
+const CHECK_CONSENT_BUYERS = [ 'order', 'page', 'account', 'guest', 'ann', 'bob', 'optin-block', 'nooptin-block', 'optout', 'optacct', 'optin-classic', 'nooptin-classic', 'optin-off', 'optin-classic-off' ];
 $cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
     $installed();
+    // The site's settings and Cash on delivery as they were before `optin-prepare`.
+    $saved = get_option( 'yaymatik_check_consent_restore' );
+    if ( is_array( $saved ) ) {
+        update_option( 'yaymatik_settings', $saved['settings'], true );
+        false === $saved['cod'] ? delete_option( 'woocommerce_cod_settings' ) : update_option( 'woocommerce_cod_settings', $saved['cod'] );
+        delete_option( 'yaymatik_check_consent_restore' );
+    }
+    foreach ( get_posts(
+        [
+            'post_type'   => [ 'product', 'page' ],
+            'post_status' => 'any',
+            'numberposts' => -1,
+            'title'       => CHECK_CONSENT_PREFIX . ' (temporary)',
+        ]
+    ) as $left ) {
+        wp_delete_post( $left->ID, true );
+    }
     $flows = array_map( 'intval', array_column( array_filter( WorkflowStore::all(), fn( array $flow ) => 0 === strpos( (string) $flow['name'], CHECK_CONSENT_PREFIX ) ), 'id' ) );
     if ( $flows ) {
         yaymatik_check_remove_runs( $since, $flows );
@@ -130,7 +151,7 @@ $cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
     foreach ( wc_get_orders(
         [
             'limit'         => -1,
-            'billing_email' => array_map( fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN, [ 'order', 'page', 'account', 'guest', 'ann', 'bob' ] ),
+            'billing_email' => array_map( fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN, CHECK_CONSENT_BUYERS ),
         ]
     ) as $left ) {
         $left->delete( true );
@@ -392,6 +413,87 @@ try {
             $ok( 'order_created' === WorkflowStore::find( $tx )['graph']['nodes'][0]['data']['block'], 'the live graph stays on Order created' );
             break;
 
+        case 'optin-prepare':
+            // Opt-in on, cart tracking on, Cash on delivery, a virtual product, a classic checkout page, an account; two unsubscribes.
+            $cleanup();
+            update_option(
+                'yaymatik_check_consent_restore',
+                [
+                    'settings' => get_option( 'yaymatik_settings', [] ),
+                    'cod'      => get_option( 'woocommerce_cod_settings', false ),
+                ],
+                false
+            );
+            Settings::update(
+                [
+                    'marketing_opt_in' => true,
+                    'cart_tracking'    => true,
+                ]
+            );
+            update_option( 'woocommerce_cod_settings', array_merge( (array) get_option( 'woocommerce_cod_settings', [] ), [ 'enabled' => 'yes' ] ) );
+            $product = new WC_Product_Simple();
+            $product->set_name( CHECK_CONSENT_PREFIX . ' (temporary)' );
+            $product->set_regular_price( '10' );
+            $product->set_virtual( true );
+            $product->set_status( 'publish' );
+            $product->save();
+            $page     = wp_insert_post(
+                [
+                    'post_type'    => 'page',
+                    'post_status'  => 'publish',
+                    'post_title'   => CHECK_CONSENT_PREFIX . ' (temporary)',
+                    'post_content' => '[woocommerce_checkout]',
+                ]
+            );
+            $password = wp_generate_password( 16, false );
+            $user     = wp_insert_user(
+                [
+                    'user_login' => 'check-consent-optacct',
+                    'user_email' => $email( 'optacct' ),
+                    'user_pass'  => $password,
+                    'role'       => 'customer',
+                ]
+            );
+            ConsentStore::unsubscribe( $email( 'optacct' ), 'link' );
+            ConsentStore::unsubscribe( $email( 'optout' ), 'link' );
+            echo 'INFO product=', $product->get_id(), "\n", 'INFO classic=', get_permalink( $page ), "\n", 'INFO login=check-consent-optacct', "\n", 'INFO password=', $password, "\n";
+            $ok( $product->get_id() && $page && ! is_wp_error( $user ), 'opt-in on, a product, a classic checkout page and an account' );
+            break;
+
+        case 'optin-tracking':
+            // `on` or `off`, as the store's cart tracking.
+            Settings::update( [ 'cart_tracking' => 'on' === $store ] );
+            $ok( ( 'on' === $store ) === Settings::get( 'cart_tracking' ), "cart tracking {$store}" );
+            break;
+
+        case 'optin-check':
+            $order_of = function ( string $who ) use ( $email ) {
+                $found = wc_get_orders(
+                    [
+                        'limit'         => 1,
+                        'billing_email' => $email( $who ),
+                    ]
+                );
+                return $found ? $found[0] : null;
+            };
+            foreach ( [
+                'optin-block'       => [ '1', 'subscribed', 'a guest ticked (block)' ],
+                'nooptin-block'     => [ '0', null, 'a guest not ticked (block)' ],
+                'optout'            => [ '1', 'unsubscribed', 'an unsubscribed guest ticked (block): the unsubscribe stays' ],
+                'optacct'           => [ '1', 'subscribed', 'an unsubscribed account ticked (block): its own unsubscribe lifted' ],
+                'optin-classic'     => [ '1', 'subscribed', 'a guest ticked (classic)' ],
+                'nooptin-classic'   => [ '0', null, 'a guest not ticked (classic)' ],
+                'optin-off'         => [ '1', 'subscribed', 'a guest ticked with cart tracking off (block)' ],
+                'optin-classic-off' => [ '1', 'subscribed', 'a guest ticked with cart tracking off (classic)' ],
+            ] as $who => list( $meta, $status, $what ) ) {
+                $order  = $order_of( $who );
+                $stored = $row( $email( $who ) );
+                $ok( $order && $meta === $order->get_meta( OptIn::META ), "{$what}: the order's meta is '{$meta}'" . ( $order ? ' (' . wp_json_encode( $order->get_meta( OptIn::META ) ) . ')' : ' (no order)' ) );
+                $ok( ( $stored['status'] ?? null ) === $status && ( null === $status || 'optout' === $who || 'checkout' === $stored['source'] ), "{$what}: consent " . ( $status ?? 'none' ) );
+            }
+            $ok( (int) ( $order_of( 'optacct' ) ? $order_of( 'optacct' )->get_customer_id() : 0 ) === (int) get_user_by( 'login', 'check-consent-optacct' )->ID, 'the account order belongs to the account' );
+            break;
+
         case 'page-prepare':
             $cleanup();
             $link = UnsubscribeLink::from_options()->url( $email( 'page' ) );
@@ -405,11 +507,13 @@ try {
             break;
 
         case 'page-check':
-            // `error`: the POST while installing stored nothing; `done`: the POST after stored the unsubscribe.
+            // `error`: the POST while installing stored nothing; `done`: the POST after stored the unsubscribe; `subscribed`: Subscribe again lifted it.
             $installed();
             $stored = $row( $email( 'page' ) );
             if ( 'error' === $store ) {
                 $ok( null === $stored, 'the POST while installing stored nothing' );
+            } elseif ( 'subscribed' === $store ) {
+                $ok( $stored && 'subscribed' === $stored['status'] && 'link' === $stored['source'], 'Subscribe again stored subscribed, source link' );
             } else {
                 $ok( $stored && 'unsubscribed' === $stored['status'] && 'link' === $stored['source'], 'the POST stored the unsubscribe, source link' );
             }
@@ -423,7 +527,7 @@ try {
 } catch ( \Throwable $e ) {
     $ok( false, get_class( $e ) . ': ' . $e->getMessage() );
 } finally {
-    if ( ! in_array( $mode, [ 'page-prepare', 'page-installing' ], true ) ) {
+    if ( ! in_array( $mode, [ 'page-prepare', 'page-installing', 'page-check', 'optin-prepare', 'optin-tracking' ], true ) ) {
         $cleanup();
     }
 }
