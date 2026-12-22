@@ -5,6 +5,7 @@ use YayMatik\Pro\Workflow\Actions\SendDiscordMessage;
 use YayMatik\Pro\Workflow\Actions\SendGoogleChatMessage;
 use YayMatik\Pro\Workflow\Actions\SendHttpRequest;
 use YayMatik\Pro\Workflow\Actions\SendSlackMessage;
+use YayMatik\Pro\Workflow\Actions\SendTelegramMessage;
 use YayMatik\Pro\Workflow\Actions\SendToZapierMake;
 use YayMatik\Pro\Workflow\Actions\WaitUntil;
 use YayMatik\Pro\Workflow\Conditions\AbSplit;
@@ -27,6 +28,6 @@ class YayMatikProModule extends YayMatikModule {
     }
 
     public function actions(): array {
-        return array_merge( parent::actions(), [ WaitUntil::class, SendHttpRequest::class, SendToZapierMake::class, SendSlackMessage::class, SendDiscordMessage::class, SendGoogleChatMessage::class ] );
+        return array_merge( parent::actions(), [ WaitUntil::class, SendHttpRequest::class, SendToZapierMake::class, SendSlackMessage::class, SendDiscordMessage::class, SendGoogleChatMessage::class, SendTelegramMessage::class ] );
     }
 }

@@ -46,6 +46,7 @@ final class ProStepsTest extends TestCase {
                 'send_slack_message'           => [],
                 'send_discord_message'         => [],
                 'send_google_chat_message'     => [],
+                'send_telegram_message'        => [],
                 'ab_split'                     => [],
             ],
             array_map( fn( string $id ) => array_keys( StepRegistry::all()[ $id ]->outputs( [] ) ), array_combine( array_keys( ProCatalog::STEPS ), array_keys( ProCatalog::STEPS ) ) )

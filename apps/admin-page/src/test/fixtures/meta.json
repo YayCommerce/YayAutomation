@@ -1279,6 +1279,55 @@
                 ],
                 "outputs": []
             },
+            "send_telegram_message": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send Telegram message",
+                "description": "Your bot posts to a chat or group.",
+                "icon": "send",
+                "summary": "{{ config.message }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Account",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Telegram account.",
+                        "default": null,
+                        "app": "telegram"
+                    },
+                    {
+                        "key": "chat",
+                        "type": "select",
+                        "label": "Chat",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a chat.",
+                        "remote": "chats",
+                        "help": "Not listed? Send any message to your bot, or add it to a group and say hi, then Refresh.",
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "message",
+                        "type": "textarea",
+                        "label": "Message",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a message.",
+                        "variables": true,
+                        "placeholder": "New order #{{ order.number }} from {{ customer.first_name }}",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
             "order_created": {
                 "kind": "trigger",
                 "plugin": "woocommerce",

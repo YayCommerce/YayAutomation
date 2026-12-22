@@ -35,6 +35,7 @@ final class ProCatalog {
         'send_slack_message'           => 'action',
         'send_discord_message'         => 'action',
         'send_google_chat_message'     => 'action',
+        'send_telegram_message'        => 'action',
         'ab_split'                     => 'condition',
     ];
 
@@ -124,11 +125,12 @@ final class ProCatalog {
             'send_slack_message'           => [ __( 'Send Slack message', 'yaymatik-automation-for-woocommerce' ), [] ],
             'send_discord_message'         => [ __( 'Send Discord message', 'yaymatik-automation-for-woocommerce' ), [] ],
             'send_google_chat_message'     => [ __( 'Send Google Chat message', 'yaymatik-automation-for-woocommerce' ), [] ],
+            'send_telegram_message'        => [ __( 'Send Telegram message', 'yaymatik-automation-for-woocommerce' ), [] ],
             'ab_split'                     => [ __( 'A/B split', 'yaymatik-automation-for-woocommerce' ), [] ],
         ];
         list( $label, $outputs ) = $names[ $id ];
         return [
-            'module'  => in_array( $id, [ 'wait_until', 'ab_split', 'webhook_received', 'send_http_request', 'send_to_zapier_make', 'send_slack_message', 'send_discord_message', 'send_google_chat_message' ], true ) ? 'yaymatik' : 'woocommerce',
+            'module'  => in_array( $id, [ 'wait_until', 'ab_split', 'webhook_received', 'send_http_request', 'send_to_zapier_make', 'send_slack_message', 'send_discord_message', 'send_google_chat_message', 'send_telegram_message' ], true ) ? 'yaymatik' : 'woocommerce',
             'plugin'  => self::PLUGIN,
             'kind'    => self::STEPS[ $id ],
             'label'   => $label,

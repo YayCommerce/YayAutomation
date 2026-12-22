@@ -4,6 +4,7 @@ import {
   sendDiscordMessageStep,
   sendGoogleChatMessageStep,
   sendSlackMessageStep,
+  sendTelegramMessageStep,
 } from './routes/workflows/steps/actions/chat-message';
 import { resendWcEmailStep } from './routes/workflows/steps/actions/resend-wc-email';
 import { sendHttpRequestStep } from './routes/workflows/steps/actions/send-http-request';
@@ -37,6 +38,7 @@ export const steps: Step[] = window.yayMatikPro.licensed
       sendSlackMessageStep(),
       sendDiscordMessageStep(),
       sendGoogleChatMessageStep(),
+      sendTelegramMessageStep(),
       waitUntilStep(),
       abSplitStep(),
     ]

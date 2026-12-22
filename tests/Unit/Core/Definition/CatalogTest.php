@@ -80,6 +80,7 @@ final class CatalogTest extends TestCase {
             'send_slack_message'       => true,
             'send_discord_message'     => true,
             'send_google_chat_message' => true,
+            'send_telegram_message'    => true,
             'get_orders'               => false,
             'get_customers'            => false,
             'get_products'             => false,

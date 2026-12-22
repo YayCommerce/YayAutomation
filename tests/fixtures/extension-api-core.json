@@ -397,6 +397,17 @@
             "outputs": [],
             "tier": "pro"
         },
+        "send_telegram_message": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "account",
+                "chat",
+                "message"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
         "send_to_zapier_make": {
             "kind": "action",
             "category": "flow",

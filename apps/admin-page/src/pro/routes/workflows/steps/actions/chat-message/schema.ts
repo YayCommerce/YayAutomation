@@ -4,7 +4,8 @@ import { __ } from '@wordpress/i18n';
 import { schemaFromFields, visibleFields } from '@/routes/workflows/steps/core/fields/catalogSchema';
 import type { Config } from '@/routes/workflows/steps/core/types';
 
-export type ChatStepId = 'send_slack_message' | 'send_discord_message' | 'send_google_chat_message';
+export type ChatStepId =
+  'send_slack_message' | 'send_discord_message' | 'send_google_chat_message' | 'send_telegram_message';
 
 /** Its fields' checks, then PHP `SendChatMessage::validate()`'s own. */
 export const schema = (id: ChatStepId) => {

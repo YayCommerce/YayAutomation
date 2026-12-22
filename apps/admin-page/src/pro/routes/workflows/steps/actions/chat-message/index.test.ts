@@ -5,6 +5,7 @@ import { steps } from '@/routes/workflows/steps';
 const slack = steps.send_slack_message!;
 const discord = steps.send_discord_message!;
 const googleChat = steps.send_google_chat_message!;
+const telegram = steps.send_telegram_message!;
 const url = 'https://hooks.slack.com/services/T0/B0/abc';
 const byUrl = { post_with: 'url' };
 
@@ -44,7 +45,20 @@ describe('chat messages', () => {
     expect(slack.firstIssue(slack.normalize({ ...byUrl, channel: null, url, message: 'Hi' }))).toBeNull();
   });
 
+  it('Telegram needs an account and a chat, never a URL', () => {
+    expect(telegram.normalize({ url, message: 'Hi' })).toEqual({ account: null, chat: null, message: 'Hi' });
+    expect(telegram.firstIssue(telegram.normalize({ message: 'Hi' }))?.field).toBe('account');
+    expect(telegram.firstIssue(telegram.normalize({ account: 7, message: 'Hi' }))?.field).toBe('chat');
+    const chat = { value: '-1002231', label: 'Acme store team' };
+    expect(telegram.firstIssue(telegram.normalize({ account: 7, chat, message: 'Hi' }))).toBeNull();
+  });
+
   it('give later steps nothing', () => {
-    expect([slack, discord, googleChat].map((step) => step.outputs({ url, message: 'Hi' }))).toEqual([[], [], []]);
+    expect([slack, discord, googleChat, telegram].map((step) => step.outputs({ url, message: 'Hi' }))).toEqual([
+      [],
+      [],
+      [],
+      [],
+    ]);
   });
 });
