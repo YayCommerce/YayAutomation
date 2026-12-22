@@ -9,7 +9,8 @@
  * Preview and Send test, and the cart trigger refused on PUT, Activate and Apply; `optin-prepare` / `optin-tracking` /
  * `optin-check`: the checkout checkbox, posted from the host; `optin-cart <store>`: opt-in mode on abandoned carts;
  * `privacy <store>`: consent in WordPress's export and erase, and the opt-in tick after a remove-all uninstall;
- * `privacy-keys <store>`: ref keys in the index, strict person keys, erase paging.
+ * `privacy-keys <store>`: ref keys in the index, strict person keys, erase paging;
+ * `privacy-text <store>`: Set variable text and rule values erased per person.
  * Prints PASS / FAIL / INFO lines.
  *
  * @package YayMatik
@@ -608,6 +609,118 @@ try {
             $ok( [ "order:{$bob_order}" ] === $keys_of( $both ), 'erase: a run about two people keeps the other’s ref row' );
             $ok( [] === $keys_of( $test ) && false !== strpos( (string) $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $test ) ), '"started_by":"Store manager"' ), 'erase: the test run found and handled; started_by untouched' );
             $ok( [] === RunStore::ids_mentioning( $email( 'ann' ), PersonSubjects::for_email( $email( 'ann' ) ), PersonSubjects::waiting_for_email( $email( 'ann' ) ), 50 ), 'erase: nothing left to find' );
+            break;
+
+        case 'privacy-text':
+            // Ann's and Bea's order runs: a Set variable holds the buyer's name, a Condition and a Get orders filter
+            // name Bea (by her name and in an order note); erasing Ann blanks her run only, erasing Bea then blanks hers.
+            $cleanup();
+            $name_rule = fn( string $value ) => [
+                'field'     => 'customer.full_name',
+                'operator'  => 'equal',
+                'value'     => $value,
+                'valueType' => 'value',
+            ];
+            $flow      = $workflow(
+                'privacy text',
+                [
+                    $node( 'trigger', 'trigger', 'order_created', [] ),
+                    $node(
+                        'contact',
+                        'action',
+                        'set_variable',
+                        [
+                            'name'  => 'Contact',
+                            'type'  => 'text',
+                            'value' => 'Contact {{ customer.full_name }}',
+                        ]
+                    ),
+                    $node(
+                        'total',
+                        'action',
+                        'set_variable',
+                        [
+                            'name'  => 'Total',
+                            'type'  => 'money',
+                            'value' => '{{ order.total }}',
+                        ]
+                    ),
+                    $node(
+                        'rule',
+                        'condition',
+                        'condition',
+                        [
+                            'match' => 'any',
+                            'rules' => [
+                                $name_rule( 'Bea Hill' ),
+                                [
+                                    'field'     => 'order.total',
+                                    'operator'  => 'greater_than',
+                                    'value'     => '-1',
+                                    'valueType' => 'value',
+                                ],
+                            ],
+                        ]
+                    ),
+                    $node(
+                        'orders',
+                        'action',
+                        'get_orders',
+                        [
+                            'match' => 'all',
+                            'rules' => [
+                                [
+                                    'field'     => 'order.customer_note',
+                                    'operator'  => 'contains',
+                                    'value'     => 'Bea Hill',
+                                    'valueType' => 'value',
+                                ],
+                            ],
+                            'sort'  => 'desc',
+                            'limit' => 5,
+                        ]
+                    ),
+                ],
+                [ $edge( 'trigger', 'contact' ), $edge( 'contact', 'total' ), $edge( 'total', 'rule' ), $edge( 'rule', 'orders', 'then' ) ]
+            );
+            $ok( 0 < $flow, 'the workflow activates' );
+            $start  = function ( string $who, string $first, string $last ) use ( $flow, $email ) {
+                $order = wc_create_order();
+                $order->set_billing_email( $email( $who ) );
+                $order->set_billing_first_name( $first );
+                $order->set_billing_last_name( $last );
+                $order->set_total( 30 );
+                $order->save();
+                $run_id = Runtime::dispatcher()->start_run( WorkflowStore::find( $flow ), StepRegistry::get( 'order_created' ), [ 'order_id' => $order->get_id() ] );
+                as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
+                Runtime::worker()->run( $run_id );
+                return $run_id;
+            };
+            $ann    = $start( 'ann', 'Ann', 'Lee' );
+            $bea    = $start( 'bea', 'Bea', 'Hill' );
+            $raw    = function ( int $run_id ) use ( $wpdb ): string {
+                $steps = $wpdb->get_col( $wpdb->prepare( 'SELECT CONCAT(input, output) FROM %i WHERE run_id = %d', RunStepStore::table(), $run_id ) );
+                return (string) $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $run_id ) ) . implode( '', $steps );
+            };
+            $total  = fn( int $run_id ) => RunStepStore::find( $run_id, 'total', 0 )['output']['value'] ?? null;
+            $ok( 'completed' === RunStore::find( $ann )['status'] && false !== strpos( $raw( $ann ), 'Contact Ann Lee' ) && false !== strpos( $raw( $ann ), 'Bea Hill' ), 'Ann’s run: completed, holds her name and Bea’s in the filters' );
+            $ok( false !== strpos( $raw( $bea ), 'Contact Bea Hill' ), 'Bea’s run holds her name' );
+            $erase  = function ( string $who ) use ( $email ) {
+                $privacy = \YayMatik\Engine\Privacy\PersonalData::get_instance();
+                for ( $page = 1; $page < 5 && ! $privacy->erase( $email( $who ), $page )['done']; $page++ ) {
+                    continue;
+                }
+            };
+            $erase( 'ann' );
+            $after = $raw( $ann );
+            $ok( false === strpos( $after, 'Ann Lee' ) && false === strpos( $after, 'Bea Hill' ) && false === stripos( $after, $email( 'ann' ) ), 'erase Ann: her run keeps no name (hers in the variable, Bea’s in the rules) and no address' );
+            $ok( 30.0 === (float) $total( $ann ) && false !== strpos( $after, '"value":"-1"' ), 'erase Ann: the money variable and the number rule stay' );
+            $ok( 'Contact {{ customer.full_name }}' === ( RunStepStore::find( $ann, 'contact', 0 )['input']['value'] ?? '' ), 'erase Ann: the variable’s settings stay' );
+            $ok( false !== strpos( $raw( $bea ), 'Contact Bea Hill' ), 'erase Ann: Bea’s run untouched' );
+            $erase( 'bea' );
+            $ok( false === strpos( $raw( $bea ), 'Bea Hill' ) && 30.0 === (float) $total( $bea ), 'erase Bea: her run blanked, the money kept' );
+            $graph = wp_json_encode( WorkflowStore::find( $flow )['graph'] ?? [] );
+            $ok( false !== strpos( (string) $graph, 'Bea Hill' ), 'the workflow’s own rule values stay' );
             break;
 
         case 'optin-cart':

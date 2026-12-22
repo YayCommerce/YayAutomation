@@ -200,6 +200,7 @@ final class RunEmailsTest extends TestCase {
         $key               = 'email:' . hash( 'sha256', 'bob@x.test' );
         $this->db->results = [
             [ '4', '5' ],
+            [],
             [
                 [
                     'id'    => '4',
@@ -207,7 +208,6 @@ final class RunEmailsTest extends TestCase {
                     'error' => null,
                 ],
             ],
-            [],
             1,
             [ '5' ],
         ];
@@ -302,6 +302,76 @@ final class RunEmailsTest extends TestCase {
         $this->assertSame( "DELETE FROM `wp_yaymatik_run_emails` WHERE run_id IN (4) AND email IN ('bob@x.test','{$key}','order:12','user:5')", $this->db->last_sql(), 'another person’s order:13 in the same run keeps its row' );
     }
 
+    public function test_erase_blanks_set_variable_text_and_rule_values_of_a_run_about_two_people(): void {
+        // Ann's order run: a Set variable holds her name, a Get data filter names Bea.
+        $filters           = [
+            'match' => 'all',
+            'rules' => [
+                [
+                    'field'    => 'customer.email',
+                    'operator' => 'is',
+                    'value'    => 'bea@y.test',
+                ],
+            ],
+        ];
+        $variable          = [
+            'name'  => 'Contact',
+            'type'  => 'text',
+            'value' => 'Contact {{ customer.full_name }}',
+        ];
+        $scope             = [
+            'trigger' => [ 'order' => ( new Ref( 'order', '12' ) )->to_json() ],
+            'steps'   => [
+                'v1' => [ 'value' => 'Contact Ann Lee' ],
+                'g1' => [
+                    'count'  => 1,
+                    'orders' => $filters,
+                ],
+            ],
+        ];
+        $this->assertSame( [ 'bea@y.test', 'order:12' ], $this->indexed( [ wp_json_encode( $scope ), wp_json_encode( $filters ) ] ), 'Bea finds the run by her address, Ann by her order' );
+
+        foreach ( [ [ 'ann@x.test', [ 'order:12' ] ], [ 'bea@y.test', [] ] ] as list( $email, $strict ) ) {
+            $this->db->calls   = [];
+            $this->db->results = [
+                [ '4' ],
+                [
+                    [
+                        'id'      => '7',
+                        'run_id'  => '4',
+                        'input'   => wp_json_encode( $variable ),
+                        'output'  => '{"value":"Contact Ann Lee"}',
+                        'error'   => null,
+                        'step_id' => 'v1',
+                    ],
+                    [
+                        'id'      => '8',
+                        'run_id'  => '4',
+                        'input'   => wp_json_encode( $filters + [ 'list' => 'orders' ] ),
+                        'output'  => wp_json_encode( [ 'orders' => $filters ] ),
+                        'error'   => null,
+                        'step_id' => 'g1',
+                    ],
+                ],
+                [
+                    [
+                        'id'    => '4',
+                        'scope' => wp_json_encode( $scope ),
+                        'error' => null,
+                    ],
+                ],
+            ];
+            $this->assertSame( 1, RunStore::anonymize( [ 4 ], $email, $strict ), $email );
+            $updates = array_column( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ), 2 );
+            $this->assertSame( '{"value":"[deleted]"}', $updates[0]['output'], "{$email}: the variable's row" );
+            $this->assertArrayNotHasKey( 'input', $updates[0], "{$email}: its settings stay" );
+            $this->assertSame( '[deleted]', json_decode( $updates[1]['input'], true )['rules'][0]['value'], "{$email}: the filter in the step's input" );
+            $this->assertSame( '[deleted]', json_decode( $updates[1]['output'], true )['orders']['rules'][0]['value'], "{$email}: and output" );
+            $after = json_decode( $updates[2]['scope'], true );
+            $this->assertSame( [ '[deleted]', '[deleted]', 1 ], [ $after['steps']['v1']['value'], $after['steps']['g1']['orders']['rules'][0]['value'], $after['steps']['g1']['count'] ], "{$email}: the scope; the count stays" );
+        }
+    }
+
     public function test_a_guest_customer_ref_by_email_is_indexed_and_erased(): void {
         $scope = wp_json_encode( [ 'trigger' => [ 'customer' => ( new Ref( 'customer', 'bob@x.test' ) )->to_json() ] ] );
         $this->assertSame( [ 'bob@x.test' ], $this->indexed( [ $scope ] ) );
@@ -309,6 +379,7 @@ final class RunEmailsTest extends TestCase {
         $this->db->calls   = [];
         $this->db->results = [
             [ '4' ],
+            [],
             [
                 [
                     'id'    => '4',
@@ -316,7 +387,6 @@ final class RunEmailsTest extends TestCase {
                     'error' => null,
                 ],
             ],
-            [],
             [],
         ];
         $this->assertSame( 1, RunStore::anonymize( [ 4 ], 'bob@x.test', [] ) );

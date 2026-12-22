@@ -655,8 +655,9 @@ final class RunStore {
     }
 
     /**
-     * The email → `[deleted]` in runs' scope and error, steps' input, output and error; statuses and dates stay.
-     * The runs' index rows of the email and of the person's ref keys go, so the next erase page doesn't find them.
+     * The email → `[deleted]` in runs' scope and error, steps' input, output and error, and `RunScrub`'s Set variable
+     * text and rule values; statuses and dates stay. The runs' index rows of the email and of the person's ref keys
+     * go, so the next erase page doesn't find them.
      *
      * @param int[]    $ids    Queued and running ones are left alone.
      * @param string   $email  Normalized.
@@ -685,12 +686,14 @@ final class RunStore {
         }
         $changed = [];
         $failed  = [];
-        $tables  = [
-            self::table()         => [ 'id', [ 'scope' ], [ 'error' ] ],
-            RunStepStore::table() => [ 'run_id', [ 'input', 'output' ], [ 'error' ] ],
+        // Steps first: their rows tell which scope values are Set variable text.
+        $tables = [
+            RunStepStore::table() => [ 'run_id', [ 'input', 'output' ], [ 'error' ], [ 'step_id' ] ],
+            self::table()         => [ 'id', [ 'scope' ], [ 'error' ], [] ],
         ];
-        foreach ( $tables as $table => list( $run_column, $json_columns, $text_columns ) ) {
-            $columns = array_merge( [ 'id', $run_column ], $json_columns, $text_columns );
+        $text   = [];
+        foreach ( $tables as $table => list( $run_column, $json_columns, $text_columns, $extra ) ) {
+            $columns = array_merge( [ 'id', $run_column ], $json_columns, $text_columns, $extra );
             // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives the list placeholders.
             $rows = (array) $wpdb->get_results(
                 // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- one value per %i and %d.
@@ -710,6 +713,14 @@ final class RunStore {
                 $update = [];
                 foreach ( $json_columns as $column ) {
                     $update[ $column ] = self::replace_json( (string) $row[ $column ], $email );
+                }
+                if ( isset( $row['step_id'] ) ) {
+                    list( $update['input'], $update['output'] ) = RunScrub::step( $update['input'], $update['output'] );
+                    if ( RunScrub::is_text_variable( json_decode( (string) $row['input'], true ) ) ) {
+                        $text[ (int) $row[ $run_column ] ][] = (string) $row['step_id'];
+                    }
+                } else {
+                    $update['scope'] = RunScrub::scope( $update['scope'], $text[ (int) $row[ $run_column ] ] ?? [] );
                 }
                 foreach ( $text_columns as $column ) {
                     $update[ $column ] = self::replace_text( (string) $row[ $column ], $email );
