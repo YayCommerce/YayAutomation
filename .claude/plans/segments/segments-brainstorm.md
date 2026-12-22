@@ -17,3 +17,11 @@ Rule: template first, a simple form second, no code.
 - Must have: batched sending through the queue, unsubscribe link, only customers who agreed to marketing. Delivery leans on YaySMTP.
 - Cut: A/B tests, smart send time, open and click charts.
 - Still open: send ourselves, or sync the segment to Mailchimp or Klaviyo.
+
+## Decisions (Dec 22)
+- 4 Members are accounts and guests: a new customer-by-email query over orders, guests keyed by lowercased email (the key tags-consent uses). — confirmed
+- 5 A broadcast is a hidden one-time workflow (Get customers in the segment, For each, Send email); its report reads the run. — confirmed
+- 6 Segments and broadcasts are Pro. — confirmed
+- 8 Yay plugins add segment templates through the Extension API; only core adds connection types. — confirmed (auto)
+- 11 Build segments and broadcasts now, on order rules and today's unsubscribe. Tag rules and the opt-in filter go to whoever lands second, Mike or Jack (tags-consent). Agree the guest key and tag field name with Jack before tags-consent is planned. Broadcasts don't release before opt-in mode. — confirmed
+- Screen draft: branch `explore/connectors-segments-ui`, `#/drafts` (never merged).

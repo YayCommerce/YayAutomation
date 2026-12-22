@@ -24,3 +24,12 @@ Conclusions from the UX look at n8n, Make, Shopify Flow. Rows live in [connector
 - Why not one public YayMatik app with "Sign in with Slack": it needs a sign-in relay server holding the app secret, and one suspended app or one relay incident hits every site. Data storage is the same either way: the token lives only in the store's database.
 - Sign-in relay: decided once for every connector that has no token paste, first Google (CN13).
 - Check before planning: Slack opens "create app" with our manifest filled in.
+
+## Decisions (Dec 22)
+- 1 Saved keys and tokens: own table, encrypted with sodium keyed from the site's salts. After a site move a connection shows "Re-enter the key" and its workflows fail with that message. A `YAYMATIK_SECRET_KEY` override only if users hit site moves. — confirmed
+- 2 Webhook received: one URL per workflow (`/wp-json/yaymatik/v1/hooks/<token>`), answers 202 at once, the run starts in the background, the payload is stored with the run. Learned fields are the trigger's facts. — confirmed
+- 3 HTTP response: "Send test" learns status and top-level fields, the same code as the webhook's learned fields. — confirmed
+- 7 Slack channel list cached 1 hour with Refresh; the step saves id and name, a deleted channel shows by name with a warning. — confirmed (auto)
+- 9 Webhook: 60 calls a minute per URL (429 after), a repeat call with the same id field is ignored. — confirmed (auto)
+- 10 Telegram "Find my chats" reads the bot's recent messages; works only while the bot has no other webhook, and says so. — confirmed (auto)
+- Screen draft: branch `explore/connectors-segments-ui`, `#/drafts` (never merged).
