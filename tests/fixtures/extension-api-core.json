@@ -314,6 +314,16 @@
             "outputs": [],
             "tier": "lite"
         },
+        "send_discord_message": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "url",
+                "message"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
         "send_email": {
             "kind": "action",
             "category": "email",
@@ -329,6 +339,16 @@
                 "to"
             ],
             "tier": "lite"
+        },
+        "send_google_chat_message": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "url",
+                "message"
+            ],
+            "outputs": [],
+            "tier": "pro"
         },
         "send_http_request": {
             "kind": "action",
@@ -360,6 +380,17 @@
                 "to"
             ],
             "tier": "lite"
+        },
+        "send_slack_message": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "post_with",
+                "url",
+                "message"
+            ],
+            "outputs": [],
+            "tier": "pro"
         },
         "send_to_zapier_make": {
             "kind": "action",

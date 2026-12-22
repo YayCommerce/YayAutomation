@@ -409,7 +409,8 @@ final class Field {
                     // Unreadable since the site moved: empty, so the step asks for it again.
                     $text = (string) SecretBox::open( substr( $text, strlen( self::SEALED ) ) );
                 }
-                return $this->variables ? self::single_line( $text ) : sanitize_text_field( $text );
+                // A secret URL keeps its `%3D`s, which sanitize_text_field() drops.
+                return $this->variables || $this->secret ? self::single_line( $text ) : sanitize_text_field( $text );
             case self::TEXTAREA:
                 $text = str_replace( "\r\n", "\n", self::scalar_text( $raw ) );
                 return $this->variables ? self::plain_text( $text ) : sanitize_textarea_field( $text );
@@ -506,6 +507,9 @@ final class Field {
         }
         if ( $this->variables ) {
             $data['variables'] = true;
+        }
+        if ( $this->secret ) {
+            $data['secret'] = true;
         }
         if ( '' !== $this->placeholder ) {
             $data['placeholder'] = $this->placeholder;

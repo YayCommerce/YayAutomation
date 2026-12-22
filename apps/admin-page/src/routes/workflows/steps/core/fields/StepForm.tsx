@@ -15,7 +15,7 @@ import { FieldIssueContext, useMarkInvalid, useShowErrors } from './feedback';
 import { MultiSelect } from './MultiSelect';
 import { RichTextEditor } from './RichTextEditor';
 import { useValidateOnMount } from './useValidateOnMount';
-import { Notice, TextField, ToggleField } from './widgets';
+import { Notice, SecretField, TextField, ToggleField } from './widgets';
 
 /** What one widget gets from the form. */
 interface WidgetProps {
@@ -83,6 +83,21 @@ function Widget({ errors, ...props }: WidgetProps & { errors: ({ message?: strin
       {control}
     </ConfigField>
   );
+  if (field.type === 'text' && field.secret) {
+    return (
+      <SecretField
+        id={id}
+        label={field.label}
+        help={field.help}
+        placeholder={field.placeholder}
+        value={String(value ?? '')}
+        onChange={onChange}
+        onBlur={onBlur}
+        invalid={invalid}
+        errors={errors}
+      />
+    );
+  }
   switch (field.type) {
     case 'toggle':
       return <ToggleField id={id} label={field.label} help={field.help} checked={value === true} onChange={onChange} />;

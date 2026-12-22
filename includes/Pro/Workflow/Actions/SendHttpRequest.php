@@ -37,7 +37,7 @@ class SendHttpRequest extends Action {
     private const HEADER_NAME = "/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/D";
 
     // The address up to its path is typed, never a variable: a value from a call or an order can't pick the server.
-    private const TYPED_HOST = '#^https?://[^/?\#{}\s]+(?:[/?\#]|$)#i';
+    protected const TYPED_HOST = '#^https?://[^/?\#{}\s]+(?:[/?\#]|$)#i';
 
     public function id(): string {
         return self::ID;

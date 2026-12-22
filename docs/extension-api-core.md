@@ -38,9 +38,12 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `resend_wc_email` | action | `email` | `email` | `email` | pro |
 | `review_posted` | trigger | `review` | — | — | lite |
 | `run_failed` | trigger | `flow` | — | — | lite |
+| `send_discord_message` | action | `flow` | `url`, `message` | — | pro |
 | `send_email` | action | `email` | `from`, `to`, `subject`, `preheader`, `heading`, `message` | `to` | lite |
+| `send_google_chat_message` | action | `flow` | `url`, `message` | — | pro |
 | `send_http_request` | action | `flow` | `method`, `url`, `account`, `body`, `json`, `headers`, `fields` | `status` | pro |
 | `send_internal_email` | action | `email` | `from`, `recipients`, `subject`, `message` | `to` | lite |
+| `send_slack_message` | action | `flow` | `post_with`, `url`, `message` | — | pro |
 | `send_to_zapier_make` | action | `flow` | `url` | — | pro |
 | `set_variable` | action | `flow` | `name`, `type`, `value` | `value` | lite |
 | `stop` | action | `flow` | `reason` | — | lite |

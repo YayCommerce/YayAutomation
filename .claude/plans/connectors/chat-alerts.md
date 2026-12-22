@@ -17,6 +17,14 @@ A store owner posts a team alert to Slack, Discord or Google Chat by pasting the
 
 ## Decisions
 - 15 from [connectors-brainstorm.md](connectors-brainstorm.md).
+- Steps `send_slack_message`, `send_discord_message`, `send_google_chat_message` extend `SendChatMessage` (itself a Send HTTP request, so Send test, run detail and retries come with it); picker group YayMatik, category Flow, as HTTP request. No outputs. — confirmed (auto)
+- Every `Field::secret()` text field, Zapier's Destination URL included, shows `•••• last 4` with Change once filled when the panel opens; Change gives an empty input, left blank the old value stays. — confirmed (auto, review)
+- Slack keeps "Post with" as a select with its one option, A webhook URL (stored `post_with: url`), so CN5 only adds the account option. — confirmed (auto, review)
+- Any http(s) URL is accepted, not only the app's host, as Zapier or Make's step does. — confirmed (auto)
+- A variable's text can't mention or link: Slack escapes `& < >`, Discord breaks `@everyone`, `@here`, `<@` and `[ ]`, Google Chat breaks `<`. Typed text is sent as written. — confirmed (auto)
+- Discord's message is cut at its 2,000-character limit; Slack and Google Chat are sent whole. — confirmed (auto)
+- Slack's preview sits in the panel under Message (not beside the panel as in the draft) and shows each variable by name. — confirmed (auto)
+- A secret text field keeps `%XX` (Google Chat tokens end in `%3D`): sanitized as one line, not by `sanitize_text_field()`. — confirmed (auto)
 
 ## Meta
 - Target branch: feature/connectors-chat-alerts
