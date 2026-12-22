@@ -609,7 +609,7 @@ try {
             $ok( 'cancelled' === $status( $b_wait ) && false === stripos( $b_scope, $email( 'ann' ) ) && false !== strpos( $b_scope, "user:{$b}" ) && [ "user:{$b}" ] === $keys_of( $b_wait ), 'erase: B’s waiting run that mails the address is cancelled, only the address replaced, its ref row kept' );
             $ok( [ "order:{$bob_order}" ] === $keys_of( $both ), 'erase: a run about two people keeps the other’s ref row' );
             $ok( [] === $keys_of( $test ) && false !== strpos( (string) $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $test ) ), '"started_by":"Store manager"' ), 'erase: the test run found and handled; started_by untouched' );
-            $ok( [] === RunStore::ids_mentioning( $email( 'ann' ), PersonSubjects::for_email( $email( 'ann' ) ), PersonSubjects::waiting_for_email( $email( 'ann' ) ), 50 ), 'erase: nothing left to find' );
+            $ok( [ $digest => 'waiting' ] === RunStore::ids_mentioning( $email( 'ann' ), PersonSubjects::for_email( $email( 'ann' ) ), PersonSubjects::waiting_for_email( $email( 'ann' ) ), 50 ), 'erase: nothing left to find but the waiting run about several people, found again after it ends' );
             break;
 
         case 'privacy-text':
