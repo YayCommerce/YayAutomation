@@ -35,13 +35,16 @@ import { DataSelect, MetaKeyInput, ValueInput } from './ValueInput';
  * added with "Add rule" opens its data picker at once and goes away if nothing is picked. The condition
  * always keeps one item: deleting the last one empties it instead. `inCase`: the rules of a Switch case, which
  * names no path. `filtering`: the filters of a Get data step, which names no path either and may have no rule.
+ * `lead`: the sentence before the rules in place of the filters' own, with `%s` for "all" / "any". `flat`: rules only, no groups.
  */
 export function CriteriaForm({
   config,
   onChange,
   inCase = false,
   filtering = false,
-}: StepFormProps<CriteriaConfig> & { inCase?: boolean; filtering?: boolean }) {
+  lead,
+  flat = false,
+}: StepFormProps<CriteriaConfig> & { inCase?: boolean; filtering?: boolean; lead?: string; flat?: boolean }) {
   const [value, setValue] = useState(config);
   // The rule just added by "Add rule", until its data is picked.
   const [pending, setPending] = useState<number | null>(null);
@@ -77,17 +80,22 @@ export function CriteriaForm({
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-center gap-1.5 text-sm/7.5">
-        {(filtering
-          ? /* translators: %s: "all" or "any" */ __(
-              'Find those where %s of these match:',
-              'yaymatik-automation-for-woocommerce',
-            )
-          : inCase
-            ? /* translators: %s: "all" or "any" */ __('When %s of these match:', 'yaymatik-automation-for-woocommerce')
-            : /* translators: 1: the Yes path's tag, 2: "all" or "any" */ __(
-                'Take the %1$s path when %2$s of these match:',
+        {(
+          lead ??
+          (filtering
+            ? /* translators: %s: "all" or "any" */ __(
+                'Find those where %s of these match:',
                 'yaymatik-automation-for-woocommerce',
               )
+            : inCase
+              ? /* translators: %s: "all" or "any" */ __(
+                  'When %s of these match:',
+                  'yaymatik-automation-for-woocommerce',
+                )
+              : /* translators: 1: the Yes path's tag, 2: "all" or "any" */ __(
+                  'Take the %1$s path when %2$s of these match:',
+                  'yaymatik-automation-for-woocommerce',
+                ))
         )
           .split(/(%(?:\d\$)?s)/)
           .map((part, i) =>
@@ -145,7 +153,7 @@ export function CriteriaForm({
           <Plus />
           {__('Add rule', 'yaymatik-automation-for-woocommerce')}
         </Button>
-        {criteriaFeatures.groups && (
+        {criteriaFeatures.groups && !flat && (
           <Button variant="outline" size="sm" onClick={addGroup}>
             <Plus />
             {__('Add group', 'yaymatik-automation-for-woocommerce')}

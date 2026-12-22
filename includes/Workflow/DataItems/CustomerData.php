@@ -64,25 +64,19 @@ class CustomerData extends DataItem {
             'email'           => [
                 'label' => __( 'Customer email', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
-                'query' => [
-                    'meta'     => 'billing_email',
-                    'fallback' => [ 'column' => 'user_email' ],
-                ],
+                'query' => [ 'column' => 'email' ],
                 'value' => fn( $customer ) => $customer->get_billing_email(),
             ],
             'first_name'      => [
                 'label' => __( 'Customer first name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
-                'query' => [
-                    'meta'     => 'billing_first_name',
-                    'fallback' => [ 'meta' => 'first_name' ],
-                ],
+                'query' => [ 'column' => 'first_name' ],
                 'value' => fn( $customer ) => $customer->get_billing_first_name(),
             ],
             'last_name'       => [
                 'label' => __( 'Customer last name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
-                'query' => [ 'meta' => 'billing_last_name' ],
+                'query' => [ 'column' => 'last_name' ],
                 'value' => fn( $customer ) => $customer->get_billing_last_name(),
             ],
             'full_name'       => [
@@ -93,13 +87,13 @@ class CustomerData extends DataItem {
             'phone'           => [
                 'label' => __( 'Customer phone', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
-                'query' => [ 'meta' => 'billing_phone' ],
+                'query' => [ 'column' => 'phone' ],
                 'value' => fn( $customer ) => $customer->get_billing_phone(),
             ],
             'billing_country' => [
                 'label'   => __( 'Billing country', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_ENUM,
-                'query'   => [ 'meta' => 'billing_country' ],
+                'query'   => [ 'column' => 'country' ],
                 'value'   => fn( $customer ) => $customer->get_billing_country(),
                 'options' => [ self::class, 'countries' ],
             ],
@@ -112,6 +106,12 @@ class CustomerData extends DataItem {
                 'label' => __( 'Is guest', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_BOOLEAN,
                 'value' => fn( $customer ) => 0 === self::user_id( $customer ),
+            ],
+            'has_account'     => [
+                'label' => __( 'Has an account', 'yaymatik-automation-for-woocommerce' ),
+                'type'  => self::TYPE_BOOLEAN,
+                'query' => [ 'column' => 'has_account' ],
+                'value' => fn( $customer ) => self::user_id( $customer ) > 0,
             ],
             'unsubscribed'    => [
                 'label' => __( 'Customer unsubscribed', 'yaymatik-automation-for-woocommerce' ),
@@ -135,6 +135,7 @@ class CustomerData extends DataItem {
             ],
             'is_first_order'  => true,
             'is_guest'        => false,
+            'has_account'     => true,
             'unsubscribed'    => false,
         ];
     }

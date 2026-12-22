@@ -3,6 +3,7 @@ namespace YayMatik\Pro;
 
 use YayMatik\Engine\Register\ScriptName;
 use YayMatik\Pro\Engine\API\CustomerMetaKeysRoute;
+use YayMatik\Pro\Engine\API\SegmentRoutes;
 use YayMatik\Pro\Engine\Privacy\ActivityData;
 use YayMatik\Pro\Frontend\SeenBeacon;
 use YayMatik\Pro\Workflow\Core\Cart\CartActivity;
@@ -44,6 +45,7 @@ final class Boot {
         }
         add_filter( 'yaymatik_modules', [ self::class, 'modules' ] );
         CustomerMetaKeysRoute::register();
+        SegmentRoutes::register();
         SeenBeacon::register();
         foreach ( [
             OrderGrid::CROSS_SELLS => 'order.cross_sell_products',

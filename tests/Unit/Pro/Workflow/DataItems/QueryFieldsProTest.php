@@ -9,12 +9,26 @@ use YayMatik\Workflow\Core\Query\CustomerEntity;
 use YayMatik\Workflow\Core\Query\InvalidQuery;
 use YayMatik\Workflow\Core\Query\OrderEntity;
 
-/** YayMatik Pro's own fields filter a Get data list: the account's registered date and custom fields. */
+/** YayMatik Pro's own fields filter a Get data list: order history, roles, products bought, the account's registered date and custom fields. */
 final class QueryFieldsProTest extends TestCase {
 
-    private function customers(): Compiler {
+    private function customers( bool $hpos = true ): Compiler {
         $fields = ( new CustomerProData() )->fields();
-        return new Compiler( new CustomerEntity( 'wp_users', 'wp_usermeta', 'wp_capabilities' ), fn( string $key ) => $fields[ substr( $key, 9 ) ] ?? null, new \DateTimeZone( 'UTC' ) );
+        $tables = [
+            'orders'      => 'wp_wc_orders',
+            'addresses'   => 'wp_wc_order_addresses',
+            'operational' => 'wp_wc_order_operational_data',
+            'meta'        => 'wp_wc_orders_meta',
+            'posts'       => 'wp_posts',
+            'postmeta'    => 'wp_postmeta',
+            'users'       => 'wp_users',
+            'usermeta'    => 'wp_usermeta',
+        ];
+        return new Compiler(
+            new CustomerEntity( $hpos, $tables, 'wp_capabilities', [ 'wc-processing', 'wc-completed' ], [ 'wc-processing', 'wc-completed' ] ),
+            fn( string $key ) => $fields[ substr( $key, 9 ) ] ?? null,
+            new \DateTimeZone( 'UTC' )
+        );
     }
 
     private function rule( string $field, string $operator, string $value, array $more = [] ): array {
@@ -28,7 +42,8 @@ final class QueryFieldsProTest extends TestCase {
 
     public function test_the_registered_date_reads_the_account_column(): void {
         list( $sql, $params ) = $this->customers()->count( [ 'rules' => [ $this->rule( 'customer.registered_date', 'after', '2026-01-01' ) ] ] );
-        $this->assertStringContainsString( 'b.user_registered >= %s', $sql );
+        $this->assertStringContainsString( 'LEFT JOIN %i ru ON ru.ID = b.user_id', $sql );
+        $this->assertStringContainsString( 'ru.user_registered >= %s', $sql );
         $this->assertSame( '2026-01-02 00:00:00', end( $params ) );
     }
 
@@ -44,6 +59,48 @@ final class QueryFieldsProTest extends TestCase {
                 $this->assertStringContainsString( 'protected', $e->getMessage() );
             }
         }
+    }
+
+    /**
+     * @dataProvider stores
+     *
+     * @param bool $hpos
+     */
+    public function test_order_history_reads_paid_orders_by_account_then_by_email( bool $hpos ): void {
+        $rules                = [
+            $this->rule( 'customer.total_spent', 'greater_than', '500' ),
+            $this->rule( 'customer.paid_order_count', 'equal', '1' ),
+            $this->rule( 'customer.last_order_date', 'not_in_last', '90', [ 'unit' => 'days' ] ),
+        ];
+        list( $sql, $params ) = $this->customers( $hpos )->count( [ 'rules' => $rules ] );
+        $this->assertStringContainsString( 'COALESCE(st.spent, 0) > CAST(%s AS DECIMAL(26,8))', $sql );
+        $this->assertStringContainsString( 'COALESCE(st.orders, 0) = CAST(%s AS DECIMAL(26,8))', $sql );
+        $this->assertStringContainsString( 'st.last_paid IS NOT NULL AND st.last_paid < %s', $sql );
+        // One join for the three: the stats are read once.
+        $this->assertSame( 1, substr_count( $sql, ') st ON st.id = b.id' ) );
+        $this->assertStringContainsString( $hpos ? 'JOIN %i po ON po.customer_id = p.user_id' : "JOIN %i pu ON pu.meta_key = '_customer_user' AND pu.meta_value = p.user_id", $sql );
+        $this->assertStringContainsString( $hpos ? 'po.customer_id <> p.user_id' : "COALESCE(NULLIF(pu.meta_value, ''), '0') <> p.user_id", $sql );
+        $this->assertStringContainsString( 'shop_order_refund', $sql );
+        $this->assertSame( preg_match_all( '/%[sdi]/', $sql ), count( $params ) );
+        $this->assertContains( '500', $params );
+    }
+
+    public function stores(): array {
+        return [
+            'hpos'  => [ true ],
+            'posts' => [ false ],
+        ];
+    }
+
+    public function test_roles_and_products_bought_match_any_all_or_none_of_the_values(): void {
+        list( $sql, $params ) = $this->customers()->count( [ 'rules' => [ $this->rule( 'customer.role', 'matches_none', '', [ 'value' => [ 'wholesale_a', 'vip' ] ] ) ] ] );
+        $this->assertStringContainsString( 'NOT (EXISTS (SELECT 1 FROM %i rc WHERE rc.user_id = b.user_id AND rc.meta_key = %s AND rc.meta_value LIKE %s) OR EXISTS', $sql );
+        $this->assertContains( '%s:11:"wholesale\\_a";b:1;%', $params );
+        list( $sql, $params ) = $this->customers()->count( [ 'rules' => [ $this->rule( 'customer.purchased_product_ids', 'matches_all', '', [ 'value' => [ '12', '13' ] ] ) ] ] );
+        $this->assertSame( 2, substr_count( $sql, "bm.meta_key = '_product_id' WHERE bm.meta_value = %s" ) );
+        $this->assertStringContainsString( ') AND b.id IN (', $sql );
+        $this->assertSame( preg_match_all( '/%[sdi]/', $sql ), count( $params ) );
+        $this->assertSame( '13', end( $params ) );
     }
 
     public function test_an_order_custom_field_declares_its_key_in_the_rule(): void {

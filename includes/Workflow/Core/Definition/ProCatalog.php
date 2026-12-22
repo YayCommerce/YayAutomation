@@ -41,6 +41,7 @@ final class ProCatalog {
         'customer.registered_date',
         'customer.role',
         'customer.purchased_product_ids',
+        'customer.segments',
         'customer.meta',
         'order.discount_total',
         'order.shipping_total',

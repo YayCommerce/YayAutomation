@@ -154,7 +154,7 @@ final class TestRunEffectsTest extends TestCase {
         $this->slice( $id );
         $row = $this->row( $id, 'act' );
 
-        $this->assertSame( [ 'skipped', 'This customer has no account.' ], [ $row['status'], $row['error'] ] );
+        $this->assertSame( [ 'skipped', 'Guest: this customer has no account.' ], [ $row['status'], $row['error'] ] );
         $this->assertArrayNotHasKey( RunStepStore::TEST_MARK, (array) $row['output'] );
     }
 

@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '12';
+    private const DB_VERSION        = '13';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
@@ -25,6 +25,7 @@ final class Schema {
     public const CARTS             = 'carts';
     public const TRIGGER_CLAIMS    = 'trigger_claims';
     public const RUN_EMAILS        = 'run_emails';
+    public const SEGMENTS          = 'segments';
 
     /**
      * @param string $name One of the table constants.
@@ -71,7 +72,7 @@ final class Schema {
         $charset = $wpdb->get_charset_collate();
         dbDelta( array_map( fn( string $columns ) => $columns . " {$charset};", self::tables() ) );
         // Without every table, keep the old version so the next load tries again.
-        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS ] as $name ) {
+        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::SEGMENTS ] as $name ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
             if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
@@ -121,6 +122,7 @@ final class Schema {
         $carts     = self::table( self::CARTS );
         $claims    = self::table( self::TRIGGER_CLAIMS );
         $emails    = self::table( self::RUN_EMAILS );
+        $segments  = self::table( self::SEGMENTS );
         return [
             // `trigger_id` is the live graph's trigger. `settings` is JSON the graph doesn't hold (`runLimit`). A draft exists only once turned on (`activated_at`
             // set); never turned on, edits go to the live row in place.
@@ -248,6 +250,16 @@ final class Schema {
                 email varchar(190) NOT NULL,
                 PRIMARY KEY  (run_id,email),
                 KEY email (email,run_id)
+            )",
+            // YayMatik Pro's saved groups of customers: `rules` is JSON `{ match, rules }`, read when a segment is used, never its members.
+            "CREATE TABLE {$segments} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                name varchar(190) NOT NULL,
+                rules longtext NOT NULL,
+                template_id varchar(100) NOT NULL DEFAULT '',
+                created_at datetime NOT NULL,
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (id)
             )",
         ];
     }

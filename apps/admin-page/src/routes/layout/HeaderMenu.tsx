@@ -1,3 +1,4 @@
+import { SegmentsNavItem } from '@edition/segments';
 import { Settings, Workflow } from 'lucide-react';
 import { NavLink } from 'react-router';
 import { __ } from '@wordpress/i18n';
@@ -13,6 +14,7 @@ export default function HeaderMenu() {
           <span className="max-sm:hidden">{__('Workflows', 'yaymatik-automation-for-woocommerce')}</span>
         </NavLink>
       </HeaderNavMenuItem>
+      {SegmentsNavItem && <SegmentsNavItem />}
       <HeaderNavMenuItem asChild>
         <NavLink to="/settings">
           <Settings className="size-4 stroke-2" />

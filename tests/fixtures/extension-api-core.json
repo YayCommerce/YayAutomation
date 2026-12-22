@@ -518,6 +518,8 @@
             "customer.registered_date": "pro",
             "customer.role": "pro",
             "customer.is_guest": "lite",
+            "customer.has_account": "lite",
+            "customer.segments": "pro",
             "customer.purchased_product_ids": "pro",
             "customer.meta": "pro",
             "customer.unsubscribed": "lite"

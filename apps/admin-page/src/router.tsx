@@ -1,3 +1,4 @@
+import { segmentRoutes } from '@edition/segments';
 import { createHashRouter, redirect } from 'react-router';
 
 import Layout from '@/routes/layout/Layout';
@@ -47,6 +48,7 @@ export const router = createHashRouter([
           },
         ],
       },
+      ...segmentRoutes,
       {
         path: 'settings',
         element: <SettingsPage />,

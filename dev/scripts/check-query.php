@@ -301,6 +301,8 @@ foreach ( $expected as $order_id => $amount ) {
 if ( 'posts' === $mode ) {
     $others = function ( string $label, $entity, string $item, array $cases, array $spec, array $noise_ids, callable $all_ids ) use ( $ok, $runner, $now ) {
         $compiler = new Compiler( $entity, [ FieldSource::entity( $item ), 'field' ], wp_timezone() );
+        // A guest is its first order (`order:12`): negative here, so it never reads as an account.
+        $row_id = fn( $ref ) => ( 0 === strpos( $ref->id(), 'order:' ) ? -1 : 1 ) * (int) substr( strrchr( ':' . $ref->id(), ':' ), 1 );
         foreach ( $cases as $name => $case ) {
             list( $rules, $match, $expect ) = $case;
             $query                          = [
@@ -315,7 +317,7 @@ if ( 'posts' === $mode ) {
             $steps                          = 0;
             do {
                 $page   = $source->page( $cursor, 3 );
-                $found  = array_merge( $found, array_map( fn( $ref ) => (int) substr( strrchr( ':' . $ref->id(), ':' ), 1 ), $page['items'] ) );
+                $found  = array_merge( $found, array_map( $row_id, $page['items'] ) );
                 $cursor = $page['cursor'];
                 ++$steps;
             } while ( null !== $cursor && $steps < 500 );
@@ -333,12 +335,13 @@ if ( 'posts' === $mode ) {
         $cursor = null;
         do {
             $page   = $source->page( $cursor, 7 );
-            $mine   = array_merge( $mine, array_map( fn( $ref ) => (int) substr( strrchr( ':' . $ref->id(), ':' ), 1 ), $page['items'] ) );
+            $mine   = array_merge( $mine, array_map( $row_id, $page['items'] ) );
             $cursor = $page['cursor'];
         } while ( null !== $cursor );
+        $mine = array_values( array_filter( $mine, fn( int $id ) => $id > 0 ) );
         sort( $all );
         sort( $mine );
-        $ok( array_map( 'intval', $all ) === $mine, "{$label}: no rules: the same rows as WordPress (" . count( $mine ) . ')' );
+        $ok( array_map( 'intval', $all ) === $mine, "{$label}: no rules: the same rows as WordPress, guests aside (" . count( $mine ) . ')' );
     };
     $rule   = fn( string $field, string $operator, $value = '', array $more = [] ) => $more + [
         'field'     => $field,

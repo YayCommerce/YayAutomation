@@ -46,7 +46,7 @@ final class Declaration {
 
     private const DATA_ITEM_KEYS = [ 'label', 'description', 'icon', 'load', 'fields', 'sample' ];
 
-    private const DATA_FIELD_KEYS = [ 'label', 'type', 'of', 'item', 'value', 'display', 'options', 'help', 'timestamp', 'merge_tag', 'conditional', 'block', 'sample' ];
+    private const DATA_FIELD_KEYS = [ 'label', 'type', 'of', 'item', 'value', 'display', 'options', 'help', 'timestamp', 'merge_tag', 'conditional', 'block', 'sample', 'user_meta' ];
 
     private const MAX_FACTS = 10;
 
@@ -57,6 +57,8 @@ final class Declaration {
     private const EMAIL_KEYS = [ 'audience', 'recipient', 'build' ];
 
     private const FEATURE_KEYS = [ 'label', 'triggers', 'settings_url', 'draft', 'ideas', 'docs_url' ];
+
+    private const SEGMENT_TEMPLATE_KEYS = [ 'label', 'description', 'match', 'rules' ];
 
     private const TEMPLATE_KEYS = [ 'label', 'description', 'library_category', 'workflow', 'created', 'before', 'steps' ];
 
@@ -334,6 +336,41 @@ final class Declaration {
             'draft'        => $args['draft'] ?? null,
             'ideas'        => array_values( $ideas ),
             'docs_url'     => $args['docs_url'] ?? '',
+        ];
+    }
+
+    /**
+     * Normalized segment template args, or null when refused. Its rules are checked when the templates are read.
+     *
+     * @param ExtensionModule $module
+     * @param string          $id
+     * @param array           $args
+     */
+    public static function segment_template( ExtensionModule $module, string $id, array $args ): ?array {
+        $error = self::own_id_error( $module->id(), $id );
+        if ( null === $error && ( ! is_string( $args['label'] ?? null ) || '' === trim( $args['label'] ) ) ) {
+            $error = '"label" is required.';
+        }
+        if ( null === $error && isset( $args['description'] ) && ! is_string( $args['description'] ) ) {
+            $error = '"description" must be text.';
+        }
+        if ( null === $error && ! in_array( $args['match'] ?? 'all', [ 'all', 'any' ], true ) ) {
+            $error = '"match" must be "all" or "any".';
+        }
+        $rules = $args['rules'] ?? null;
+        if ( null === $error && ( ! is_array( $rules ) || ! $rules || array_values( $rules ) !== $rules || count( array_filter( $rules, 'is_array' ) ) !== count( $rules ) ) ) {
+            $error = '"rules" must be a list of rules.';
+        }
+        if ( null !== $error ) {
+            self::refuse( $module->id(), "segment template {$id}", $error );
+            return null;
+        }
+        self::unknown_keys( $module->id(), "segment template {$id}", $args, self::SEGMENT_TEMPLATE_KEYS );
+        return [
+            'label'       => $args['label'],
+            'description' => $args['description'] ?? '',
+            'match'       => $args['match'] ?? 'all',
+            'rules'       => $rules,
         ];
     }
 

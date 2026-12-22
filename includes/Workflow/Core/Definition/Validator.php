@@ -2,12 +2,15 @@
 namespace YayMatik\Workflow\Core\Definition;
 
 use YayMatik\Workflow\Actions\CallWorkflow;
+use YayMatik\Workflow\Actions\ForEachItem;
+use YayMatik\Workflow\Actions\GetCustomers;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Template;
 use YayMatik\Workflow\Core\Data\Type;
+use YayMatik\Workflow\Core\Query\Lists;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Field;
@@ -329,6 +332,13 @@ final class Validator {
                     'message' => Messages::get( 'mayRefire' ),
                 ];
             }
+            if ( $step instanceof Action && $step->needs_account() && self::loops_over_guests( $graph, $action['id'] ) ) {
+                $warnings[] = [
+                    'code'    => 'guests_skipped',
+                    'nodeId'  => $action['id'],
+                    'message' => Messages::get( 'guestsSkipped' ),
+                ];
+            }
             $call = CallWorkflow::ID === $action['data']['block'] ? self::call_warning( $action['data']['config'], $find, $self_id ) : null;
             if ( $call ) {
                 $warnings[] = [
@@ -339,6 +349,39 @@ final class Validator {
             }
         }
         return $warnings;
+    }
+
+    /**
+     * Whether a step runs for each customer of a Get customers step whose rules let guests in.
+     *
+     * @param array  $graph
+     * @param string $node_id
+     */
+    private static function loops_over_guests( array $graph, string $node_id ): bool {
+        $by_id = GraphSchema::by_id( $graph['nodes'] );
+        foreach ( array_keys( self::enclosing( $by_id, $node_id ) ) as $container_id ) {
+            $config = (array) ( $by_id[ $container_id ]['data']['config'] ?? [] );
+            if ( ForEachItem::ID !== ( $by_id[ $container_id ]['data']['block'] ?? '' ) ) {
+                continue;
+            }
+            // The innermost loop's items are the customers the step reads.
+            $list   = Lists::parse( (string) ( $config['source'] ?? '' ) );
+            $source = $list ? ( $by_id[ $list['step'] ] ?? null ) : null;
+            if ( ! $source || GetCustomers::ID !== ( $source['data']['block'] ?? '' ) ) {
+                return false;
+            }
+            $rules = (array) ( $source['data']['config']['rules'] ?? [] );
+            $all   = 'any' !== ( $source['data']['config']['match'] ?? 'all' ) || 1 === count( $rules );
+            foreach ( $rules as $rule ) {
+                $field    = $rule['field'] ?? '';
+                $operator = $rule['operator'] ?? '';
+                if ( $all && ( ( 'customer.has_account' === $field && 'is_true' === $operator ) || ( 'customer.is_guest' === $field && 'is_false' === $operator ) ) ) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     /**
