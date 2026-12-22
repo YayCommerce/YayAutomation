@@ -3,7 +3,7 @@ namespace YayMatik\Workflow\Core\Tags;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Tag names and the ASCII key a name makes: names that differ only in case, spaces, accents or punctuation are one tag. */
+/** Tag names and the ASCII key a name makes: names that differ only in case, spacing (spaces, `-`, `_`) or accents are one tag. */
 final class TagKey {
 
     public const MAX_NAME = 100;
@@ -40,15 +40,17 @@ final class TagKey {
             $name = (string) \Normalizer::normalize( $name, \Normalizer::FORM_C );
         }
         // remove_accents() misses marks it gets decomposed (NFD) on a site without intl.
-        $ascii = (string) preg_replace( '/\p{Mn}+/u', '', remove_accents( mb_strtolower( $name ) ) );
-        $slug  = trim( (string) preg_replace( '/[^a-z0-9]+/', '-', $ascii ), '-' );
-        $lossy = '' === $slug || strlen( $slug ) > self::MAX_SLUG || preg_match( '/[^\x00-\x7F]/', $ascii );
-        if ( ! $lossy ) {
+        $ascii = (string) preg_replace( '/\p{Mn}+/u', '', remove_accents( mb_strtolower( trim( $name ) ) ) );
+        // Spacing is the only thing a readable key may fold: a symbol, a letter outside ASCII, or a leading or trailing `-` / `_`
+        // left out of the slug would make "C++" and "C", or "A-" and "A", one tag.
+        $spaced = (string) preg_replace( '/[\s_-]+/u', '-', $ascii );
+        $slug   = trim( (string) preg_replace( '/[^a-z0-9]+/', '-', $ascii ), '-' );
+        if ( '' !== $slug && strlen( $slug ) <= self::MAX_SLUG && $spaced === $slug ) {
             return $slug;
         }
-        // A key that kept only part of the name (letters outside ASCII, or a cut) gets a hash of the name as the key reads it
-        // (no case, accents or punctuation), so "Đại lý 日本" and "Dai ly 日本" stay one tag and "日本 VIP" and "中国 VIP" two.
-        $hash = substr( hash( 'sha256', trim( (string) preg_replace( '/[^\p{L}\p{N}]+/u', '-', $ascii ), '-' ) ), 0, 8 );
+        // The hash reads the name with case, accents and spacing folded but symbols kept: "Đại lý 日本" and "Dai ly 日本" stay
+        // one tag, "日本 VIP" and "中国 VIP" or "50%" and "50" two.
+        $hash = substr( hash( 'sha256', $spaced ), 0, 8 );
         $slug = rtrim( substr( $slug, 0, self::MAX_SLUG ), '-' );
         return ( '' === $slug ? 'tag' : $slug ) . '-' . $hash;
     }

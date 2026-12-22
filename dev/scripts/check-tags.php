@@ -196,6 +196,9 @@ try {
         $accents = TagStore::find_or_create( 'Check tags Đại lý' );
         $plain   = TagStore::find_or_create( 'check tags dai ly' );
         $ok( ! is_wp_error( $plain ) && $plain['id'] === $accents['id'] && 'check-tags-dai-ly' === $accents['tag_key'], 'accents-only differences are one tag' );
+        $plus = TagStore::find_or_create( 'Check tags A+' );
+        $bare = TagStore::find_or_create( 'Check tags A' );
+        $ok( ! is_wp_error( $plus ) && ! is_wp_error( $bare ) && $plus['id'] !== $bare['id'] && 'check-tags-a' === $bare['tag_key'], 'a symbol makes another tag: "A" next to "A+" is new (' . ( $plus['tag_key'] ?? '' ) . ', ' . ( $bare['tag_key'] ?? '' ) . ')' );
         $gold = TagStore::rename( 'check-tags-vip', 'Check tags Gold' );
         $ok( ! is_wp_error( $gold ) && 'Check tags Gold' === $gold['name'] && 'check-tags-vip' === $gold['tag_key'], 'rename keeps the key' );
         $vip2 = TagStore::find_or_create( 'Check tags VIP' );

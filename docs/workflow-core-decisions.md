@@ -792,6 +792,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 **Decision.** Confirmed. Plan: `.claude/plans/v11/tags.md`.
 
 - **Two tables plus `name_key`.** A tag's key is made once and never changes, so workflows keep their tag through a rename; `name_key` lets a typed name find its tag. The keys are ASCII, so no database collation decides whether two names are one tag.
+- **Names fold case, spacing and accents, never symbols.** "VIP" / " vip ", "Email bounced" / "email_bounced" and "Đại lý" / "Dai ly" are one tag; "C++" / "C", "A+" / "A" / "A-" and "50%" / "50" are not, as stores use such names for different groups. A name with a symbol or a letter outside ASCII keeps a readable key plus a hash of the name with the symbols in it.
 - **Plain lowercased email in guest links**, not a hash: segments (v1.2) must send to a tagged guest. Over 190 characters is refused, never cut.
 - **Identity.** Write to the account, else the billing email. An account reads its own links and its account email's; a guest reads its billing email's. Never an order's billing email for an account (anyone can type a tagged guest's address at checkout), never an account's tags for a guest. Lost: a bounce on a non-account billing address doesn't show on the account; an unverified registration reads that address's guest tags.
 - **Not ready is a failure, not "no tags":** "has none of" would send marketing to a tagged customer. Ready means DB ≥ 13, so a later bump keeps tags working.
@@ -805,7 +806,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Segments and "stop marketing" need a label on a person that workflows, filters and admins share; one table serves customers and orders.
 
 **Rejected.**
-- A tag stored by name (a rename would break workflows); user meta (no guests, no order tags, no indexed filter); a hash of the email (a guest couldn't be sent to); a profile editing surface in 1.1 (its own nonce and capability path).
+- A tag stored by name (a rename would break workflows); symbols folded into the key ("A+" would find "A"); user meta (no guests, no order tags, no indexed filter); a hash of the email (a guest couldn't be sent to); a profile editing surface in 1.1 (its own nonce and capability path).
 
 ## VS. v1.1 scope
 

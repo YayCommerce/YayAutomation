@@ -4,6 +4,7 @@ namespace YayMatik\Tests\Unit\Core\Tags;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Data\EmailCustomer;
+use YayMatik\Workflow\Core\Tags\TagKey;
 use YayMatik\Workflow\Core\Tags\TagsNotReady;
 use YayMatik\Workflow\Core\Tags\TagStore;
 
@@ -96,6 +97,24 @@ final class TagStoreTest extends TestCase {
         $this->assertSame( [ [ 'vip-2', 'vip', 'VIP' ] ], $this->inserted() );
     }
 
+    public function test_a_name_that_differs_from_an_existing_tag_by_a_symbol_makes_a_new_tag(): void {
+        // "A+" exists under its own name_key, so the lookup for "A" finds nothing and "A" is made.
+        $plus = TagKey::from( 'A+' );
+        $this->assertNotSame( 'a', $plus );
+        $a                 = [
+            'id'      => '2',
+            'tag_key' => 'a',
+            'name'    => 'A',
+        ];
+        $this->db->results = [ null, [], 1, $a ];
+
+        $this->assertSame( $a, TagStore::find_or_create( 'A' ) );
+        $this->assertSame( [ [ 'a', 'a', 'A' ] ], $this->inserted() );
+        $sql = implode( "\n", array_map( fn( $call ) => (string) $call[1], $this->db->calls ) );
+        $this->assertStringContainsString( "WHERE `name_key` = 'a'", $sql );
+        $this->assertStringNotContainsString( $plus, $sql );
+    }
+
     public function test_a_bad_name_is_refused_before_any_write(): void {
         $this->assertSame( 'yaymatik_tag_name', TagStore::find_or_create( str_repeat( 'x', 101 ) )->get_error_code() );
         $this->assertSame( [], $this->db->calls );
@@ -157,13 +176,13 @@ final class TagStoreTest extends TestCase {
         $held              = [ 'id' => '9' ];
         $this->db->results = [ null, $held, null, 1, self::VIP ];
         TagStore::ensure( 'vip', 'VIP' );
-        $this->assertSame( [ [ 'vip', 'vip-2', 'VIP (2)' ] ], $this->inserted() );
+        $this->assertSame( [ [ 'vip', TagKey::from( 'VIP (2)' ), 'VIP (2)' ] ], $this->inserted() );
 
         $this->db          = new FakeWpdb();
         $GLOBALS['wpdb']   = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the store reads the global.
         $this->db->results = [ null, $held, $held, null, 1, self::VIP ];
         TagStore::ensure( 'vip', 'VIP' );
-        $this->assertSame( [ [ 'vip', 'vip-3', 'VIP (3)' ] ], $this->inserted() );
+        $this->assertSame( [ [ 'vip', TagKey::from( 'VIP (3)' ), 'VIP (3)' ] ], $this->inserted() );
     }
 
     public function test_a_suffixed_name_of_100_characters_is_shortened_to_stay_within_100(): void {
@@ -202,7 +221,7 @@ final class TagStoreTest extends TestCase {
         $held              = [ 'id' => '9' ];
         $this->db->results = [ null, $held, null, 0, null, $held, $held, null, 1, self::VIP ];
         $this->assertSame( self::VIP, TagStore::ensure( 'vip', 'VIP' ) );
-        $this->assertSame( [ [ 'vip', 'vip-2', 'VIP (2)' ], [ 'vip', 'vip-3', 'VIP (3)' ] ], $this->inserted() );
+        $this->assertSame( [ [ 'vip', TagKey::from( 'VIP (2)' ), 'VIP (2)' ], [ 'vip', TagKey::from( 'VIP (3)' ), 'VIP (3)' ] ], $this->inserted() );
     }
 
     public function test_a_create_that_keeps_losing_gives_up_after_ten_tries(): void {

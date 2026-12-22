@@ -4,21 +4,21 @@ namespace YayMatik\Tests\Unit\Core\Tags;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Workflow\Core\Tags\TagKey;
 
-/** One key per name up to case, spaces and accents; a hash when the key had to drop characters. */
+/** One key per name up to case, spacing and accents; a hash when the key had to drop characters. */
 final class TagKeyTest extends TestCase {
 
     /**
      * @param string $name
      */
     private static function hash( string $name ): string {
-        return substr( hash( 'sha256', trim( (string) preg_replace( '/[^\p{L}\p{N}]+/u', '-', mb_strtolower( $name ) ), '-' ) ), 0, 8 );
+        return substr( hash( 'sha256', (string) preg_replace( '/[\s_-]+/u', '-', mb_strtolower( $name ) ) ), 0, 8 );
     }
 
     public function test_ascii_names_stay_readable(): void {
         $this->assertSame( 'email-bounced', TagKey::from( 'Email bounced' ) );
         $this->assertSame( 'vip', TagKey::from( 'VIP' ) );
         $this->assertSame( 'vip', TagKey::from( 'vip' ) );
-        $this->assertSame( 'vip-2', TagKey::from( 'VIP (2)' ) );
+        $this->assertSame( 'vip-2', TagKey::from( 'VIP 2' ) );
     }
 
     public function test_vietnamese_with_and_without_accents_is_one_key(): void {
@@ -36,11 +36,34 @@ final class TagKeyTest extends TestCase {
         $this->assertNotSame( TagKey::from( '日本 VIP' ), TagKey::from( '中国 VIP' ) );
     }
 
-    public function test_a_hashed_key_ignores_accents_and_punctuation_like_a_plain_one(): void {
+    public function test_case_spacing_and_accents_are_one_tag(): void {
+        $groups = [
+            'vip'           => [ 'VIP', ' vip ', 'Vip' ],
+            'dai-ly'        => [ 'Đại lý', 'Dai ly', 'ĐẠI LÝ' ],
+            'email-bounced' => [ 'Email bounced', 'email_bounced', 'email-bounced' ],
+        ];
+        foreach ( $groups as $key => $names ) {
+            foreach ( $names as $name ) {
+                $this->assertSame( $key, TagKey::from( $name ), $name );
+            }
+        }
         $this->assertSame( TagKey::from( 'Đại lý 日本' ), TagKey::from( 'Dai ly 日本' ) );
         $this->assertSame( TagKey::from( \Normalizer::normalize( 'Đại lý 日本', \Normalizer::FORM_D ) ), TagKey::from( 'Dai ly 日本' ) );
-        $this->assertSame( TagKey::from( '日本 VIP!' ), TagKey::from( '日本 VIP' ) );
-        $this->assertSame( TagKey::from( 'C++' ), TagKey::from( 'C' ), 'punctuation is not a different tag (T2)' );
+        $this->assertSame( TagKey::from( '日本 VIP' ), TagKey::from( '日本_vip' ) );
+    }
+
+    public function test_symbols_make_different_tags(): void {
+        $groups = [ [ 'C++', 'C' ], [ 'A+', 'A', 'A-' ], [ 'VIP+', 'VIP' ], [ '50%', '50' ], [ '日本 VIP', '中国 VIP' ] ];
+        foreach ( $groups as $names ) {
+            $keys = array_map( [ TagKey::class, 'from' ], $names );
+            $this->assertSame( count( $names ), count( array_unique( $keys ) ), implode( ' / ', $names ) . ': ' . implode( ' / ', $keys ) );
+            foreach ( $keys as $key ) {
+                $this->assertMatchesRegularExpression( TagKey::PATTERN, $key );
+            }
+        }
+        $this->assertSame( 'c-' . self::hash( 'c++' ), TagKey::from( 'C++' ) );
+        $this->assertSame( 'a-' . self::hash( 'a-' ), TagKey::from( 'A-' ) );
+        $this->assertSame( 'vip-2-' . self::hash( 'vip (2)' ), TagKey::from( 'VIP (2)' ) );
     }
 
     public function test_a_name_with_no_ascii_letters_is_tag_and_a_hash(): void {
