@@ -219,7 +219,7 @@ class PersonalData {
             __( 'These records may also hold other details about you that a workflow step saved, such as your name, until they are deleted.', 'yaymatik-automation-for-woocommerce' ),
             __( 'Some automated emails are sent once per customer, for example when your orders reach a number. To remember that one was sent to a guest, we keep a one-way hash of your email address, never the address itself.', 'yaymatik-automation-for-woocommerce' ),
             __( 'When you ask us to erase your personal data, your carts and those hashes are deleted, and your email address is removed from those records; the records stay without it. Automated emails still scheduled for you are cancelled. If you unsubscribed from our emails, that record is kept so you get no more emails from us.', 'yaymatik-automation-for-woocommerce' ),
-            __( 'If our checkout asks whether you want marketing emails and you tick the box, we record that your email address opted in, and the order keeps whether you ticked it. You can unsubscribe from any marketing email and subscribe again from the same page. When you ask us to erase your personal data, the opt-in is deleted; the tick stays with the order like its other details.', 'yaymatik-automation-for-woocommerce' ),
+            __( 'If our checkout asks whether you want marketing emails and you tick the box, we record that your email address opted in, and the order keeps whether you ticked it. You can unsubscribe from any marketing email and subscribe again from the same page. When you ask us to erase your personal data, the opt-in of that email address is deleted; ask for each address you used. The tick stays with the order like its other details.', 'yaymatik-automation-for-woocommerce' ),
             __( 'Workflows may tag you with a label, such as “VIP”. Tags are stored with your account or your email address, and removed when you ask us to erase your personal data; tags on your orders stay with the orders.', 'yaymatik-automation-for-woocommerce' ),
         ];
         $html       = implode( '', array_map( fn( string $text ) => '<p>' . esc_html( $text ) . '</p>', $paragraphs ) );
@@ -247,7 +247,8 @@ class PersonalData {
                 $this->value( __( 'Status', 'yaymatik-automation-for-woocommerce' ), $subscribed ? __( 'Opted in to marketing emails', 'yaymatik-automation-for-woocommerce' ) : __( 'Unsubscribed', 'yaymatik-automation-for-woocommerce' ) ),
                 $this->value( __( 'Source', 'yaymatik-automation-for-woocommerce' ), $sources[ $consent['source'] ] ?? (string) $consent['source'] ),
                 $this->value( __( 'Recorded', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( (string) $consent['created_at'] ) ),
-                $this->value( __( 'Last changed', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( (string) $consent['updated_at'] ) ),
+                // A 1.0 unsubscribe has no update date: it never changed.
+                $this->value( __( 'Last changed', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( (string) ( $consent['updated_at'] ?? $consent['created_at'] ) ) ),
             ],
         ];
     }

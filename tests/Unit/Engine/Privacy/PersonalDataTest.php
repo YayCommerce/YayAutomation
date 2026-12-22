@@ -82,6 +82,12 @@ final class PersonalDataTest extends TestCase {
         }
     }
 
+    public function test_a_10_unsubscribe_with_no_update_date_shows_its_own_date(): void {
+        $item = self::call( 'consent_item', [ [ 'updated_at' => null ] + self::row( 'unsubscribed' ), 'ann@example.test' ] );
+
+        $this->assertSame( '2026-11-01 10:00:00', array_column( $item['data'], 'value', 'name' )['Last changed'], 'not the export’s date' );
+    }
+
     public function test_erase_keeps_an_unsubscribe_and_deletes_an_opt_in(): void {
         $this->db->results = [ [ self::row( 'unsubscribed' ) ], 0 ];
         $kept              = self::call( 'erase_consent', [ 'ann@example.test', self::empty_result() ] );
