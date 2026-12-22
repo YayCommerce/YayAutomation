@@ -18,7 +18,7 @@ final class RepositoryWorkflows implements Workflows {
     }
 
     public function find( int $id ): ?array {
-        return WorkflowStore::find( $id );
+        return WorkflowStore::find( $id, true );
     }
 
     public function is_active( int $id ): bool {

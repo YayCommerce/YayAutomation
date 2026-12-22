@@ -38,7 +38,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `resend_wc_email` | action | `email` | `email` | `email` | pro |
 | `review_posted` | trigger | `review` | — | — | lite |
 | `run_failed` | trigger | `flow` | — | — | lite |
-| `send_email` | action | `email` | `from`, `to`, `subject`, `heading`, `message` | `to` | lite |
+| `send_email` | action | `email` | `from`, `to`, `subject`, `preheader`, `heading`, `message` | `to` | lite |
 | `send_internal_email` | action | `email` | `from`, `recipients`, `subject`, `message` | `to` | lite |
 | `set_variable` | action | `flow` | `name`, `type`, `value` | `value` | lite |
 | `stop` | action | `flow` | `reason` | — | lite |

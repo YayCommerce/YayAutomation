@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { LayoutTemplate, MoreHorizontal, Plus } from 'lucide-react';
-import { useNavigate } from 'react-router';
+import { LayoutTemplate, MoreHorizontal, Plus, Send } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { cn } from '@/lib/utils';
@@ -22,15 +22,18 @@ import { errorMessage } from '@/routes/workflows/api/workflow.api';
 import { WorkflowsEmptyIllustration } from '@/routes/workflows/pages/list/WorkflowIllustrations';
 import { ConfirmDialog } from '@/routes/workflows/shared/actions/WorkflowActions';
 import { tabBarClass, tabClass } from '@/routes/workflows/shared/ui/tabs';
+import { BroadcastsTable } from './broadcasts/BroadcastsTable';
 import { SegmentRules } from './SegmentRules';
 import { useDeleteSegmentMutation, useSegmentsQuery, type SegmentRow } from './segments.query';
 
 const n = (value: number) => new Intl.NumberFormat().format(value);
 
-/** Saved groups of customers and guests, with their tabs; the Broadcasts tab is filled by broadcasts. */
+/** Saved groups of customers and guests, and the broadcasts sent to them; `?tab=broadcasts` opens the second tab. */
 export default function SegmentsPage() {
   const { data: segments, error } = useSegmentsQuery();
-  const [tab, setTab] = useState<'segments' | 'broadcasts'>('segments');
+  const [params, setParams] = useSearchParams();
+  const tab = params.get('tab') === 'broadcasts' ? 'broadcasts' : 'segments';
+  const setTab = (next: typeof tab) => setParams(next === 'broadcasts' ? { tab: next } : {}, { replace: true });
   const navigate = useNavigate();
   const templates = () => navigate('/segments/templates');
   const create = () => navigate('/segments/new');
@@ -43,6 +46,12 @@ export default function SegmentsPage() {
           {__('Segments', 'yaymatik-automation-for-woocommerce')}
           {!!segments?.length && <span className="text-muted-foreground text-sm font-normal">{segments.length}</span>}
         </PageTitle>
+        {!!segments?.length && tab === 'broadcasts' && (
+          <Button onClick={() => navigate('/segments/broadcasts/new')}>
+            <Send />
+            {__('New broadcast', 'yaymatik-automation-for-woocommerce')}
+          </Button>
+        )}
         {!!segments?.length && tab === 'segments' && (
           <div className="flex items-center gap-2">
             <Button variant="outline" onClick={templates}>
@@ -103,9 +112,7 @@ export default function SegmentsPage() {
           </Segmented>
           <div className="overflow-x-auto">
             {tab === 'broadcasts' ? (
-              <p className="text-muted-foreground px-2 py-10 text-center text-sm">
-                {__('No broadcasts yet.', 'yaymatik-automation-for-woocommerce')}
-              </p>
+              <BroadcastsTable />
             ) : segments ? (
               <SegmentsTable segments={segments} />
             ) : (
@@ -154,13 +161,22 @@ function SegmentsTable({ segments }: { segments: SegmentRow[] }) {
                 {segment.count === null ? <span className="text-muted-foreground">—</span> : n(segment.count)}
               </TableCell>
               <TableCell className="text-muted-foreground">
-                {segment.workflows
-                  ? sprintf(
+                {[
+                  segment.workflows &&
+                    sprintf(
                       /* translators: %d: how many workflows */
                       _n('%d workflow', '%d workflows', segment.workflows, 'yaymatik-automation-for-woocommerce'),
                       segment.workflows,
-                    )
-                  : '—'}
+                    ),
+                  segment.broadcasts &&
+                    sprintf(
+                      /* translators: %d: how many broadcasts */
+                      _n('%d broadcast', '%d broadcasts', segment.broadcasts, 'yaymatik-automation-for-woocommerce'),
+                      segment.broadcasts,
+                    ),
+                ]
+                  .filter(Boolean)
+                  .join(' · ') || '—'}
               </TableCell>
               <TableCell onClick={(event) => event.stopPropagation()}>
                 <DropdownMenu modal={false}>
@@ -199,9 +215,9 @@ function SegmentsTable({ segments }: { segments: SegmentRow[] }) {
         destructive
         title={__('Delete segment?', 'yaymatik-automation-for-woocommerce')}
         description={
-          deleting?.workflows
+          deleting?.workflows || deleting?.broadcasts
             ? __(
-                'Workflows that use it will match no one with its rule until you change them.',
+                'Workflows that use it will match no one with its rule until you change them, and its broadcasts that haven’t sent can’t send.',
                 'yaymatik-automation-for-woocommerce',
               )
             : __('Its rules go. No customer or order is changed.', 'yaymatik-automation-for-woocommerce')

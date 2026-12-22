@@ -1615,6 +1615,14 @@
                         "default": ""
                     },
                     {
+                        "key": "preheader",
+                        "type": "text",
+                        "label": "Preview text",
+                        "variables": true,
+                        "help": "Shown after the subject in most inboxes.",
+                        "default": ""
+                    },
+                    {
                         "key": "heading",
                         "type": "text",
                         "label": "Heading",

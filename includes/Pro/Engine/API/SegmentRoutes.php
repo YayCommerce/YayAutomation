@@ -2,6 +2,7 @@
 namespace YayMatik\Pro\Engine\API;
 
 use YayMatik\Engine\API\RestAPI;
+use YayMatik\Pro\Workflow\Core\Broadcasts\BroadcastStore;
 use YayMatik\Pro\Workflow\Core\Segments\SegmentStore;
 use YayMatik\Pro\Workflow\Core\Segments\SegmentTemplates;
 use YayMatik\Pro\Workflow\Core\Segments\Segments;
@@ -85,14 +86,16 @@ final class SegmentRoutes {
         );
     }
 
-    /** Every segment with how many match now (null when its rules no longer check) and how many workflows use it. */
+    /** Every segment with how many match now (null when its rules no longer check) and how many workflows and broadcasts use it. */
     public static function list() {
-        $used = Segments::used_by();
-        $list = [];
+        $used       = Segments::used_by();
+        $broadcasts = BroadcastStore::per_segment();
+        $list       = [];
         foreach ( SegmentStore::all() as $segment ) {
             $list[] = $segment + [
-                'count'     => Segments::count( $segment ),
-                'workflows' => $used[ $segment['id'] ] ?? 0,
+                'count'      => Segments::count( $segment ),
+                'workflows'  => $used[ $segment['id'] ] ?? 0,
+                'broadcasts' => $broadcasts[ $segment['id'] ] ?? 0,
             ];
         }
         return rest_ensure_response( $list );

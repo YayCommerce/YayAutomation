@@ -129,6 +129,35 @@ final class ForEachRunTest extends TestCase {
         $this->assertSame( [ 'first', null ], $read );
     }
 
+    public function test_a_step_set_to_go_on_fails_its_item_and_the_loop_goes_on(): void {
+        $this->order_items( [ 'Hat', 'Scarf' ] );
+        $this->steps['send'] = new FakeStep( 'send', fn( Scope $scope ) => 1 === $scope->get( 'loop.index' ) ? StepResult::failed( 'Refused.' ) : StepResult::ok() );
+        $this->graph(
+            [
+                'loop' => [ 'for_each', [ 'source' => 'order.items' ] ],
+                'send' => [ 'send', [], 'loop' ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'send', 'body' ] ]
+        );
+        $this->graphs->graphs[3]['nodes'][2]['data']['onError'] = 'continue';
+
+        $this->assertSame( 'completed', $this->slice( $this->new_run() ) );
+    }
+
+    public function test_without_it_the_same_failure_ends_the_run(): void {
+        $this->order_items( [ 'Hat', 'Scarf' ] );
+        $this->steps['send'] = new FakeStep( 'send', fn( Scope $scope ) => 1 === $scope->get( 'loop.index' ) ? StepResult::failed( 'Refused.' ) : StepResult::ok() );
+        $this->graph(
+            [
+                'loop' => [ 'for_each', [ 'source' => 'order.items' ] ],
+                'send' => [ 'send', [], 'loop' ],
+            ],
+            [ [ 't', 'loop' ], [ 'loop', 'send', 'body' ] ]
+        );
+
+        $this->assertSame( 'failed', $this->slice( $this->new_run() ) );
+    }
+
     public function test_after_the_loop_set_variable_holds_the_last_items_value(): void {
         $this->order_items( [ 'Hat', 'Scarf', 'Gloves' ] );
         $this->steps['set_variable'] = new SetVariable();
@@ -491,6 +520,18 @@ final class ForEachRunTest extends TestCase {
         $loop = $this->row( $id, 'loop' );
         $this->assertSame( [ 'completed', [ 'count' => 10 ], 'Stopped at 10 items, the limit per run (Settings).', 'done' ], [ $loop['status'], $loop['output'], $loop['error'], $loop['handle'] ] );
         $this->assertSame( 'completed', $this->row( $id, 'done' )['status'] );
+    }
+
+    public function test_a_loop_set_to_take_all_items_goes_past_the_limit(): void {
+        Settings::update( [ 'loop_item_limit' => 10 ] );
+        $this->order_items( array_map( fn( int $n ) => "Item {$n}", range( 1, 12 ) ) );
+        $this->loop_with_read();
+        $this->graphs->graphs[3]['nodes'][1]['data']['allItems'] = true;
+        $id = $this->new_run();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertCount( 12, $this->seen );
+        $this->assertNull( $this->row( $id, 'loop' )['error'] );
     }
 
     public function test_a_list_that_ends_exactly_at_the_limit_has_no_note(): void {

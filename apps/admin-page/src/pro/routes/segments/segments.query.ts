@@ -11,10 +11,11 @@ export interface Segment extends CriteriaConfig {
   templateId: string;
 }
 
-/** A segment in the list: who matches now (null when its rules no longer check) and how many workflows use it. */
+/** A segment in the list: who matches now (null when its rules no longer check) and how many workflows and broadcasts use it. */
 export interface SegmentRow extends Segment {
   count: number | null;
   workflows: number;
+  broadcasts: number;
 }
 
 /** Mirrors PHP `SegmentTemplates::all()`; `plugin` is empty for core's. */
