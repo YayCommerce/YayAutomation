@@ -23,7 +23,7 @@ Find out how accurate, cheap, fast and steady a Mati judge is when it routes one
   - failed or unreadable replies
   - $ per 1K runs; typical and slowest-5% time
 - **Models:** the E1 `models.json` plus one or two small cheap models, marked judge-only so E1 skips them.
-- **Findings** go to `.claude/plans/ai/README.md` under E8, together with a short scan of how real products use models for this kind of job and which providers do it best.
+- **Findings** go to `.claude/plans/mati/README.md` under E8, together with a short scan of how real products use models for this kind of job and which providers do it best.
 
 ## Checkpoints
 1. Data, judge runner, run, findings — Risk: 1 — `judge.json`, judge + cascade + runner, comparison table. Test: run on every model whose key is set; write findings.

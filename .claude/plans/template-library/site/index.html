@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YayMatik Template Library</title>
+<meta name="claude:search" content="A planning page for a WooCommerce automation template library: an ideas map placing each workflow idea by store-owner demand and work needed, a roadmap of releases and plugin extensions, and each team member's queue. Click a cell or idea for detail and filter by goal. Looks like an impact–effort matrix and a release board in neutral greys.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--deep:light-dark(#f5f5f5,#1c1c1c);--mid:light-dark(#ebebeb,#282828);--line:light-dark(#dddddd,#353535);--ink:light-dark(#111111,#f2f2f2);--soft:light-dark(#5f5f5f,#a6a6a6);--sky:var(--ink);--pink:var(--ink);--w0:light-dark(#16a34a,#3f8f63);--w1:light-dark(#2563eb,#4a6fb8);--w2:light-dark(#dc2626,#b8504c);--w3:light-dark(#7c3aed,#7d63b5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(18px,2.5vw,32px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1600px;margin:0 auto}
+nav{background:var(--deep);position:sticky;top:0;z-index:5;padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+nav .wrap{display:flex;gap:4px;overflow-x:auto;align-items:center}
+nav b{font-weight:600;margin-right:18px;white-space:nowrap;color:var(--sky)}
+nav a{color:var(--soft);text-decoration:none;padding:14px 14px;min-height:48px;display:inline-flex;align-items:center;white-space:nowrap;border-bottom:3px solid transparent}
+nav a[aria-current=page]{color:var(--ink);border-bottom-color:var(--pink)}
+a:focus-visible,button:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+h1{font-weight:400;font-size:clamp(24px,3vw,32px);line-height:1.15;margin:0 0 8px}
+h2{font-weight:600;font-size:24px;line-height:1.2;margin:0 0 6px}
+h3{font-weight:600;font-size:19px;line-height:1.25;margin:0 0 8px}
+p{margin:0 0 12px;max-width:70ch;color:var(--soft)}
+.lede{font-size:16px;margin-bottom:4px;max-width:none}
+section[hidden]{display:none}
+.pipe{display:grid;grid-template-columns:minmax(150px,1.2fr) repeat(4,minmax(70px,.6fr)) minmax(180px,2fr);gap:0;margin-top:10px;max-width:1200px}
+.pipe>div{padding:9px 8px;border-top:1px solid var(--line);font-size:14px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pipe .h{font-size:13px;font-weight:600;color:var(--soft);border-top:0}
+.pipe .sep{grid-column:1/-1;font-size:13px;font-weight:600;color:var(--sky);padding-top:18px}
+.pipe .st{flex-direction:column;justify-content:center;gap:2px}.pipe .st small{font-size:11px;color:var(--soft);width:100%;text-align:center}
+.pipe .nm b{font-weight:600}.pipe .nm a{color:var(--soft);font-size:12px;text-decoration:underline}
+.warn{color:var(--w2);font-weight:600;font-size:12px}
+.tag{font-size:12px;font-weight:600;padding:1px 8px;border-radius:9px;border:1px solid currentColor}
+.tag.ready{color:var(--w0)}.tag.feature{color:var(--w3)}.tag.later{color:var(--soft)}.tag.idea{color:var(--soft);border-style:dashed}
+.pipe .ul{font-size:13px;color:var(--soft)}
+@media(max-width:760px){.pipe{grid-template-columns:minmax(120px,1fr) repeat(4,44px)}.pipe .ul,.pipe .hu{display:none}}
+
+.alt{background:var(--deep)}
+button{font:inherit;color:inherit;cursor:pointer}
+.filters{display:flex;flex-wrap:wrap;gap:5px;margin:10px 0 4px}
+.f{min-height:32px;padding:4px 11px;border-radius:16px;border:1px solid var(--line);background:var(--deep);font-size:13px}
+.f[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky);font-weight:600}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(340px,1fr);gap:24px;align-items:start;margin-top:14px}
+@media(max-width:960px){.mapwrap{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:40px repeat(4,minmax(0,1fr));gap:4px}
+.hd{font-size:14px;font-weight:600;padding:8px;color:var(--sky)}
+.hd small{display:block;font-weight:400;color:var(--soft);font-size:13px;line-height:1.3}
+.rl{font-size:14px;font-weight:600;padding:10px 4px;color:var(--sky);writing-mode:vertical-rl;transform:rotate(180deg);text-align:center}
+.cell{background:var(--deep);border-radius:6px;padding:10px;min-height:96px;border:2px solid transparent;text-align:left;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+.cell:hover{border-color:var(--line)}.cell.sel{border-color:var(--ink)}
+.cn{font-size:30px;font-weight:300;line-height:1}.cn.zero{color:var(--line)}
+.ds{display:flex;flex-wrap:wrap;gap:3px}.ds .dot{width:8px;height:8px;border-width:1.5px;margin:0}
+.flab{font-size:14px;font-weight:600;color:var(--soft);align-self:center;margin-right:4px}
+.ph{display:flex;justify-content:space-between;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.ph small{color:var(--soft);font-size:14px}
+.list{list-style:none;margin:0;padding:0}
+.it{border-top:1px solid var(--line);margin:0}
+.it>button{width:100%;display:flex;gap:10px;align-items:flex-start;text-align:left;background:none;border:0;padding:11px 4px;min-height:44px}
+.it .t{flex:1;font-weight:600}
+.chev{flex:none;color:var(--soft);transition:transform .15s}.it.open .chev{transform:rotate(90deg)}
+.it .body{padding:0 4px 14px 24px}
+.empty{color:var(--soft);padding:12px 0}
+@media(prefers-reduced-motion:reduce){.chev{transition:none}}
+.c{font-size:13px;line-height:1.25;text-align:left;padding:6px 9px 6px 8px;border-radius:5px;border:0;min-height:30px;background:var(--mid);color:var(--ink);display:flex;gap:7px;align-items:flex-start}
+.c.w0{box-shadow:inset 3px 0 0 var(--w0)}.c.w1{box-shadow:inset 3px 0 0 var(--w1)}.c.w2{box-shadow:inset 3px 0 0 var(--w2)}.c.w3{box-shadow:inset 3px 0 0 var(--w3)}
+.c .t{flex:1}
+.dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:3px;border:2px solid var(--ink)}
+.dot.y{background:var(--ink)}.dot.p{background:linear-gradient(90deg,var(--ink) 50%,transparent 50%)}.dot.n{background:transparent}
+.sig{flex:none;display:inline-flex;gap:2px;align-items:flex-end;height:12px;margin-top:2px}
+.sig i{width:3px;background:var(--line);border-radius:1px}.sig i:nth-child(1){height:5px}.sig i:nth-child(2){height:8px}.sig i:nth-child(3){height:12px}
+.sig i.on{background:var(--ink)}
+.wd{display:inline-block;width:10px;height:10px;border-radius:2px;vertical-align:-1px}
+.key{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--soft);margin-top:12px}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.key i{display:inline-block}.legend{background:var(--deep);border-radius:6px;padding:10px 14px;margin-top:14px}.legend .key{margin-top:0}
+@media(max-width:640px){.grid{grid-template-columns:26px repeat(4,minmax(0,1fr))}.hd{font-size:12px;padding:4px}.hd small{display:none}.rl{font-size:12px}.cell{padding:6px;min-height:72px}.cn{font-size:24px}}
+aside{background:var(--deep);border-radius:8px;padding:18px;position:sticky;top:64px}
+@media(max-width:960px){aside{position:static}}
+dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;font-size:15px}
+dt{color:var(--soft);font-weight:600}dd{margin:0}
+.why{margin-top:12px;font-size:15px}
+.br{display:grid;grid-template-columns:150px minmax(0,1fr) 32px;gap:10px;align-items:center;font-size:14px;padding:4px 0}
+@media(max-width:500px){.br{grid-template-columns:110px minmax(0,1fr) 28px}}
+.bt{display:flex;height:16px;border-radius:3px;overflow:hidden;background:var(--bg)}
+.bt i{display:block;height:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;margin-top:10px}
+th{text-align:left;color:var(--soft);font-weight:600;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+td:first-child{font-weight:600}
+.all{margin-top:22px}.all summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.note{font-size:13px;color:var(--soft);margin-top:14px}
+.board{display:grid;grid-template-columns:repeat(3,minmax(260px,1fr));gap:12px;overflow-x:auto;padding-bottom:8px}
+.col{background:var(--deep);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.col.wait{border:1px dashed var(--soft)}
+.col h3{margin:0}.col h3 small{display:block;font-size:14px;font-weight:400;color:var(--soft)}
+.meta{font-size:13px;color:var(--soft);border-top:1px solid var(--line);padding-top:8px}
+.meta b{color:var(--sky);font-weight:600;display:block}
+.chips{display:flex;flex-direction:column;gap:5px}
+.bf{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.home{background:var(--deep);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:10px}
+.home.wide{grid-column:1/-1}.home.sug{border:1px dashed var(--soft)}
+.home>h3{margin:0}.home>small{color:var(--soft);font-size:13px;margin-top:-6px}
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+.fc{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.fc h4{margin:0;font-size:16px;font-weight:600;line-height:1.3}.fc p{margin:0;font-size:14px}
+.pl{font-size:13px;font-weight:600;color:var(--soft)}
+.bdg{align-self:flex-start;font-size:12px;font-weight:600;padding:1px 8px;border-radius:9px;display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line)}
+.bdg i{width:7px;height:7px;border-radius:50%;display:inline-block}
+.fa{font-size:13px!important;color:var(--soft)}.fa b{color:var(--ink);font-weight:600}
+.wt{font-size:12px;color:var(--soft);font-weight:600;margin-top:4px}
+.sec>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;min-height:44px;margin-bottom:8px}.sec>summary::-webkit-details-marker{display:none}.sec>summary h2{margin:0}.sec>summary::before{content:"›";font-size:22px;color:var(--soft);transition:transform .15s}.sec[open]>summary::before{transform:rotate(90deg)}@media(prefers-reduced-motion:reduce){.sec>summary::before{transition:none}}
+.chips.cg{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:5px}
+.sm{display:grid;grid-template-columns:150px repeat(4,minmax(0,1fr));border-top:1px solid var(--line);margin-top:12px}
+.sm>div{padding:10px 8px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;font-size:14px}
+.sm>.h{font-size:13px;font-weight:600;color:var(--soft)}.sm>.pn{font-weight:600;flex-direction:column;gap:2px}.sm>.pn small{font-weight:400;color:var(--soft);font-size:12px}
+.prl{display:block;font-size:12px;font-weight:400;color:var(--soft);margin-top:2px}.prl.stuck{color:var(--w2);font-weight:600}.prl a{color:inherit;text-decoration:underline}
+.sp{display:inline-flex;align-items:center;gap:6px;background:var(--deep);border:1px solid var(--line);border-radius:5px;padding:4px 8px;line-height:1.25;font-size:13px;color:var(--ink);min-height:28px}
+.sp .dot{margin-top:0}
+.sp .wtg{font-size:11px;font-weight:600;color:var(--soft);border:1px solid var(--line);border-radius:8px;padding:0 6px}
+.sp.off{display:none}
+@media(max-width:900px){.sm{grid-template-columns:minmax(0,1fr)}.sm>.h{display:none}.sm>div:empty{display:none}}
+.scount{font-size:13px;color:var(--soft)}.scount a{color:var(--ink)}
+.cl{margin-left:auto;font:inherit;font-size:13px;font-weight:600;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:0 12px;min-height:36px;cursor:pointer}.cl:hover{background:var(--mid)}
+.sl{display:grid;grid-template-columns:150px repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+.sl>.h{font-size:13px;font-weight:600;color:var(--soft);padding:0 4px}
+.qw{display:flex;flex-direction:column;gap:2px;padding:8px 4px;border-top:1px solid var(--line)}.qw b{font-size:16px}.qw span{font-size:13px;color:var(--soft)}
+.tqcell{background:var(--deep);border-radius:6px;padding:8px;display:flex;flex-direction:column;gap:6px;min-height:56px}
+.tqcard{color:var(--ink);display:flex;gap:8px;align-items:flex-start;background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:8px 10px;font-size:14px;line-height:1.35}
+.tqcard .dot{margin-top:4px}.qx{font-size:12px;color:var(--soft);margin-top:4px}.qx a{color:var(--ink)}
+.tqph{display:none;font-size:12px;font-weight:600;color:var(--soft)}
+@media(max-width:900px){.sl{grid-template-columns:minmax(0,1fr)}.sl>.h{display:none}.tqph{display:block}.tqcell:not(:has(.tqcard)){display:none}}
+#extboard{grid-template-columns:repeat(auto-fill,minmax(220px,1fr));overflow:visible}
+.lw{padding:10px;background:var(--deep);border-radius:6px}
+.lw b{display:block;font-size:17px}.lw span{font-size:13px;color:var(--soft);line-height:1.3;display:block}
+
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--sky)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav><div class="wrap"><b>Template Library</b><a href="#next" id="t-next">Pipeline</a><a href="#map" id="t-map">Ideas map</a><a href="#roadmap" id="t-roadmap">Roadmap</a><a href="#steps" id="t-steps">Steps</a><a href="#team" id="t-team">Who owns what</a></div></nav>
+
+<section id="next" hidden>
+<div class="band"><div class="wrap">
+<h1>Extension pipeline</h1>
+<p class="lede">How far each extension has got, and which one comes next. A PR open more than 7 days without a merge shows ⚠.</p>
+<div class="legend"><div class="key"><span><span class="dot y"></span>Done</span><span><span class="dot n"></span>Not yet</span><span><span class="tag ready">Add extension</span> its steps and triggers</span><span><span class="tag feature">Add feature</span> the extension needs a new plugin feature, delegated per feature</span><span><span class="tag later">Later</span> still needs planning</span><span><span class="tag idea">Brainstorm</span> new plugin, still in early brainstorm</span></div></div>
+<div class="pipe" id="pipe"></div>
+</div></div>
+</section>
+
+<section id="map" hidden>
+<div class="band"><div class="wrap">
+<h1>More than half of the 66 ideas are ready or one small update away.</h1>
+<p class="lede">Each cell counts the ideas at one demand level and one kind of work. Click a cell to list its ideas, then an idea for detail. The Roadmap tab shows where each big feature would live.</p>
+<div class="legend" id="lg1"></div><div class="legend" id="lg0"></div><div class="filters" id="filters"></div>
+<div class="mapwrap"><div class="grid" id="grid"><p>Loading the Template Library…</p></div>
+<aside id="panel" aria-live="polite"></aside></div>
+</div></div>
+<div class="band alt"><div class="wrap">
+<h2>Work needed, per goal</h2>
+<p>Demand: how often store owners use the flow on Shopify Flow, Klaviyo and AutomateWoo. Work: what has to exist before a template can ship.</p>
+<div id="bars"></div>
+<details class="all"><summary>Show all ideas as a table</summary>
+<div class="scroll"><table class="stack"><thead><tr><th>Idea</th><th>Goal</th><th>Demand</th><th>Work</th><th>Ships in</th><th>Needs</th><th>Could live in</th></tr></thead><tbody id="rows"></tbody></table></div>
+</details>
+<p class="note">Demand and work are first judgements from the platform research and the Yay plugin zips, to discuss, not measured data. "Could live in" lists candidates; the host is an open question.</p>
+</div></div>
+</section>
+
+<section id="roadmap" hidden>
+<div class="band"><div class="wrap">
+<h1>Two tracks: YayMatik releases, and each plugin's extension shipping when it is ready.</h1>
+<p class="lede">Core and connectors ship in YayMatik releases. Big features ship when ready and never hold a release. Extensions and their templates ship with each plugin and need nothing from core beyond v1.1.</p>
+<div class="legend" id="lg2"></div>
+</div></div>
+<div class="band alt" style="padding-top:16px"><div class="wrap">
+<details class="sec" open><summary><h2>YayMatik releases</h2></summary>
+<div class="board" id="board"></div>
+</details>
+</div></div>
+<div class="band"><div class="wrap">
+<details class="sec" open id="big-features"><summary><h2>Big features</h2><button class="cl" type="button" data-a="big-features">Copy link</button></summary>
+<p>YayMatik does not rebuild a plugin's feature. Where a feature lives, YayMatik adds its triggers, data and actions; workflows then add flexible rules and conditions on top. Only features no plugin owns are built in YayMatik core. Each ships when ready and never holds a release.</p>
+<div class="bf" id="bigf"></div>
+</details>
+</div></div>
+<div class="band alt"><div class="wrap">
+<details class="sec" open><summary><h2>Extensions and templates</h2></summary>
+<p>Each plugin's templates appear once its extension is active. Dylan owns every extension and template.</p>
+<div class="board" id="extboard"></div>
+</details>
+</div></div>
+</section>
+
+<section id="steps" hidden>
+<div class="band"><div class="wrap">
+<h1>Steps each extension adds, for custom workflows and Mati.</h1>
+<p class="lede">Templates use some of these steps. Power users and Mati build their own workflows from all of them. A step with no tag can start once v1.1 core ships; a tag names what it waits for.</p>
+<div class="legend" id="slg"></div>
+<div class="filters" id="sfilter"></div>
+<div class="sm" id="smatrix"></div>
+</div></div>
+</section>
+
+<section id="team" hidden>
+<div class="band"><div class="wrap">
+<h1>Who owns what, now and next.</h1>
+<p class="lede">Only work with an owner. Everything else stays on the Roadmap until someone picks it up.</p>
+<div class="legend" id="qlg"></div>
+<div class="sl" id="queues"></div>
+</div></div>
+</section>
+
+<script>
+{
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const tabs=["next","map","roadmap","steps","team"];
+const anchors={"big-features":"roadmap"};
+function route(){const h=location.hash.slice(1),t=tabs.includes(h)?h:anchors[h]||"next";tabs.forEach(x=>{document.getElementById(x).hidden=x!==t;const a=document.getElementById("t-"+x);if(x===t)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")})}
+const jump=()=>{const h=location.hash.slice(1);if(anchors[h]){const el=document.getElementById(h);el.open=true;el.scrollIntoView()}else scrollTo(0,0)};
+addEventListener("hashchange",()=>{route();jump()});route();
+document.addEventListener("click",e=>{const b=e.target.closest(".cl");if(!b)return;e.preventDefault();const url="https://claude.ai/artifact/9L2bWSYTCj8u8ypfDEvNzN#"+b.dataset.a;const done=t=>{b.textContent=t;setTimeout(()=>b.textContent="Copy link",2000)};const old=()=>{const t=document.createElement("textarea");t.value=url;document.body.append(t);t.select();const ok=document.execCommand("copy");t.remove();done(ok?"Copied":"Copy blocked")};navigator.clipboard?navigator.clipboard.writeText(url).then(()=>done("Copied"),old):old()});
+fetch("template-library.json").then(r=>r.json()).then(d=>{start(d);jump()}).catch(()=>{document.getElementById("grid").textContent="The Template Library data did not load."});
+function start(d){
+const G=d.goals,W=d.work,D=d.demand,I=d.ideas;
+const sname=x=>x.ship=="ext"?`With ${x.plugin}`:x.ship=="big"?`Big features: ${d.features.find(f=>f.id==x.feature).name}`:x.ship;
+const st={y:"Built",p:"Partly built",n:"Not built"};
+const sig=dm=>`<span class="sig" aria-label="${esc(D[dm])} demand">${[0,1,2].map(k=>`<i class="${k<3-dm?"on":""}"></i>`).join("")}</span>`;
+const dot=s=>`<span class="dot ${s}" aria-label="${st[s]}"></span>`;
+const wd=w=>`<i class="wd" style="background:var(--w${w})"></i>`;
+const kStatus=`<span>${dot("y")}Built</span><span>${dot("p")}Partly built</span><span>${dot("n")}Not built</span>`;
+const kWork=W.map((w,i)=>`<span>${wd(i)}${esc(w.name)}</span>`).join("");
+const kDem=D.map((x,i)=>`<span>${sig(i)}${esc(x)} demand</span>`).join("");
+document.getElementById("lg0").innerHTML=`<div class="key">${D.map((x,i)=>`<span><b>${esc(x)}</b>&nbsp;${esc(d.demandNote[i])}</span>`).join("")}</div><div class="key"><span>Demand is judged among the stores that would use the idea.</span></div>`;
+document.getElementById("lg1").innerHTML=`<div class="key">${kStatus}<span>Rows: demand · Columns: work needed</span></div>`;
+document.getElementById("lg2").innerHTML=`<div class="key">${kStatus}</div><div class="key">${kDem}</div><div class="key"><span>Left edge:</span>${kWork}</div>`;
+let goal=-1,cell=[0,2],open=I.findIndex(x=>x.name.startsWith("Back in stock"));
+const vis=x=>goal<0||x.goal==goal;
+const inCell=(r,c)=>I.map((x,i)=>[x,i]).filter(([x])=>vis(x)&&x.demand==r&&x.work==c);
+const fl=document.getElementById("filters");
+fl.innerHTML=`<span class="flab">Goal</span>`+["All",...G].map((g,i)=>`<button class="f" id="f${i}" data-g="${i-1}" aria-pressed="${i==0}">${esc(g)}</button>`).join("");
+fl.addEventListener("click",e=>{const b=e.target.closest(".f");if(!b)return;goal=+b.dataset.g;fl.querySelectorAll(".f").forEach(x=>x.setAttribute("aria-pressed",x===b));grid();panel()});
+function grid(){
+let h="<div></div>"+W.map((w,i)=>`<div class="hd">${wd(i)} ${esc(w.name)} · ${I.filter(x=>vis(x)&&x.work==i).length}<small>${esc(w.note)}</small></div>`).join("");
+D.forEach((dm,r)=>{h+=`<div class="rl">${esc(dm)} demand</div>`;W.forEach((w,c)=>{const xs=inCell(r,c);h+=`<button class="cell${r==cell[0]&&c==cell[1]?" sel":""}" data-r="${r}" data-c="${c}" aria-label="${esc(dm)} demand, ${esc(w.name)}: ${xs.length} ideas"><span class="cn${xs.length?"":" zero"}">${xs.length}</span><span class="ds">${xs.map(([x])=>dot(x.status)).join("")}</span></button>`})});
+document.getElementById("grid").innerHTML=h}
+function body(x){return `<dl><dt>Goal</dt><dd>${esc(G[x.goal])}</dd><dt>Status</dt><dd>${st[x.status]}</dd><dt>Size</dt><dd>${x.size=="B"?"Big":"Small"}</dd><dt>Ships in</dt><dd>${esc(sname(x))}</dd><dt>Waits for</dt><dd>${esc(x.waits)}</dd><dt>Needs</dt><dd>${esc(x.needs)}</dd><dt>Could live in</dt><dd>${esc(x.host)}</dd></dl><p class="why">${esc(x.why)}</p>`}
+function panel(){const [r,c]=cell,xs=inCell(r,c);
+document.getElementById("panel").innerHTML=`<div class="ph"><h3>${xs.length} idea${xs.length==1?"":"s"}</h3><small>${esc(D[r])} demand · ${wd(c)} ${esc(W[c].name)}</small></div>`+(xs.length?`<ul class="list">${xs.map(([x,i])=>`<li class="it${i==open?" open":""}"><button data-i="${i}" aria-expanded="${i==open}">${dot(x.status)}<span class="t">${esc(x.name)}</span><span class="chev">›</span></button>${i==open?`<div class="body">${body(x)}</div>`:""}</li>`).join("")}</ul>`:`<p class="empty">No ideas here for this goal.</p>`)}
+document.getElementById("grid").addEventListener("click",e=>{const b=e.target.closest(".cell");if(!b)return;cell=[+b.dataset.r,+b.dataset.c];open=-1;grid();panel()});
+document.getElementById("panel").addEventListener("click",e=>{const b=e.target.closest(".it>button");if(!b)return;const i=+b.dataset.i;open=open==i?-1:i;panel()});
+grid();panel();
+const n=f=>I.filter(f).length;
+const col=[0,1,2,3].map(i=>`var(--w${i})`);
+document.getElementById("bars").innerHTML=G.map((g,gi)=>{const t=n(x=>x.goal==gi);return `<div class="br"><span>${esc(g)}</span><div class="bt">${W.map((w,wi)=>{const k=n(x=>x.goal==gi&&x.work==wi);return k?`<i style="width:${k/t*100}%;background:${col[wi]}" title="${esc(w.name)}: ${k}"></i>`:""}).join("")}</div><span>${t}</span></div>`}).join("")+`<div class="key">${W.map((w,i)=>`<span>${wd(i)}${esc(w.name)}</span>`).join("")}</div>`;
+document.getElementById("rows").innerHTML=[...I].sort((a,b)=>a.goal-b.goal||a.demand-b.demand||a.work-b.work).map(x=>`<tr><td>${esc(x.name)}</td><td>${esc(G[x.goal])}</td><td>${esc(D[x.demand])}</td><td>${esc(W[x.work].name)}</td><td>${esc(sname(x))}</td><td>${esc(x.needs)}</td><td>${esc(x.host)}</td></tr>`).join("");
+const chip=x=>`<div class="c w${x.work}" title="${esc(D[x.demand])} demand · ${esc(W[x.work].name)}">${dot(x.status)}<span class="t">${esc(x.name)}</span>${sig(x.demand)}</div>`;
+const byDemand=(a,b)=>a.demand-b.demand;
+{const P=d.pipeline,today=Date.now(),days=t=>Math.floor((today-Date.parse(t))/864e5),fmt=t=>new Date(t+"T00:00:00").toLocaleDateString("en",{month:"short",day:"numeric"});
+const tpl=n=>I.filter(x=>x.plugin==n).sort(byDemand);
+const unl=n=>{const xs=tpl(n);return xs.length?xs.map(x=>`${esc(x.name)} (${esc(D[x.demand])})`).join(", "):"Steps only"};
+const tags={ready:"Add extension",feature:"Add feature"};
+const stc=(t,i,r)=>{let w="";if(i==1&&t&&!r.dates[2]&&days(t)>7)w=`<span class="warn">⚠ ${days(t)} days</span>`;return `<div class="st">${t?`<span class="dot y" aria-label="Done"></span>${t=="y"?"":`<small>${fmt(t)}</small>`}`:`<span class="dot n" aria-label="Not yet"></span>`}${w}</div>`};
+const head=`<div class="h">Extension</div>${P.stages.map(x=>`<div class="h st">${esc(x)}</div>`).join("")}<div class="h hu">Templates it unlocks</div>`;
+const built=P.rows.map(r=>`<div class="nm"><b>${esc(r.name)}</b>${r.pr.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" ")}</div>${r.dates.map((t,i)=>stc(t,i,r)).join("")}<div class="ul">${unl(r.name)}</div>`).join("");
+const up=P.upcoming.map((u,i)=>`<div class="nm"><b>${i+1}. ${esc(u.name)}</b><span class="tag ${u.ready}" title="${esc(u.note)}">${tags[u.ready]}</span></div>${P.stages.map((x,j)=>`<div class="st"><span class="dot ${j==0?"y":"n"}"></span></div>`).join("")}<div class="ul">${unl(u.name)}<br><i>${esc(u.note)}</i></div>`).join("");
+document.getElementById("pipe").innerHTML=head+`<div class="sep">Built</div>`+built+`<div class="sep">Next, in order</div>`+up+`<div class="sep">Later</div>`+P.later.map(u=>`<div class="nm"><b>${esc(u.name)}</b><span class="tag later">Later</span></div>${P.stages.map((x,j)=>`<div class="st"><span class="dot ${j==0?"y":"n"}"></span></div>`).join("")}<div class="ul">${unl(u.name)}<br><i>${esc(u.note)}</i></div>`).join("")+`<div class="sep">New plugins</div>`+P.brainstorm.map(u=>{const xs=I.filter(x=>x.feature==u.feature).sort(byDemand);return `<div class="nm"><b>${esc(u.name)}</b><span class="tag idea">Brainstorm</span></div>${P.stages.map(()=>`<div class="st"><span class="dot n"></span></div>`).join("")}<div class="ul">${xs.map(x=>`${esc(x.name)} (${esc(D[x.demand])})`).join(", ")}<br><i>${esc(u.note)}</i></div>`}).join("");}
+
+const grp=(t,xs)=>`<div class="meta"><b>${esc(t)} · ${xs.length}</b></div><div class="chips cg">${xs.map(chip).join("")}</div>`;
+document.getElementById("board").innerHTML=d.releases.map(r=>{const xs=I.filter(x=>x.ship==r.id).sort(byDemand);return `<div class="col${r.id=="big"?" wait":""}"><h3>${esc(r.name)}<small>${esc(r.state)}</small></h3>${r.items.map(([w,t])=>`<div class="meta"><b>${esc(w)}</b>${esc(t)}</div>`).join("")}${grp(r.tpl,r.id=="v1.1"?xs.filter(x=>!x.planned):xs)}</div>`}).join("");
+const fst={built:["Built","var(--w0)"],building:["Being built","var(--w1)"],not:["Not built","var(--w2)"]};
+const fcard=f=>{const xs=I.filter(x=>x.feature==f.id).sort(byDemand);const[cl,cc]=f.home=="new"?["Suggested","var(--w2)"]:fst[f.state];return `<div class="fc"><span class="bdg"><i style="background:${cc}"></i>${cl}</span>${f.home!="core"?`<div class="pl">${esc(f.plugin)}</div>`:""}<h4>${esc(f.name)}</h4><p>${esc(f.why)}</p>${f.adds?`<p class="fa"><b>YayMatik adds</b> ${esc(f.adds)}</p>`:""}${f.rules?`<p class="fa"><b>Workflows add</b> ${esc(f.rules)}</p>`:""}<div class="wt">${f.state=="built"?"Templates, with the extension":"Templates waiting"} · ${xs.length}</div><div class="chips">${xs.map(chip).join("")}</div></div>`};
+const FS=d.features,box=(t,n,fs,c)=>`<div class="home ${c}"><h3>${t}</h3>${n?`<small>${n}</small>`:""}<div class="fg">${fs.map(fcard).join("")}</div></div>`;
+document.getElementById("bigf").innerHTML=box("Built in Yay plugins","YayMatik adds the steps in that plugin's extension; its templates ship with the extension",FS.filter(f=>f.state=="built"),"wide")+box("In Yay plugins: being built or suggested","YayReturns is building its two. Payment terms is confirmed; when and in which plugin are open",FS.filter(f=>f.home=="plugin"&&f.state!="built"),"sug")+box("YayMatik core","No plugin owns these, so YayMatik builds them",FS.filter(f=>f.home=="core"),"wide")+box("Suggested: new Yay plugins","Names and scope not yet agreed",FS.filter(f=>f.home=="new"),"sug");
+const K=[["t","Triggers"],["a","Actions"],["c","Conditions and data"],["o","Other"]];
+const scount=ss=>{const c=K.map(([k,l])=>[l,ss.filter(x=>x.kind==k).length]).filter(x=>x[1]);const nb=ss.filter(x=>x.built!="y").length;return ss.length?`<div class="scount"><a href="#steps">Steps</a>: ${c.map(([l,n])=>n+" "+l.toLowerCase()).join(" · ")}${nb?` (${nb} not built)`:""}</div>`:""};
+const stok=x=>{const used=x.used?I.find(i=>i.name.startsWith(x.used)):null;const tip=[x.purpose,used?"Used by: "+used.name:""].filter(Boolean).join(" · ");return `<span class="sp" data-b="${x.built}" title="${esc(tip)}">${dot(x.built)}${esc(x.name)}${x.waits?`<span class="wtg">↳ ${esc(x.waits)}</span>`:""}</span>`};
+const prl=p=>p.pr?`<span class="prl${p.pr.stuck?" stuck":""}">${esc(p.pr.note)} · ${p.pr.links.map(([t,u])=>`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(", ")}</span>`:"";
+const rowsS=[...d.plugins.map(p=>({name:p.name,state:p.state,steps:p.steps,pr:p.pr})),{name:"Connectors",state:"YayMatik Pro",steps:d.connectorSteps.map(s=>({kind:s[0],name:s[1],built:s[2],waits:s[3],purpose:s[4],used:s[5]}))}];
+document.getElementById("smatrix").innerHTML=`<div class="h">Plugin</div>${K.map(k=>`<div class="h">${k[1]}</div>`).join("")}`+rowsS.map(r=>`<div class="pn">${esc(r.name)}<small>${esc(r.state)}</small>${prl(r)}</div>`+K.map(([k])=>`<div>${r.steps.filter(x=>x.kind==k).map(stok).join("")}</div>`).join("")).join("");
+const allS=rowsS.flatMap(r=>r.steps);
+document.getElementById("slg").innerHTML=`<div class="key"><span>${dot("y")}Built (${allS.filter(x=>x.built=="y").length})</span><span>${dot("p")}Partly built</span><span>${dot("n")}Not built (${allS.filter(x=>x.built=="n").length})</span><span>Hover a step for its purpose and the template that uses it.</span></div>`;
+const sf=document.getElementById("sfilter");sf.innerHTML=`<button class="f" aria-pressed="true" data-v="all">All steps</button><button class="f" aria-pressed="false" data-v="n">Not built only</button>`;
+sf.addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;sf.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed",x===b));document.querySelectorAll("#smatrix .sp").forEach(x=>x.classList.toggle("off",b.dataset.v=="n"&&x.dataset.b=="y"))});
+document.getElementById("extboard").innerHTML=d.plugins.map(p=>{const xs=I.filter(x=>x.plugin==p.name).sort(byDemand);return `<div class="col"><h3>${esc(p.name)}<small>${esc(p.state)}</small>${prl(p)}</h3>${scount(p.steps)}<div class="chips">${xs.length?xs.map(chip).join(""):'<span class="meta">No templates; steps only</span>'}</div></div>`}).join("");
+const qst={y:"Done",p:"In progress",n:"Not started"};
+document.getElementById("qlg").innerHTML=`<div class="key">${Object.entries(qst).map(([k,l])=>`<span>${dot(k)}${l}</span>`).join("")}</div>`;
+const extList=d.plugins.filter(p=>p.steps.some(x=>x.built!="y")&&!p.state.startsWith("In v1.1")).map(p=>`${esc(p.name)} ${p.steps.length}`).join(" · ");
+const qcard=c=>`<div class="tqcard">${dot(c[0])}<div>${esc(c[1])}${c[2]=="steps"?`<div class="qx"><a href="#steps">Steps</a>: ${extList}</div>`:""}</div></div>`;
+document.getElementById("queues").innerHTML=`<div class="h"></div>${d.phases.map(p=>`<div class="h">${esc(p)}</div>`).join("")}`+d.queues.map(q=>`<div class="qw"><b>${esc(q.who)}</b><span>${esc(q.role)}</span></div>`+q.cells.map((c,i)=>`<div class="tqcell"><span class="tqph">${esc(d.phases[i])}</span>${c.map(qcard).join("")}</div>`).join("")).join("");
+}
+}
+</script>
+</body>
+</html>

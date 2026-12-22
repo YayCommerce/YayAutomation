@@ -46,6 +46,7 @@ step "3 plugin off" phase off
 step "4 plugin on again" phase on
 step "4b loop" phase loop
 step "5 privacy" phase privacy
+step "6 handover" phase handover
 phase measures
 step "cleanup" phase cleanup
 

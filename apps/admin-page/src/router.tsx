@@ -7,6 +7,7 @@ import WorkflowEditorPage from '@/routes/workflows/pages/editor/WorkflowEditorPa
 import WorkflowListPage from '@/routes/workflows/pages/list/WorkflowListPage';
 import WorkflowOverviewPage from '@/routes/workflows/pages/overview/WorkflowOverviewPage';
 import TemplatePreviewPage from '@/routes/workflows/pages/template-preview/TemplatePreviewPage';
+import UpgradePage from '@/routes/workflows/pages/upgrade/UpgradePage';
 
 export const router = createHashRouter([
   {
@@ -32,6 +33,10 @@ export const router = createHashRouter([
           {
             path: 'templates/:templateId',
             element: <TemplatePreviewPage />,
+          },
+          {
+            path: 'upgrade/:featureId',
+            element: <UpgradePage />,
           },
           {
             path: ':workflowId',

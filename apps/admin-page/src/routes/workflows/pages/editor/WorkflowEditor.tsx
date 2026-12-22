@@ -53,6 +53,7 @@ import { type EditorNavState } from '../../shared/nav/editor.nav';
 import { WarningBadge } from '../../shared/ui/WarningBadge';
 import { workflowState, WorkflowStatusBadge } from '../../shared/ui/WorkflowStatusBadge';
 import { EditorContext, type EditorState } from './editor.context';
+import { IdeasBanner } from './IdeasBanner';
 import { IssueBanner } from './IssueBanner';
 import { SaveStatus } from './SaveStatus';
 import { panelWidthFor, StepPanel, StepPanelFrame } from './StepPanel';
@@ -210,8 +211,12 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
     }
   };
 
-  const runActivate = () =>
-    busyWhile(() => activate({ before: saveFirst, onSuccess: () => setErrorMode(false), onIssues: showRefusal }));
+  const ideasFor = workflow.handovers.find((handover) => handover.overlaps && handover.ideas.length > 0);
+
+  const runActivate = (handOver: string[]) =>
+    busyWhile(() =>
+      activate({ handOver, before: saveFirst, onSuccess: () => setErrorMode(false), onIssues: showRefusal }),
+    );
   const runDeactivate = () => busyWhile(() => deactivate({ before: saveFirst, onSuccess: () => setErrorMode(false) }));
 
   const runUpdate = () =>
@@ -357,6 +362,9 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
                 </StepPanelFrame>
               )}
             </AnimatePresence>
+            {!errorMode && !workflow.everActivated && ideasFor && (
+              <IdeasBanner handover={ideasFor} className="absolute top-4 right-4 z-10 max-w-sm" />
+            )}
             {errorMode && (
               <IssueBanner
                 issues={issues}
@@ -384,6 +392,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
           onConfirm={runActivate}
           pending={busy}
           name={workflow.name}
+          handovers={workflow.handovers}
         />
         <UpdateDialog
           open={confirm === 'update'}

@@ -13,6 +13,7 @@ final class WorkflowSettingsTest extends TestCase {
             'perHour' => null,
             'perDay'  => null,
         ],
+        'replaces' => [],
     ];
 
     /**
@@ -21,7 +22,7 @@ final class WorkflowSettingsTest extends TestCase {
      */
     public function test_a_null_broken_or_odd_column_reads_as_no_limit( $column ): void {
         $this->assertSame( self::NONE, WorkflowSettings::read( $column ) );
-        $this->assertStringNotContainsString( '[]', (string) wp_json_encode( WorkflowSettings::read( $column ) ) );
+        $this->assertStringStartsWith( '{"runLimit":{"perHour"', (string) wp_json_encode( WorkflowSettings::read( $column ) ) );
     }
 
     public function unreadable(): array {
@@ -45,6 +46,7 @@ final class WorkflowSettingsTest extends TestCase {
                     'perHour' => 100,
                     'perDay'  => null,
                 ],
+                'replaces' => [],
             ],
             WorkflowSettings::read( '{"runLimit":{"perHour":100,"perDay":null}}' )
         );

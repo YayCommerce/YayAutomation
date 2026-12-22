@@ -17,6 +17,27 @@ $acme_designs = Acme_Rewards::instance()->design_options();
 ?>
 <div class="wrap acme-designer">
     <h1><?php esc_html_e( 'Acme email designer', 'acme-rewards' ); ?></h1>
+    <?php
+    // Our points email's own setting: who sends it now, and the way to move it to a workflow.
+    if ( class_exists( '\YayMatik\Extension\YayMatik' ) && empty( $_GET['yaymatik_embed'] ) ) :
+        $acme_handover = \YayMatik\Extension\YayMatik::handover( 'acme_rewards_points_email' );
+        $acme_sender   = $acme_handover['replaced'] ? current( array_filter( $acme_handover['workflows'], fn( $w ) => $w['active'] ) ) : null;
+        ?>
+        <div class="notice notice-info inline"><p>
+            <?php if ( $acme_sender ) : ?>
+                <?php esc_html_e( 'The points earned email is sent by YayMatik:', 'acme-rewards' ); ?>
+                <a href="<?php echo esc_url( $acme_sender['url'] ); ?>"><?php echo esc_html( $acme_sender['name'] ); ?></a>
+            <?php else : ?>
+                <?php if ( $acme_handover['workflows'] ) : ?>
+                    <?php esc_html_e( 'Its YayMatik workflow is off, so Acme Rewards sends the points earned email again.', 'acme-rewards' ); ?>
+                <?php endif; ?>
+                <?php $acme_upgrade = \YayMatik\Extension\YayMatik::upgrade_url( 'acme_rewards_points_email' ); ?>
+                <?php if ( $acme_upgrade ) : ?>
+                    <a href="<?php echo esc_url( $acme_upgrade ); ?>"><?php esc_html_e( 'Use a YayMatik workflow for the points earned email', 'acme-rewards' ); ?></a>
+                <?php endif; ?>
+            <?php endif; ?>
+        </p></div>
+    <?php endif; ?>
     <form method="post" id="acme-design-form">
         <?php wp_nonce_field( 'acme_design' ); ?>
         <p>

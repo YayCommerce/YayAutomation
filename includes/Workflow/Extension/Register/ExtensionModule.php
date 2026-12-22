@@ -52,6 +52,9 @@ final class ExtensionModule extends Module {
     /** @var array[] By id. */
     private $templates = [];
 
+    /** @var array[] By id. */
+    private $features = [];
+
     /** @var array[] Field keys this module added, by data item id. */
     private $data_fields = [];
 
@@ -157,6 +160,32 @@ final class ExtensionModule extends Module {
             return false;
         }
         $this->templates[ $id ] = $args;
+        return true;
+    }
+
+    /** @return array[] Feature args from `Declaration::feature()`, by id. */
+    public function features(): array {
+        return $this->features;
+    }
+
+    /**
+     * @param string $id
+     * @param array  $args
+     */
+    public function add_feature( string $id, array $args ): bool {
+        if ( ! ( $this->open )() ) {
+            Declaration::too_late( $this->id, "feature {$id}" );
+            return false;
+        }
+        if ( isset( $this->features[ $id ] ) ) {
+            Declaration::refuse( $this->id, "feature {$id}", "Feature id \"{$id}\" is already declared by this module." );
+            return false;
+        }
+        $args = Declaration::feature( $this, $id, $args );
+        if ( null === $args ) {
+            return false;
+        }
+        $this->features[ $id ] = $args;
         return true;
     }
 
