@@ -50,7 +50,11 @@ const mount = async () => {
       </QueryClientProvider>,
     ),
   );
-  await settle(10);
+  // A fixed pause is too short when the whole suite runs at once.
+  await vi.waitFor(async () => {
+    await settle(10);
+    expect(container.querySelector('tbody tr') ?? container.textContent?.includes('No tags yet.')).toBeTruthy();
+  });
 };
 
 const button = (label: string) =>
