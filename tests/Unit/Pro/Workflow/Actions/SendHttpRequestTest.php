@@ -76,7 +76,19 @@ final class SendHttpRequestTest extends TestCase {
                 ]
             )
         );
-        $this->assertSame( 'headers', $this->error_field( [ 'headers' => [ [ 'name' => 'Bad name', 'value' => 'x' ] ] ] ) );
+        $this->assertSame(
+            'headers',
+            $this->error_field(
+                [
+                    'headers' => [
+                        [
+                            'name'  => 'Bad name',
+                            'value' => 'x',
+                        ],
+                    ],
+                ]
+            )
+        );
     }
 
     public function test_variables_are_escaped_where_they_land(): void {
@@ -121,6 +133,40 @@ final class SendHttpRequestTest extends TestCase {
                 [],
             ],
             $request
+        );
+    }
+
+    public function test_a_variable_outside_quotes_is_quoted_unless_it_is_a_number(): void {
+        $values  = new FakeValues(
+            [
+                'customer.email' => 'a@b.test',
+                'order.total'    => '12.50',
+                'order.paid'     => 'true',
+                'order.note'     => '',
+                'order.code'     => '007',
+            ]
+        );
+        $request = ( new SendHttpRequest() )->request(
+            $values,
+            null,
+            $this->config(
+                [
+                    'body' => 'custom',
+                    'json' => '{ "a\\\\": {{ customer.email }}, "b": {{ order.total }}, "c": {{ order.paid }}, "d": {{ order.note }}, "e": {{ order.code }}, "f": "x {{ customer.email }}" }',
+                ]
+            )
+        );
+        $this->assertIsArray( $request );
+        $this->assertSame(
+            [
+                'a\\' => 'a@b.test',
+                'b'   => 12.5,
+                'c'   => true,
+                'd'   => null,
+                'e'   => '007',
+                'f'   => 'x a@b.test',
+            ],
+            json_decode( $request[3], true )
         );
     }
 
