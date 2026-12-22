@@ -12,6 +12,7 @@ import {
   getRun,
   getRunItems,
   getWorkflow,
+  handOverFeature,
   listRuns,
   listVersions,
   listWorkflows,
@@ -20,6 +21,8 @@ import {
   runNow,
   testRun,
   updateWorkflow,
+  upgradeToWorkflow,
+  type WorkflowChanges,
 } from './workflow.api';
 
 export const workflowKeys = {
@@ -188,12 +191,20 @@ type CreateVariables = Partial<Pick<Workflow, 'name' | 'graph'>> & { id?: never 
 export const useCreateWorkflowMutation = (callbacks?: MutationCallbacks) =>
   useWorkflowMutation<CreateVariables>(createWorkflow, callbacks);
 
-export const useUpdateWorkflowMutation = (callbacks?: MutationCallbacks) =>
-  useWorkflowMutation(
-    ({ id, ...changes }: { id: string } & Partial<Pick<Workflow, 'name' | 'graph' | 'settings'>>) =>
-      updateWorkflow(id, changes),
-    callbacks,
+export const useUpgradeMutation = () =>
+  useWorkflowMutation(({ feature }: { feature: string; id?: never }) => upgradeToWorkflow(feature));
+
+/** Rejects with `ApiError.issues`. */
+export const useActivateMutation = () =>
+  useWorkflowMutation(({ id, handOver }: { id: string; handOver: string[] }) => activateWorkflow(id, handOver));
+
+export const useHandOverMutation = () =>
+  useWorkflowMutation(({ id, feature, handOver }: { id: string; feature: string; handOver: boolean }) =>
+    handOverFeature(id, feature, handOver),
   );
+
+export const useUpdateWorkflowMutation = (callbacks?: MutationCallbacks) =>
+  useWorkflowMutation(({ id, ...changes }: { id: string } & WorkflowChanges) => updateWorkflow(id, changes), callbacks);
 
 /**
  * Autosave's graph save. No ky retries: a failure shows at once (the status pill has Retry, and the
@@ -203,13 +214,12 @@ export const useAutosaveMutation = () =>
   useWorkflowMutation(({ id, graph }: Pick<Workflow, 'id' | 'graph'>) => updateWorkflow(id, { graph }, { retry: 0 }));
 
 const workflowActions = {
-  activate: activateWorkflow,
   deactivate: deactivateWorkflow,
   apply: applyDraft,
   discard: discardDraft,
 };
 
-/** Activate, deactivate, update (`apply`) or discard the draft. Activate and update reject with `ApiError.issues`. */
+/** Deactivate, update (`apply`) or discard the draft. Update rejects with `ApiError.issues`. */
 export function useWorkflowActionMutation(action: keyof typeof workflowActions, callbacks?: MutationCallbacks) {
   const queryClient = useQueryClient();
   return useWorkflowMutation(({ id }: { id: string }) => workflowActions[action](id), {

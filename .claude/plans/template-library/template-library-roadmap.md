@@ -19,12 +19,13 @@ Next, in order: 1. YayBoost (add extension; open for Dylan: who browse abandonme
 
 ## In the app
 
-Dylan owns. Status: `todo | doing | done`.
+Dylan owns; a row may name another builder. Status: `todo | doing | done`.
 
 | Row | What | Depends on | Status |
 |---|---|---|---|
 | TL1 | "Install X to use this": a template that needs a missing plugin says so and links the install | workflow-core 10 (template registry) | todo |
 | TL2 | Browse by goal: the library grouped by store-owner goal | workflow-core 10 | todo |
+| TL3 | Upgrade to a workflow: a plugin's own feature moves to a workflow without sending twice. Mike builds the core part and the guideline for plugin teams; Dylan adds the first example in the YayLoyalty extension. Combining duplicate workflows is Mati MT12 (v1.2). Plan: [upgrade-to-workflow.md](upgrade-to-workflow.md) | — | done |
 
 ## Big features
 

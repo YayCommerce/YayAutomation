@@ -87,6 +87,28 @@ export interface RunLimit {
 
 export interface WorkflowSettings {
   runLimit: RunLimit;
+  /** Plugin features this workflow sends in the plugin's place. */
+  replaces: string[];
+}
+
+/** A plugin's own automation this workflow sends too, or was handed. */
+export interface WorkflowHandover {
+  feature: string;
+  label: string;
+  /** The plugin's name. */
+  plugin: string;
+  settingsUrl: string;
+  /** Up to 3 lines: what a workflow can do beyond the plugin's own setting. */
+  ideas: string[];
+  docsUrl: string;
+  /** The live graph sends it too: same trigger, and a step emails the customer. */
+  overlaps: boolean;
+  /** Some customers don't reach the email (a condition without an email on every branch). */
+  conditional: boolean;
+  /** The owner chose this workflow to send it in the plugin's place. */
+  handedOver: boolean;
+  /** Other workflows that send it in the plugin's place now. */
+  alsoSentBy: { id: string; name: string }[];
 }
 
 /** A saved workflow, as returned by the REST API. */
@@ -131,6 +153,7 @@ export interface Workflow {
   refusedRuns: number;
   /** ISO date of the last refused start; null when none. */
   lastRefusedAt: string | null;
+  handovers: WorkflowHandover[];
   /** Deactivate and Update only: how many waiting runs they cancelled. */
   cancelledRuns?: number;
 }

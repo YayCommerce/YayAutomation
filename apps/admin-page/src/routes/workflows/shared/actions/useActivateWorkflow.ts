@@ -1,14 +1,29 @@
-import type { Workflow, WorkflowIssue } from '@yaymatik/types';
+import type { Workflow, WorkflowHandover, WorkflowIssue } from '@yaymatik/types';
 import { useNavigate } from 'react-router';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { toast } from '@/components/ui/sonner';
 import { ApiError, errorMessage } from '../../api/workflow.api';
-import { useWorkflowActionMutation } from '../../api/workflow.query';
+import { useActivateMutation, useWorkflowActionMutation } from '../../api/workflow.query';
 import type { EditorNavState } from '../nav/editor.nav';
 import { cancelledRunsText } from './WorkflowActions';
 
+/** "YayLoyalty stops sending “Points expiring email”." per feature. */
+const takenOverText = (taken: WorkflowHandover[]) =>
+  taken
+    .map((handover) =>
+      sprintf(
+        /* translators: 1: plugin name, 2: what the plugin sends */
+        __('%1$s stops sending “%2$s”.', 'yaymatik-automation-for-woocommerce'),
+        handover.plugin,
+        handover.label,
+      ),
+    )
+    .join(' ');
+
 export interface ActivateOptions {
+  /** Plugin features it sends in the plugin's place, chosen in the Activate dialog. */
+  handOver?: string[];
   /** Runs first; false stops (e.g. the editor's save failed and it said so). */
   before?: () => Promise<boolean>;
   onSuccess?: () => void;
@@ -23,7 +38,7 @@ export interface ActivateOptions {
  */
 export function useActivateWorkflow(workflow: Workflow) {
   const navigate = useNavigate();
-  const activateMutation = useWorkflowActionMutation('activate');
+  const activateMutation = useActivateMutation();
   const deactivateMutation = useWorkflowActionMutation('deactivate');
 
   const offerEditor = (error: ApiError) =>
@@ -35,11 +50,16 @@ export function useActivateWorkflow(workflow: Workflow) {
       },
     });
 
-  const activate = async ({ before, onSuccess, onIssues }: ActivateOptions = {}) => {
+  const activate = async ({ handOver = [], before, onSuccess, onIssues }: ActivateOptions = {}) => {
     if (before && !(await before())) return;
     try {
-      await activateMutation.mutateAsync({ id: workflow.id });
-      toast.success(__('Workflow activated', 'yaymatik-automation-for-woocommerce'));
+      const activated = await activateMutation.mutateAsync({ id: workflow.id, handOver });
+      const taken = activated.handovers.filter(
+        (handover) => handover.handedOver && handOver.includes(handover.feature),
+      );
+      toast.success(__('Workflow activated', 'yaymatik-automation-for-woocommerce'), {
+        description: taken.length ? takenOverText(taken) : undefined,
+      });
       onSuccess?.();
     } catch (error) {
       if (error instanceof ApiError && error.issues.length) {

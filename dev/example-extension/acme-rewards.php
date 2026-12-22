@@ -266,6 +266,47 @@ final class Acme_Rewards {
                 ],
             ]
         );
+
+        // 8. Our own "points earned" email (send_points_email()) can move to a workflow. YayMatik finds a workflow that
+        // sends it (this trigger + an email to the customer) and asks the owner on Activate whether it takes over.
+        $module->feature(
+            'acme_rewards_points_email',
+            [
+                'label'        => __( 'Points earned email', 'acme-rewards' ),
+                'triggers'     => [ 'acme_rewards_points_earned' ],
+                'settings_url' => admin_url( 'options.php?page=' . self::DESIGNER ),
+                // "Use a YayMatik workflow" (upgrade_url()) makes a draft from our current settings.
+                'draft'        => [ $this, 'points_email_draft' ],
+                'ideas'        => [
+                    __( 'Send VIP customers a bigger thank-you with a coupon', 'acme-rewards' ),
+                    __( 'Remind them 7 days later if they haven’t spent their points', 'acme-rewards' ),
+                    __( 'Skip customers who unsubscribed from marketing', 'acme-rewards' ),
+                ],
+                'docs_url'     => 'https://example.com/docs/acme-rewards/yaymatik',
+            ]
+        );
+    }
+
+    /**
+     * Our own points email as a workflow, from the current settings: what Upgrade opens.
+     *
+     * @return array[]
+     */
+    public function points_email_draft(): array {
+        return [
+            [
+                'id'   => 'trigger',
+                'step' => 'acme_rewards_points_earned',
+            ],
+            [
+                'id'     => 'email',
+                'step'   => 'acme_rewards_send_email',
+                'config' => [
+                    'subject'   => (string) get_option( 'acme_points_email_subject', __( 'You earned {{ trigger.points }} points!', 'acme-rewards' ) ),
+                    'design_id' => (string) get_option( 'acme_points_email_design', '' ),
+                ],
+            ],
+        ];
     }
 
     /**
@@ -434,6 +475,7 @@ final class Acme_Rewards {
     public function earn( int $user_id, int $points ): int {
         $balance = (int) get_user_meta( $user_id, 'acme_points', true ) + $points;
         update_user_meta( $user_id, 'acme_points', $balance );
+        $this->send_points_email( $user_id, $points );
 
         // Our own throttle: one YayMatik event per customer per hour (YayMatik has no dedupe of its own).
         $key = 'acme_ym_' . $user_id;
@@ -450,6 +492,25 @@ final class Acme_Rewards {
             );
         }
         return $balance;
+    }
+
+    /**
+     * Our own email, unless a YayMatik workflow sends it in our place. Asked right before sending, not when
+     * scheduling: a workflow turned off in between must not leave the customer with nothing.
+     *
+     * @param int $user_id
+     * @param int $points
+     */
+    public function send_points_email( int $user_id, int $points ) {
+        // Without YayMatik, or on any doubt (is_replaced() is false then), we send.
+        if ( class_exists( '\YayMatik\Extension\YayMatik' ) && \YayMatik\Extension\YayMatik::is_replaced( 'acme_rewards_points_email' ) ) {
+            return;
+        }
+        $user = get_userdata( $user_id );
+        if ( $user ) {
+            /* translators: %d: points */
+            wp_mail( $user->user_email, sprintf( __( 'You earned %d points!', 'acme-rewards' ), $points ), __( 'Thanks for shopping with us.', 'acme-rewards' ) );
+        }
     }
 
     /**

@@ -3,7 +3,7 @@ namespace YayMatik\Workflow\Core\Definition;
 
 defined( 'ABSPATH' ) || exit;
 
-/** A workflow's settings: the JSON in `workflows.settings`, read as `{ runLimit: { perHour, perDay } }`. */
+/** A workflow's settings: the JSON in `workflows.settings`, read as `{ runLimit: { perHour, perDay }, replaces: string[] }`. */
 final class WorkflowSettings {
 
     public const LIMIT_MAX = 100000;
@@ -12,17 +12,32 @@ final class WorkflowSettings {
      * The stored JSON as the complete shape; anything unreadable or out of range is no limit.
      *
      * @param mixed $json The column.
-     * @return array{runLimit: array{perHour: int|null, perDay: int|null}}
+     * @return array{runLimit: array{perHour: int|null, perDay: int|null}, replaces: string[]}
      */
     public static function read( $json ): array {
-        $stored = json_decode( is_string( $json ) ? $json : '', true );
-        $limit  = is_array( $stored ) && is_array( $stored['runLimit'] ?? null ) ? $stored['runLimit'] : [];
+        $stored   = json_decode( is_string( $json ) ? $json : '', true );
+        $limit    = is_array( $stored ) && is_array( $stored['runLimit'] ?? null ) ? $stored['runLimit'] : [];
+        $replaces = is_array( $stored ) && is_array( $stored['replaces'] ?? null ) ? $stored['replaces'] : [];
         return [
             'runLimit' => [
                 'perHour' => self::limit( $limit['perHour'] ?? null ),
                 'perDay'  => self::limit( $limit['perDay'] ?? null ),
             ],
+            'replaces' => array_values( array_unique( array_filter( $replaces, fn( $key ) => is_string( $key ) && '' !== $key ) ) ),
         ];
+    }
+
+    /**
+     * The column with `replaces` set to these feature keys; every other key stays as it is.
+     *
+     * @param mixed    $json
+     * @param string[] $replaces
+     */
+    public static function with_replaces( $json, array $replaces ): string {
+        $stored           = json_decode( is_string( $json ) ? $json : '' );
+        $stored           = $stored instanceof \stdClass ? $stored : new \stdClass();
+        $stored->replaces = array_values( array_unique( $replaces ) );
+        return (string) wp_json_encode( $stored );
     }
 
     /**

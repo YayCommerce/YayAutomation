@@ -37,7 +37,7 @@ final class WorkflowStoreTest extends TestCase {
     }
 
     public function test_the_hook_gets_every_version_and_draft_graph_after_the_delete(): void {
-        $this->db->results = [ [ '{"nodes":[{"id":"live"}]}', '{"nodes":[{"id":"draft"}]}', 'not json' ], true, true, '1', [] ];
+        $this->db->results = [ [ '{"nodes":[{"id":"live"}]}', '{"nodes":[{"id":"draft"}]}', 'not json' ], true, true, '1', [], [] ];
         $this->db->result  = true;
 
         $this->assertTrue( WorkflowStore::delete( 7 ) );
@@ -60,7 +60,7 @@ final class WorkflowStoreTest extends TestCase {
                 throw new \RuntimeException( 'YayMail is down.' );
             }
         );
-        $this->db->results = [ [], true, true, '1', [] ];
+        $this->db->results = [ [], true, true, '1', [], [] ];
         $this->db->result  = true;
 
         $this->assertTrue( WorkflowStore::delete( 7 ) );
@@ -89,7 +89,7 @@ final class WorkflowStoreTest extends TestCase {
             $this->db->result = [ self::row( [ 'settings' => $column ] ) ];
             $settings         = WorkflowStore::find( 7 )['settings'];
 
-            $this->assertSame( [ 'runLimit' ], array_keys( $settings ) );
+            $this->assertSame( [ 'runLimit', 'replaces' ], array_keys( $settings ) );
             $this->assertSame( [ 'perHour', 'perDay' ], array_keys( $settings['runLimit'] ) );
             $this->assertStringContainsString( '"settings":{"runLimit":{"perHour"', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
             $this->assertStringNotContainsString( '"settings":[]', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
@@ -107,6 +107,7 @@ final class WorkflowStoreTest extends TestCase {
                     'perHour' => null,
                     'perDay'  => null,
                 ],
+                'replaces' => [],
             ],
             WorkflowStore::find( 7 )['settings']
         );
