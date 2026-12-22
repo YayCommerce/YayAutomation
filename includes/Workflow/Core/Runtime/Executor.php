@@ -607,12 +607,13 @@ final class Executor {
         $run_id = (int) $run['id'];
         // A step with a row already ran: its stored result applies, so a finished step never runs twice.
         if ( $row ) {
-            // An email's delivery status and a test's mark are run detail, not values for later steps.
+            // An email's delivery status, a test's mark and a step's detail are run detail, not values for later steps.
             $output = array_diff_key(
                 (array) $row['output'],
                 [
                     'delivery'              => true,
                     RunStepStore::TEST_MARK => true,
+                    RunStepStore::DETAIL    => true,
                 ]
             );
             switch ( $row['status'] ) {
@@ -699,6 +700,9 @@ final class Executor {
         $error    = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
         $delivery = $delivery ?? self::kept_delivery( $reopened );
         $stored   = $delivery ? $output + [ 'delivery' => $delivery ] : $output;
+        if ( $result->detail() ) {
+            $stored[ RunStepStore::DETAIL ] = $result->detail();
+        }
         if ( null !== $mark ) {
             $stored[ RunStepStore::TEST_MARK ] = $mark;
         }

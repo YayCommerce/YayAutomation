@@ -330,6 +330,23 @@
             ],
             "tier": "lite"
         },
+        "send_http_request": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "method",
+                "url",
+                "account",
+                "body",
+                "json",
+                "headers",
+                "fields"
+            ],
+            "outputs": [
+                "status"
+            ],
+            "tier": "pro"
+        },
         "send_internal_email": {
             "kind": "action",
             "category": "email",

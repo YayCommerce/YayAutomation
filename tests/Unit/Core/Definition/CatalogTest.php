@@ -75,6 +75,7 @@ final class CatalogTest extends TestCase {
             'update_customer_meta' => true,
             'change_customer_role' => true,
             'call_workflow'        => true,
+            'send_http_request'    => true,
             'get_orders'           => false,
             'get_customers'        => false,
             'get_products'         => false,

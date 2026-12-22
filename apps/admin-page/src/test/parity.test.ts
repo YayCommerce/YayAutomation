@@ -13,6 +13,7 @@ import type { DataFieldType } from '@/types/localize';
 import { messages } from '../routes/workflows/model/messages';
 import { steps } from '../routes/workflows/steps';
 import { fieldByPath, isRelative, needsValue, operatorLabels, takesList } from '../routes/workflows/steps/core/data';
+import { isFieldVisible } from '../routes/workflows/steps/core/fields/catalogSchema';
 import { stepIcons } from '../routes/workflows/steps/core/icons';
 import { templatePaths } from '../routes/workflows/steps/core/template';
 import { templates } from '../routes/workflows/templates';
@@ -151,6 +152,8 @@ describe('PHP ↔ TS parity', () => {
           meta.fields.filter((f) => f.requiredMessage && f.key !== field.key).map((f) => [f.key, 'a@x.com']),
         );
         const config = { ...steps[id].defaults(), ...filled, [field.key]: '' };
+        // A field its step hides by default (`showIf`) isn't checked until shown.
+        if (!isFieldVisible(field, config)) continue;
         expect(steps[id].firstError(config), `${id}.${field.key}`).toBe(
           String(field.requiredMessage).replace('{{ step }}', meta.label),
         );

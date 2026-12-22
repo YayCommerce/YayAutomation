@@ -26,6 +26,7 @@ use YayMatik\Workflow\Core\Email\DeliveryStatus;
 use YayMatik\Workflow\Core\Runtime\Executor;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepResult;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\Extension\Register\Extensions;
 
@@ -300,6 +301,25 @@ final class ExecutorTest extends TestCase {
         $this->assertSame( 'Mail server down.', $this->run_of( $id )['error'] );
         $this->assertSame( 'Mail server down.', $this->runs->steps( $id )[0]['error'] );
         $this->assertSame( 0, $this->steps['act']->runs );
+    }
+
+    public function test_a_steps_detail_is_kept_for_run_history_but_not_handed_on(): void {
+        $this->steps['call'] = new FakeStep( 'call', fn() => StepResult::ok( [ 'to' => 'a@x.com' ] )->with_detail( [ 'line' => 'POST x → 200' ] ) );
+        $this->steps['down'] = new FakeStep( 'down', fn() => StepResult::failed( 'POST x → 404' )->with_detail( [ 'line' => 'POST x → 404' ] ), Step::ON_ERROR_CONTINUE );
+        $this->graph(
+            [
+                'a' => [ 'call', [] ],
+                'b' => [ 'down', [] ],
+            ],
+            [ [ 't', 'a' ], [ 'a', 'b' ] ]
+        );
+        $id = $this->new_run();
+        $this->slice( $id );
+        $rows = array_column( $this->runs->steps( $id ), null, 'step_id' );
+
+        $this->assertSame( [ 'line' => 'POST x → 200' ], $rows['a']['output'][ RunStepStore::DETAIL ] );
+        $this->assertSame( [ 'line' => 'POST x → 404' ], $rows['b']['output'][ RunStepStore::DETAIL ] );
+        $this->assertSame( [ 'to' => 'a@x.com' ], $this->run_of( $id )['scope']['steps']['a'] );
     }
 
     public function test_failed_step_with_continue_goes_on(): void {

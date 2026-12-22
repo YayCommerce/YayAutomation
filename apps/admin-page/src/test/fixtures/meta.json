@@ -909,6 +909,132 @@
                     }
                 ]
             },
+            "send_http_request": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send HTTP request",
+                "description": "Call an outside API and use its answer.",
+                "icon": "globe",
+                "summary": "{{ config.method }} {{ config.url }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "method",
+                        "type": "select",
+                        "label": "Method",
+                        "options": [
+                            {
+                                "value": "POST",
+                                "label": "POST"
+                            },
+                            {
+                                "value": "GET",
+                                "label": "GET"
+                            },
+                            {
+                                "value": "PUT",
+                                "label": "PUT"
+                            },
+                            {
+                                "value": "PATCH",
+                                "label": "PATCH"
+                            },
+                            {
+                                "value": "DELETE",
+                                "label": "DELETE"
+                            }
+                        ],
+                        "default": "POST"
+                    },
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a URL.",
+                        "variables": true,
+                        "placeholder": "https://api.example.com/leads",
+                        "default": ""
+                    },
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Sign in with",
+                        "help": "Adds its key to the request. API keys live in Integrations › Other APIs.",
+                        "default": null,
+                        "app": "other_apis"
+                    },
+                    {
+                        "key": "body",
+                        "type": "select",
+                        "label": "Body",
+                        "showIf": {
+                            "field": "method",
+                            "value": [
+                                "POST",
+                                "PUT",
+                                "PATCH",
+                                "DELETE"
+                            ]
+                        },
+                        "options": [
+                            {
+                                "value": "all",
+                                "label": "All trigger data, as JSON"
+                            },
+                            {
+                                "value": "custom",
+                                "label": "Custom JSON"
+                            },
+                            {
+                                "value": "none",
+                                "label": "No body"
+                            }
+                        ],
+                        "default": "all"
+                    },
+                    {
+                        "key": "json",
+                        "type": "textarea",
+                        "label": "JSON",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs its JSON.",
+                        "variables": true,
+                        "placeholder": "{ \"email\": \"{{ customer.email }}\" }",
+                        "showIf": {
+                            "field": "body",
+                            "value": "custom"
+                        },
+                        "default": ""
+                    },
+                    {
+                        "key": "headers",
+                        "type": "inputs",
+                        "label": "Headers",
+                        "default": []
+                    },
+                    {
+                        "key": "fields",
+                        "type": "inputs",
+                        "label": "Fields from a test response",
+                        "default": []
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "status",
+                        "label": "Response status",
+                        "type": "number"
+                    }
+                ]
+            },
             "order_created": {
                 "kind": "trigger",
                 "plugin": "woocommerce",

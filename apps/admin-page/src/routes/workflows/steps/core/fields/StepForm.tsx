@@ -136,7 +136,14 @@ function Widget({ errors, ...props }: WidgetProps & { errors: ({ message?: strin
       return labelled(<NumberInput {...props} />);
     case 'account':
       return labelled(
-        <AccountSelect app={field.app ?? ''} id={id} value={value} onChange={onChange} invalid={invalid} />,
+        <AccountSelect
+          app={field.app ?? ''}
+          id={id}
+          value={value}
+          onChange={onChange}
+          optional={!field.required}
+          invalid={invalid}
+        />,
       );
     default:
       return null;

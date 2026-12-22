@@ -39,6 +39,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `review_posted` | trigger | `review` | — | — | lite |
 | `run_failed` | trigger | `flow` | — | — | lite |
 | `send_email` | action | `email` | `from`, `to`, `subject`, `preheader`, `heading`, `message` | `to` | lite |
+| `send_http_request` | action | `flow` | `method`, `url`, `account`, `body`, `json`, `headers`, `fields` | `status` | pro |
 | `send_internal_email` | action | `email` | `from`, `recipients`, `subject`, `message` | `to` | lite |
 | `set_variable` | action | `flow` | `name`, `type`, `value` | `value` | lite |
 | `stop` | action | `flow` | `reason` | — | lite |
