@@ -1,0 +1,29 @@
+# Plan: Slack by bot token (CN5)
+
+## Goal
+A store owner connects their Slack workspace without any sign-in server, then posts to any channel or person, optionally in a thread per order.
+
+## Approach
+- **Connect (decision D4):** Add account shows our Slack app manifest (copy, or "Create app" link to api.slack.com with it), then a field for the bot token (`xoxb-`). Check calls `auth.test`; the account label is the workspace name.
+- **Post with:** an account or a webhook URL (CN14). With an account: Send to channel or person, Channel or Person from CN2 lists (`conversations.list`, `users.list`), Message, Reply in a thread.
+- **Threads (decision 18):** off by default; on, the first message for an order is remembered (order id, channel, `ts`) in a small table and later messages reply under it.
+- **Private channels:** help line "Invite the app there with /invite @YayMatik, then Refresh".
+- Slack errors (`not_in_channel`, `invalid_auth`) become plain messages in run detail; `invalid_auth` marks the account "Re-enter the key".
+
+## Checkpoints
+1. Slack — Risk: 2 — app type and manifest, account check, Post with, channel and person lists, threads table, error messages; tests for thread reuse and error mapping.
+
+## Out of scope
+- Sign-in by OAuth: CN13.
+- Reading Slack messages or slash commands.
+
+## Decisions
+- D4 from the v1.1 board; 7, 15 from [connectors-brainstorm.md](connectors-brainstorm.md).
+- 18 (auto): Reply in a thread stays in v1.1, off by default.
+
+## Meta
+- Target branch: feature/connectors-slack
+- Base branch: feature/lane-b
+- Unattended: yes
+- Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=slack`, `#/drafts?screen=integrations`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
+- After: remote-lists

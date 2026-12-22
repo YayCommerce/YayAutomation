@@ -31,9 +31,13 @@ Conclusions from the UX look at n8n, Make, Shopify Flow. Rows live in [connector
 - 3 HTTP response: "Send test" learns status and top-level fields, the same code as the webhook's learned fields. — confirmed
 - 7 Slack channel list cached 1 hour with Refresh; the step saves id and name, a deleted channel shows by name with a warning. — confirmed (auto)
 - 9 Webhook: 60 calls a minute per URL (429 after), a repeat call with the same id field is ignored. — confirmed (auto)
-- 10 Telegram "Find my chats" reads the bot's recent messages; works only while the bot has no other webhook, and says so. — confirmed (auto)
+- 10 Telegram chat is a dropdown of chats the bot has seen (like Slack channels); Refresh reads the bot's recent messages for new ones. Works only while the bot has no other webhook, and Refresh says so. — confirmed (auto), revised Dec 22 after the draft review
 - Screen draft: branch `explore/connectors-segments-ui`, `#/drafts` (never merged).
 - 12 Words: App (a service or plugin YayMatik has steps for), Account (how we sign in to an app), API key (sign-in for "Other APIs", used by HTTP request), Destination URL (an address a step posts to), Incoming webhook (our URL others call). Never "webhook" alone. — confirmed (auto)
 - 13 A header item "Integrations" with tabs Apps and Incoming webhooks; Settings keeps only how the site behaves. — confirmed
 - 14 Apps lists WordPress plugins next to outside services, one model with the step picker's groups. — confirmed (auto)
 - 15 Chat webhook URLs (Slack, Discord, Google Chat) live in the step, stored encrypted; Slack's step offers "Post with": an account or a webhook URL. — confirmed (auto)
+- 18 Slack "Reply in a thread" stays in v1.1, off by default (a small table remembers each order's first message). — confirmed (auto)
+- 19 The All Access line on Integrations ships only if the YayCommerce licenses page takes an All Access key. — confirmed (auto)
+- 20 Yay plugin logos come from the YayCommerce admin shell's recommended plugins data; others use their module logo. — confirmed (auto)
+- Build plans: [accounts](accounts.md), [webhook-received](webhook-received.md), [http-request](http-request.md), [zapier-make](zapier-make.md), [chat-alerts](chat-alerts.md), [remote-lists](remote-lists.md), [slack](slack.md), [telegram](telegram.md), [mailchimp](mailchimp.md), [discord-bot](discord-bot.md).

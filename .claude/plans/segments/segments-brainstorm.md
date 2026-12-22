@@ -25,3 +25,8 @@ Rule: template first, a simple form second, no code.
 - 8 Yay plugins add segment templates through the Extension API; only core adds connection types. — confirmed (auto)
 - 11 Build segments and broadcasts now, on order rules and today's unsubscribe. Tag rules and the opt-in filter go to whoever lands second, Mike or Jack (tags-consent). Agree the guest key and tag field name with Jack before tags-consent is planned. Broadcasts don't release before opt-in mode. — confirmed
 - Screen draft: branch `explore/connectors-segments-ui`, `#/drafts` (never merged).
+- 16 Segment template cards are text only, like workflow templates; Use opens the editor filled in, and data pickers load only there. — confirmed
+- 17 One customer list: Get customers covers accounts and guests, with rules only, no source choice. New rules "Has an account" and "Is in segment" wherever rules are written. Account-only actions warn in the editor and skip guests at run time. — confirmed
+- 21 A broadcast is a workflow with a fixed shape and its own form; no "Open as workflow" in v1.1. — confirmed (auto)
+- Build plans: [customers-and-segments](customers-and-segments.md), [broadcasts](broadcasts.md); Jack: [tags-consent-handoff](tags-consent-handoff.md).
+
