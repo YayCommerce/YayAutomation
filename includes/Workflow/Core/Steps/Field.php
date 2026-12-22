@@ -78,6 +78,9 @@ final class Field {
     /** @var string The app an `account` field picks from. */
     private $app = '';
 
+    /** @var string A select's list from the step account's app (`AppType::remote_list()`). */
+    private $remote = '';
+
     /** @var bool Stored sealed in the version row (`seal()`), plain everywhere else. */
     private $secret = false;
 
@@ -270,6 +273,18 @@ final class Field {
         return $this;
     }
 
+    /**
+     * A select whose items come from the service of the step's `account` field, stored as
+     * [ 'value' => id, 'label' => name ] so an item gone from the service still shows by name; blank is null.
+     *
+     * @param string $list_key
+     */
+    public function remote( string $list_key ): self {
+        $this->remote  = $list_key;
+        $this->default = null;
+        return $this;
+    }
+
     /** A text field stored encrypted: a version row holds it sealed, sanitize() opens it. */
     public function secret(): self {
         $this->secret = true;
@@ -420,7 +435,7 @@ final class Field {
             case self::EMAILS:
                 return sanitize_text_field( self::scalar_text( $raw ) );
             case self::SELECT:
-                return $this->sanitize_choice( $raw );
+                return '' === $this->remote ? $this->sanitize_choice( $raw ) : self::sanitize_remote( $raw );
             case self::MULTISELECT:
                 return $this->sanitize_choices( $raw );
             case self::TOGGLE:
@@ -465,7 +480,7 @@ final class Field {
                 }
                 return null;
             case self::SELECT:
-                return $this->known( [ $value ] ) ? null : Messages::get( 'chooseOption' );
+                return '' !== $this->remote || $this->known( [ $value ] ) ? null : Messages::get( 'chooseOption' );
             case self::MULTISELECT:
                 return $this->known( $value ) ? null : Messages::get( 'chooseOptions' );
             case self::NUMBER:
@@ -510,6 +525,9 @@ final class Field {
         }
         if ( $this->secret ) {
             $data['secret'] = true;
+        }
+        if ( '' !== $this->remote ) {
+            $data['remote'] = $this->remote;
         }
         if ( '' !== $this->placeholder ) {
             $data['placeholder'] = $this->placeholder;
@@ -627,6 +645,21 @@ final class Field {
             return null !== $this->default && '' !== $this->default ? (string) $this->default : $value;
         }
         return $value;
+    }
+
+    /**
+     * @param mixed $raw
+     */
+    private static function sanitize_remote( $raw ): ?array {
+        $value = is_array( $raw ) ? sanitize_text_field( self::scalar_text( $raw['value'] ?? null ) ) : '';
+        if ( '' === $value ) {
+            return null;
+        }
+        $label = sanitize_text_field( self::scalar_text( $raw['label'] ?? null ) );
+        return [
+            'value' => $value,
+            'label' => '' === $label ? $value : $label,
+        ];
     }
 
     /**

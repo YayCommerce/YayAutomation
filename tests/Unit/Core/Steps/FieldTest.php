@@ -95,6 +95,48 @@ final class FieldTest extends TestCase {
         $this->assertNull( $no_default->validate( 'private' ) );
     }
 
+    public function test_a_remote_select_keeps_the_label_so_an_item_gone_from_the_service_still_shows(): void {
+        $field = Field::select( 'channel', 'Channel', [] )->remote( 'channels' )->required();
+
+        $this->assertSame(
+            [
+                'value' => 'C042',
+                'label' => '#orders',
+            ],
+            $field->sanitize(
+                [
+                    'value' => 'C042',
+                    'label' => '<b>#orders</b>',
+                    'extra' => 'x',
+                ]
+            )
+        );
+        $this->assertSame(
+            [
+                'value' => 'C042',
+                'label' => 'C042',
+            ],
+            $field->sanitize( [ 'value' => 'C042' ] ),
+            'no label reads as the id'
+        );
+        foreach ( $this->junk() as $raw ) {
+            $this->assertNull( $field->sanitize( $raw ) );
+        }
+        $this->assertNull(
+            $field->validate(
+                [
+                    'value' => 'C_DELETED',
+                    'label' => '#old',
+                ]
+            ),
+            'a saved item is valid whether or not the service still lists it'
+        );
+        $this->assertSame( self::REQUIRED, $field->validate( null ) );
+        $this->assertSame( 'channels', $field->to_array()['remote'] );
+        $this->assertNull( $field->to_array()['default'] );
+        $this->assertArrayNotHasKey( 'remote', Field::select( 'status', 'Status', [] )->to_array() );
+    }
+
     public function test_select_options_can_be_lazy_and_an_empty_list_accepts_anything(): void {
         $calls = 0;
         $field = Field::select(

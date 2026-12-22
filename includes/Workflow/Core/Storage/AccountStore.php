@@ -99,6 +99,7 @@ final class AccountStore {
             'secret'     => (string) $row['secret'],
             'meta'       => is_array( $meta ) ? $meta : [],
             'created_at' => (string) $row['created_at'],
+            'updated_at' => (string) $row['updated_at'],
         ];
     }
 

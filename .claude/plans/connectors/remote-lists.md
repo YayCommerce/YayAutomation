@@ -17,6 +17,9 @@ A step's dropdown fills from the outside service (Slack channels, Telegram chats
 
 ## Decisions
 - 7 from [connectors-brainstorm.md](connectors-brainstorm.md).
+- `remote` is an option on `Field::select()` (`->remote( 'channels' )`); the app is the step's `account` field's app. Stored as `{ value, label }`, blank is null; a saved item is valid whether or not the service still lists it. — confirmed (auto)
+- The app type's `remote_list( $list, $secret, $meta )` returns items or a `WP_Error` whose message the field shows (e.g. Telegram's "the bot has a webhook set"). Errors aren't cached. — confirmed (auto)
+- The cache (transient, 1 hour) also ends when the account is saved again, since a new key may reach another workspace. — confirmed (auto)
 
 ## Meta
 - Target branch: feature/connectors-remote-lists

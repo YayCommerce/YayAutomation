@@ -62,6 +62,8 @@ export interface StepFieldMeta {
   text?: string;
   /** account: the app whose accounts it picks from. */
   app?: string;
+  /** select: a list from the service of the step's `account` field; stored as `RemoteChoice`. */
+  remote?: string;
 }
 
 /** One declared output: later steps read it at `steps.<id>.<key>`. */

@@ -61,6 +61,14 @@ export interface AccountInput {
   fields: Record<string, string>;
 }
 
+/** PHP `RemoteLists::get()`: one item of a service's list. */
+export interface RemoteItem {
+  value: string;
+  label: string;
+  /** Muted after the label, e.g. "12 members"; ''. */
+  hint: string;
+}
+
 export interface AccountCheck {
   ok: boolean;
   message: string;
@@ -96,3 +104,9 @@ export const deleteAccount = (id: number) => accountRequest<{ deleted: true }>(a
 /** A saved account (`id`), with the form's changes when given; or a new one from the form. */
 export const checkAccount = (input: AccountInput, id?: number) =>
   accountRequest<AccountCheck>(api.post(id ? `accounts/${id}/check` : 'accounts/check', { json: input }));
+
+/** `refresh` skips the server's hour-long cache. */
+export const getRemoteList = (app: string, list: string, account: number, refresh = false) =>
+  request<RemoteItem[]>(
+    api.get(`remote-lists/${app}/${list}`, { searchParams: { account, ...(refresh ? { refresh: 1 } : {}) } }),
+  );
