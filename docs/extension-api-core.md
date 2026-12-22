@@ -9,6 +9,8 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | Id | Kind | Category | Config keys | Output keys | Tier |
 |---|---|---|---|---|---|
 | `ab_split` | condition | — | `variants` | — | pro |
+| `add_mailchimp_contact` | action | `customer` | `account`, `audience`, `email`, `first_name`, `last_name`, `tags`, `double_opt_in` | — | pro |
+| `add_mailchimp_tags` | action | `customer` | `account`, `audience`, `email`, `tags` | — | pro |
 | `add_order_note` | action | `order` | `type`, `note` | `type` | lite |
 | `call_workflow` | action | `flow` | `workflow`, `inputs` | `run_id` | lite |
 | `called_by` | trigger | `flow` | `inputs` | — | lite |

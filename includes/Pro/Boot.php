@@ -9,6 +9,7 @@ use YayMatik\Pro\Engine\API\HttpRoutes;
 use YayMatik\Pro\Engine\API\SegmentRoutes;
 use YayMatik\Pro\Engine\Privacy\ActivityData;
 use YayMatik\Pro\Frontend\SeenBeacon;
+use YayMatik\Pro\Workflow\Apps\Mailchimp;
 use YayMatik\Pro\Workflow\Apps\OtherApis;
 use YayMatik\Pro\Workflow\Apps\Slack;
 use YayMatik\Pro\Workflow\Apps\Telegram;
@@ -51,7 +52,7 @@ final class Boot {
             return;
         }
         add_filter( 'yaymatik_modules', [ self::class, 'modules' ] );
-        add_filter( 'yaymatik_app_types', fn( array $types ) => array_merge( $types, [ Slack::class, Telegram::class, OtherApis::class ] ) );
+        add_filter( 'yaymatik_app_types', fn( array $types ) => array_merge( $types, [ Slack::class, Telegram::class, Mailchimp::class, OtherApis::class ] ) );
         CustomerMetaKeysRoute::register();
         SegmentRoutes::register();
         BroadcastRoutes::register();

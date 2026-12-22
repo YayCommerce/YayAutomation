@@ -46,6 +46,9 @@ export interface JoinedWidget {
   Widget: ComponentType<DrawnField & { id: string; other: DrawnField }>;
 }
 
+/** A step's own widget for one field that `StepForm` can't draw, e.g. a list of tags stored as `inputs`. */
+export type OwnWidget = ComponentType<DrawnField & { id: string }>;
+
 /**
  * The form of a step without a custom one, drawn from its catalog `fields` in order. Checks come
  * from `schema` (built from the same fields); a field hidden by `showIf` isn't drawn. `number_unit`
@@ -57,7 +60,13 @@ export function StepForm({
   config,
   onChange,
   joined,
-}: StepFormProps<Config> & { fields: StepFieldMeta[]; schema: v.GenericSchema<Config>; joined?: JoinedWidget }) {
+  own = {},
+}: StepFormProps<Config> & {
+  fields: StepFieldMeta[];
+  schema: v.GenericSchema<Config>;
+  joined?: JoinedWidget;
+  own?: Record<string, OwnWidget>;
+}) {
   const form = useForm({
     defaultValues: config,
     validators: { onChange: schema },
@@ -109,6 +118,14 @@ export function StepForm({
                   )}
                 </form.Field>
               )}
+            </form.Field>
+          );
+        }
+        const Own = own[field.key];
+        if (Own) {
+          return (
+            <form.Field key={field.key} name={field.key}>
+              {(api) => <Own id={`step-field-${field.key}`} {...drawn(field, api)} />}
             </form.Field>
           );
         }

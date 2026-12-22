@@ -152,6 +152,12 @@ if ( ! function_exists( 'remove_accents' ) ) {
     }
 }
 
+if ( ! function_exists( 'number_format_i18n' ) ) {
+    function number_format_i18n( $number, $decimals = 0 ) {
+        return number_format( $number, $decimals );
+    }
+}
+
 if ( ! function_exists( 'is_email' ) ) {
     function is_email( $email ) {
         return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;

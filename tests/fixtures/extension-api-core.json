@@ -9,6 +9,33 @@
             "outputs": [],
             "tier": "pro"
         },
+        "add_mailchimp_contact": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "account",
+                "audience",
+                "email",
+                "first_name",
+                "last_name",
+                "tags",
+                "double_opt_in"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
+        "add_mailchimp_tags": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "account",
+                "audience",
+                "email",
+                "tags"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
         "add_order_note": {
             "kind": "action",
             "category": "order",
