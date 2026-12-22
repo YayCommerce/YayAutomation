@@ -76,7 +76,7 @@ final class CustomerDataTest extends TestCase {
 
     public function test_the_free_edition_has_no_history_account_or_custom_fields(): void {
         $this->assertSame(
-            [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'unsubscribed' ],
+            [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'has_account', 'unsubscribed' ],
             array_keys( $this->item( [], [] )->fields() )
         );
     }
@@ -86,6 +86,8 @@ final class CustomerDataTest extends TestCase {
 
         $this->assertFalse( ( $fields['is_guest']['value'] )( $this->order( 10, 5, 'a@x.com' ) ) );
         $this->assertTrue( ( $fields['is_guest']['value'] )( $this->order( 11, 0, 'g@x.com' ) ) );
+        $this->assertTrue( ( $fields['has_account']['value'] )( $this->order( 10, 5, 'a@x.com' ) ) );
+        $this->assertFalse( ( $fields['has_account']['value'] )( $this->order( 11, 0, 'g@x.com' ) ) );
     }
 
     public function test_a_guest_with_only_this_paid_order(): void {

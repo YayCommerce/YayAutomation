@@ -40,6 +40,10 @@ class UpdateCustomerMeta extends Action {
         return [ CustomerData::ID ];
     }
 
+    public function needs_account(): bool {
+        return true;
+    }
+
     public function fields(): array {
         return [
             Field::text( 'key', __( 'Field name', 'yaymatik-automation-for-woocommerce' ) )
@@ -89,7 +93,7 @@ class UpdateCustomerMeta extends Action {
         $user_id = self::user_id( $scope );
         // An order keeps the id of an account deleted since.
         if ( ! $user_id || ! get_userdata( $user_id ) ) {
-            return StepResult::skipped( __( 'This customer has no account.', 'yaymatik-automation-for-woocommerce' ) );
+            return StepResult::skipped( __( 'Guest: this customer has no account.', 'yaymatik-automation-for-woocommerce' ) );
         }
         // A stored config may never have passed `validate()`.
         return MetaKeys::user_blocked( $config['key'] ) || MetaKeys::user_collides( $user_id, $config['key'] ) ? StepResult::failed( self::blocked_message() ) : null;

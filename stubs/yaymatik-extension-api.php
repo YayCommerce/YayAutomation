@@ -89,6 +89,14 @@ final class Module {
     public function template( string $id, array $args ): bool {}
 
     /**
+     * Adds a ready-made group of customers to YayMatik Pro's segment templates.
+     *
+     * @param string $id
+     * @param array  $args
+     */
+    public function segment_template( string $id, array $args ): bool {}
+
+    /**
      * Declares one of the plugin's own automations that a workflow can take over (`YayMatik::is_replaced()`).
      *
      * @param string $id

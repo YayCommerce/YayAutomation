@@ -55,6 +55,9 @@ final class ExtensionModule extends Module {
     /** @var array[] By id. */
     private $features = [];
 
+    /** @var array[] By id. */
+    private $segment_templates = [];
+
     /** @var array[] Field keys this module added, by data item id. */
     private $data_fields = [];
 
@@ -160,6 +163,32 @@ final class ExtensionModule extends Module {
             return false;
         }
         $this->templates[ $id ] = $args;
+        return true;
+    }
+
+    /** @return array[] Segment template args from `Declaration::segment_template()`, by id. */
+    public function segment_templates(): array {
+        return $this->segment_templates;
+    }
+
+    /**
+     * @param string $id
+     * @param array  $args
+     */
+    public function add_segment_template( string $id, array $args ): bool {
+        if ( ! ( $this->open )() ) {
+            Declaration::too_late( $this->id, "segment template {$id}" );
+            return false;
+        }
+        if ( isset( $this->segment_templates[ $id ] ) ) {
+            Declaration::refuse( $this->id, "segment template {$id}", "Segment template id \"{$id}\" is already declared by this module." );
+            return false;
+        }
+        $args = Declaration::segment_template( $this, $id, $args );
+        if ( null === $args ) {
+            return false;
+        }
+        $this->segment_templates[ $id ] = $args;
         return true;
     }
 

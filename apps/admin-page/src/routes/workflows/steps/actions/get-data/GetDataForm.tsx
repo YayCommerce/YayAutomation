@@ -16,7 +16,7 @@ import { entityFields, queryableFields, schemaFor, type GetDataConfig } from './
  * The step's own picker scope: the entity's queryable fields only, no trigger, no steps. A filter reads fixed
  * values from the store, never a variable.
  */
-function queryScope(item: string, base: ReturnType<typeof useVariableScope>) {
+export function queryScope(item: string, base: ReturnType<typeof useVariableScope>) {
   const own = queryableFields(item);
   const variables: Variable[] = own
     .filter((field) => field.mergeTag !== false)

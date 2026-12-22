@@ -22,6 +22,17 @@ A store owner groups customers and guests (VIP, lapsed, first-time) from a templ
 
 ## Decisions
 - 4, 6, 8, 11 from [segments-brainstorm.md](segments-brainstorm.md); 16, 17 from the same file.
+- "Is a guest" stays and "Has an account" is added beside it, both on the one customer list: confirmed (auto, review). Removing "Is a guest" would break saved workflows' rules; two fields that say the same thing is the cost.
+- A guest merges into an account only when the account has the customer role, by its login or billing email: confirmed (auto, review). Admins and shop managers who also bought as guests stay separate guests; safest, as no staff account lands in a customer list.
+- A guest's row id is its first order id minus 10^15, its ref `order:<first order>`: confirmed (auto).
+- The segments table is in core `Schema` (free creates it, Pro uses it), so one DB version covers both: confirmed (auto).
+- The rule is "Segments" with the list operators (has any / all / none of): confirmed (auto).
+- A skipped guest's step says "Guest: this customer has no account.": confirmed (auto).
+- The editor's warning is a save-time warning (`guests_skipped`) on the account-only step, cleared by "Has an account is true" or "Is a guest is false" in Get customers under match all: confirmed (auto).
+- Segment routes need both "manage YayMatik" and "manage WooCommerce", as the preview lists customers' emails and totals: confirmed (auto, review). Narrower than the plan's "manage" alone; easy to widen.
+- Extension fields on `customer` may name `user_meta` (API 1.1) so Get customers and segments can filter on them; the first templates (YayLoyalty tier, YayWholesale role) need it: confirmed (auto, review). Adds a public key; the companion plugins' templates are not written here.
+- The editor's data picker is Get customers' (customer fields that can be filtered, one list), not the draft's Customer / Orders / Yay plugins groups: confirmed (auto, review). The groups need a picker change in the shared rule box; left for a follow-up.
+- A segment saved or deleted shows in a Condition's "Segments" options after the page reloads: confirmed (auto).
 
 ## Meta
 - Target branch: feature/segments-customers-and-segments

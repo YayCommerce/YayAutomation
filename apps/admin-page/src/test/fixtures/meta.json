@@ -2095,7 +2095,7 @@
                 "category": "flow",
                 "requires": [],
                 "label": "Get customers",
-                "description": "Find the customer accounts that match filters, to count them or go through them.",
+                "description": "Find customers and guests that match rules, to count them or go through them.",
                 "icon": "users",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
@@ -6848,7 +6848,8 @@
                         "label": "Paid order count",
                         "type": "number",
                         "valueType": "number",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "customer.total_spent",
@@ -6856,6 +6857,7 @@
                         "type": "number",
                         "valueType": "money",
                         "conditional": true,
+                        "queryable": true,
                         "help": "Orders in other currencies are added as stored, not converted."
                     },
                     {
@@ -6864,6 +6866,7 @@
                         "type": "date",
                         "valueType": "date",
                         "conditional": true,
+                        "queryable": true,
                         "help": "The newest paid order; pending and failed orders don’t count."
                     },
                     {
@@ -7038,7 +7041,8 @@
                                 "value": "vip",
                                 "label": "VIP"
                             }
-                        ]
+                        ],
+                        "queryable": true
                     },
                     {
                         "key": "customer.is_guest",
@@ -7048,11 +7052,31 @@
                         "conditional": true
                     },
                     {
+                        "key": "customer.has_account",
+                        "label": "Has an account",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "customer.segments",
+                        "label": "Segments",
+                        "type": "list",
+                        "valueType": "list<string>",
+                        "conditional": true,
+                        "options": [],
+                        "queryable": true,
+                        "help": "Worked out from the segment’s rules when the step runs.",
+                        "mergeTag": false
+                    },
+                    {
                         "key": "customer.purchased_product_ids",
                         "label": "Products bought",
                         "type": "list",
                         "valueType": "list<string>",
                         "conditional": true,
+                        "queryable": true,
                         "search": "product"
                     },
                     {
@@ -7496,6 +7520,7 @@
             "missingData": "%s data isn’t available at this step.",
             "missingDataIn": "%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.",
             "mayRefire": "This step can set off this workflow’s own trigger. The workflow won’t start again from it.",
+            "guestsSkipped": "Guests have no account, so this step skips them. To leave them out, add the rule “Has an account is true” to Get customers.",
             "callSelf": "This step calls its own workflow.",
             "callTargetGone": "The called workflow was deleted. This step will be skipped.",
             "callTargetOff": "The called workflow is off. This step will be skipped until it is turned on.",
@@ -7531,7 +7556,8 @@
             "queryField": "This data can’t filter the list. Choose other data.",
             "queryValue": "A filter compares with a fixed value.",
             "queryRules": "Use 10 rules or fewer, and groups one level deep.",
-            "queryList": "Choose between 1 and 50 values."
+            "queryList": "Choose between 1 and 50 values.",
+            "segmentLoop": "A segment can’t be in itself, even through another segment."
         },
         "proMissing": {
             "steps": [],

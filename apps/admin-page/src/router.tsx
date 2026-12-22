@@ -1,3 +1,4 @@
+import { segmentRoutes } from '@edition/segments';
 import { createHashRouter, redirect } from 'react-router';
 
 import AppDetailPage from '@/routes/integrations/AppDetailPage';
@@ -49,6 +50,7 @@ export const router = createHashRouter([
           },
         ],
       },
+      ...segmentRoutes,
       {
         path: 'integrations',
         children: [

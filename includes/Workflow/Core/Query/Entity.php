@@ -18,8 +18,12 @@ interface Entity {
      */
     public function ref( int $id ): Ref;
 
-    /** The table rows are read from, aliased `b`. */
-    public function table(): string;
+    /**
+     * What rows are read from, aliased `b`: a table as `%i`, or a derived table.
+     *
+     * @return array [ string $sql, array $params ]
+     */
+    public function source(): array;
 
     /** The id column of `table()`: the keyset column. */
     public function id_column(): string;
