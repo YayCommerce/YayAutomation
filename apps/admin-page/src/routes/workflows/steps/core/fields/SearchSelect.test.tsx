@@ -52,12 +52,12 @@ afterEach(() => {
   container.remove();
 });
 
-const mount = async (value: string[], onChange = vi.fn()) => {
+const mount = async (value: string[], onChange = vi.fn(), type: 'product' | 'tag' = 'product') => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
-        <SearchSelect id="s" type="product" value={value} onChange={onChange} invalid={false} />
+        <SearchSelect id="s" type={type} value={value} onChange={onChange} invalid={false} />
       </QueryClientProvider>,
     ),
   );
@@ -168,6 +168,16 @@ describe('SearchSelect', () => {
     await settle(300);
     expect(get.mock.calls.length).toBe(before + 1);
     expect(listRequests().at(-1)!.get('term')).toBe('mug');
+  });
+
+  it('reads tags by key: the name for a saved key, the key marked deleted when it is gone', async () => {
+    answer(() => ({ items: [{ value: 'vip', label: 'Gold' }], hasMore: false }));
+    await mount(['vip', 'old-tag'], vi.fn(), 'tag');
+    await answered(0);
+
+    expect(get.mock.calls[0][0]).toBe('search/tags');
+    expect(container.textContent).toContain('Gold');
+    expect(container.textContent).toContain('old-tag (deleted)');
   });
 
   it('names what it searches, and what it did not find', async () => {

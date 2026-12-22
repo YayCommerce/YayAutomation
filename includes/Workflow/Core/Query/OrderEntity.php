@@ -3,6 +3,7 @@ namespace YayMatik\Workflow\Core\Query;
 
 use YayMatik\Workflow\Core\Data\MetaKeys;
 use YayMatik\Workflow\Core\Data\Ref;
+use YayMatik\Workflow\Core\Tags\TagStore;
 use YayMatik\Workflow\DataItems\OrderData;
 
 defined( 'ABSPATH' ) || exit;
@@ -99,6 +100,14 @@ final class OrderEntity implements Entity {
 
     public function meta_blocked( string $key ): bool {
         return ( $this->blocked )( $key );
+    }
+
+    public function tags(): ?array {
+        return [
+            'type'  => TagStore::ORDER,
+            'id'    => "b.{$this->id_column()}",
+            'email' => null,
+        ];
     }
 
     /**

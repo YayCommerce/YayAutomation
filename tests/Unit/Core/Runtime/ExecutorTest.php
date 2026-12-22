@@ -338,6 +338,23 @@ final class ExecutorTest extends TestCase {
         $this->assertSame( "Table 'x' doesn't exist.", $this->run_of( $id )['error'], 'stored as plain text, not escaped' );
     }
 
+    public function test_a_tag_read_while_the_tag_tables_are_installed_fails_the_step(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '12' ];
+        $this->steps['read']              = new FakeStep(
+            'read',
+            function () {
+                ( ( new \YayMatik\Workflow\DataItems\OrderData() )->fields()['tags']['value'] )( new \WC_Order( [ 'id' => 5 ] ) );
+                return StepResult::ok();
+            }
+        );
+        $this->graph( [ 'a' => [ 'read', [] ] ], [ [ 't', 'a' ] ] );
+        $id = $this->new_run();
+
+        $this->assertSame( 'failed', $this->slice( $id ), 'never read as "no tags", which "has none of" would match' );
+        $this->assertStringContainsString( 'Tags are being set up', (string) $this->run_of( $id )['error'] );
+        $GLOBALS['yaymatik_test_options'] = [];
+    }
+
     public function test_a_gone_account_says_the_customer_was_deleted_and_other_customers_keep_their_text(): void {
         $this->assertSame( 'The customer was deleted.', Executor::gone_message( new GoneEntity( new Ref( 'customer', 'user:5' ) ) ) );
         $this->assertSame( 'Customer no longer exists.', Executor::gone_message( new GoneEntity( new Ref( 'customer', 'order:5' ) ) ) );

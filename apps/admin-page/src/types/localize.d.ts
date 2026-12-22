@@ -163,7 +163,7 @@ export interface DataItemMeta {
     /** Shown under a rule on this field. */
     help?: string;
     /** A list searched through REST; its values are never sent here. */
-    search?: 'product' | 'category' | 'coupon';
+    search?: 'product' | 'category' | 'coupon' | 'tag';
     /** False: not offered by "Insert variable" and not a known merge tag. */
     mergeTag?: false;
     /** A Get data filter may use it: the store can read it in a query. */

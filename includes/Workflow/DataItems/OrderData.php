@@ -6,6 +6,7 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\Core\Email\ProductGrid;
 use YayMatik\Workflow\Core\Email\ReviewProducts;
+use YayMatik\Workflow\Core\Tags\TagStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -132,6 +133,14 @@ class OrderData extends DataItem {
                 'value'   => fn( \WC_Order $order ) => array_values( $order->get_coupon_codes() ),
                 'display' => fn( \WC_Order $order, bool $html ) => self::text( implode( ', ', $order->get_coupon_codes() ), $html ),
             ],
+            'tags'                      => [
+                'label'   => __( 'Order tags', 'yaymatik-automation-for-woocommerce' ),
+                'type'    => self::TYPE_LIST,
+                'search'  => 'tag',
+                'query'   => [ 'tags' => TagStore::ORDER ],
+                'value'   => fn( \WC_Order $order ) => array_keys( self::tags( $order ) ),
+                'display' => fn( \WC_Order $order, bool $html ) => self::text( implode( ', ', self::tags( $order ) ), $html ),
+            ],
             'billing_country'           => self::country_field( __( 'Billing country', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_billing_country(), 'billing_country' ),
             'shipping_country'          => self::country_field( __( 'Shipping country', 'yaymatik-automation-for-woocommerce' ), fn( \WC_Order $order ) => $order->get_shipping_country(), 'shipping_country' ),
             'customer_note'             => [
@@ -218,6 +227,15 @@ class OrderData extends DataItem {
             'value'   => $code,
             'options' => [ CustomerData::class, 'countries' ],
         ];
+    }
+
+    /**
+     * Key => name; throws while the tag tables are being installed, as "no tags" would match "has none of".
+     *
+     * @param \WC_Order $order
+     */
+    private static function tags( \WC_Order $order ): array {
+        return $order->get_id() ? TagStore::order_tags( (int) $order->get_id() ) : [];
     }
 
     /**
@@ -359,6 +377,10 @@ class OrderData extends DataItem {
             'coupon_codes'              => [
                 'value' => [ 'ymsample' ],
                 'text'  => 'ymsample',
+            ],
+            'tags'                      => [
+                'value' => [ 'vip' ],
+                'text'  => 'VIP',
             ],
             'billing_country'           => [
                 'value' => 'US',

@@ -16,14 +16,14 @@ defined( 'ABSPATH' ) || exit;
  * - `options`     fn(): array value => label, enum and list
  * - `timestamp`   fn( $object ): ?int, the moment behind a date, for "in the last N hours"; without it a date counts as 00:00 store time
  * - `help`        string shown under a rule on this field
- * - `search`      `product`, `category` or `coupon`: a list searched through REST, its values never in `yayMatikMeta`
+ * - `search`      `product`, `category`, `coupon` or `tag`: a list searched through REST, its values never in `yayMatikMeta`
  * - `meta`        fn( $object, string $key ): string, a custom field; for `TYPE_META`, which compares key + value
  * - `meta_blocked` fn( string $key ): bool, keys a rule can't read
  * - `merge_tag`   bool, default true; false = not offered by "Insert variable" and not a known tag
  * - `conditional` bool, default true; false = display only
  * - `block`       bool, default false; a ready-made email block (HTML display), inserted on its own line
  * - `for_each`    bool, default false; a `list<entity>` field For each may run over (core's own; other plugins' lists are not sources)
- * - `query`       array, only in core's and Pro's own `define()`: how a filter reads it in SQL. `[ 'column' => name in the entity ]`, `[ 'meta' => '<custom field key>' ]`, or `[ 'meta' => true ]` (the key comes from the rule); optional `kind` (`unix`, `bool`), `default` (a number for a missing one), `fallback` (a declaration used when this one is blank). The SQL must equal `value()`; a field without it can't filter a Get data step
+ * - `query`       array, only in core's and Pro's own `define()`: how a filter reads it in SQL. `[ 'column' => name in the entity ]`, `[ 'meta' => '<custom field key>' ]`, `[ 'meta' => true ]` (the key comes from the rule), or `[ 'tags' => 'customer'|'order' ]` (the row's tag links, for entities whose `tags()` says how); optional `kind` (`unix`, `bool`), `default` (a number for a missing one), `fallback` (a declaration used when this one is blank). The SQL must equal `value()`; a field without it can't filter a Get data step
  *
  * @internal Experimental: may change before Extension API v1.
  */

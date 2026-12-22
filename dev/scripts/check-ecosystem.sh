@@ -123,6 +123,7 @@ for source in core yaymail yaymagic; do
   done
 done
 step "cleanup" phase "$(site "${products[@]}")" cleanup
+step "yaysmtp bounce → tag (template 8)" phase "$(site yaysmtp)" bounce
 
 step "value setup" phase "$(site "${products[@]}")" value-setup
 for scenario in once retried replayed "two workflows"; do

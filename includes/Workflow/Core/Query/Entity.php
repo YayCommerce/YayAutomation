@@ -49,4 +49,12 @@ interface Entity {
      * @param string $key
      */
     public function meta_blocked( string $key ): bool;
+
+    /**
+     * How a row finds its tag links: `type` (`TagStore::CUSTOMER` or `ORDER`), `id` (its id expression) and `email` (its account
+     * email, in the links' collation) or null; null when its rows have no tags.
+     *
+     * @return array{type: string, id: string, email: string|null}|null
+     */
+    public function tags(): ?array;
 }
