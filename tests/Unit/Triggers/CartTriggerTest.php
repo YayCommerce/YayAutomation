@@ -3,6 +3,7 @@ namespace YayMatik\Tests\Unit\Triggers;
 
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeWpdb;
+use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\Triggers\CartAbandoned;
 use YayMatik\Workflow\Triggers\CheckoutAbandoned;
 
@@ -139,6 +140,61 @@ final class CartTriggerTest extends TestCase {
         $trigger->claim( [ 'cart_id' => 7 ] );
         $this->db->results = [ null ];
         $this->assertNull( $trigger->skip_reason( [ 'cart_id' => 8 ] ), 'another cart is read' );
+    }
+
+    /**
+     * Opt-in mode on or off for the next reads.
+     *
+     * @param bool $on
+     */
+    private function opt_in( bool $on ): void {
+        $GLOBALS['yaymatik_test_options']['yaymatik_settings'] = [ 'marketing_opt_in' => $on ];
+        $built = new \ReflectionProperty( Settings::class, 'all' );
+        $built->setAccessible( true );
+        $built->setValue( null, null );
+    }
+
+    public function test_with_opt_in_on_a_shopper_who_never_opted_in_is_skipped_and_gets_no_series(): void {
+        $row     = [
+            'id'     => '7',
+            'email'  => 'guest@x.test',
+            'status' => 'abandoned',
+        ];
+        $trigger = new CartAbandoned();
+        $this->opt_in( true );
+        try {
+            // A guest cart with no earlier order: no record.
+            $this->db->results = [ $row, [] ];
+            $this->assertFalse( $trigger->claim( [ 'cart_id' => 7 ] ) );
+            $this->assertSame( 'The shopper hasn’t opted in to marketing emails.', $trigger->skip_reason( [ 'cart_id' => 7 ] ), 'the Skipped runs say why' );
+            $this->assertStringNotContainsString( 'series_at =', implode( "\n", array_column( $this->db->calls, 1 ) ), 'no series, so no coupon and no 7-day block' );
+
+            $this->db->results = [ $row, [ [ 'status' => 'subscribed' ] ], null, 1 ];
+            $this->assertTrue( $trigger->claim( [ 'cart_id' => 7 ] ), 'an opted-in shopper starts one' );
+        } finally {
+            $this->opt_in( false );
+        }
+    }
+
+    public function test_turning_opt_in_on_stops_a_running_series_of_a_shopper_who_never_opted_in(): void {
+        $row = [
+            'id'     => '7',
+            'email'  => 'ann@x.test',
+            'status' => 'abandoned',
+            'items'  => '[{"product_id":1}]',
+        ];
+        $this->db->results = [ $row, [] ];
+        $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ), 'mode off: it goes on' );
+
+        $this->opt_in( true );
+        try {
+            $this->db->results = [ $row, [] ];
+            $this->assertSame( 'The shopper hasn’t opted in to marketing emails.', ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
+            $this->db->results = [ $row, [ [ 'status' => 'subscribed' ] ] ];
+            $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
+        } finally {
+            $this->opt_in( false );
+        }
     }
 
     public function test_a_failed_consent_read_never_stops_a_running_series(): void {

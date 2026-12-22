@@ -15,19 +15,27 @@ final class Consent {
      * Why a delivery to the address is held back; null = it may go.
      *
      * @param string|null $status `ConsentStore::status()` of the recipient.
+     * @param bool        $opt_in Opt-in mode applies: it's on and the recipient is the run's customer.
      */
-    public static function delivery_block( ?string $status ): ?string {
-        return ConsentStore::UNSUBSCRIBED === $status ? __( 'The customer unsubscribed from these emails.', 'yaymatik-automation-for-woocommerce' ) : null;
+    public static function delivery_block( ?string $status, bool $opt_in ): ?string {
+        if ( ConsentStore::UNSUBSCRIBED === $status ) {
+            return __( 'The customer unsubscribed from these emails.', 'yaymatik-automation-for-woocommerce' );
+        }
+        return $opt_in && ConsentStore::SUBSCRIBED !== $status ? __( 'The customer hasn’t opted in to marketing emails.', 'yaymatik-automation-for-woocommerce' ) : null;
     }
 
     /**
-     * Why a cart's reminders don't reach its shopper; null = they may.
+     * Why a cart's reminders don't reach its shopper; null = they may. Cart reminders are always marketing.
      *
      * @param string $email
      * @throws ConsentUnavailable When the read fails.
      */
     public static function marketing_block( string $email ): ?string {
-        return ConsentStore::UNSUBSCRIBED === ConsentStore::status( $email ) ? Cancellation::unsubscribed() : null;
+        $status = ConsentStore::status( $email );
+        if ( ConsentStore::UNSUBSCRIBED === $status ) {
+            return Cancellation::unsubscribed();
+        }
+        return OptIn::on() && ConsentStore::SUBSCRIBED !== $status ? __( 'The shopper hasn’t opted in to marketing emails.', 'yaymatik-automation-for-woocommerce' ) : null;
     }
 
     /**

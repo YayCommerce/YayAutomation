@@ -588,6 +588,7 @@
             "customer.purchased_product_ids": "pro",
             "customer.meta": "pro",
             "customer.unsubscribed": "lite",
+            "customer.subscribed": "lite",
             "customer.tags": "lite"
         },
         "order": {

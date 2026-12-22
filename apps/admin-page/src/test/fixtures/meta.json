@@ -1644,7 +1644,7 @@
                         "required": true,
                         "requiredMessage": "{{ step }} needs an email address.",
                         "variables": true,
-                        "help": "One email address, or a variable such as the customer’s email.",
+                        "help": "One email address, or a variable such as the customer’s email. Use Send internal email for staff and partners.",
                         "default": "{{ customer.email }}"
                     },
                     {
@@ -7308,6 +7308,13 @@
                     {
                         "key": "customer.unsubscribed",
                         "label": "Customer unsubscribed",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true
+                    },
+                    {
+                        "key": "customer.subscribed",
+                        "label": "Customer opted in to marketing emails",
                         "type": "boolean",
                         "valueType": "boolean",
                         "conditional": true

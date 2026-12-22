@@ -6,7 +6,7 @@ import { createHashRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { toast } from '@/components/ui/sonner';
-import { getSettings, saveSettings, SettingsError } from './api/settings.api';
+import { getOptInImpact, getSettings, saveSettings, SettingsError } from './api/settings.api';
 import SettingsPage from './SettingsPage';
 
 vi.mock('@/components/ui/sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
@@ -18,6 +18,7 @@ vi.mock('./api/settings.api', async (original) => ({
   ...(await original<typeof import('./api/settings.api')>()),
   getSettings: vi.fn(),
   saveSettings: vi.fn(),
+  getOptInImpact: vi.fn(),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,6 +31,8 @@ const settings: SettingsResponse = {
   runRetentionDays: 90,
   loopItemLimit: 500,
   unsubscribeText: '',
+  marketingOptIn: false,
+  optInLabel: '',
   unsubscribeDefault: 'You won’t get emails like this one from Shop any more.',
 };
 
@@ -113,6 +116,85 @@ function deferredSave() {
   vi.mocked(saveSettings).mockReturnValue(new Promise((r) => (resolve = r)));
   return (saved: SettingsResponse) => act(async () => resolve(saved));
 }
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+
+describe('opt-in mode', () => {
+  beforeEach(() => {
+    vi.mocked(getOptInImpact).mockClear();
+    vi.mocked(getOptInImpact).mockResolvedValue({
+      workflows: [{ id: '3', name: 'Win-back offer' }],
+      cartWorkflows: [{ id: '4', name: 'Cart reminder' }],
+      optedIn: 0,
+    });
+  });
+
+  it('asks first, listing what it holds back, and saves only after Turn on and Save changes', async () => {
+    vi.mocked(saveSettings).mockResolvedValue({ ...settings, marketingOptIn: true });
+    await render();
+
+    await click(field<HTMLButtonElement>('marketingOptIn'));
+    await settle();
+
+    const text = dialog()?.textContent ?? '';
+    expect(text).toContain('Only email customers who opted in?');
+    expect(text).toContain('These workflows stop emailing customers who haven’t opted in:');
+    expect(text).toContain('Win-back offer');
+    expect(text).toContain('Cart reminders reach only shoppers who opted in on an earlier order:');
+    expect(text).toContain('Cart reminder');
+    expect(text).toContain('0 customers have opted in so far.');
+    expect(text).toContain('Use Send internal email for staff and partners.');
+    expect(field<HTMLButtonElement>('marketingOptIn').getAttribute('aria-checked')).toBe('false');
+
+    await click(button('Turn on', dialog()!)!);
+    expect(dialog()).toBeNull();
+    expect(field<HTMLButtonElement>('marketingOptIn').getAttribute('aria-checked')).toBe('true');
+    expect(saveSettings).not.toHaveBeenCalled();
+
+    await click(saveButton());
+    expect(sentBody(0)).toEqual({ marketingOptIn: true });
+  });
+
+  it('Cancel leaves it off', async () => {
+    await render();
+    await click(field<HTMLButtonElement>('marketingOptIn'));
+    await settle();
+    await click(button('Cancel', dialog()!)!);
+
+    expect(field<HTMLButtonElement>('marketingOptIn').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('turns off without asking', async () => {
+    vi.mocked(getSettings).mockResolvedValue({ ...settings, marketingOptIn: true });
+    await render();
+    await click(field<HTMLButtonElement>('marketingOptIn'));
+
+    expect(dialog()).toBeNull();
+    expect(field<HTMLButtonElement>('marketingOptIn').getAttribute('aria-checked')).toBe('false');
+    expect(getOptInImpact).not.toHaveBeenCalled();
+  });
+
+  it('says when the count can’t be read', async () => {
+    vi.mocked(getOptInImpact).mockResolvedValue({ workflows: [], cartWorkflows: [], optedIn: null });
+    await render();
+    await click(field<HTMLButtonElement>('marketingOptIn'));
+    await settle();
+
+    expect(dialog()?.textContent).toContain('Couldn’t count the customers who opted in.');
+    expect(dialog()?.textContent).not.toContain('These workflows');
+  });
+
+  it('sends the checkbox text, with the default as its placeholder', async () => {
+    vi.mocked(saveSettings).mockResolvedValue({ ...settings, optInLabel: 'Send me deals' });
+    await render();
+
+    expect(field<HTMLInputElement>('optInLabel').placeholder).toBe('Email me news and offers');
+    type(field<HTMLInputElement>('optInLabel'), 'Send me deals');
+    await click(saveButton());
+
+    expect(sentBody(0)).toEqual({ optInLabel: 'Send me deals' });
+  });
+});
 
 describe('SettingsPage', () => {
   it('puts Save changes in the header slot', async () => {

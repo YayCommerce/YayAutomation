@@ -63,7 +63,7 @@ class SendEmail extends Action implements EmailStep {
                 ->required( __( '{{ step }} needs an email address.', 'yaymatik-automation-for-woocommerce' ) )
                 ->variables()
                 ->default( '{{ customer.email }}' )
-                ->help( __( 'One email address, or a variable such as the customer’s email.', 'yaymatik-automation-for-woocommerce' ) ),
+                ->help( __( 'One email address, or a variable such as the customer’s email. Use Send internal email for staff and partners.', 'yaymatik-automation-for-woocommerce' ) ),
             Field::text( 'subject', __( 'Subject', 'yaymatik-automation-for-woocommerce' ) )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
                 ->required( __( '{{ step }} needs a subject.', 'yaymatik-automation-for-woocommerce' ) )

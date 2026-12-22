@@ -6,7 +6,8 @@
  * sends after; `page-prepare` / `page-check <state>` / `page-done`: the unsubscribe page, posted from the host by
  * check-consent.sh, while installing and after; `action <store>`: Unsubscribe customer on an account's and a guest's order;
  * `transactional <store>`: a transactional-only workflow and a marketing one on an unsubscribed and a new customer's orders,
- * Preview and Send test, and the cart trigger refused on PUT, Activate and Apply.
+ * Preview and Send test, and the cart trigger refused on PUT, Activate and Apply; `optin-prepare` / `optin-tracking` /
+ * `optin-check`: the checkout checkbox, posted from the host; `optin-cart <store>`: opt-in mode on abandoned carts.
  * Prints PASS / FAIL / INFO lines.
  *
  * @package YayMatik
@@ -120,9 +121,21 @@ $due = function ( int $run_id ) use ( $wpdb, $pending ) {
         ActionScheduler::runner()->process_action( $action );
     }
 };
+/** The site's settings, Cash on delivery and checkout sign-up as they are, for the cleanup to put back. */
+$keep_settings = function () {
+    update_option(
+        'yaymatik_check_consent_restore',
+        [
+            'settings' => get_option( 'yaymatik_settings', [] ),
+            'cod'      => get_option( 'woocommerce_cod_settings', false ),
+            'signup'   => get_option( 'woocommerce_enable_signup_and_login_from_checkout', false ),
+        ],
+        false
+    );
+};
 $since   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
 // Billing emails of every order the check places.
-const CHECK_CONSENT_BUYERS = [ 'order', 'page', 'account', 'guest', 'ann', 'bob', 'optin-block', 'nooptin-block', 'optout', 'optacct', 'optin-classic', 'nooptin-classic', 'optin-off', 'optin-classic-off', 'optnew-block', 'optnew-classic' ];
+const CHECK_CONSENT_BUYERS = [ 'cara', 'dan', 'eve', 'order', 'page', 'account', 'guest', 'ann', 'bob', 'optin-block', 'nooptin-block', 'optout', 'optacct', 'optin-classic', 'nooptin-classic', 'optin-off', 'optin-classic-off', 'optnew-block', 'optnew-classic' ];
 $cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
     $installed();
     // The site's settings and Cash on delivery as they were before `optin-prepare`.
@@ -149,6 +162,7 @@ $cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
     }
     yaymatik_check_remove_workflows( CHECK_CONSENT_PREFIX );
     $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE email LIKE %s', $unsubs, '%@' . $wpdb->esc_like( CHECK_CONSENT_DOMAIN ) ) );
+    $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE email LIKE %s', Schema::table( Schema::CARTS ), '%@' . $wpdb->esc_like( CHECK_CONSENT_DOMAIN ) ) );
     foreach ( wc_get_orders(
         [
             'limit'         => -1,
@@ -414,18 +428,80 @@ try {
             $ok( 'order_created' === WorkflowStore::find( $tx )['graph']['nodes'][0]['data']['block'], 'the live graph stays on Order created' );
             break;
 
+        case 'optin-cart':
+            // Opt-in on: Cara opted in, Dan never did. Each abandons a cart; one series starts, one run is Skipped.
+            $cleanup();
+            $keep_settings();
+            Settings::update(
+                [
+                    'marketing_opt_in' => true,
+                    'cart_tracking'    => true,
+                ]
+            );
+            $flow = $workflow(
+                'cart',
+                [
+                    $node( 'trigger', 'trigger', 'cart_abandoned', [] ),
+                    $node(
+                        'mail',
+                        'action',
+                        'send_email',
+                        [
+                            'to'      => '{{ customer.email }}',
+                            'subject' => CHECK_CONSENT_SUBJECT,
+                            'message' => 'Your cart',
+                        ]
+                    ),
+                ],
+                [ $edge( 'trigger', 'mail' ) ]
+            );
+            $ok( (bool) $flow, 'a cart workflow activates' );
+            ConsentStore::subscribe( $email( 'cara' ), 'checkout', true );
+            $carts = Schema::table( Schema::CARTS );
+            $cart  = function ( string $who ) use ( $email, $wpdb, $carts ): int {
+                $now = gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS );
+                $wpdb->insert(
+                    $carts,
+                    [
+                        'session_key'      => "check-consent-{$who}",
+                        'email'            => $email( $who ),
+                        'items'            => '[{"product_id":1,"quantity":1}]',
+                        'status'           => 'abandoned',
+                        'last_activity_at' => $now,
+                        'abandoned_at'     => $now,
+                        'created_at'       => $now,
+                        'updated_at'       => $now,
+                    ]
+                );
+                return (int) $wpdb->insert_id;
+            };
+            $run_of = fn( int $id ) => $wpdb->get_row( $wpdb->prepare( 'SELECT status, error FROM %i WHERE workflow_id = %d AND subject = %s', RunStore::table(), $flow, "cart:{$id}" ), ARRAY_A );
+            $series = fn( int $id ) => $wpdb->get_var( $wpdb->prepare( 'SELECT series_at FROM %i WHERE id = %d', $carts, $id ) );
+            foreach ( [ 'cara', 'dan' ] as $who ) {
+                $id = $cart( $who );
+                // The listeners were added when this process booted, before the workflow was on: hand the event over directly.
+                Runtime::dispatcher()->collect( StepRegistry::get( 'cart_abandoned' ), [ 'cart_id' => $id ] );
+                Runtime::dispatcher()->flush();
+                $run = $run_of( $id );
+                if ( 'cara' === $who ) {
+                    $ok( $run && 'skipped' !== $run['status'] && null !== $series( $id ), "cara (opted in): the series starts ({$run['status']})" );
+                } else {
+                    $ok( $run && 'skipped' === $run['status'] && 'The shopper hasn’t opted in to marketing emails.' === $run['error'], 'dan (no opt-in): the run is Skipped with the reason' );
+                    $ok( null === $series( $id ), 'dan: no series, so no coupon and no 7-day block' );
+                }
+            }
+            // A series that began while the mode was off stops at its next step once it's on.
+            Settings::update( [ 'marketing_opt_in' => false ] );
+            $eve = $cart( 'eve' );
+            $ok( null === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}" ), 'eve (no opt-in), mode off: her series goes on' );
+            Settings::update( [ 'marketing_opt_in' => true ] );
+            $ok( 'The shopper hasn’t opted in to marketing emails.' === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}" ), 'eve, mode on: her series stops' );
+            break;
+
         case 'optin-prepare':
             // Opt-in on, cart tracking on, Cash on delivery, a virtual product, a classic checkout page, an account; two unsubscribes.
             $cleanup();
-            update_option(
-                'yaymatik_check_consent_restore',
-                [
-                    'settings' => get_option( 'yaymatik_settings', [] ),
-                    'cod'      => get_option( 'woocommerce_cod_settings', false ),
-                    'signup'   => get_option( 'woocommerce_enable_signup_and_login_from_checkout', false ),
-                ],
-                false
-            );
+            $keep_settings();
             // Lets a shopper open an account at checkout, so a check can open one with someone else's address.
             update_option( 'woocommerce_enable_signup_and_login_from_checkout', 'yes' );
             Settings::update(

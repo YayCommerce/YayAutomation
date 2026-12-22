@@ -45,7 +45,7 @@ final class CustomerDataTest extends TestCase {
                 $ids             = isset( $query['customer_id'] ) ? ( $by_user[ $query['customer_id'] ] ?? [] ) : ( $by_email[ $query['billing_email'] ] ?? [] );
                 return array_slice( $ids, 0, $query['limit'] );
             },
-            fn( string $email ) => in_array( strtolower( $email ), $unsubscribed, true )
+            fn( string $email ) => in_array( strtolower( $email ), $unsubscribed, true ) ? 'unsubscribed' : null
         );
     }
 
@@ -77,7 +77,7 @@ final class CustomerDataTest extends TestCase {
 
     public function test_the_free_edition_has_no_history_account_or_custom_fields(): void {
         $this->assertSame(
-            [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'unsubscribed', 'tags' ],
+            [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'unsubscribed', 'subscribed', 'tags' ],
             array_keys( $this->item( [], [] )->fields() )
         );
     }
@@ -241,6 +241,19 @@ final class CustomerDataTest extends TestCase {
 
         $this->assertTrue( $value( $this->order( 10, 0, 'Ann@x.com' ) ) );
         $this->assertFalse( $value( $this->order( 11, 0, 'bob@x.com' ) ) );
+    }
+
+    public function test_subscribed_is_true_only_for_a_stored_opt_in(): void {
+        $statuses = [
+            'ann@x.com' => 'subscribed',
+            'bob@x.com' => 'unsubscribed',
+        ];
+        $item     = new CustomerData( fn() => [], fn( string $email ) => $statuses[ strtolower( $email ) ] ?? null );
+        $value    = $item->fields()['subscribed']['value'];
+
+        $this->assertTrue( $value( $this->order( 10, 0, 'Ann@x.com' ) ) );
+        $this->assertFalse( $value( $this->order( 11, 0, 'bob@x.com' ) ) );
+        $this->assertFalse( $value( $this->order( 12, 0, 'cy@x.com' ) ), 'no record: not opted in' );
     }
 
     public function test_unsubscribed_throws_on_a_failed_read_instead_of_reading_false(): void {

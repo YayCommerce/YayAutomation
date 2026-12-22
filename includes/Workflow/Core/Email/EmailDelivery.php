@@ -2,9 +2,11 @@
 namespace YayMatik\Workflow\Core\Email;
 
 use YayMatik\Workflow\Core\Consent\Consent;
+use YayMatik\Workflow\Core\Consent\OptIn;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\ConsentStore;
+use YayMatik\Workflow\DataItems\CustomerData;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -19,13 +21,18 @@ final class EmailDelivery {
     /** @var callable fn( string $email ): ?string, as `ConsentStore::status()`. */
     private $consent;
 
+    /** @var callable fn(): bool, as `OptIn::on()`. */
+    private $opt_in;
+
     /**
      * @param UnsubscribeLink|null $links   Null = with the stored secret.
      * @param callable|null        $consent fn( string $email ): ?string; null = `ConsentStore::status()`.
+     * @param callable|null        $opt_in  fn(): bool; null = `OptIn::on()`.
      */
-    public function __construct( ?UnsubscribeLink $links = null, ?callable $consent = null ) {
+    public function __construct( ?UnsubscribeLink $links = null, ?callable $consent = null, ?callable $opt_in = null ) {
         $this->links   = $links;
         $this->consent = $consent ?? [ ConsentStore::class, 'status' ];
+        $this->opt_in  = $opt_in ?? [ OptIn::class, 'on' ];
     }
 
     /**
@@ -44,7 +51,8 @@ final class EmailDelivery {
         }
         // A transactional-only workflow emails every customer, unsubscribed or not, with no link to unsubscribe.
         $marketing = EmailStep::AUDIENCE_CUSTOMER === $step->email_audience() && ! $scope->is_transactional();
-        $block     = $marketing ? Consent::delivery_block( ( $this->consent )( $to ) ) : null;
+        // Opt-in is the customer's to give: an address typed in To (a partner, a supplier) is held back only by an unsubscribe.
+        $block = $marketing ? Consent::delivery_block( ( $this->consent )( $to ), ( $this->opt_in )() && self::is_customer( $to, $scope ) ) : null;
         if ( null !== $block ) {
             return StepResult::skipped( $block );
         }
@@ -58,6 +66,24 @@ final class EmailDelivery {
             return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }
         return StepResult::ok( [ 'to' => $to ] );
+    }
+
+    /**
+     * Whether the address is the run's customer's (in a For each, the loop item's), by address, not by how To was written.
+     * A run with no customer has none; a customer that can't be read counts as the recipient.
+     *
+     * @param string $to Normalized.
+     * @param Scope  $scope
+     */
+    private static function is_customer( string $to, Scope $scope ): bool {
+        try {
+            if ( null === $scope->get( CustomerData::ID ) ) {
+                return false;
+            }
+            return UnsubscribeLink::normalize( (string) $scope->get( CustomerData::ID . '.email' ) ) === $to;
+        } catch ( \Throwable $e ) {
+            return true;
+        }
     }
 
     /**

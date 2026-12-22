@@ -256,6 +256,41 @@ final class ExtensionEmailTest extends TestCase {
         $this->assertSame( [], $action->requires(), 'a typed recipient needs no customer' );
     }
 
+    public function test_with_opt_in_on_its_customer_recipient_needs_an_opt_in_and_a_setting_only_when_it_is_the_customer(): void {
+        $declare = function ( string $recipient ) {
+            $args = Declaration::action(
+                new ExtensionModule( 'acme', 'Acme', '', '', null, fn() => true ),
+                'acme_mail',
+                [
+                    'label'       => 'Mail',
+                    'description' => 'Sends.',
+                    'settings'    => [
+                        'to' => [
+                            'type'  => 'text',
+                            'label' => 'To',
+                        ],
+                    ],
+                    'email'       => [
+                        'recipient' => $recipient,
+                        'build'     => fn() => [
+                            'subject' => 'S',
+                            'html'    => '<body>Hi</body>',
+                        ],
+                    ],
+                ]
+            );
+            return new ExtensionEmailAction( 'acme', 'acme_mail', $args, new EmailDelivery( new UnsubscribeLink( 'secret' ), fn() => null, fn() => true ) );
+        };
+
+        $customer = $declare( 'customer' )->run( self::scope(), [] );
+        $partner  = $declare( 'to' )->run( self::scope(), [ 'to' => 'partner@example.test' ] );
+        $same     = $declare( 'to' )->run( self::scope(), [ 'to' => 'ANN@example.test' ] );
+
+        $this->assertSame( 'The customer hasn’t opted in to marketing emails.', $customer->message() );
+        $this->assertTrue( $partner->is_ok(), 'a typed address isn’t the customer' );
+        $this->assertSame( 'The customer hasn’t opted in to marketing emails.', $same->message(), 'by address, not by how it was written' );
+    }
+
     public function test_a_run_sends_to_the_customer_and_skips_one_who_unsubscribed(): void {
         $action = $this->action(
             [

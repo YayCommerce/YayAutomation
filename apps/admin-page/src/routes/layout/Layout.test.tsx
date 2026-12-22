@@ -22,6 +22,8 @@ vi.mock('@/routes/settings/api/settings.api', async (original) => ({
     runRetentionDays: 90,
     loopItemLimit: 500,
     unsubscribeText: '',
+    marketingOptIn: false,
+    optInLabel: '',
     unsubscribeDefault: '',
   })),
 }));

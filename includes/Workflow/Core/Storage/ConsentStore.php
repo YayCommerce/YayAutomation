@@ -148,6 +148,24 @@ final class ConsentStore {
     }
 
     /**
+     * Addresses opted in on the channel; null when the table can't be read.
+     *
+     * @param string $channel
+     */
+    public static function subscribed_count( string $channel = self::EMAIL ): ?int {
+        if ( ! Schema::consent_ready() ) {
+            return null;
+        }
+        global $wpdb;
+        try {
+            $rows = self::read( $wpdb->prepare( 'SELECT COUNT(*) AS n FROM %i WHERE channel = %s AND status = %s', self::table(), $channel, self::SUBSCRIBED ) );
+        } catch ( ConsentUnavailable $e ) {
+            return null;
+        }
+        return (int) ( $rows[0]->n ?? 0 );
+    }
+
+    /**
      * The rows of a read, as objects.
      *
      * @param string $sql Prepared.

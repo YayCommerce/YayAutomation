@@ -18,16 +18,16 @@ class CustomerData extends DataItem {
     /** @var callable fn( array $query ): int[] */
     private $paid_orders;
 
-    /** @var callable fn( string $email ): bool */
-    private $unsubscribed;
+    /** @var callable fn( string $email ): ?string */
+    private $consent;
 
     /**
-     * @param callable|null $paid_orders  fn( array $query ): int[]; null = `find_paid_orders()`.
-     * @param callable|null $unsubscribed fn( string $email ): bool; null = the stored status. Throws `ConsentUnavailable` on a failed read.
+     * @param callable|null $paid_orders fn( array $query ): int[]; null = `find_paid_orders()`.
+     * @param callable|null $consent     fn( string $email ): ?string, as `ConsentStore::status()`, which it defaults to. Throws `ConsentUnavailable` on a failed read.
      */
-    public function __construct( ?callable $paid_orders = null, ?callable $unsubscribed = null ) {
-        $this->paid_orders  = $paid_orders ?? [ self::class, 'find_paid_orders' ];
-        $this->unsubscribed = $unsubscribed ?? fn( string $email ): bool => ConsentStore::UNSUBSCRIBED === ConsentStore::status( $email );
+    public function __construct( ?callable $paid_orders = null, ?callable $consent = null ) {
+        $this->paid_orders = $paid_orders ?? [ self::class, 'find_paid_orders' ];
+        $this->consent     = $consent ?? [ ConsentStore::class, 'status' ];
     }
 
     public function id(): string {
@@ -117,7 +117,12 @@ class CustomerData extends DataItem {
             'unsubscribed'    => [
                 'label' => __( 'Customer unsubscribed', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_BOOLEAN,
-                'value' => fn( $customer ) => (bool) ( $this->unsubscribed )( (string) $customer->get_billing_email() ),
+                'value' => fn( $customer ) => ConsentStore::UNSUBSCRIBED === ( $this->consent )( (string) $customer->get_billing_email() ),
+            ],
+            'subscribed'      => [
+                'label' => __( 'Customer opted in to marketing emails', 'yaymatik-automation-for-woocommerce' ),
+                'type'  => self::TYPE_BOOLEAN,
+                'value' => fn( $customer ) => ConsentStore::SUBSCRIBED === ( $this->consent )( (string) $customer->get_billing_email() ),
             ],
             'tags'            => [
                 'label'   => __( 'Customer tags', 'yaymatik-automation-for-woocommerce' ),
@@ -145,6 +150,7 @@ class CustomerData extends DataItem {
             'is_first_order'  => true,
             'is_guest'        => false,
             'unsubscribed'    => false,
+            'subscribed'      => true,
             'tags'            => [
                 'value' => [ 'vip' ],
                 'text'  => 'VIP',

@@ -297,6 +297,15 @@ describe('a step issue in its panel', () => {
     expect(notice()).toBeNull();
   });
 
+  it('says in the To help to use Send internal email for staff and partners', () => {
+    mount(sendEmail('<p>Hi</p>'), 'customer', 'review');
+
+    const to = [...container.querySelectorAll('[data-slot="field"]')].find(
+      (field) => field.querySelector('label')?.textContent?.trim() === 'To',
+    )!;
+    expect(to.textContent).toContain('Use Send internal email for staff and partners.');
+  });
+
   it('stays quiet while the step is being set up', () => {
     mount(sendEmail('<p>{{ steps.coupon.code }}</p>'), 'customer', 'none');
     expect(container.textContent).not.toContain('needs the Generate coupon step');
