@@ -4,8 +4,8 @@ import { steps } from '@/routes/workflows/steps';
 
 const count = (kind: string) => Object.values(steps).filter((step) => step.kind === kind).length;
 
-it('adds 6 triggers and 10 actions to the free edition’s 13 triggers (Interval and Manual among them) and 14 actions, the four Get data steps among them', () => {
-  expect([count('trigger'), count('action')]).toEqual([19, 24]);
+it('adds 6 triggers and 11 actions to the free edition’s 13 triggers (Interval and Manual among them) and 14 actions, the four Get data steps among them', () => {
+  expect([count('trigger'), count('action')]).toEqual([19, 25]);
 });
 
 it('draws the customer milestones with the icons the pages mock draws', () => {
@@ -32,6 +32,7 @@ it('builds no Pro step without a license, so a catalog without them still loads'
     'send_slack_message',
     'send_discord_message',
     'send_google_chat_message',
+    'send_telegram_message',
   ];
   automation.steps = Object.fromEntries(Object.entries(all).filter(([id]) => !pro.includes(id)));
   window.yayMatikPro.licensed = false;

@@ -38,3 +38,5 @@ export const sendSlackMessageStep = () =>
   chatStep('send_slack_message', 'Slack', { Form: SlackForm, where: slackWhere });
 export const sendDiscordMessageStep = () => chatStep('send_discord_message', 'Discord');
 export const sendGoogleChatMessageStep = () => chatStep('send_google_chat_message', 'Google Chat');
+export const sendTelegramMessageStep = () =>
+  chatStep('send_telegram_message', 'Telegram', { where: (config) => pickedLabel(config.chat) });

@@ -2003,6 +2003,14 @@
                 "outputs": [],
                 "facts": []
             },
+            "send_telegram_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Telegram message",
+                "outputs": [],
+                "facts": []
+            },
             "ab_split": {
                 "module": "yaymatik",
                 "plugin": "YayMatik Pro",
@@ -5981,6 +5989,7 @@
                 "send_slack_message",
                 "send_discord_message",
                 "send_google_chat_message",
+                "send_telegram_message",
                 "ab_split"
             ],
             "fields": [
