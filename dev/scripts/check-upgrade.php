@@ -931,8 +931,8 @@ switch ( $phase ) {
             ] !== $flow['settings']
         );
         $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit, replaces no feature and is not transactional-only' );
-        // A Lite→Pro update turns the Pro steps the Lite catalog listed as inactive or missing into live ones.
-        $lost_paths = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/#', $path ) ) );
+        // A Lite→Pro update turns the Pro steps the Lite catalog listed as inactive or missing into live ones; a field's help is copy.
+        $lost_paths = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/|/help$#', $path ) ) );
         $ok( ! $lost_paths, 'Catalog: the new build only adds to the 1.0 catalog' . ( $lost_paths ? ' (changed: ' . implode( ', ', array_slice( $lost_paths, 0, 8 ) ) . ')' : '' ) );
         $steps = Schema::table( Schema::RUN_STEPS );
         $ok( $before['tables'][ $steps ]['count'] === $after['tables'][ $steps ]['count'], 'run_steps: no row added or lost' );
