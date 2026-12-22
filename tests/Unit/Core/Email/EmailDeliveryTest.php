@@ -64,13 +64,13 @@ final class EmailDeliveryTest extends TestCase {
             }
 
             /**
-             * @param array       $config
-             * @param Values      $values
-             * @param string|null $unsubscribe
-             * @param bool        $test
+             * @param array  $config
+             * @param Values $values
+             * @param string $mode
+             * @param string $unsubscribe
              */
-            public function compose_email( array $config, Values $values, ?string $unsubscribe, bool $test = false ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- EmailStep's signature.
-                $this->test->composed( $unsubscribe, $test );
+            public function compose_email( array $config, Values $values, string $mode, string $unsubscribe ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- EmailStep's signature.
+                $this->test->composed( $unsubscribe, $mode );
                 return [
                     'subject' => 'Hi',
                     'heading' => 'Hi',
@@ -91,11 +91,11 @@ final class EmailDeliveryTest extends TestCase {
     }
 
     /**
-     * @param string|null $unsubscribe
-     * @param bool        $test
+     * @param string $unsubscribe
+     * @param string $mode
      */
-    public function composed( ?string $unsubscribe, bool $test ): void {
-        $this->composed = [ $unsubscribe, $test ];
+    public function composed( string $unsubscribe, string $mode ): void {
+        $this->composed = [ $unsubscribe, $mode ];
     }
 
     public function test_a_customer_email_gets_its_unsubscribe_link_and_outputs_to(): void {
@@ -103,7 +103,7 @@ final class EmailDeliveryTest extends TestCase {
 
         $this->assertTrue( $result->is_ok() );
         $this->assertSame( [ 'to' => 'ann@example.test' ], $result->outputs() );
-        $this->assertSame( [ ( new UnsubscribeLink( 'secret' ) )->url( 'ann@example.test' ), false ], $this->composed );
+        $this->assertSame( [ ( new UnsubscribeLink( 'secret' ) )->url( 'ann@example.test' ), 'send' ], $this->composed );
         $this->assertSame( [ 'ann@example.test', 'Hi', '<p>Body</p>' ], FakeMailer::$current->sent[0] );
     }
 
@@ -111,7 +111,27 @@ final class EmailDeliveryTest extends TestCase {
         $result = $this->delivery()->deliver( $this->step( 'staff', 'gone@example.test' ), [], new Scope() );
 
         $this->assertTrue( $result->is_ok() );
-        $this->assertSame( [ '', false ], $this->composed, 'a real send without a link, not a preview' );
+        $this->assertSame( [ '', 'send' ], $this->composed, 'a real send without a link, not a preview' );
+    }
+
+    public function test_a_transactional_workflow_emails_an_unsubscribed_customer_with_no_link_and_reads_no_consent(): void {
+        $scope = new Scope();
+        $scope->set_transactional( true );
+        $read     = 0;
+        $delivery = new EmailDelivery(
+            new UnsubscribeLink( 'secret' ),
+            function () use ( &$read ) {
+                ++$read;
+                return 'unsubscribed';
+            }
+        );
+
+        $result = $delivery->deliver( $this->step( 'customer', 'gone@example.test' ), [], $scope );
+
+        $this->assertTrue( $result->is_ok() );
+        $this->assertSame( [ '', 'send' ], $this->composed );
+        $this->assertSame( 0, $read, 'no consent read: a failed one can’t hold it up' );
+        $this->assertSame( 'gone@example.test', FakeMailer::$current->sent[0][0] );
     }
 
     public function test_an_unsubscribed_customer_is_skipped_and_nothing_is_built(): void {

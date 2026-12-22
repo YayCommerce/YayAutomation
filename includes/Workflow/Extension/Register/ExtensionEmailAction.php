@@ -107,20 +107,20 @@ final class ExtensionEmailAction extends ExtensionAction implements EmailStep {
     /**
      * The plugin's `build`, then merge tags, then the footer when the HTML lacks the unsubscribe link.
      *
-     * @param array       $config
-     * @param Values      $values
-     * @param string|null $unsubscribe Null = Preview or Send test: the plugin gets `#`; '' = a staff send.
-     * @param bool        $test        Send test.
+     * @param array  $config
+     * @param Values $values
+     * @param string $mode
+     * @param string $unsubscribe '' = none: the plugin's `unsubscribe_url()` is '' and core adds no footer.
      * @throws \RuntimeException When `build` throws or returns no HTML: its message in Preview, "Couldn't build the email." in a run.
      */
-    public function compose_email( array $config, Values $values, ?string $unsubscribe, bool $test = false ): array {
-        $preview = null === $unsubscribe;
-        $url     = self::AUDIENCE_STAFF === $this->email_audience() ? '' : ( $unsubscribe ?? '#' );
+    public function compose_email( array $config, Values $values, string $mode, string $unsubscribe ): array {
+        $preview = self::MODE_SEND !== $mode;
+        $url     = self::AUDIENCE_STAFF === $this->email_audience() ? '' : $unsubscribe;
         $run     = new RunAdapter(
             $values,
             [
                 'preview' => $preview,
-                'test'    => $test,
+                'test'    => self::MODE_TEST === $mode,
             ],
             $url
         );

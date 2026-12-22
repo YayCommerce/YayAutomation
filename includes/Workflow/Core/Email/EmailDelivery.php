@@ -42,13 +42,14 @@ final class EmailDelivery {
         if ( self::went( $scope ) ) {
             return StepResult::ok( [ 'to' => $to ] );
         }
-        $customer = EmailStep::AUDIENCE_CUSTOMER === $step->email_audience();
-        $block    = $customer ? Consent::delivery_block( ( $this->consent )( $to ) ) : null;
+        // A transactional-only workflow emails every customer, unsubscribed or not, with no link to unsubscribe.
+        $marketing = EmailStep::AUDIENCE_CUSTOMER === $step->email_audience() && ! $scope->is_transactional();
+        $block     = $marketing ? Consent::delivery_block( ( $this->consent )( $to ) ) : null;
         if ( null !== $block ) {
             return StepResult::skipped( $block );
         }
 
-        $email = $step->compose_email( $config, $scope, $customer ? $this->links()->url( $to ) : '', $scope->is_test() );
+        $email = $step->compose_email( $config, $scope, EmailStep::MODE_SEND, $marketing ? $this->links()->url( $to ) : '' );
         // Built, so an error in it shows; a test run sends nothing, so no delivery mark.
         if ( $scope->is_test() ) {
             return StepResult::ok( [ 'to' => $to ] );

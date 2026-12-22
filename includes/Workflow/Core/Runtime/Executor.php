@@ -180,6 +180,8 @@ final class Executor {
         $scope = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
         $test  = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
         $scope->set_test( $test );
+        // Read each slice: a waiting run follows the switch as it is when it resumes.
+        $scope->set_transactional( ! empty( $this->workflows->find( (int) $run['workflow_id'] )['settings']['transactional'] ) );
         $trigger = ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) );
         $scope->set_trigger( $trigger instanceof Trigger ? $trigger->configured( (array) ( GraphSchema::trigger( $graph['nodes'] )['data']['config'] ?? [] ) ) : null );
         $scope->set_output_display( self::output_display( $nodes, $this->steps ) );

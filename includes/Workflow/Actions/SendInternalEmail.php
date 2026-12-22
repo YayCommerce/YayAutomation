@@ -87,7 +87,7 @@ class SendInternalEmail extends Action implements EmailStep {
         if ( EmailDelivery::went( $scope ) ) {
             return StepResult::ok( [ 'to' => $recipients ] );
         }
-        if ( ! EmailDelivery::send( $recipients, $this->compose_email( $config, $scope, null ), $scope->step_key() ) ) {
+        if ( ! EmailDelivery::send( $recipients, $this->compose_email( $config, $scope, self::MODE_SEND, '' ), $scope->step_key() ) ) {
             return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }
         return StepResult::ok( [ 'to' => $recipients ] );
@@ -101,7 +101,7 @@ class SendInternalEmail extends Action implements EmailStep {
      */
     public function test( Scope $scope, array $config ): StepResult {
         $recipients = self::recipients( $config );
-        $this->compose_email( $config, $scope, null );
+        $this->compose_email( $config, $scope, self::MODE_SEND, '' );
         return StepResult::ok( [ 'to' => $recipients ] );
     }
 
@@ -127,13 +127,13 @@ class SendInternalEmail extends Action implements EmailStep {
     /**
      * The email as it goes out. The subject is also the heading.
      *
-     * @param array       $config
-     * @param Values      $values
-     * @param string|null $unsubscribe Not used: staff emails have no unsubscribe link.
-     * @param bool        $test        Not used: Send test gets the same email.
+     * @param array  $config
+     * @param Values $values
+     * @param string $mode        Not used: Send test gets the same email.
+     * @param string $unsubscribe Not used: staff emails have no unsubscribe link.
      * @return array [ 'subject' => string, 'heading' => string, 'body' => HTML in the WooCommerce wrapper, 'headers', 'raw' => false ]
      */
-    public function compose_email( array $config, Values $values, ?string $unsubscribe, bool $test = false ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- EmailStep's signature.
+    public function compose_email( array $config, Values $values, string $mode, string $unsubscribe ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- EmailStep's signature.
         // Merged values may contain line breaks; a subject must stay one line.
         $subject = Field::single_line( self::render( $config['subject'], $values ) );
         return [

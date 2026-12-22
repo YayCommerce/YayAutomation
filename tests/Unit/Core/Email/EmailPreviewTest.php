@@ -76,6 +76,17 @@ final class EmailPreviewTest extends TestCase {
         $this->assertSame( [], $sent['sampleProducts'] );
     }
 
+    public function test_a_transactional_workflow_previews_and_test_sends_with_no_unsubscribe_link(): void {
+        $marketing = EmailPreview::render( $this->graph(), 'm', self::CONFIG, 0 );
+        $preview   = EmailPreview::render( $this->graph(), 'm', self::CONFIG, 0, null, true );
+        EmailPreview::send_test( $this->graph(), 'm', self::CONFIG, 'you@example.test', 0, true );
+
+        $this->assertStringContainsString( '>Unsubscribe</a>', $marketing['html'] );
+        $this->assertStringNotContainsString( 'Unsubscribe', $preview['html'] );
+        $this->assertSame( FakeMailer::$current->sent[0][2], $preview['html'], 'Send test matches Preview' );
+        $this->assertTrue( $preview['sample'], 'sample data still' );
+    }
+
     public function test_another_plugins_email_step_previews_and_sends_its_own_document(): void {
         $declare = function ( $registrar ) {
             $registrar->module(

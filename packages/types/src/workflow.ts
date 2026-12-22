@@ -89,6 +89,8 @@ export interface WorkflowSettings {
   runLimit: RunLimit;
   /** Plugin features this workflow sends in the plugin's place. */
   replaces: string[];
+  /** Emails every customer, unsubscribed or not, with no unsubscribe link. Never with a cart trigger. */
+  transactional: boolean;
 }
 
 /** A plugin's own automation this workflow sends too, or was handed. */

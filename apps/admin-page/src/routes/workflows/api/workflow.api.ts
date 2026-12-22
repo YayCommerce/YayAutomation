@@ -82,9 +82,9 @@ export const createWorkflow = (workflow: Partial<Pick<Workflow, 'name' | 'graph'
  * Saves the name and/or graph; issues are allowed. The server puts the graph into the live workflow
  * when inactive, or into the draft when active. `options` tunes the request (e.g. `retry`).
  */
-/** `settings` takes the run limit only; `replaces` changes through Hand over. */
+/** `settings` takes the run limit and Transactional emails only; `replaces` changes through Hand over. */
 export type WorkflowChanges = Partial<Pick<Workflow, 'name' | 'graph'>> & {
-  settings?: Pick<Workflow['settings'], 'runLimit'>;
+  settings?: Partial<Pick<Workflow['settings'], 'runLimit' | 'transactional'>>;
 };
 
 export const updateWorkflow = (id: string, changes: WorkflowChanges, options?: Pick<Options, 'retry'>) =>

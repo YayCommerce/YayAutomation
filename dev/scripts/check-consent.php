@@ -4,7 +4,9 @@
  * table prefix, then installed: rows read `email` / `unsubscribed`, the old key is gone, a second channel fits; `store`:
  * upserts on the real table; `install <store>`: while another load installs DB 14, an order email waits for a retry and
  * sends after; `page-prepare` / `page-check <state>` / `page-done`: the unsubscribe page, posted from the host by
- * check-consent.sh, while installing and after; `action <store>`: Unsubscribe customer on an account's and a guest's order.
+ * check-consent.sh, while installing and after; `action <store>`: Unsubscribe customer on an account's and a guest's order;
+ * `transactional <store>`: a transactional-only workflow and a marketing one on an unsubscribed and a new customer's orders,
+ * Preview and Send test, and the cart trigger refused on PUT, Activate and Apply.
  * Prints PASS / FAIL / INFO lines.
  *
  * @package YayMatik
@@ -128,7 +130,7 @@ $cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
     foreach ( wc_get_orders(
         [
             'limit'         => -1,
-            'billing_email' => array_map( fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN, [ 'order', 'page', 'account', 'guest' ] ),
+            'billing_email' => array_map( fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN, [ 'order', 'page', 'account', 'guest', 'ann', 'bob' ] ),
         ]
     ) as $left ) {
         $left->delete( true );
@@ -302,6 +304,92 @@ try {
                 $ok( $stored && 'unsubscribed' === $stored['status'] && 'workflow' === $stored['source'], "{$who}: stored unsubscribed, source workflow" );
                 $ok( 'completed' === ( $second['status'] ?? '' ) && false === ( $second['output']['changed'] ?? null ), "{$who}: a second time changes nothing" );
             }
+            break;
+
+        case 'transactional':
+            $cleanup();
+            wp_set_current_user( 1 );
+            $sent = [];
+            add_filter(
+                'wp_mail',
+                function ( array $atts ) use ( &$sent ) {
+                    if ( false !== strpos( (string) $atts['subject'], CHECK_CONSENT_SUBJECT ) ) {
+                        $sent[] = $atts;
+                    }
+                    return $atts;
+                }
+            );
+            $rest  = function ( string $method, string $path, array $body = [] ) {
+                $request = new WP_REST_Request( $method, '/yaymatik/v1' . $path );
+                $request->set_header( 'content-type', 'application/json' );
+                $request->set_body( (string) wp_json_encode( $body ) );
+                return rest_do_request( $request );
+            };
+            $mail  = $node(
+                'mail',
+                'action',
+                'send_email',
+                [
+                    'to'      => '{{ customer.email }}',
+                    'subject' => CHECK_CONSENT_SUBJECT,
+                    'heading' => '',
+                    'message' => 'Hello',
+                ]
+            );
+            $graph = fn( string $trigger ) => [
+                'nodes' => [ $node( 'trigger', 'trigger', $trigger, [] ), $mail ],
+                'edges' => [ $edge( 'trigger', 'mail' ) ],
+            ];
+            $tx    = $workflow( 'transactional', $graph( 'order_created' )['nodes'], $graph( 'order_created' )['edges'] );
+            $mk    = $workflow( 'marketing', $graph( 'order_created' )['nodes'], $graph( 'order_created' )['edges'] );
+            $on    = $rest( 'PUT', "/workflows/{$tx}", [ 'settings' => [ 'transactional' => true ] ] );
+            $ok( $tx && $mk && 200 === $on->get_status() && true === $on->get_data()['settings']['transactional'], 'PUT turns Transactional emails only on' );
+            // Ann unsubscribed; Bob has no record. Each orders once; both workflows run on each order.
+            ConsentStore::unsubscribe( $email( 'ann' ), 'link' );
+            foreach ( [ 'ann', 'bob' ] as $who ) {
+                $order = wc_create_order();
+                $order->set_billing_email( $email( $who ) );
+                $order->save();
+                foreach ( [
+                    'transactional' => $tx,
+                    'marketing'     => $mk,
+                ] as $kind => $flow ) {
+                    $sent   = [];
+                    $run_id = Runtime::dispatcher()->start_run( WorkflowStore::find( $flow ), StepRegistry::get( 'order_created' ), [ 'order_id' => $order->get_id() ] );
+                    as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
+                    Runtime::worker()->run( $run_id );
+                    $step    = RunStepStore::find( $run_id, 'mail', 0 );
+                    $headers = implode( "\n", (array) ( $sent[0]['headers'] ?? [] ) );
+                    $linked  = false !== strpos( (string) ( $sent[0]['message'] ?? '' ), 'yaymatik_token' ) && false !== stripos( $headers, 'List-Unsubscribe:' );
+                    if ( 'transactional' === $kind ) {
+                        $ok( 'completed' === ( $step['status'] ?? '' ) && 1 === count( $sent ) && $email( $who ) === $sent[0]['to'], "{$who}: the transactional workflow emails them" );
+                        $ok( $sent && false === strpos( (string) $sent[0]['message'], 'Unsubscribe' ) && false === stripos( $headers, 'List-Unsubscribe' ), "{$who}: with no unsubscribe link or header" );
+                    } elseif ( 'ann' === $who ) {
+                        $ok( 'skipped' === ( $step['status'] ?? '' ) && 'The customer unsubscribed from these emails.' === $step['error'] && ! $sent, 'ann: the marketing workflow skips her' );
+                    } else {
+                        $ok( 'completed' === ( $step['status'] ?? '' ) && 1 === count( $sent ) && $linked, 'bob: the marketing workflow emails him with the link and header' );
+                    }
+                }
+            }
+            $preview = fn( int $flow ) => (string) ( $rest( 'POST', "/workflows/{$flow}/preview", [ 'nodeId' => 'mail', 'config' => $mail['data']['config'] ] )->get_data()['html'] ?? '' );
+            $ok( false === strpos( $preview( $tx ), 'Unsubscribe' ) && false !== strpos( $preview( $mk ), 'Unsubscribe' ), 'Preview: no link for the transactional workflow, the link for the other' );
+            $sent = [];
+            $rest( 'POST', "/workflows/{$tx}/send-test", [ 'nodeId' => 'mail', 'config' => $mail['data']['config'] ] );
+            $ok( 1 === count( $sent ) && false === strpos( (string) $sent[0]['message'], 'Unsubscribe' ), 'Send test matches: no link' );
+
+            // Cart triggers: refused on PUT, Activate and Apply.
+            $cart    = WorkflowStore::create( CHECK_CONSENT_PREFIX . ' cart (temporary)', $graph( 'cart_abandoned' ) );
+            $refused = $rest( 'PUT', "/workflows/{$cart['id']}", [ 'settings' => [ 'transactional' => true ] ] );
+            $ok( 400 === $refused->get_status() && 'yaymatik_transactional_cart' === $refused->get_data()['code'] && false === WorkflowStore::find( (int) $cart['id'] )['settings']['transactional'], 'PUT on a cart workflow: 400, not saved' );
+            $never = WorkflowStore::create( CHECK_CONSENT_PREFIX . ' never on (temporary)', $graph( 'order_created' ) );
+            $rest( 'PUT', "/workflows/{$never['id']}", [ 'settings' => [ 'transactional' => true ] ] );
+            $rest( 'PUT', "/workflows/{$never['id']}", [ 'graph' => $graph( 'cart_abandoned' ) ] );
+            $activate = $rest( 'POST', "/workflows/{$never['id']}/activate" );
+            $ok( 400 === $activate->get_status() && in_array( 'transactional_cart', array_column( $activate->get_data()['data']['errors'] ?? [], 'code' ), true ), 'Activate refuses a transactional workflow moved to a cart trigger' );
+            $rest( 'PUT', "/workflows/{$tx}", [ 'graph' => $graph( 'cart_abandoned' ) ] );
+            $apply = $rest( 'POST', "/workflows/{$tx}/apply" );
+            $ok( 400 === $apply->get_status() && in_array( 'transactional_cart', array_column( $apply->get_data()['data']['errors'] ?? [], 'code' ), true ), 'Apply refuses a draft that moves it to a cart trigger' );
+            $ok( 'order_created' === WorkflowStore::find( $tx )['graph']['nodes'][0]['data']['block'], 'the live graph stays on Order created' );
             break;
 
         case 'page-prepare':

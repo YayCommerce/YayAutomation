@@ -139,24 +139,24 @@ class SendEmail extends Action implements EmailStep {
     /**
      * The email as it goes out: subject, wrapped body with the unsubscribe link, headers.
      *
-     * @param array       $config
-     * @param Values      $values
-     * @param string|null $unsubscribe Null = a link to `#` and no List-Unsubscribe headers.
-     * @param bool        $test        Not used: Send test gets the same email.
+     * @param array  $config
+     * @param Values $values
+     * @param string $mode
+     * @param string $unsubscribe
      * @return array [ 'subject' => string, 'heading' => string, 'body' => HTML, 'headers' => string, 'raw' => false ]
      */
-    public function compose_email( array $config, Values $values, ?string $unsubscribe, bool $test = false ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- EmailStep's signature.
+    public function compose_email( array $config, Values $values, string $mode, string $unsubscribe ): array {
         $subject = self::plain_line( $config['subject'], $values );
         $heading = self::plain_line( $config['heading'], $values );
         $heading = '' === $heading ? $subject : $heading;
 
-        $body = EmailBody::render( $config['message'], $values ) . self::footer( $unsubscribe ?? '#' );
+        $body = EmailBody::render( $config['message'], $values ) . self::footer( $unsubscribe );
         return [
             'subject' => $subject,
             'heading' => $heading,
             // WooCommerce's template; the mailer inlines its styles when it sends.
             'body'    => WC()->mailer()->wrap_message( $heading, $body ),
-            'headers' => self::headers( (string) $unsubscribe ),
+            'headers' => self::headers( self::MODE_SEND === $mode ? $unsubscribe : '' ),
             'raw'     => false,
         ];
     }

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Check email consent on a real site: the DB 14 install from a 1.0-shaped table, the store's upserts, fail closed while another
 # load installs (an order email waits and sends after; the unsubscribe page shows its error); Unsubscribe customer on an account
-# and a guest; on the posts store and on HPOS.
+# and a guest; transactional-only workflows; on the posts store and on HPOS.
 # Needs the dev mail log (wp-env). Uses temporary workflows, orders and consent rows and removes them. Not for staging.
 #   ./run.sh check-consent --wp-env
 cd "$(dirname "$0")/../.." || exit 1
@@ -58,6 +58,7 @@ for store in posts hpos; do
   esac
   run install "$store"
   run action "$store"
+  run transactional "$store"
 done
 
 [[ $fails -eq 0 ]] || { echo "$fails check(s) failed."; exit 1; }

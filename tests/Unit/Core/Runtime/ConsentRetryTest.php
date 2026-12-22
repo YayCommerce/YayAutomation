@@ -190,6 +190,29 @@ final class ConsentRetryTest extends TestCase {
         ];
     }
 
+    public function test_a_waiting_run_follows_transactional_turned_on_when_it_resumes_and_reads_no_consent(): void {
+        $this->chain( 'mail', 0 );
+        $id = $this->customer_run();
+        $this->assertSame( 'waiting', $this->slice( $id ), 'consent unreadable while it is marketing' );
+
+        $this->workflows->workflows[9]['settings'] = [ 'transactional' => true ];
+        $this->wake( $id );
+
+        $this->assertSame( 'completed', $this->slice( $id ), 'consent still unreadable: not read at all' );
+        $this->assertCount( 1, FakeMailer::$current->sent );
+        $this->assertStringNotContainsString( 'Unsubscribe', FakeMailer::$current->sent[0][2] );
+        $this->assertStringNotContainsString( 'List-Unsubscribe', FakeMailer::$current->headers[0] );
+    }
+
+    public function test_a_transactional_test_run_sends_nothing(): void {
+        $this->workflows->workflows[9]['settings'] = [ 'transactional' => true ];
+        $this->chain( 'mail', 0 );
+        $id = $this->customer_run( RunStore::MODE_TEST );
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( [], FakeMailer::$current->sent );
+    }
+
     public function test_a_failed_consent_query_never_sends(): void {
         $this->install( true );
         $this->db->results = [ false ];

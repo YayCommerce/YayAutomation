@@ -215,6 +215,23 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( [ 't' => 'cart_tracking_off' ], self::codes_with_tracking( $changed, false ) );
     }
 
+    public function test_a_transactional_workflow_with_a_cart_trigger_is_refused_live_and_in_the_draft(): void {
+        $transactional = [
+            'settings' => [ 'transactional' => true ],
+            'draft'    => self::live_graph( 'cart_abandoned' ),
+        ];
+        $order_live    = [ 'graph' => self::live_graph( 'order_created' ) ] + $transactional + self::cart_workflow( 'inactive' );
+
+        $this->assertSame( [ 't' => 'transactional_cart' ], self::codes_with_tracking( $transactional + self::cart_workflow( 'inactive' ), true ) );
+        $issues = Validator::issues( $order_live );
+        $this->assertSame( [], $issues['live'], 'an order trigger may be transactional' );
+        $draft  = array_column( $issues['draft'], 'message', 'code' );
+        $this->assertSame( Messages::get( 'transactionalCart' ), $draft['transactional_cart'] ?? null, 'Apply refuses a draft that moves it to a cart trigger' );
+        $this->assertSame( [], self::codes_with_tracking( [ 'settings' => [ 'transactional' => false ] ] + self::cart_workflow( 'inactive' ), true ) );
+        $this->assertTrue( Validator::has_cart_trigger( self::live_graph( 'cart_abandoned' ) ) );
+        $this->assertFalse( Validator::has_cart_trigger( self::live_graph( 'order_created' ) ) );
+    }
+
     public function test_workflow_level_issues_come_first(): void {
         $this->assertSame(
             [

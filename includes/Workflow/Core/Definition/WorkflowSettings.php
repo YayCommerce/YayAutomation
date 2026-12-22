@@ -3,7 +3,7 @@ namespace YayMatik\Workflow\Core\Definition;
 
 defined( 'ABSPATH' ) || exit;
 
-/** A workflow's settings: the JSON in `workflows.settings`, read as `{ runLimit: { perHour, perDay }, replaces: string[] }`. */
+/** A workflow's settings: the JSON in `workflows.settings`, read as `{ runLimit: { perHour, perDay }, replaces: string[], transactional: bool }`. */
 final class WorkflowSettings {
 
     public const LIMIT_MAX = 100000;
@@ -12,19 +12,33 @@ final class WorkflowSettings {
      * The stored JSON as the complete shape; anything unreadable or out of range is no limit.
      *
      * @param mixed $json The column.
-     * @return array{runLimit: array{perHour: int|null, perDay: int|null}, replaces: string[]}
+     * @return array{runLimit: array{perHour: int|null, perDay: int|null}, replaces: string[], transactional: bool}
      */
     public static function read( $json ): array {
         $stored   = json_decode( is_string( $json ) ? $json : '', true );
         $limit    = is_array( $stored ) && is_array( $stored['runLimit'] ?? null ) ? $stored['runLimit'] : [];
         $replaces = is_array( $stored ) && is_array( $stored['replaces'] ?? null ) ? $stored['replaces'] : [];
         return [
-            'runLimit' => [
+            'runLimit'      => [
                 'perHour' => self::limit( $limit['perHour'] ?? null ),
                 'perDay'  => self::limit( $limit['perDay'] ?? null ),
             ],
-            'replaces' => array_values( array_unique( array_filter( $replaces, fn( $key ) => is_string( $key ) && '' !== $key ) ) ),
+            'replaces'      => array_values( array_unique( array_filter( $replaces, fn( $key ) => is_string( $key ) && '' !== $key ) ) ),
+            'transactional' => is_array( $stored ) && true === ( $stored['transactional'] ?? null ),
         ];
+    }
+
+    /**
+     * The column with `transactional` set; every other key stays as it is.
+     *
+     * @param mixed $json
+     * @param bool  $transactional
+     */
+    public static function with_transactional( $json, bool $transactional ): string {
+        $stored                = json_decode( is_string( $json ) ? $json : '' );
+        $stored                = $stored instanceof \stdClass ? $stored : new \stdClass();
+        $stored->transactional = $transactional;
+        return (string) wp_json_encode( $stored );
     }
 
     /**

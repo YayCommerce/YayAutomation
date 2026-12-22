@@ -89,7 +89,7 @@ final class WorkflowStoreTest extends TestCase {
             $this->db->result = [ self::row( [ 'settings' => $column ] ) ];
             $settings         = WorkflowStore::find( 7 )['settings'];
 
-            $this->assertSame( [ 'runLimit', 'replaces' ], array_keys( $settings ) );
+            $this->assertSame( [ 'runLimit', 'replaces', 'transactional' ], array_keys( $settings ) );
             $this->assertSame( [ 'perHour', 'perDay' ], array_keys( $settings['runLimit'] ) );
             $this->assertStringContainsString( '"settings":{"runLimit":{"perHour"', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
             $this->assertStringNotContainsString( '"settings":[]', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
@@ -107,7 +107,8 @@ final class WorkflowStoreTest extends TestCase {
                     'perHour' => null,
                     'perDay'  => null,
                 ],
-                'replaces' => [],
+                'replaces'      => [],
+                'transactional' => false,
             ],
             WorkflowStore::find( 7 )['settings']
         );
@@ -127,5 +128,13 @@ final class WorkflowStoreTest extends TestCase {
         $this->assertTrue( $saved );
         $updates = array_values( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ) );
         $this->assertSame( [ [ 'update', 'wp_yaymatik_workflows', [ 'settings' => '{"runLimit":{"perHour":null,"perDay":500},"keepMe":{"deep":[1]}}' ], [ 'id' => 7 ] ] ], $updates );
+    }
+
+    public function test_saving_transactional_keeps_the_other_keys(): void {
+        $this->db->results = [ true, [ 'settings' => '{"runLimit":{"perHour":1,"perDay":null},"replaces":["x"]}' ], true ];
+
+        $this->assertTrue( WorkflowStore::save_transactional( 7, true ) );
+        $updates = array_values( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ) );
+        $this->assertSame( [ 'settings' => '{"runLimit":{"perHour":1,"perDay":null},"replaces":["x"],"transactional":true}' ], $updates[0][2] );
     }
 }

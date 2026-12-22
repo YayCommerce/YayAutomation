@@ -13,7 +13,8 @@ final class WorkflowSettingsTest extends TestCase {
             'perHour' => null,
             'perDay'  => null,
         ],
-        'replaces' => [],
+        'replaces'      => [],
+        'transactional' => false,
     ];
 
     /**
@@ -46,7 +47,8 @@ final class WorkflowSettingsTest extends TestCase {
                     'perHour' => 100,
                     'perDay'  => null,
                 ],
-                'replaces' => [],
+                'replaces'      => [],
+                'transactional' => false,
             ],
             WorkflowSettings::read( '{"runLimit":{"perHour":100,"perDay":null}}' )
         );
@@ -115,6 +117,13 @@ final class WorkflowSettingsTest extends TestCase {
         );
     }
 
+    public function test_transactional_reads_true_only_when_stored_true_and_is_prepared_alone(): void {
+        $this->assertTrue( WorkflowSettings::read( '{"transactional":true}' )['transactional'] );
+        $this->assertFalse( WorkflowSettings::read( '{"transactional":1}' )['transactional'] );
+        $this->assertSame( [ 'transactional' => true ], Validator::prepare_changes( [ 'settings' => [ 'transactional' => true ] ] ) );
+        $this->assertSame( '{"runLimit":{"perHour":1},"transactional":false}', WorkflowSettings::with_transactional( '{"runLimit":{"perHour":1},"transactional":true}', false ) );
+    }
+
     public function test_name_or_graph_alone_prepare_no_settings(): void {
         $this->assertArrayNotHasKey( 'runLimit', Validator::prepare_changes( [ 'name' => 'Renamed' ] ) );
     }
@@ -149,7 +158,8 @@ final class WorkflowSettingsTest extends TestCase {
             'a field missing'  => [ [ 'runLimit' => [ 'perHour' => 5 ] ], 'settings.runLimit.perDay' ],
             'not an object'    => [ 'x', 'settings' ],
             'null'             => [ null, 'settings' ],
-            'no runLimit'      => [ [], 'settings' ],
+            'nothing'          => [ [], 'settings' ],
+            'transactional 1'  => [ [ 'transactional' => 1 ], 'settings' ],
             'another key'      => [ $limit( 1, 1 ) + [ 'other' => 1 ], 'settings' ],
             'a third field'    => [
                 [
