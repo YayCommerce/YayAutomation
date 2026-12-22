@@ -216,6 +216,7 @@ final class StepContractTest extends TestCase {
             'update_customer_meta'         => [ 'key' => '' ],
             'change_customer_role'         => [ 'role' => '' ],
             'resend_wc_email'              => [ 'email' => '' ],
+            'send_http_request'            => [ 'url' => '' ],
             'wait_until'                   => [ 'hour' => '9' ],
             'interval'                     => [],
             'set_variable'                 => [ 'name' => '' ],

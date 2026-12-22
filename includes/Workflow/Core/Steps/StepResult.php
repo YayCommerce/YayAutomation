@@ -31,6 +31,9 @@ final class StepResult {
     /** @var bool A failure that may pass: the step may be tried again. */
     private $retry = false;
 
+    /** @var array What run history shows of the step's work, ok or failed; later steps can't read it. */
+    private $detail = [];
+
     private function __construct( string $status ) {
         $this->status = $status;
     }
@@ -74,6 +77,16 @@ final class StepResult {
         return $result;
     }
 
+    /**
+     * The same result with run history's detail.
+     *
+     * @param array $detail
+     */
+    public function with_detail( array $detail ): self {
+        $this->detail = $detail;
+        return $this;
+    }
+
     public function status(): string {
         return $this->status;
     }
@@ -111,6 +124,11 @@ final class StepResult {
     /** The chosen handle; null unless ok on a step with handles. */
     public function handle(): ?string {
         return $this->handle;
+    }
+
+    /** What run history shows of the step's work; empty for most steps. */
+    public function detail(): array {
+        return $this->detail;
     }
 
     /** Unix time to resume at; 0 unless waiting. */

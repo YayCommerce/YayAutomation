@@ -17,6 +17,14 @@ A workflow can call any outside API, signed in with a saved API key, and later s
 
 ## Decisions
 - 3 from [connectors-brainstorm.md](connectors-brainstorm.md).
+- Output keys are one segment, `body_<field>` (not `body.<field>`): Validator, Scope and the TS checks read a step output path as exactly `steps.<id>.<key>`. — confirmed (auto, review)
+- Picker group: YayMatik, category Flow, as Webhook received; no HTTP group yet. — confirmed (auto)
+- Retries: 5xx, 429 and no answer retry; any other non-2xx fails at once (the draft's note). — confirmed (auto)
+- GET sends no body (the Body select hides). — confirmed (auto)
+- The URL's scheme and host are typed, never a variable; a variable further in is URL-encoded. Custom JSON variables are JSON-escaped. — confirmed (auto, review)
+- "All trigger data": each data item the trigger supplies with its plain fields (`order.total`), then the trigger's facts nested by their dots. — confirmed (auto, review)
+- Masked in run history: the account's header and any `Authorization`; other typed headers show as typed. — confirmed (auto)
+- Retries stay where the editor draws them for every step (under the form), not inside More options. — confirmed (auto)
 
 ## Meta
 - Target branch: feature/connectors-http-request

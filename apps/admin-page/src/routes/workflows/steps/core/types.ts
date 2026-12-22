@@ -44,6 +44,8 @@ export interface StepSpec<TConfig extends Config> {
   Actions?: ComponentType;
   /** Its run history line, when the card summary doesn't say what it did. */
   result?: StepResultText;
+  /** Drawn under its run history line, e.g. the request and response it sent. */
+  Detail?: ComponentType<{ step: RunStepRow }>;
   /** Paths out that depend on the settings. Mirrors the PHP step's `handles( $config )`. */
   handles?: (config: TConfig) => StepHandleMeta[];
   /** Outputs that depend on the settings. Mirrors the PHP step's `outputs( $config )`. */
@@ -104,6 +106,7 @@ export interface Step {
   Form?: ComponentType<StepFormProps<Config>>;
   Actions?: ComponentType;
   result?: StepResultText;
+  Detail?: ComponentType<{ step: RunStepRow }>;
   /** The plugin's name when the step's plugin isn't active: drawn greyed, read-only, kept on save. */
   inactive?: string;
 }

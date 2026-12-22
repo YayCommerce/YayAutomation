@@ -5,19 +5,22 @@ import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, Sele
 import { useAccountsQuery } from '@/routes/integrations/api/integrations.query';
 
 const ADD = 'add';
+const NONE = 'none';
 
-/** Catalog `account`: the app's saved accounts, and "Add account", which opens the app in Integrations in a new tab. */
+/** Catalog `account`: the app's saved accounts ("None" first when it isn't required), and "Add account", which opens the app in Integrations in a new tab. */
 export function AccountSelect({
   app,
   id,
   value,
   onChange,
+  optional,
   invalid,
 }: {
   app: string;
   id: string;
   value: unknown;
-  onChange: (value: number) => void;
+  onChange: (value: number | null) => void;
+  optional: boolean;
   invalid: boolean;
 }) {
   const { data: accounts = [] } = useAccountsQuery(app);
@@ -25,16 +28,17 @@ export function AccountSelect({
   const known = accounts.some((account) => account.id === value);
   return (
     <Select
-      value={known ? String(value) : ''}
+      value={known ? String(value) : optional && value === null ? NONE : ''}
       onValueChange={(next) => {
         if (next === ADD) window.open(`#/integrations/apps/${app}?add=1`, '_blank');
-        else onChange(Number(next));
+        else onChange(next === NONE ? null : Number(next));
       }}
     >
       <SelectTrigger id={id} className="w-full" aria-invalid={invalid}>
         <SelectValue placeholder={__('Choose an account', 'yaymatik-automation-for-woocommerce')} />
       </SelectTrigger>
       <SelectContent>
+        {optional && <SelectItem value={NONE}>{__('None', 'yaymatik-automation-for-woocommerce')}</SelectItem>}
         {accounts.map((account) => (
           <SelectItem key={account.id} value={String(account.id)}>
             {account.status === 'reenter'

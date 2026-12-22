@@ -176,6 +176,17 @@ final class EmailPreview {
     }
 
     /**
+     * The values a step's Send test reads, as Preview picks them; with whether they're made up.
+     *
+     * @param array  $graph Prepared (`GraphSchema::prepare()`).
+     * @param string $node_id
+     * @return array [ Values, bool $sample ]
+     */
+    public static function sample_values( array $graph, string $node_id ): array {
+        return array_slice( self::values( $graph, GraphSchema::by_id( $graph['nodes'] ), $node_id, null, [] ), 0, 2 );
+    }
+
+    /**
      * The values a preview reads, and whether they're made up.
      *
      * @param array    $graph
