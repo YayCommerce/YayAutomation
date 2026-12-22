@@ -60,8 +60,9 @@ class PersonalData {
      *
      * @param string $email
      * @param int    $page 1-based.
+     * @return array|\WP_Error An error when the consent record can't be read: WordPress shows the export failed, and it can run again.
      */
-    public function export( $email, $page = 1 ): array {
+    public function export( $email, $page = 1 ) {
         $email = UnsubscribeLink::normalize( (string) $email );
         $page  = max( 1, (int) $page );
         if ( '' === $email ) {
@@ -78,7 +79,7 @@ class PersonalData {
             try {
                 $consents = ConsentStore::find( $email );
             } catch ( ConsentUnavailable $e ) {
-                $consents = [];
+                return new \WP_Error( 'yaymatik_consent_unavailable', __( 'The email consent record couldn’t be read. Export again in a few minutes.', 'yaymatik-automation-for-woocommerce' ) );
             }
             foreach ( $consents as $consent ) {
                 if ( ConsentStore::UNSUBSCRIBED !== $consent['status'] ) {
