@@ -30,5 +30,6 @@ A store owner saves a key or token for an outside app once, sees every app YayMa
 
 ## Meta
 - Target branch: feature/connectors-accounts
-- Base branch: develop
+- Base branch: review/connectors-segments
+- Unattended: yes
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=integrations`, `#/drafts?screen=app-detail`, `#/drafts?screen=incoming`, `#/drafts?screen=picker`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it

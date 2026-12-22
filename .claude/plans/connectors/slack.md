@@ -23,6 +23,7 @@ A store owner connects their Slack workspace without any sign-in server, then po
 
 ## Meta
 - Target branch: feature/connectors-slack
-- Base branch: develop
+- Base branch: review/connectors-segments
+- Unattended: yes
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=slack`, `#/drafts?screen=integrations`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: remote-lists (build on develop once it is merged)
+- After: remote-lists (merged into the base branch first)

@@ -21,6 +21,7 @@ A store owner adds or updates customers in a Mailchimp audience and tags them, w
 
 ## Meta
 - Target branch: feature/connectors-mailchimp
-- Base branch: develop
+- Base branch: review/connectors-segments
+- Unattended: yes
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=mailchimp`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: telegram (build on develop once it is merged)
+- After: telegram (merged into the base branch first)

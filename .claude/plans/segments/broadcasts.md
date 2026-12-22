@@ -25,6 +25,7 @@ A store owner emails a segment once, now or at a set time, and sees who got it a
 
 ## Meta
 - Target branch: feature/segments-broadcasts
-- Base branch: develop
+- Base branch: review/connectors-segments
+- Unattended: yes
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=broadcasts`, `#/drafts?screen=composer`, `#/drafts?screen=report`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: customers-and-segments (build on develop once it is merged)
+- After: customers-and-segments (merged into the base branch first)

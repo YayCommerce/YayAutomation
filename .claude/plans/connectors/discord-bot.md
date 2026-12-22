@@ -18,6 +18,7 @@ A store owner who wants more than alerts posts from their Discord bot to any cha
 
 ## Meta
 - Target branch: feature/connectors-discord-bot
-- Base branch: develop
+- Base branch: review/connectors-segments
+- Unattended: yes
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=slack`, `#/drafts?screen=discord-gchat`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: mailchimp (build on develop once it is merged)
+- After: mailchimp (merged into the base branch first)

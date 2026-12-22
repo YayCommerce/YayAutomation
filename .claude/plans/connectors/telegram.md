@@ -19,6 +19,7 @@ A store owner sends messages from their own Telegram bot to a chat or group, pic
 
 ## Meta
 - Target branch: feature/connectors-telegram
-- Base branch: develop
+- Base branch: review/connectors-segments
+- Unattended: yes
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=telegram`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: slack (build on develop once it is merged)
+- After: slack (merged into the base branch first)

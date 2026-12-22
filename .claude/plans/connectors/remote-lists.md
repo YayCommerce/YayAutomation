@@ -20,6 +20,7 @@ A step's dropdown fills from the outside service (Slack channels, Telegram chats
 
 ## Meta
 - Target branch: feature/connectors-remote-lists
-- Base branch: develop
+- Base branch: review/connectors-segments
+- Unattended: yes
 - Draft: confirmed, branch `explore/connectors-segments-ui` (`#/drafts?screen=slack`, `#/drafts?screen=telegram`, `#/drafts?screen=mailchimp`); read with `git show explore/connectors-segments-ui:apps/admin-page/src/routes/drafts/...`, never merge it
-- After: chat-alerts (build on develop once it is merged)
+- After: chat-alerts (merged into the base branch first)
