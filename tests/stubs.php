@@ -311,6 +311,13 @@ if ( ! function_exists( 'get_option' ) ) {
     }
 }
 
+if ( ! function_exists( 'wp_salt' ) ) {
+    // `$GLOBALS['yaymatik_test_salt']` stands in for the site's keys and salts.
+    function wp_salt( $scheme = 'auth' ) {
+        return ( $GLOBALS['yaymatik_test_salt'] ?? 'test-salt' ) . '|' . $scheme;
+    }
+}
+
 if ( ! function_exists( 'wp_timezone' ) ) {
     function wp_timezone() {
         return new DateTimeZone( get_option( 'timezone_string', 'UTC' ) );
@@ -652,6 +659,11 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 
         public function get_json_params() {
             return $this->body;
+        }
+
+        /** Only `id` counts as a URL param. */
+        public function get_url_params() {
+            return array_intersect_key( $this->body, [ 'id' => true ] );
         }
 
         /**
