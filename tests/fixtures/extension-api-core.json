@@ -432,6 +432,15 @@
                 "until"
             ],
             "tier": "pro"
+        },
+        "webhook_received": {
+            "kind": "trigger",
+            "category": "flow",
+            "config": [
+                "fields"
+            ],
+            "outputs": [],
+            "tier": "pro"
         }
     },
     "operators": {

@@ -48,6 +48,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `user_logged_in` | trigger | `customer` | `when`, `days`, `roles` | — | pro |
 | `wait` | action | `flow` | `delay` | — | lite |
 | `wait_until` | action | `flow` | `time`, `weekdays` | `until` | pro |
+| `webhook_received` | trigger | `flow` | `fields` | — | pro |
 
 ## Condition operators
 

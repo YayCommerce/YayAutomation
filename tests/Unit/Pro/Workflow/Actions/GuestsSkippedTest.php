@@ -15,9 +15,9 @@ final class GuestsSkippedTest extends TestCase {
      * @param string      $kind
      * @param string      $block
      * @param array       $config
-     * @param string|null $parent
+     * @param string|null $parent_id
      */
-    private static function node( string $id, string $kind, string $block, array $config = [], ?string $parent = null ): array {
+    private static function node( string $id, string $kind, string $block, array $config = [], ?string $parent_id = null ): array {
         $node = [
             'id'       => $id,
             'kind'     => $kind,
@@ -30,7 +30,7 @@ final class GuestsSkippedTest extends TestCase {
                 'config' => $config,
             ],
         ];
-        return null === $parent ? $node : $node + [ 'parentId' => $parent ];
+        return null === $parent_id ? $node : $node + [ 'parentId' => $parent_id ];
     }
 
     /**
@@ -47,10 +47,10 @@ final class GuestsSkippedTest extends TestCase {
     }
 
     /**
-     * @param string $match
+     * @param string $match_mode
      * @param array  $rules
      */
-    private static function warnings( string $match, array $rules ): array {
+    private static function warnings( string $match_mode, array $rules ): array {
         $graph = GraphSchema::prepare(
             [
                 'nodes' => [
@@ -60,7 +60,7 @@ final class GuestsSkippedTest extends TestCase {
                         'action',
                         'get_customers',
                         [
-                            'match' => $match,
+                            'match' => $match_mode,
                             'rules' => $rules,
                         ]
                     ),

@@ -4,8 +4,8 @@ import { steps } from '@/routes/workflows/steps';
 
 const count = (kind: string) => Object.values(steps).filter((step) => step.kind === kind).length;
 
-it('adds 5 triggers and 5 actions to the free edition’s 13 triggers (Interval and Manual among them) and 14 actions, the four Get data steps among them', () => {
-  expect([count('trigger'), count('action')]).toEqual([18, 19]);
+it('adds 6 triggers and 5 actions to the free edition’s 13 triggers (Interval and Manual among them) and 14 actions, the four Get data steps among them', () => {
+  expect([count('trigger'), count('action')]).toEqual([19, 19]);
 });
 
 it('draws the customer milestones with the icons the pages mock draws', () => {
@@ -25,6 +25,7 @@ it('builds no Pro step without a license, so a catalog without them still loads'
     'customer_total_spend_reaches',
     'user_logged_in',
     'customer_logged_in',
+    'webhook_received',
     'wait_until',
   ];
   automation.steps = Object.fromEntries(Object.entries(all).filter(([id]) => !pro.includes(id)));

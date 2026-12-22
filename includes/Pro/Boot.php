@@ -4,6 +4,7 @@ namespace YayMatik\Pro;
 use YayMatik\Engine\Register\ScriptName;
 use YayMatik\Pro\Engine\API\BroadcastRoutes;
 use YayMatik\Pro\Engine\API\CustomerMetaKeysRoute;
+use YayMatik\Pro\Engine\API\HookRoutes;
 use YayMatik\Pro\Engine\API\SegmentRoutes;
 use YayMatik\Pro\Engine\Privacy\ActivityData;
 use YayMatik\Pro\Frontend\SeenBeacon;
@@ -51,6 +52,7 @@ final class Boot {
         CustomerMetaKeysRoute::register();
         SegmentRoutes::register();
         BroadcastRoutes::register();
+        HookRoutes::register();
         Broadcasts::register();
         SeenBeacon::register();
         foreach ( [

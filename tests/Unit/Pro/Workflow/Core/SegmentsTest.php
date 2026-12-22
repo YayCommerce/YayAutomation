@@ -19,9 +19,9 @@ final class SegmentsTest extends TestCase {
     private $wpdb;
 
     protected function setUp(): void {
-        $this->wpdb              = new FakeWpdb();
-        $GLOBALS['wpdb']         = $this->wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
-        $this->wpdb->result      = [];
+        $this->wpdb         = new FakeWpdb();
+        $GLOBALS['wpdb']    = $this->wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        $this->wpdb->result = [];
         ( new \ReflectionProperty( SegmentStore::class, 'all' ) )->setValue( null, null );
     }
 

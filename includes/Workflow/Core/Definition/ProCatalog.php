@@ -24,6 +24,7 @@ final class ProCatalog {
         'customer_total_spend_reaches' => 'trigger',
         'user_logged_in'               => 'trigger',
         'customer_logged_in'           => 'trigger',
+        'webhook_received'             => 'trigger',
         'wait_until'                   => 'action',
         'resend_wc_email'              => 'action',
         'update_order_meta'            => 'action',
@@ -89,6 +90,7 @@ final class ProCatalog {
             'customer_total_spend_reaches' => [ __( 'Customer total spend reaches', 'yaymatik-automation-for-woocommerce' ), [] ],
             'user_logged_in'               => [ __( 'User logged in', 'yaymatik-automation-for-woocommerce' ), [] ],
             'customer_logged_in'           => [ __( 'Customer logged in', 'yaymatik-automation-for-woocommerce' ), [] ],
+            'webhook_received'             => [ __( 'Webhook received', 'yaymatik-automation-for-woocommerce' ), [] ],
             'wait_until'                   => [ __( 'Wait until', 'yaymatik-automation-for-woocommerce' ), [ 'until' => __( 'Waited until', 'yaymatik-automation-for-woocommerce' ) ] ],
             'resend_wc_email'              => [ __( 'Resend WooCommerce email', 'yaymatik-automation-for-woocommerce' ), [ 'email' => __( 'Email', 'yaymatik-automation-for-woocommerce' ) ] ],
             'update_order_meta'            => [
@@ -116,7 +118,7 @@ final class ProCatalog {
         ];
         list( $label, $outputs ) = $names[ $id ];
         return [
-            'module'  => in_array( $id, [ 'wait_until', 'ab_split' ], true ) ? 'yaymatik' : 'woocommerce',
+            'module'  => in_array( $id, [ 'wait_until', 'ab_split', 'webhook_received' ], true ) ? 'yaymatik' : 'woocommerce',
             'plugin'  => self::PLUGIN,
             'kind'    => self::STEPS[ $id ],
             'label'   => $label,

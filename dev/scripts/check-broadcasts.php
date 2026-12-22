@@ -25,7 +25,7 @@ if ( ! class_exists( Broadcasts::class ) || ! isset( rest_get_server()->get_rout
     $ok( false, 'broadcasts need YayMatik Pro with a license' );
     exit( 1 );
 }
-$rest  = function ( string $method, string $route, ?array $body = null ) {
+$rest   = function ( string $method, string $route, ?array $body = null ) {
     $request = new WP_REST_Request( $method, '/yaymatik/v1/' . $route );
     if ( 'GET' === $method ) {
         $request->set_query_params( (array) $body );
@@ -44,19 +44,19 @@ $emails = [
     'unsub' => "{$token}.unsub@example.test",
 ];
 // No mail leaves the site; the "fail" address is refused as a mail server would.
-$mail = fn( $sent, array $atts ) => false === strpos( implode( ',', (array) $atts['to'] ), $token . '.fail' );
+$mail       = fn( $sent, array $atts ) => false === strpos( implode( ',', (array) $atts['to'] ), $token . '.fail' );
 add_filter( 'pre_wp_mail', $mail, 10, 2 );
 $orders     = [];
 $segment    = 0;
 $broadcasts = [];
 try {
     foreach ( $emails as $email ) {
-        $order = wc_create_order();
-        $order->set_billing_email( $email );
-        $order->set_total( '10.00' );
-        $order->set_status( 'processing' );
-        $order->save();
-        $orders[] = $order->get_id();
+        $wc_order = wc_create_order();
+        $wc_order->set_billing_email( $email );
+        $wc_order->set_total( '10.00' );
+        $wc_order->set_status( 'processing' );
+        $wc_order->save();
+        $orders[] = $wc_order->get_id();
     }
     $wpdb->insert(
         Schema::table( Schema::UNSUBSCRIBES ),
@@ -65,7 +65,7 @@ try {
             'created_at' => gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS ),
         ]
     );
-    $segment = SegmentStore::create(
+    $segment  = SegmentStore::create(
         'check-broadcasts (temporary)',
         [
             'match' => 'all',
@@ -88,7 +88,7 @@ try {
         'message'   => '<p>Hello</p>',
     ];
 
-    $created = $rest(
+    $created      = $rest(
         'POST',
         'broadcasts',
         [
@@ -96,9 +96,9 @@ try {
             'email'     => $email,
         ]
     );
-    $id      = (int) ( $created->get_data()['id'] ?? 0 );
-    $workflow = $id ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT workflow_id FROM %i WHERE id = %d', Schema::table( Schema::BROADCASTS ), $id ) ) : 0;
-    $broadcasts[] = $id;
+    $broadcast_id = (int) ( $created->get_data()['id'] ?? 0 );
+    $workflow     = $broadcast_id ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT workflow_id FROM %i WHERE id = %d', Schema::table( Schema::BROADCASTS ), $broadcast_id ) ) : 0;
+    $broadcasts[] = $broadcast_id;
     $ok( 200 === $created->get_status() && 'draft' === $created->get_data()['status'] && $workflow > 0, 'create: a draft with its own workflow' );
     $listed = array_column( (array) $rest( 'GET', 'workflows' )->get_data(), 'id' );
     $ok( ! in_array( (string) $workflow, $listed, true ), 'the hidden workflow is not in the workflow list' );
@@ -107,7 +107,7 @@ try {
     $audience = $rest( 'GET', 'broadcasts/audience', [ 'segment' => $segment ] )->get_data();
     $ok( 3 === ( $audience['total'] ?? null ) && 1 === ( $audience['unsubscribed'] ?? null ), 'audience: 3 in the segment, 1 unsubscribed' );
 
-    $preview = $rest(
+    $previewed = $rest(
         'POST',
         'broadcasts/preview',
         [
@@ -115,45 +115,48 @@ try {
             'email'     => $email,
         ]
     )->get_data();
-    $ok( false === ( $preview['sample'] ?? null ) && false !== strpos( (string) ( $preview['subject'] ?? '' ), $token ) && false !== strpos( (string) ( $preview['html'] ?? '' ), 'Preview $5' ), 'preview: the first customer\'s data, with the preview text in the body' );
+    $ok( false === ( $previewed['sample'] ?? null ) && false !== strpos( (string) ( $previewed['subject'] ?? '' ), $token ) && false !== strpos( (string) ( $previewed['html'] ?? '' ), 'Preview $5' ), 'preview: the first customer\'s data, with the preview text in the body' );
 
-    $later = $rest( 'POST', "broadcasts/{$id}/send", [ 'sendAt' => wp_date( 'Y-m-d H:i', time() + DAY_IN_SECONDS ) ] );
-    $ok( 'scheduled' === ( $later->get_data()['status'] ?? '' ) && as_has_scheduled_action( Broadcasts::SEND_HOOK, [ $id ], 'yaymatik' ), 'schedule: scheduled, with its job' );
+    $later = $rest( 'POST', "broadcasts/{$broadcast_id}/send", [ 'sendAt' => wp_date( 'Y-m-d H:i', time() + DAY_IN_SECONDS ) ] );
+    $ok( 'scheduled' === ( $later->get_data()['status'] ?? '' ) && as_has_scheduled_action( Broadcasts::SEND_HOOK, [ $broadcast_id ], 'yaymatik' ), 'schedule: scheduled, with its job' );
     $saved = $rest(
         'PUT',
-        "broadcasts/{$id}",
+        "broadcasts/{$broadcast_id}",
         [
             'segmentId' => $segment,
             'email'     => $email,
         ]
     );
-    $ok( 'draft' === ( $saved->get_data()['status'] ?? '' ) && ! as_has_scheduled_action( Broadcasts::SEND_HOOK, [ $id ], 'yaymatik' ), 'save: back to a draft, its job gone' );
-    $ok( 400 === $rest( 'POST', "broadcasts/{$id}/send", [ 'sendAt' => wp_date( 'Y-m-d H:i', time() - HOUR_IN_SECONDS ) ] )->get_status(), 'schedule in the past: refused' );
+    $ok( 'draft' === ( $saved->get_data()['status'] ?? '' ) && ! as_has_scheduled_action( Broadcasts::SEND_HOOK, [ $broadcast_id ], 'yaymatik' ), 'save: back to a draft, its job gone' );
+    $ok( 400 === $rest( 'POST', "broadcasts/{$broadcast_id}/send", [ 'sendAt' => wp_date( 'Y-m-d H:i', time() - HOUR_IN_SECONDS ) ] )->get_status(), 'schedule in the past: refused' );
 
-    $now    = $rest( 'POST', "broadcasts/{$id}/send" );
-    $run_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT run_id FROM %i WHERE id = %d', Schema::table( Schema::BROADCASTS ), $id ) );
+    $now    = $rest( 'POST', "broadcasts/{$broadcast_id}/send" );
+    $run_id = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT run_id FROM %i WHERE id = %d', Schema::table( Schema::BROADCASTS ), $broadcast_id ) );
     $ok( 'sending' === ( $now->get_data()['status'] ?? '' ) && $run_id > 0, 'send now: sending, with its run' );
-    $ok( 409 === $rest( 'PUT', "broadcasts/{$id}", [ 'segmentId' => $segment ] )->get_status() && 409 === $rest( 'POST', "broadcasts/{$id}/send" )->get_status(), 'lock: no change and no second send once sending' );
-    $ok( 409 === $rest( 'DELETE', "broadcasts/{$id}" )->get_status(), 'delete while sending: refused' );
-    $ok( $triggers === WorkflowStore::active_trigger_ids(), 'the active trigger list is unchanged' );
+    $ok( 409 === $rest( 'PUT', "broadcasts/{$broadcast_id}", [ 'segmentId' => $segment ] )->get_status() && 409 === $rest( 'POST', "broadcasts/{$broadcast_id}/send" )->get_status(), 'lock: no change and no second send once sending' );
+    $ok( 409 === $rest( 'DELETE', "broadcasts/{$broadcast_id}" )->get_status(), 'delete while sending: refused' );
+    $ok( WorkflowStore::active_trigger_ids() === $triggers, 'the active trigger list is unchanged' );
     $ok( ! in_array( (string) $workflow, array_column( (array) $rest( 'GET', 'workflows' )->get_data(), 'id' ), true ), 'the active hidden workflow is still not listed' );
 
-    for ( $i = 0; $i < 50 && in_array( RunStore::find( $run_id )['status'] ?? '', [ 'queued', 'running' ], true ); $i++ ) {
+    for ( $i = 0; $i < 50; $i++ ) {
+        if ( ! in_array( RunStore::find( $run_id )['status'] ?? '', [ 'queued', 'running' ], true ) ) {
+            break;
+        }
         Runtime::worker()->run( $run_id );
     }
-    $detail = $rest( 'GET', "broadcasts/{$id}" )->get_data();
+    $detail = $rest( 'GET', "broadcasts/{$broadcast_id}" )->get_data();
     $report = $detail['report'] ?? [];
     $ok( 'sent' === ( $detail['status'] ?? '' ), 'the run ended: sent' );
-    $ok( 3 === ( $report['total'] ?? null ) && 1 === ( $report['sent'] ?? null ) && 1 === ( $report['failed'] ?? null ) && 1 === ( $report['skipped'] ?? null ), 'report: 3 in the segment, 1 sent, 1 failed (the run went on), 1 unsubscribed skipped' . ' ' . wp_json_encode( array_diff_key( $report, [ 'failures' => 1 ] ) ) );
-    $ok( [ $emails['fail'] ] === array_column( $report['failures'] ?? [], 'email' ), 'report: the failed address is listed' );
+    $ok( 3 === ( $report['total'] ?? null ) && 1 === ( $report['sent'] ?? null ) && 1 === ( $report['failed'] ?? null ) && 1 === ( $report['skipped'] ?? null ), 'report: 3 in the segment, 1 sent, 1 failed (the run went on), 1 unsubscribed skipped ' . wp_json_encode( array_diff_key( $report, [ 'failures' => 1 ] ) ) );
+    $ok( array_column( $report['failures'] ?? [], 'email' ) === [ $emails['fail'] ], 'report: the failed address is listed' );
     $listed = array_values( array_filter( (array) $rest( 'GET', 'segments' )->get_data(), fn( array $row ) => $segment === $row['id'] ) );
     $ok( 1 === ( $listed[0]['broadcasts'] ?? null ), 'segments: used by 1 broadcast' );
 
-    $copy         = $rest( 'POST', "broadcasts/{$id}/copy" )->get_data();
+    $copy         = $rest( 'POST', "broadcasts/{$broadcast_id}/copy" )->get_data();
     $broadcasts[] = (int) ( $copy['id'] ?? 0 );
-    $ok( 'draft' === ( $copy['status'] ?? '' ) && $email['subject'] === ( $copy['email']['subject'] ?? '' ), 'copy: a new draft with the same email' );
+    $ok( 'draft' === ( $copy['status'] ?? '' ) && ( $copy['email']['subject'] ?? '' ) === $email['subject'], 'copy: a new draft with the same email' );
 
-    $deleted = $rest( 'DELETE', "broadcasts/{$id}" );
+    $deleted = $rest( 'DELETE', "broadcasts/{$broadcast_id}" );
     $ok( 200 === $deleted->get_status() && ! WorkflowStore::find( $workflow, true ) && ! RunStore::find( $run_id ) && 0 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE run_id = %d', Schema::table( Schema::RUN_STEPS ), $run_id ) ), 'delete: the broadcast, its workflow, its run and its steps go' );
 } catch ( Throwable $e ) {
     $ok( false, 'a step threw: ' . $e->getMessage() );

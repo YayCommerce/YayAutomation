@@ -172,20 +172,20 @@ final class SegmentTemplatesTest extends TestCase {
     }
 
     /**
-     * @param string $class
+     * @param string $class_name
      * @param string $name
      * @return mixed
      */
-    private static function get( string $class, string $name ) {
-        return ( new \ReflectionProperty( $class, $name ) )->getValue();
+    private static function get( string $class_name, string $name ) {
+        return ( new \ReflectionProperty( $class_name, $name ) )->getValue();
     }
 
     /**
-     * @param string $class
+     * @param string $class_name
      * @param string $name
      * @param mixed  $value
      */
-    private static function set( string $class, string $name, $value ): void {
-        ( new \ReflectionProperty( $class, $name ) )->setValue( null, $value );
+    private static function set( string $class_name, string $name, $value ): void {
+        ( new \ReflectionProperty( $class_name, $name ) )->setValue( null, $value );
     }
 }

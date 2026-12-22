@@ -8,6 +8,7 @@ import {
   isFactPath,
   isStepPath,
   missingDataText,
+  pathLabel,
   pathSegments,
   variableTag,
   type FieldSource,
@@ -262,13 +263,18 @@ function reachProblem(
       ? null
       : { code: 'missing_data', message: sprintf(messages.stepNotAbove, tag, stepDef.label) };
   }
+  const trigger = graph.nodes.find((node) => node.kind === 'trigger');
+  // A fact learned from a nested body (`trigger.customer.email`) may start like a data item's path.
+  if (path.startsWith('trigger.') && trigger && fieldByKey(path, triggerOf(graph), factsOf(trigger.data))) return null;
   if (isFactPath(path)) {
     // A trigger that needs YayMatik Pro defines its facts there; the workflow already says it needs Pro.
-    const trigger = graph.nodes.find((node) => node.kind === 'trigger');
     if (trigger && needsPro(trigger)) return null;
     return fieldByKey(path, triggerOf(graph), trigger ? factsOf(trigger.data) : null)
       ? null
       : { code: 'invalid_config', message: sprintf(messages.unknownVariable, tag) };
+  }
+  if (path.startsWith('trigger.') && !pathLabel(path)) {
+    return { code: 'invalid_config', message: sprintf(messages.unknownVariable, tag) };
   }
   // `trigger.order.number` reads the trigger even inside a loop over orders.
   const here = path.startsWith('trigger.') ? triggerAvailable : available;

@@ -39,3 +39,8 @@ declare module '@edition/segments' {
   /** The header's Segments item; null in the free edition. */
   export const SegmentsNavItem: ComponentType | null;
 }
+
+declare module '@edition/incoming' {
+  /** Integrations › Incoming webhooks: an empty table in the free edition. */
+  export function IncomingTab(): JSX.Element;
+}

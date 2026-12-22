@@ -169,7 +169,7 @@ final class EntitiesTest extends TestCase {
     }
 
     public function test_billing_details_read_the_account_or_the_guests_first_order(): void {
-        $rule = [
+        $rule                 = [
             'field'     => 'customer.first_name',
             'operator'  => 'equal',
             'value'     => 'Zed',

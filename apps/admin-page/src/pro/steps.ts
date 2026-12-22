@@ -10,6 +10,7 @@ import { customerLoggedInStep } from './routes/workflows/steps/triggers/customer
 import { customerOrderCountReachesStep } from './routes/workflows/steps/triggers/customer-order-count-reaches';
 import { customerTotalSpendReachesStep } from './routes/workflows/steps/triggers/customer-total-spend-reaches';
 import { userLoggedInStep } from './routes/workflows/steps/triggers/user-logged-in';
+import { webhookReceivedStep } from './routes/workflows/steps/triggers/webhook-received';
 
 /** Pro's steps, added to core's. Built only with a license: without one PHP's catalog has none of them. */
 export const steps: Step[] = window.yayMatikPro.licensed
@@ -19,6 +20,7 @@ export const steps: Step[] = window.yayMatikPro.licensed
       customerTotalSpendReachesStep(),
       userLoggedInStep(),
       customerLoggedInStep(),
+      webhookReceivedStep(),
       resendWcEmailStep(),
       updateOrderMetaStep(),
       updateCustomerMetaStep(),

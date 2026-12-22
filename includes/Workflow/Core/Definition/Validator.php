@@ -863,7 +863,8 @@ final class Validator {
             $step     = self::trigger_step( array_values( $by_id ) );
             $inactive = $node ? self::inactive_step( $node ) : null;
             $facts    = $step instanceof Trigger ? $step->facts() : ( $inactive['facts'] ?? [] );
-            if ( 1 === count( $segments ) && isset( $facts[ $segments[0] ] ) ) {
+            // A fact learned from a nested body is keyed with dots (`customer.email`).
+            if ( isset( $facts[ implode( '.', $segments ) ] ) ) {
                 return null;
             }
             // A trigger that needs YayMatik Pro defines its facts there; the workflow already says it needs Pro.
