@@ -123,6 +123,7 @@ try {
                 'perHour' => null,
                 'perDay'  => null,
             ],
+            'replaces' => [],
         ] === $before['settings'],
         'a new workflow reads settings with no limit, typed'
     );
@@ -169,6 +170,7 @@ try {
                 'perHour' => null,
                 'perDay'  => null,
             ],
+            'replaces' => [],
         ] === $broken['settings'],
         'broken JSON reads as no limit'
     );
