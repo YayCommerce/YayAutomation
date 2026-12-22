@@ -131,9 +131,10 @@ class PersonalData {
         }
         // Read on every page: the carts, whose ids are run subjects, stay until the last one.
         $subjects  = PersonSubjects::for_email( $email );
-        $runs      = RunStore::ids_mentioning( $email, $subjects, PersonSubjects::waiting_for_email( $email ), self::PER_PAGE );
+        $wide      = PersonSubjects::waiting_for_email( $email );
+        $runs      = RunStore::ids_mentioning( $email, $subjects, $wide, self::PER_PAGE );
         $ids       = array_keys( $runs );
-        $covering  = RunStore::covering_others( $ids, $email, $subjects );
+        $covering  = RunStore::covering_others( $ids, $email, $wide );
         $waiting   = array_keys( $runs, RunStore::STATUS_WAITING, true );
         $going_on  = array_intersect( $waiting, $covering );
         $waiting   = array_values( array_diff( $waiting, $covering ) );
@@ -163,7 +164,7 @@ class PersonalData {
             return $result;
         }
         // Carts stay while a run about them is in progress, so erasing again still finds it by its subject.
-        if ( RunStore::in_progress_mentioning( $email, PersonSubjects::waiting_for_email( $email ) ) ) {
+        if ( RunStore::in_progress_mentioning( $email, $wide ) ) {
             $result['items_retained'] = true;
             $result['messages'][]     = __( 'A workflow run is in progress; erase again in a few minutes.', 'yaymatik-automation-for-woocommerce' );
             return $result;

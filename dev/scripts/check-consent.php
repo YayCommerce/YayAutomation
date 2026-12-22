@@ -854,12 +854,19 @@ try {
             $ok( 'waiting' === RunStore::find( $loop_run )['status'], 'erase Ann: the loop run about both goes on' );
             $ok( $result['items_retained'] && in_array( 'A workflow run about several customers is waiting; erase again after it ends.', $result['messages'], true ), 'erase Ann: reported retained' );
             $ok( [ $ann_key => '[deleted]', $bea_key => '[deleted]' ] === $rows( $own_run ) && '[deleted]' === $value( $own_run ), 'erase Ann: her own order run blanked whole, Bea’s loop row too (over-erase)' );
+            $waits = 'A workflow run about several customers is waiting; erase again after it ends.';
             $again = $privacy->erase( $email( 'ann' ), 1 );
-            $ok( $again['done'] && ! in_array( 'A workflow run about several customers is waiting; erase again after it ends.', $again['messages'], true ), 'erase Ann again: the loop run isn’t found again' );
+            $ok( $again['done'] && in_array( $waits, $again['messages'], true ), 'erase Ann again while it waits: found again, reported again' );
 
             $privacy->erase( $email( 'bea' ), 1 );
             $ok( [ $ann_key => '[deleted]', $bea_key => '[deleted]' ] === $rows( $loop_run ) && '[deleted]' === $value( $loop_run ), 'erase Bea: her row and, as hers is last, the scope value' );
             $ok( 'waiting' === RunStore::find( $loop_run )['status'], 'erase Bea: the loop run still goes on' );
+
+            $wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - 1 ) ], [ 'id' => $loop_run ] );
+            $ended = $work( $loop_run );
+            $after = $privacy->erase( $email( 'ann' ), 1 );
+            $last  = $privacy->erase( $email( 'ann' ), 1 );
+            $ok( 'completed' === $ended && ! in_array( $waits, $after['messages'], true ) && $last['done'] && ! $last['items_retained'] && [] === RunStore::ids_mentioning( $email( 'ann' ), PersonSubjects::for_email( $email( 'ann' ) ), PersonSubjects::waiting_for_email( $email( 'ann' ) ), 50 ), "after the loop run ends ({$ended}): erase Ann handles it and then finds nothing" );
             break;
 
         case 'optin-cart':

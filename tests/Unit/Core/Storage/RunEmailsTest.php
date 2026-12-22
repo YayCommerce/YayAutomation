@@ -342,6 +342,7 @@ final class RunEmailsTest extends TestCase {
                         'output'  => '{"value":"Contact Ann Lee"}',
                         'error'   => null,
                         'step_id' => 'v1',
+                        'path'    => '',
                     ],
                     [
                         'id'      => '8',
@@ -350,6 +351,7 @@ final class RunEmailsTest extends TestCase {
                         'output'  => wp_json_encode( [ 'orders' => $filters ] ),
                         'error'   => null,
                         'step_id' => 'g1',
+                        'path'    => '',
                     ],
                 ],
                 [
@@ -374,9 +376,11 @@ final class RunEmailsTest extends TestCase {
     /**
      * A For each over Ann's order 12 and Bea's order 13 with a text Set variable, as anonymize reads it.
      *
-     * @param bool $ann_last Ann's row is the step's last.
+     * @param bool   $ann_last Ann's row is the step's last.
+     * @param string $status
+     * @param string $type     The loop's item type: `order`, or `customer` (`customer:order:12`).
      */
-    private function loop_run( bool $ann_last ): array {
+    private function loop_run( bool $ann_last, string $status = 'completed', string $type = 'order' ): array {
         $variable = [
             'name'  => 'Contact',
             'type'  => 'text',
@@ -385,7 +389,8 @@ final class RunEmailsTest extends TestCase {
         $row      = fn( int $id, string $item, string $name ) => [
             'id'      => (string) $id,
             'run_id'  => '4',
-            'input'   => wp_json_encode( $variable + [ RunStepStore::ITEM_KEY => $item ] ),
+            'path'    => (string) ( $id - 6 ),
+            'input'   => wp_json_encode( $variable + [ RunStepStore::ITEM_KEY => 'order' === $type ? $item : "customer:{$item}" ] ),
             'output'  => wp_json_encode( [ 'value' => "Contact {$name}" ] ),
             'error'   => null,
             'step_id' => 'v1',
@@ -411,9 +416,10 @@ final class RunEmailsTest extends TestCase {
             $rows,
             [
                 [
-                    'id'    => '4',
-                    'scope' => wp_json_encode( $scope ),
-                    'error' => null,
+                    'id'     => '4',
+                    'scope'  => wp_json_encode( $scope ),
+                    'error'  => null,
+                    'status' => $status,
                 ],
             ],
         ];
@@ -445,6 +451,60 @@ final class RunEmailsTest extends TestCase {
         $this->assertSame( [ '[deleted]', 'gift' ], [ $scope['v1']['value'], $scope['g1']['orders']['rules'][0]['value'] ], 'her row is last: the step’s scope value too; the filters stay' );
     }
 
+    public function test_a_loop_over_customers_matches_the_person_by_the_items_ref_key(): void {
+        $this->db->results = $this->loop_run( true, 'completed', 'customer' );
+        RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ], [ 4 ] );
+        $updates = $this->updates();
+        $this->assertSame( [ 8, 'scope' ], array_keys( $updates ), '`customer:order:12` is Ann’s' );
+    }
+
+    public function test_an_inner_loops_rows_follow_the_outer_item(): void {
+        $variable          = [
+            'name'  => 'Line',
+            'type'  => 'text',
+            'value' => '{{ customer.full_name }} bought {{ product.name }}',
+        ];
+        $row               = fn( int $id, string $step, string $path, string $item, array $output ) => [
+            'id'      => (string) $id,
+            'run_id'  => '4',
+            'path'    => $path,
+            'input'   => wp_json_encode( ( 'inner' === $step ? [ 'source' => 'order.items' ] : $variable ) + [ RunStepStore::ITEM_KEY => $item ] ),
+            'output'  => wp_json_encode( $output ),
+            'error'   => null,
+            'step_id' => $step,
+        ];
+        $this->db->results = [
+            [ '4' ],
+            [
+                $row( 7, 'inner', '1', 'customer:order:12', [ 'count' => 1 ] ),
+                $row( 8, 'line', '1.1', 'product:5', [ 'value' => 'Ann Lee bought Mug' ] ),
+                $row( 9, 'inner', '2', 'customer:order:13', [ 'count' => 1 ] ),
+                $row( 10, 'line', '2.1', 'product:5', [ 'value' => 'Bea Hill bought Mug' ] ),
+            ],
+            [
+                [
+                    'id'     => '4',
+                    'scope'  => '{"steps":{"line":{"value":"Bea Hill bought Mug"}}}',
+                    'error'  => null,
+                    'status' => 'completed',
+                ],
+            ],
+        ];
+        RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ], [ 4 ] );
+        $updates = $this->updates();
+        $this->assertSame( [ 8 ], array_keys( $updates ), 'her inner row only; Bea’s is last, so the scope stays' );
+        $this->assertSame( '{"value":"[deleted]"}', $updates[8]['output'] );
+    }
+
+    public function test_a_waiting_loop_keeps_what_it_reads_and_stays_findable(): void {
+        $this->db->results = $this->loop_run( true, 'waiting' );
+        RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ], [ 4 ] );
+        $updates = $this->updates();
+        $this->assertSame( '{"value":"[deleted]"}', $updates[8]['output'], 'her row' );
+        $this->assertSame( '[deleted]', json_decode( $updates['scope']['scope'], true )['steps']['v1']['value'], 'her text in the scope' );
+        $this->assertSame( [], array_filter( array_column( $this->db->calls, 1 ), fn( $sql ) => is_string( $sql ) && 0 === strpos( $sql, 'DELETE FROM `wp_yaymatik_run_emails`' ) ), 'her index rows stay, so erasing again after it ends finds it' );
+    }
+
     public function test_the_persons_own_run_is_blanked_whole_other_loop_rows_included(): void {
         $this->db->results = $this->loop_run( false );
         RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ] );
@@ -458,7 +518,7 @@ final class RunEmailsTest extends TestCase {
         $key               = 'email:' . hash( 'sha256', 'ann@x.test' );
         $this->db->results = [ [ '4', '6' ] ];
         $this->assertSame( [ 4, 6 ], RunStore::covering_others( [ 4, 5, 6 ], 'ann@x.test', [ 'order:12', 'acme:3' ] ) );
-        $this->assertSame( "SELECT DISTINCT r.id FROM `wp_yaymatik_runs` r INNER JOIN `wp_yaymatik_run_steps` s ON s.run_id = r.id WHERE r.id IN (4,5,6) AND r.subject NOT IN ('order:12','acme:3','{$key}') AND s.input LIKE '%\\\"\\\\_\\\\_item\\\":%' ORDER BY r.id", $this->db->last_sql() );
+        $this->assertSame( "SELECT DISTINCT r.id FROM `wp_yaymatik_runs` r INNER JOIN `wp_yaymatik_run_steps` s ON s.run_id = r.id WHERE r.id IN (4,5,6) AND r.subject NOT IN ('order:12','acme:3','{$key}') AND (s.input LIKE '%\\\"\\\\_\\\\_item\\\":\\\"order:%' OR s.input LIKE '%\\\"\\\\_\\\\_item\\\":\\\"customer:%' OR s.input LIKE '%\\\"\\\\_\\\\_item\\\":\\\"cart:%' OR s.input LIKE '%\\\"\\\\_\\\\_item\\\":\\\"review:%') ORDER BY r.id", $this->db->last_sql() );
 
         $this->db->results    = [ [] ];
         $this->db->last_error = 'gone away';
@@ -485,6 +545,7 @@ final class RunEmailsTest extends TestCase {
                         'output'  => '{"value":"Contact Ann Lee"}',
                         'error'   => null,
                         'step_id' => 'v1',
+                        'path'    => '',
                     ],
                 ],
                 [
