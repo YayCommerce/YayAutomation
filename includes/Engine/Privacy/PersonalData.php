@@ -131,7 +131,7 @@ class PersonalData {
         }
         // Read on every page: the carts, whose ids are run subjects, stay until the last one.
         $subjects  = PersonSubjects::for_email( $email );
-        $runs      = RunStore::ids_mentioning( $email, $subjects, self::PER_PAGE );
+        $runs      = RunStore::ids_mentioning( $email, $subjects, PersonSubjects::waiting_for_email( $email ), self::PER_PAGE );
         $ids       = array_keys( $runs );
         $waiting   = array_keys( $runs, RunStore::STATUS_WAITING, true );
         $cancelled = 0;
@@ -143,7 +143,7 @@ class PersonalData {
                 RunStepStore::cancel_waiting( $waiting, $reason );
             }
         }
-        $changed = $cancelled + RunStore::anonymize( $ids, $email );
+        $changed = $cancelled + RunStore::anonymize( $ids, $email, $subjects );
         if ( $ids && ! $changed ) {
             Logger::error( 'Erase found runs but changed none; stopped.', [ 'run_ids' => $ids ] );
             $result['items_retained'] = true;

@@ -181,18 +181,18 @@ final class RunEmailsTest extends TestCase {
 
     public function test_lookups_join_the_index_and_the_subjects(): void {
         $key   = 'email:' . hash( 'sha256', 'bob@x.test' );
-        $about = "(SELECT run_id AS id FROM `wp_yaymatik_run_emails` WHERE email IN ('bob@x.test', '{$key}') UNION SELECT id FROM `wp_yaymatik_runs` WHERE subject IN ('cart:4','order:9')%s) m";
+        $about = "(SELECT run_id AS id FROM `wp_yaymatik_run_emails` WHERE email IN ('bob@x.test','{$key}','cart:4','order:9') UNION SELECT id FROM `wp_yaymatik_runs` WHERE subject IN (%s)%s) m";
 
         $this->db->result = [];
-        RunStore::for_export( 'bob@x.test', [ 'cart:4', 'order:9' ], 20, 40 );
-        $this->assertSame( 'SELECT r.id, r.status, r.started_at, w.name AS workflow_name FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, '' ) . ' ON m.id = r.id LEFT JOIN `wp_yaymatik_workflows` w ON w.id = r.workflow_id ORDER BY r.id LIMIT 20 OFFSET 40', $this->db->last_sql() );
+        RunStore::for_export( 'bob@x.test', [ 'cart:4', 'order:9', 'acme:3' ], 20, 40 );
+        $this->assertSame( 'SELECT r.id, r.status, r.started_at, w.name AS workflow_name FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, "'cart:4','order:9','acme:3'", '' ) . ' ON m.id = r.id LEFT JOIN `wp_yaymatik_workflows` w ON w.id = r.workflow_id ORDER BY r.id LIMIT 20 OFFSET 40', $this->db->last_sql(), 'a module subject is matched by subject only' );
 
-        RunStore::ids_mentioning( 'bob@x.test', [ 'cart:4', 'order:9' ], 20 );
-        $this->assertSame( 'SELECT r.id, r.status FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, " AND status = 'waiting'" ) . " ON m.id = r.id WHERE r.status NOT IN ('queued','running') ORDER BY r.id LIMIT 20", $this->db->last_sql() );
+        RunStore::ids_mentioning( 'bob@x.test', [ 'cart:4', 'order:9' ], [ 'cart:4', 'order:9', 'user:6' ], 20 );
+        $this->assertSame( 'SELECT r.id, r.status FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, "'cart:4','order:9','user:6'", " AND status = 'waiting'" ) . " ON m.id = r.id WHERE r.status NOT IN ('queued','running') ORDER BY r.id LIMIT 20", $this->db->last_sql(), 'finished runs by the strict ref keys; waiting ones by the wider subjects' );
 
         $this->db->result = null;
         $this->assertFalse( RunStore::in_progress_mentioning( 'bob@x.test', [] ) );
-        $this->assertSame( "SELECT r.id FROM `wp_yaymatik_runs` r INNER JOIN (SELECT run_id AS id FROM `wp_yaymatik_run_emails` WHERE email IN ('bob@x.test', '{$key}')) m ON m.id = r.id WHERE r.status IN ('queued','running') LIMIT 1", $this->db->last_sql() );
+        $this->assertSame( "SELECT r.id FROM `wp_yaymatik_runs` r INNER JOIN (SELECT run_id AS id FROM `wp_yaymatik_run_emails` WHERE email IN ('bob@x.test','{$key}')) m ON m.id = r.id WHERE r.status IN ('queued','running') LIMIT 1", $this->db->last_sql() );
     }
 
     public function test_erase_removes_the_persons_index_rows_except_where_it_failed(): void {
@@ -211,7 +211,7 @@ final class RunEmailsTest extends TestCase {
             [ '5' ],
         ];
         // Run 4 scrubbed, run 5's link left by an overwritten value removed: both count.
-        $this->assertSame( 2, RunStore::anonymize( [ 4, 5, 6 ], 'bob@x.test' ) );
+        $this->assertSame( 2, RunStore::anonymize( [ 4, 5, 6 ], 'bob@x.test', [] ) );
         $this->assertSame( "DELETE FROM `wp_yaymatik_run_emails` WHERE run_id IN (4,5) AND email IN ('bob@x.test','{$key}')", $this->db->last_sql() );
 
         // The scrub of run 4 fails: its rows stay for the next erase.
@@ -257,7 +257,7 @@ final class RunEmailsTest extends TestCase {
         };
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $GLOBALS['wpdb'] = $db;
-        RunStore::anonymize( [ 4, 5 ], 'bob@x.test' );
+        RunStore::anonymize( [ 4, 5 ], 'bob@x.test', [] );
         $this->assertSame(
             [
                 "UPDATE `wp_yaymatik_runs` SET subject = 'email:[deleted]' WHERE id IN (5) AND subject = '{$key}'",
@@ -269,8 +269,36 @@ final class RunEmailsTest extends TestCase {
         // A read that fails leaves every link.
         $db->sql        = [];
         $db->last_error = 'Lock wait timeout';
-        RunStore::anonymize( [ 4, 5 ], 'bob@x.test' );
+        RunStore::anonymize( [ 4, 5 ], 'bob@x.test', [] );
         $this->assertSame( [], $db->sql );
+    }
+
+    public function test_refs_about_a_person_are_indexed_by_key_and_others_are_not(): void {
+        $ref   = fn( string $type, string $id ) => ( new Ref( $type, $id ) )->to_json();
+        $scope = wp_json_encode(
+            [
+                'trigger' => [
+                    'order'    => $ref( 'order', '12' ),
+                    'customer' => $ref( 'customer', 'order:12' ),
+                    'cart'     => $ref( 'cart', '4' ),
+                    'review'   => $ref( 'review', '9' ),
+                    'product'  => $ref( 'product', '7' ),
+                    'coupon'   => $ref( 'coupon', '3' ),
+                ],
+            ]
+        );
+        $this->assertSame( [ 'cart:4', 'order:12', 'review:9' ], $this->indexed( [ $scope ] ), 'a customer by order is its order; no product or coupon' );
+        $this->assertSame( [ 'user:5' ], $this->indexed( [ wp_json_encode( [ 'customer' => $ref( 'customer', 'user:5' ) ] ) ] ) );
+        $this->assertSame( [ 'order:31' ], $this->indexed( [ '{"subject":"Hi","__item":"order:31"}' ] ), 'a loop row’s item' );
+        $this->assertSame( [ 'user:8' ], $this->indexed( [ '{"__item":"customer:user:8"}' ] ) );
+        $this->assertSame( [], $this->indexed( [ '{"__item":"product:7"}', '{"note":"order:12"}', '{"__ref":{"type":"order","id":"x"}}' ] ), 'a product item, plain text, a malformed id' );
+    }
+
+    public function test_erase_deletes_only_the_persons_ref_rows(): void {
+        $key               = 'email:' . hash( 'sha256', 'bob@x.test' );
+        $this->db->results = [ [ '4' ], [], [], 1, [ '4' ] ];
+        $this->assertSame( 1, RunStore::anonymize( [ 4 ], 'bob@x.test', [ 'order:12', 'user:5', 'acme:3' ] ), 'a run found by its ref key counts as handled' );
+        $this->assertSame( "DELETE FROM `wp_yaymatik_run_emails` WHERE run_id IN (4) AND email IN ('bob@x.test','{$key}','order:12','user:5')", $this->db->last_sql(), 'another person’s order:13 in the same run keeps its row' );
     }
 
     public function test_a_guest_customer_ref_by_email_is_indexed_and_erased(): void {
@@ -290,7 +318,7 @@ final class RunEmailsTest extends TestCase {
             [],
             [],
         ];
-        $this->assertSame( 1, RunStore::anonymize( [ 4 ], 'bob@x.test' ) );
+        $this->assertSame( 1, RunStore::anonymize( [ 4 ], 'bob@x.test', [] ) );
         $update = array_values( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ) )[0];
         $ref    = Ref::from_json( json_decode( $update[2]['scope'], true )['trigger']['customer'] );
         $this->assertSame( '[deleted]', $ref->id() );
@@ -317,7 +345,7 @@ final class RunEmailsTest extends TestCase {
         $long              = str_repeat( 'a', 60 ) . '@' . str_repeat( 'b', 140 ) . '.test';
         $key               = 'email:' . hash( 'sha256', $long );
         $this->db->results = [ [ '4' ], [], [], [] ];
-        RunStore::anonymize( [ 4 ], $long );
+        RunStore::anonymize( [ 4 ], $long, [] );
         $this->assertSame( "DELETE FROM `wp_yaymatik_run_emails` WHERE run_id IN (4) AND email IN ('{$key}')", $this->db->last_sql() );
     }
 

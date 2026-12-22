@@ -8,7 +8,8 @@
  * `transactional <store>`: a transactional-only workflow and a marketing one on an unsubscribed and a new customer's orders,
  * Preview and Send test, and the cart trigger refused on PUT, Activate and Apply; `optin-prepare` / `optin-tracking` /
  * `optin-check`: the checkout checkbox, posted from the host; `optin-cart <store>`: opt-in mode on abandoned carts;
- * `privacy <store>`: consent in WordPress's export and erase, and the opt-in tick after a remove-all uninstall.
+ * `privacy <store>`: consent in WordPress's export and erase, and the opt-in tick after a remove-all uninstall;
+ * `privacy-keys <store>`: ref keys in the index, strict person keys, erase paging.
  * Prints PASS / FAIL / INFO lines.
  *
  * @package YayMatik
@@ -17,6 +18,7 @@
 use YayMatik\Workflow\Core\Consent\OptIn;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
+use YayMatik\Workflow\Core\Runtime\PersonSubjects;
 use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Storage\ConsentStore;
@@ -136,7 +138,7 @@ $keep_settings = function () {
 };
 $since   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
 // Billing emails of every order the check places.
-const CHECK_CONSENT_BUYERS = [ 'cara', 'dan', 'eve', 'order', 'page', 'account', 'guest', 'ann', 'bob', 'optin-block', 'nooptin-block', 'optout', 'optacct', 'optin-classic', 'nooptin-classic', 'optin-off', 'optin-classic-off', 'optnew-block', 'optnew-classic' ];
+const CHECK_CONSENT_BUYERS = [ 'bea', 'cara', 'dan', 'eve', 'order', 'page', 'account', 'guest', 'ann', 'bob', 'optin-block', 'nooptin-block', 'optout', 'optacct', 'optin-classic', 'nooptin-classic', 'optin-off', 'optin-classic-off', 'optnew-block', 'optnew-classic' ];
 $cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
     $installed();
     // The site's settings and Cash on delivery as they were before `optin-prepare`.
@@ -473,6 +475,134 @@ try {
                 $wpdb->set_prefix( $real );
             }
             $ok( $real === $wpdb->prefix && (bool) get_option( 'siteurl' ), 'the real tables are back' );
+            break;
+
+        case 'privacy-keys':
+            // Account A's login email is ann@; account B (bea@) only has ann@ as its billing email; Bob is someone else.
+            $cleanup();
+            $a = wp_insert_user(
+                [
+                    'user_login' => 'check-consent-ann-a',
+                    'user_email' => $email( 'ann' ),
+                    'user_pass'  => wp_generate_password(),
+                    'role'       => 'customer',
+                ]
+            );
+            $b = wp_insert_user(
+                [
+                    'user_login' => 'check-consent-bea-b',
+                    'user_email' => $email( 'bea' ),
+                    'user_pass'  => wp_generate_password(),
+                    'role'       => 'customer',
+                ]
+            );
+            update_user_meta( (int) $b, 'billing_email', $email( 'ann' ) );
+            $order_for = function ( string $who ) use ( $email ): int {
+                $order = wc_create_order();
+                $order->set_billing_email( $email( $who ) );
+                $order->save();
+                return $order->get_id();
+            };
+            $ann_order = $order_for( 'ann' );
+            $bob_order = $order_for( 'bob' );
+            $ref       = fn( string $type, $id ) => [
+                '__ref' => [
+                    'type' => $type,
+                    'id'   => (string) $id,
+                ],
+            ];
+            $flow      = WorkflowStore::create(
+                CHECK_CONSENT_PREFIX . ' privacy keys (temporary)',
+                [
+                    'nodes' => [ $node( 'trigger', 'trigger', 'order_created', [] ) ],
+                    'edges' => [],
+                ]
+            );
+            $make      = function ( string $subject, array $scope, string $status, string $mode = 'live' ) use ( $flow, $wpdb ): int {
+                $id = RunStore::create(
+                    [
+                        'workflow_id' => (int) $flow['id'],
+                        'version_id'  => 1,
+                        'trigger_id'  => 'check',
+                        'subject'     => $subject,
+                        'scope'       => $scope,
+                        'mode'        => $mode,
+                    ]
+                );
+                $wpdb->update( RunStore::table(), [ 'status' => $status ], [ 'id' => $id ] );
+                return $id;
+            };
+            $a_done    = $make( "user:{$a}", [ 'trigger' => [ 'customer' => $ref( 'customer', "user:{$a}" ) ] ], 'completed' );
+            $a_wait    = $make( "user:{$a}", [ 'trigger' => [ 'customer' => $ref( 'customer', "user:{$a}" ) ] ], 'waiting' );
+            $b_done    = $make( "user:{$b}", [ 'trigger' => [ 'customer' => $ref( 'customer', "user:{$b}" ) ] ], 'completed' );
+            $b_wait    = $make(
+                "user:{$b}",
+                [
+                    'trigger' => [ 'customer' => $ref( 'customer', "user:{$b}" ) ],
+                    'steps'   => [ 'mail' => [ 'to' => $email( 'ann' ) ] ],
+                ],
+                'waiting'
+            );
+            $both      = $make(
+                "order:{$ann_order}",
+                [
+                    'trigger' => [ 'order' => $ref( 'order', $ann_order ) ],
+                    'steps'   => [ 'other' => [ 'order' => $ref( 'order', $bob_order ) ] ],
+                ],
+                'completed'
+            );
+            $test      = $make(
+                "order:{$ann_order}",
+                [
+                    'trigger' => [
+                        'order'      => $ref( 'order', $ann_order ),
+                        'started_by' => 'Store manager',
+                    ],
+                ],
+                'completed',
+                'test'
+            );
+            $paged     = [];
+            for ( $i = 0; $i < 120; $i++ ) {
+                $paged[] = $make( "order:{$ann_order}", [ 'trigger' => [ 'order' => $ref( 'order', $ann_order ) ] ], 'completed' );
+            }
+            $index    = Schema::table( Schema::RUN_EMAILS );
+            $keys_of  = fn( int $run ) => array_map( 'strval', $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', $index, $run ) ) );
+            $ok( [ "order:{$ann_order}", "order:{$bob_order}" ] === $keys_of( $both ) && [ "user:{$a}" ] === $keys_of( $a_done ), 'the index holds each run’s ref keys' );
+
+            $privacy  = \YayMatik\Engine\Privacy\PersonalData::get_instance();
+            $exported = [];
+            for ( $page = 1; $page < 10; $page++ ) {
+                $part     = $privacy->export( $email( 'ann' ), $page );
+                $exported = array_merge( $exported, array_column( $part['data'], 'item_id' ) );
+                if ( $part['done'] ) {
+                    break;
+                }
+            }
+            $has = fn( int $run ) => in_array( "yaymatik-run-{$run}", $exported, true );
+            $ok( $has( $a_done ) && $has( $a_wait ), 'export: account A’s finished and waiting runs' );
+            $ok( ! $has( $b_done ), 'export: not account B’s finished run (B is only billed to the address)' );
+            $ok( $has( $b_wait ), 'export: B’s waiting run, as it holds the address itself' );
+            $ok( $has( $both ) && $has( $test ) && $has( $paged[119] ), 'export: her order’s runs, the test run and the 120th' );
+
+            $before_b = $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $b_done ) );
+            $pages    = [];
+            for ( $page = 1; $page < 10; $page++ ) {
+                $result  = $privacy->erase( $email( 'ann' ), $page );
+                $pages[] = $result['done'];
+                if ( $result['done'] ) {
+                    break;
+                }
+            }
+            $status = fn( int $run ) => (string) $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM %i WHERE id = %d', RunStore::table(), $run ) );
+            $ok( [ false, false, true ] === $pages, 'erase pages through 120 runs and ends: ' . wp_json_encode( $pages ) );
+            $ok( [] === $keys_of( $a_done ) && 'cancelled' === $status( $a_wait ), 'erase: A’s finished run loses its ref row, its waiting run is cancelled' );
+            $ok( $before_b === $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $b_done ) ) && [ "user:{$b}" ] === $keys_of( $b_done ) && 'completed' === $status( $b_done ), 'erase: B’s finished run untouched, its ref row kept' );
+            $b_scope = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $b_wait ) );
+            $ok( 'cancelled' === $status( $b_wait ) && false === stripos( $b_scope, $email( 'ann' ) ) && false !== strpos( $b_scope, "user:{$b}" ) && [ "user:{$b}" ] === $keys_of( $b_wait ), 'erase: B’s waiting run that mails the address is cancelled, only the address replaced, its ref row kept' );
+            $ok( [ "order:{$bob_order}" ] === $keys_of( $both ), 'erase: a run about two people keeps the other’s ref row' );
+            $ok( [] === $keys_of( $test ) && false !== strpos( (string) $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $test ) ), '"started_by":"Store manager"' ), 'erase: the test run found and handled; started_by untouched' );
+            $ok( [] === RunStore::ids_mentioning( $email( 'ann' ), PersonSubjects::for_email( $email( 'ann' ) ), PersonSubjects::waiting_for_email( $email( 'ann' ) ), 50 ), 'erase: nothing left to find' );
             break;
 
         case 'optin-cart':

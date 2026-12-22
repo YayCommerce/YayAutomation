@@ -162,6 +162,7 @@ for store in posts hpos; do
   optin "$store"
   run optin-cart "$store"
   run privacy "$store"
+  run privacy-keys "$store"
 done
 
 [[ $fails -eq 0 ]] || { echo "$fails check(s) failed."; exit 1; }

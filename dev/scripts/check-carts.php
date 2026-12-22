@@ -937,7 +937,7 @@ $after_other = [ $run_row( $others ), $step_row( $others ) ];
 $ok( $before_other === $after_other, "erase {$bob}: jimbob@, …test.au and a mention inside a longer JSON string untouched in all five columns" );
 $ok( '{"email":"[deleted]"}' === $run_row( $mixed )['scope'], 'erase: a mixed-case stored email erased' );
 $ok( "Bounce from [deleted]. Also {$bob}.au." === $run_row( $run_err )['error'] && 'Could not send to <[deleted]>' === $step_row( $step_er )['error'], 'erase: a run whose only mention is in an error text erased (run and step error); a sentence-final dot still matches, .au not' );
-$ok( [] === RunStore::ids_mentioning( $bob, [], 50 ), 'erase: nothing left that mentions the email' );
+$ok( [] === RunStore::ids_mentioning( $bob, [], [], 50 ), 'erase: nothing left that mentions the email' );
 $visitor( $prefix . 'vb' );
 $url = $restore( $cart_b );
 $ok( $shop_url === $url && [ $gone_text ] === $notices( 'notice' ), 'erase: the erased cart\'s restore link gives outcome 1' );
@@ -1072,7 +1072,7 @@ $pages = [];
 for ( $page = 1; $page <= 3; $page++ ) {
     $pages[] = $privacy->erase( "pg@{$domain}", $page )['done'];
 }
-$ok( [ false, false, true ] === $pages && [] === RunStore::ids_mentioning( "pg@{$domain}", [], 50 ), 'erase, 120 runs: done on the third page, none left' );
+$ok( [ false, false, true ] === $pages && [] === RunStore::ids_mentioning( "pg@{$domain}", [], [], 50 ), 'erase, 120 runs: done on the third page, none left' );
 
 // A page that finds runs but changes none ends instead of looping.
 $new_run( [ 'scope' => $json( [ 'email' => "nc@{$domain}" ] ) ] );
