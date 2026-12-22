@@ -45,12 +45,29 @@ final class OptInTest extends TestCase {
         $GLOBALS['wpdb'] = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the bootstrap's empty one.
         unset( $GLOBALS['yaymatik_test_options'], $GLOBALS['yaymatik_test_users'], $GLOBALS['yaymatik_test_user_id'], $_POST['yaymatik_marketing_opt_in'] );
         $this->reset_settings();
+        foreach ( [ 'created', 'placing' ] as $name ) {
+            $memo = new \ReflectionProperty( OptIn::class, $name );
+            $memo->setAccessible( true );
+            $memo->setValue( null, [] );
+        }
     }
 
     private function reset_settings(): void {
         $built = new \ReflectionProperty( Settings::class, 'all' );
         $built->setAccessible( true );
         $built->setValue( null, null );
+    }
+
+    /**
+     * The block checkout placing the order: its draft goes through the request hook first.
+     *
+     * @param \WC_Order $order
+     */
+    private static function place( \WC_Order $order ): void {
+        $order->data['status'] = 'checkout-draft';
+        OptIn::block_request( $order );
+        $order->data['status'] = 'pending';
+        OptIn::block_order( $order );
     }
 
     /**
@@ -102,6 +119,14 @@ final class OptInTest extends TestCase {
         $this->assertSame( [ [ 'guest@example.test', false ] ], $this->writes() );
     }
 
+    public function test_an_account_this_checkout_created_never_lifts_its_address(): void {
+        $GLOBALS['yaymatik_test_user_id'] = 7;
+        OptIn::created_customer( 7 );
+        OptIn::record( $this->order( 7, 'acct@example.test' ), true );
+
+        $this->assertSame( [ [ 'acct@example.test', false ] ], $this->writes(), 'anyone can open an account with another person’s address' );
+    }
+
     public function test_an_order_for_an_account_placed_by_someone_else_is_a_guest_write(): void {
         $GLOBALS['yaymatik_test_user_id'] = 1;
         OptIn::record( $this->order( 7, 'acct@example.test' ), true );
@@ -143,10 +168,21 @@ final class OptInTest extends TestCase {
         $unticked                                              = $this->order( 0, 'other@example.test' );
         $unticked->meta['_wc_other/yaymatik/marketing-opt-in'] = '0';
 
-        OptIn::block_order( $ticked );
-        OptIn::block_order( $unticked );
+        self::place( $ticked );
+        self::place( $unticked );
 
         $this->assertSame( [ [ 'guest@example.test', false ] ], $this->writes() );
+    }
+
+    public function test_paying_an_existing_order_never_replays_its_tick(): void {
+        $GLOBALS['yaymatik_test_user_id']                  = 7;
+        $order                                             = $this->order( 7, 'acct@example.test' );
+        $order->meta['_wc_other/yaymatik/marketing-opt-in'] = '1';
+
+        OptIn::block_request( $order );
+        OptIn::block_order( $order );
+
+        $this->assertSame( [], $this->db->calls, 'a pending order is paid, not placed' );
     }
 
     public function test_with_the_mode_off_the_checkout_records_nothing(): void {
@@ -172,7 +208,7 @@ final class OptInTest extends TestCase {
             }
         };
 
-        OptIn::block_order( $order );
+        self::place( $order );
 
         $this->assertStringContainsString( 'Could not record the marketing opt-in: boom', $this->logged() );
     }

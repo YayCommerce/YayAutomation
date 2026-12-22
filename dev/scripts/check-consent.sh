@@ -66,25 +66,28 @@ jget() { php -r '$v = json_decode( stream_get_contents( STDIN ), true ); foreach
 # The Store API's nonce for this cookie jar's session.
 store_nonce() { curl -s -D - -o /dev/null -b "$1" -c "$1" "$home/?rest_route=/wc/store/v1/cart" | tr -d '\r' | sed -n 's/^[Nn]once: //p'; }
 store_add() { curl -s -o /dev/null -b "$1" -c "$1" -H "Nonce: $2" -H 'Content-Type: application/json' -d "{\"id\":$product,\"quantity\":1}" "$home/?rest_route=/wc/store/v1/cart/add-item"; }
-# A Store API checkout, as the Checkout block posts it. $1 jar, $2 billing email, $3 ticked (true / false). Sets order_id.
+# A Store API checkout, as the Checkout block posts it. $1 jar, $2 billing email, $3 ticked (true / false), $4 any = open an account. Sets order_id.
 block_checkout() {
-  local nonce address
+  local nonce address account=''
   nonce=$(store_nonce "$1")
   store_add "$1" "$nonce"
   address="{\"first_name\":\"Check\",\"last_name\":\"Consent\",\"address_1\":\"1 Main St\",\"city\":\"Austin\",\"state\":\"TX\",\"postcode\":\"78701\",\"country\":\"US\",\"email\":\"$2\",\"phone\":\"5550100\"}"
+  [[ -n ${4:-} ]] && account=',"create_account":true,"customer_password":"Check-consent-9!"'
   curl -s -b "$1" -c "$1" -H "Nonce: $nonce" -H 'Content-Type: application/json' \
-    -d "{\"billing_address\":$address,\"shipping_address\":$address,\"payment_method\":\"cod\",\"additional_fields\":{\"yaymatik/marketing-opt-in\":$3}}" \
+    -d "{\"billing_address\":$address,\"shipping_address\":$address,\"payment_method\":\"cod\",\"additional_fields\":{\"yaymatik/marketing-opt-in\":$3}$account}" \
     "$home/?rest_route=/wc/store/v1/checkout" | jget order_id >"$jars/order"
   order_id=$(cat "$jars/order")
 }
-# The classic checkout form posted to wc-ajax=checkout. $1 jar, $2 billing email, $3 ticked (1 / empty). Sets order_id.
+# The classic checkout form posted to wc-ajax=checkout. $1 jar, $2 billing email, $3 ticked (1 / empty), $4 any = open an account. Sets order_id.
 classic_checkout() {
   local page nonce tick=()
   curl -s -o /dev/null -b "$1" -c "$1" "$home/?add-to-cart=$product"
   page=$(curl -s -b "$1" -c "$1" "$classic")
-  grep -q 'name="yaymatik_marketing_opt_in"' <<<"$page" && pass "[$store] classic: the checkout shows the checkbox ($2)" || fail "[$store] classic: no checkbox on the checkout ($2)"
+  # Before the payment box: WooCommerce redraws that part on every checkout update, which would untick the box.
+  grep -q 'name="yaymatik_marketing_opt_in"' <<<"${page%%id=\"payment\"*}" && pass "[$store] classic: the checkout shows the checkbox, outside the redrawn order review ($2)" || fail "[$store] classic: no checkbox before the payment box ($2)"
   nonce=$(grep -oE 'name="woocommerce-process-checkout-nonce" value="[^"]*"' <<<"$page" | sed -E 's/.*value="([^"]*)"/\1/')
   [[ -n $3 ]] && tick=(-d 'yaymatik_marketing_opt_in=1')
+  [[ -n ${4:-} ]] && tick+=(-d 'createaccount=1' -d 'account_password=Check-consent-9!')
   curl -s -b "$1" -c "$1" --data-urlencode "billing_email=$2" -d 'billing_first_name=Check&billing_last_name=Consent&billing_country=US&billing_address_1=1+Main+St&billing_city=Austin&billing_state=TX&billing_postcode=78701&billing_phone=5550100&payment_method=cod' \
     "${tick[@]}" --data-urlencode "woocommerce-process-checkout-nonce=$nonce" "$home/?wc-ajax=checkout" | jget redirect | grep -oE 'order-received(/|=)[0-9]+' | grep -oE '[0-9]+$' >"$jars/order"
   order_id=$(cat "$jars/order")
@@ -115,6 +118,11 @@ optin() {
   store_add "$j/acct" "$nonce"
   [[ $(curl -s -b "$j/acct" -c "$j/acct" -H "Nonce: $nonce" "$home/?rest_route=/wc/store/v1/checkout" | jget additional_fields yaymatik/marketing-opt-in) != true ]] \
     && pass "[$store] block: the account's next checkout isn't ticked" || fail "[$store] block: the account's next checkout comes ticked"
+  # Someone opens an account at checkout with an unsubscribed person's address and ticks: an unproven address never lifts.
+  block_checkout "$j/optnew-block" optnew-block@check-consent.test true new
+  [[ -n $order_id ]] && pass "[$store] block: a new account placed order $order_id" || fail "[$store] block: the new account placed no order"
+  classic_checkout "$j/optnew-classic" optnew-classic@check-consent.test 1 new
+  [[ -n $order_id ]] && pass "[$store] classic: a new account placed order $order_id" || fail "[$store] classic: the new account placed no order"
   for who in optin-classic:1 nooptin-classic:; do
     classic_checkout "$j/${who%%:*}" "${who%%:*}@check-consent.test" "${who##*:}"
     id=$order_id

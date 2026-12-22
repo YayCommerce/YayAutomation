@@ -122,7 +122,7 @@ $due = function ( int $run_id ) use ( $wpdb, $pending ) {
 };
 $since   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
 // Billing emails of every order the check places.
-const CHECK_CONSENT_BUYERS = [ 'order', 'page', 'account', 'guest', 'ann', 'bob', 'optin-block', 'nooptin-block', 'optout', 'optacct', 'optin-classic', 'nooptin-classic', 'optin-off', 'optin-classic-off' ];
+const CHECK_CONSENT_BUYERS = [ 'order', 'page', 'account', 'guest', 'ann', 'bob', 'optin-block', 'nooptin-block', 'optout', 'optacct', 'optin-classic', 'nooptin-classic', 'optin-off', 'optin-classic-off', 'optnew-block', 'optnew-classic' ];
 $cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
     $installed();
     // The site's settings and Cash on delivery as they were before `optin-prepare`.
@@ -130,6 +130,7 @@ $cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
     if ( is_array( $saved ) ) {
         update_option( 'yaymatik_settings', $saved['settings'], true );
         false === $saved['cod'] ? delete_option( 'woocommerce_cod_settings' ) : update_option( 'woocommerce_cod_settings', $saved['cod'] );
+        false === $saved['signup'] ? delete_option( 'woocommerce_enable_signup_and_login_from_checkout' ) : update_option( 'woocommerce_enable_signup_and_login_from_checkout', $saved['signup'] );
         delete_option( 'yaymatik_check_consent_restore' );
     }
     foreach ( get_posts(
@@ -421,9 +422,12 @@ try {
                 [
                     'settings' => get_option( 'yaymatik_settings', [] ),
                     'cod'      => get_option( 'woocommerce_cod_settings', false ),
+                    'signup'   => get_option( 'woocommerce_enable_signup_and_login_from_checkout', false ),
                 ],
                 false
             );
+            // Lets a shopper open an account at checkout, so a check can open one with someone else's address.
+            update_option( 'woocommerce_enable_signup_and_login_from_checkout', 'yes' );
             Settings::update(
                 [
                     'marketing_opt_in' => true,
@@ -456,6 +460,8 @@ try {
             );
             ConsentStore::unsubscribe( $email( 'optacct' ), 'link' );
             ConsentStore::unsubscribe( $email( 'optout' ), 'link' );
+            ConsentStore::unsubscribe( $email( 'optnew-block' ), 'link' );
+            ConsentStore::unsubscribe( $email( 'optnew-classic' ), 'link' );
             echo 'INFO product=', $product->get_id(), "\n", 'INFO classic=', get_permalink( $page ), "\n", 'INFO login=check-consent-optacct', "\n", 'INFO password=', $password, "\n";
             $ok( $product->get_id() && $page && ! is_wp_error( $user ), 'opt-in on, a product, a classic checkout page and an account' );
             break;
@@ -485,13 +491,19 @@ try {
                 'nooptin-classic'   => [ '0', null, 'a guest not ticked (classic)' ],
                 'optin-off'         => [ '1', 'subscribed', 'a guest ticked with cart tracking off (block)' ],
                 'optin-classic-off' => [ '1', 'subscribed', 'a guest ticked with cart tracking off (classic)' ],
+                'optnew-block'      => [ '1', 'unsubscribed', 'an account opened at checkout with an unsubscribed address, ticked (block): the unsubscribe stays' ],
+                'optnew-classic'    => [ '1', 'unsubscribed', 'an account opened at checkout with an unsubscribed address, ticked (classic): the unsubscribe stays' ],
             ] as $who => list( $meta, $status, $what ) ) {
                 $order  = $order_of( $who );
                 $stored = $row( $email( $who ) );
                 $ok( $order && $meta === $order->get_meta( OptIn::META ), "{$what}: the order's meta is '{$meta}'" . ( $order ? ' (' . wp_json_encode( $order->get_meta( OptIn::META ) ) . ')' : ' (no order)' ) );
-                $ok( ( $stored['status'] ?? null ) === $status && ( null === $status || 'optout' === $who || 'checkout' === $stored['source'] ), "{$what}: consent " . ( $status ?? 'none' ) );
+                $ok( ( $stored['status'] ?? null ) === $status && ( null === $status || 'unsubscribed' === $status || 'checkout' === $stored['source'] ), "{$what}: consent " . ( $status ?? 'none' ) );
             }
             $ok( (int) ( $order_of( 'optacct' ) ? $order_of( 'optacct' )->get_customer_id() : 0 ) === (int) get_user_by( 'login', 'check-consent-optacct' )->ID, 'the account order belongs to the account' );
+            foreach ( [ 'optnew-block', 'optnew-classic' ] as $who ) {
+                $user = get_user_by( 'email', $email( $who ) );
+                $ok( $user && $order_of( $who ) && (int) $order_of( $who )->get_customer_id() === (int) $user->ID, "{$who}: the checkout opened the account and the order is its" );
+            }
             break;
 
         case 'page-prepare':

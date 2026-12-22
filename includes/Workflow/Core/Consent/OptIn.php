@@ -19,17 +19,27 @@ final class OptIn {
 
     private const CLASSIC = 'yaymatik_marketing_opt_in';
 
+    /** @var int[] Accounts created in this request: the checkout made them, so their address is unproven. */
+    private static $created = [];
+
+    /** @var int[] Orders this request places through the block checkout. */
+    private static $placing = [];
+
     /** Not behind cart tracking: the checkbox is about email, not carts. */
     public static function boot(): void {
         add_action( 'woocommerce_init', [ self::class, 'register_field' ] );
-        add_action( 'woocommerce_review_order_before_submit', [ self::class, 'classic_field' ] );
+        // Outside the order review: WooCommerce redraws that part on every checkout update and would untick the box.
+        add_action( 'woocommerce_after_checkout_billing_form', [ self::class, 'classic_field' ] );
         add_action( 'woocommerce_checkout_order_created', [ self::class, 'classic_order' ] );
+        add_action( 'woocommerce_created_customer', [ self::class, 'created_customer' ] );
+        add_action( 'woocommerce_store_api_checkout_update_order_from_request', [ self::class, 'block_request' ] );
         add_action( 'woocommerce_store_api_checkout_order_processed', [ self::class, 'block_order' ] );
         add_filter( 'woocommerce_admin_shipping_fields', [ self::class, 'admin_fields' ], 20 );
         add_action( 'woocommerce_admin_order_data_after_order_details', [ self::class, 'order_line' ] );
     }
 
-    private static function on(): bool {
+    /** Opt-in mode: marketing email only to customers who opted in. */
+    public static function on(): bool {
         return (bool) Settings::get( 'marketing_opt_in' );
     }
 
@@ -93,10 +103,28 @@ final class OptIn {
     }
 
     /**
+     * @param int $customer_id
+     */
+    public static function created_customer( $customer_id ): void {
+        self::$created[] = (int) $customer_id;
+    }
+
+    /**
+     * Only a draft is being placed: paying an existing order goes through the same hooks and would replay its old tick.
+     *
+     * @param \WC_Order $order
+     */
+    public static function block_request( $order ): void {
+        if ( $order instanceof \WC_Order && 'checkout-draft' === $order->get_status() ) {
+            self::$placing[] = $order->get_id();
+        }
+    }
+
+    /**
      * @param \WC_Order $order
      */
     public static function block_order( $order ): void {
-        if ( ! self::on() || ! $order instanceof \WC_Order ) {
+        if ( ! self::on() || ! $order instanceof \WC_Order || ! in_array( $order->get_id(), self::$placing, true ) ) {
             return;
         }
         self::guarded( fn() => self::record( $order, '1' === $order->get_meta( self::META ) ) );
@@ -104,7 +132,8 @@ final class OptIn {
 
     /**
      * Ticked: the logged-in account's own address, lifting an unsubscribe of it; the billing email when it's another
-     * address, never over an unsubscribe. Not ticked: nothing changes.
+     * address, never over an unsubscribe. Not ticked: nothing changes. An account this checkout created proves nothing
+     * about its address, so it writes as a guest.
      *
      * @param \WC_Order $order
      * @param bool      $ticked
@@ -113,7 +142,8 @@ final class OptIn {
         if ( ! $ticked ) {
             return;
         }
-        $user    = $order->get_customer_id() && get_current_user_id() === $order->get_customer_id() ? get_userdata( $order->get_customer_id() ) : null;
+        $id      = (int) $order->get_customer_id();
+        $user    = $id && get_current_user_id() === $id && ! in_array( $id, self::$created, true ) ? get_userdata( $id ) : null;
         $account = $user ? UnsubscribeLink::normalize( (string) $user->user_email ) : '';
         $billing = UnsubscribeLink::normalize( (string) $order->get_billing_email() );
         $writes  = [];
