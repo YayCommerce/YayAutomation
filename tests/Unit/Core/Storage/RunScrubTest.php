@@ -133,6 +133,32 @@ final class RunScrubTest extends TestCase {
         $this->assertSame( 2, $steps['g1']['count'] );
     }
 
+    public function test_a_called_runs_text_inputs_are_blanked_and_typed_ones_stay(): void {
+        $scope = self::json(
+            [
+                'trigger' => [
+                    'note'    => 'Gift for Ann Lee',
+                    'total'   => 12.5,
+                    'gift'    => true,
+                    'partner' => 'partner@shop.test',
+                ],
+                'steps'   => [ 's1' => [ 'value' => 'kept' ] ],
+            ]
+        );
+        $this->assertSame(
+            [
+                'trigger' => [
+                    'note'    => '[deleted]',
+                    'total'   => 12.5,
+                    'gift'    => true,
+                    'partner' => 'partner@shop.test',
+                ],
+                'steps'   => [ 's1' => [ 'value' => 'kept' ] ],
+            ],
+            json_decode( RunScrub::inputs( $scope ), true )
+        );
+    }
+
     public function test_nothing_to_blank_keeps_the_exact_json(): void {
         $json = '{"to":"[deleted]","steps":{"g1":{"count":0}}}';
         $this->assertSame( $json, RunScrub::scope( $json, [] ) );

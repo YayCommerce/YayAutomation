@@ -58,6 +58,12 @@ final class DbRunRepository implements RunRepository {
         return RunStore::has_unfinished( $workflow_id );
     }
 
+    public function index_about( int $run_id, array $refs ): void {
+        if ( $refs ) {
+            RunStore::index_emails( [ (string) wp_json_encode( $refs ) ], [], 'SELECT %d AS run_id', [ $run_id ] );
+        }
+    }
+
     public function start_step( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
         return RunStepStore::start( $run_id, $step_id, $iteration, $input, $path );
     }

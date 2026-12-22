@@ -470,13 +470,14 @@ final class Dispatcher {
     /**
      * Another workflow's run for a Call workflow step: once per calling step, always queued, never inline.
      *
-     * @param int    $workflow_id
-     * @param array  $inputs
-     * @param int    $caller_run_id
-     * @param string $key
-     * @param bool   $reopened
+     * @param int     $workflow_id
+     * @param array   $inputs
+     * @param int     $caller_run_id
+     * @param string  $key
+     * @param bool    $reopened
+     * @param array[] $about    `Ref::to_json()` of who the call is for: the caller's loop item, else its trigger refs.
      */
-    public function call( int $workflow_id, array $inputs, int $caller_run_id, string $key, bool $reopened ): CallResult {
+    public function call( int $workflow_id, array $inputs, int $caller_run_id, string $key, bool $reopened, array $about = [] ): CallResult {
         try {
             // An empty key would make the subject `call:`, which is the count bucket and matches every call in a lookup.
             if ( '' === $key ) {
@@ -519,6 +520,8 @@ final class Dispatcher {
             if ( ! $run_id ) {
                 return '' === $refusal ? CallResult::failed( __( 'The called workflow’s run could not be saved.', 'yaymatik-automation-for-woocommerce' ) ) : CallResult::skipped( $refusal );
             }
+            // Before it is queued, so no erase can find the run unlinked.
+            $this->runs->index_about( $run_id, $about );
             if ( ! $this->queue->enqueue( $run_id ) ) {
                 Logger::error( "Run {$run_id}: could not queue it.", [ 'run_id' => $run_id ] );
             }

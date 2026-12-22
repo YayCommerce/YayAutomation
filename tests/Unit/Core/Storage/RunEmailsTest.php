@@ -580,6 +580,30 @@ final class RunEmailsTest extends TestCase {
         $this->assertSame( [], array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ), 'a failed run with nothing of the person is left alone' );
     }
 
+    public function test_erase_blanks_a_called_runs_text_inputs_only(): void {
+        foreach ( [ 'called_by' => '[deleted]', 'order_paid' => 'Gift for Ann Lee' ] as $trigger => $note ) {
+            $this->db->calls   = [];
+            $this->db->results = [
+                [ '4' ],
+                [],
+                [
+                    [
+                        'id'         => '4',
+                        'scope'      => '{"trigger":{"note":"Gift for Ann Lee","total":12}}',
+                        'error'      => null,
+                        'status'     => 'completed',
+                        'trigger_id' => $trigger,
+                    ],
+                ],
+                1,
+                [ '4' ],
+            ];
+            $this->assertSame( 1, RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ] ), $trigger );
+            $scopes = array_column( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ), 2 );
+            $this->assertSame( $note, json_decode( $scopes[0]['scope'] ?? '{"trigger":{"note":"Gift for Ann Lee"}}', true )['trigger']['note'], $trigger );
+        }
+    }
+
     public function test_a_guest_customer_ref_by_email_is_indexed_and_erased(): void {
         $scope = wp_json_encode( [ 'trigger' => [ 'customer' => ( new Ref( 'customer', 'bob@x.test' ) )->to_json() ] ] );
         $this->assertSame( [ 'bob@x.test' ], $this->indexed( [ $scope ] ) );

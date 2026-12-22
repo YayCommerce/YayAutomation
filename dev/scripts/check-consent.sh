@@ -165,6 +165,7 @@ for store in posts hpos; do
   run privacy-keys "$store"
   run privacy-text "$store"
   run privacy-loop "$store"
+  run privacy-call "$store"
 done
 
 [[ $fails -eq 0 ]] || { echo "$fails check(s) failed."; exit 1; }

@@ -94,6 +94,14 @@ interface RunRepository {
     public function has_unfinished( int $workflow_id ): bool;
 
     /**
+     * Links a run to the people these refs are, as its own refs would: erase finds a called run by its caller's item.
+     *
+     * @param int     $run_id
+     * @param array[] $refs `Ref::to_json()` values.
+     */
+    public function index_about( int $run_id, array $refs ): void;
+
+    /**
      * @param int    $run_id
      * @param string $step_id
      * @param int    $iteration

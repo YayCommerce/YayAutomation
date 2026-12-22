@@ -32,6 +32,9 @@ class FakeRunRepository implements RunRepository {
     /** @var bool started_since() throws, as a failing query does. */
     public $started_fails = false;
 
+    /** @var array[] Run id => the refs index_about() linked it to. */
+    public $about = [];
+
     /** @var array[] Each note_refused_starts() call: [ workflow id, since, count, last ]. */
     public $refused_starts = [];
 
@@ -168,6 +171,10 @@ class FakeRunRepository implements RunRepository {
             }
         }
         return 0;
+    }
+
+    public function index_about( int $run_id, array $refs ): void {
+        $this->about[ $run_id ] = array_merge( $this->about[ $run_id ] ?? [], $refs );
     }
 
     public function has_unfinished( int $workflow_id ): bool {

@@ -11,7 +11,8 @@
  * `privacy <store>`: consent in WordPress's export and erase, and the opt-in tick after a remove-all uninstall;
  * `privacy-keys <store>`: ref keys in the index, strict person keys, erase paging;
  * `privacy-text <store>`: Set variable text and rule values erased per person;
- * `privacy-loop <store>`: a loop about two people erased row by row, the person's own run whole.
+ * `privacy-loop <store>`: a loop about two people erased row by row, the person's own run whole;
+ * `privacy-call <store>`: Call workflow children linked to their caller's item and erased per person.
  * Prints PASS / FAIL / INFO lines.
  *
  * @package YayMatik
@@ -867,6 +868,160 @@ try {
             $after = $privacy->erase( $email( 'ann' ), 1 );
             $last  = $privacy->erase( $email( 'ann' ), 1 );
             $ok( 'completed' === $ended && ! in_array( $waits, $after['messages'], true ) && $last['done'] && ! $last['items_retained'] && [] === RunStore::ids_mentioning( $email( 'ann' ), PersonSubjects::for_email( $email( 'ann' ) ), PersonSubjects::waiting_for_email( $email( 'ann' ) ), 50 ), "after the loop run ends ({$ended}): erase Ann handles it and then finds nothing" );
+            break;
+
+        case 'privacy-call':
+            // An Interval run loops over Ann's and Bea's orders and calls a child for each, with the buyer's name as a
+            // text input and a partner address; Ann's own order run calls it once outside a loop.
+            $cleanup();
+            $total  = '7.32';
+            $orders = [];
+            foreach ( [
+                'ann' => [ 'Ann', 'Lee' ],
+                'bea' => [ 'Bea', 'Hill' ],
+            ] as $who => list( $first, $last ) ) {
+                $order = wc_create_order();
+                $order->set_billing_email( $email( $who ) );
+                $order->set_billing_first_name( $first );
+                $order->set_billing_last_name( $last );
+                $order->set_total( $total );
+                $order->set_status( 'processing' );
+                $order->save();
+                $orders[ $who ] = $order->get_id();
+            }
+            $make   = function ( string $name, array $graph ) {
+                $flow = WorkflowStore::create( CHECK_CONSENT_PREFIX . " {$name} (temporary)", $graph );
+                $done = is_array( $flow ) ? WorkflowStore::activate( (int) $flow['id'] ) : null;
+                return true === $done ? (int) $flow['id'] : 0;
+            };
+            $child  = $make(
+                'privacy call child',
+                [
+                    'nodes' => [
+                        $node(
+                            't',
+                            'trigger',
+                            \YayMatik\Workflow\Triggers\CalledBy::ID,
+                            [
+                                'inputs' => [
+                                    [
+                                        'label' => 'Note',
+                                        'key'   => 'note',
+                                        'type'  => 'text',
+                                    ],
+                                    [
+                                        'label' => 'Partner',
+                                        'key'   => 'partner',
+                                        'type'  => 'email',
+                                    ],
+                                ],
+                            ]
+                        ),
+                        $node(
+                            'got',
+                            'action',
+                            'set_variable',
+                            [
+                                'name'  => 'Got',
+                                'type'  => 'text',
+                                'value' => 'Got {{ trigger.note }}',
+                            ]
+                        ),
+                    ],
+                    'edges' => [ $edge( 't', 'got' ) ],
+                ]
+            );
+            $call   = $node(
+                'call',
+                'action',
+                'call_workflow',
+                [
+                    'workflow' => (string) $child,
+                    'inputs'   => [
+                        'note'    => 'Note for {{ customer.full_name }}',
+                        'partner' => 'partner@shop.test',
+                    ],
+                ]
+            );
+            $parent = $make(
+                'privacy call loop',
+                [
+                    'nodes' => [
+                        $node(
+                            'trigger',
+                            'trigger',
+                            \YayMatik\Workflow\Triggers\Interval::ID,
+                            ( new \YayMatik\Workflow\Triggers\Interval() )->sanitize(
+                                [
+                                    'unit' => 'days',
+                                    'time' => '09:00',
+                                ]
+                            )
+                        ),
+                        $node(
+                            'get',
+                            'action',
+                            'get_orders',
+                            [
+                                'match' => 'all',
+                                'rules' => [
+                                    [
+                                        'field'     => 'order.total',
+                                        'operator'  => 'equal',
+                                        'value'     => $total,
+                                        'valueType' => 'value',
+                                    ],
+                                ],
+                                'sort'  => 'asc',
+                                'limit' => 10,
+                            ]
+                        ),
+                        $node( 'loop', 'action', 'for_each', [ 'source' => 'steps.get.orders' ] ),
+                        $call + [ 'parentId' => 'loop' ],
+                    ],
+                    'edges' => [ $edge( 'trigger', 'get' ), $edge( 'get', 'loop' ), $edge( 'loop', 'call', 'body' ) ],
+                ]
+            );
+            $single = $make(
+                'privacy call order',
+                [
+                    'nodes' => [ $node( 'trigger', 'trigger', 'order_created', [] ), $call ],
+                    'edges' => [ $edge( 'trigger', 'call' ) ],
+                ]
+            );
+            $ok( $child && $parent && $single, 'the child and both callers activate' );
+            $work = function ( int $run_id ): string {
+                as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
+                $status = '';
+                for ( $i = 0; $i < 10; $i++ ) {
+                    $status = (string) Runtime::worker()->run( $run_id );
+                    if ( ! in_array( $status, [ 'queued', 'running' ], true ) ) {
+                        break;
+                    }
+                }
+                return $status;
+            };
+            $wpdb->query( $wpdb->prepare( 'UPDATE %i SET activated_at = activated_at - INTERVAL 2 DAY WHERE id = %d', Schema::table( Schema::WORKFLOWS ), $parent ) );
+            do_action( \YayMatik\Workflow\Core\Runtime\IntervalJob::HOOK, $parent );
+            $work( (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d ORDER BY id DESC LIMIT 1', RunStore::table(), $parent ) ) );
+            $work( Runtime::dispatcher()->start_run( WorkflowStore::find( $single ), StepRegistry::get( 'order_created' ), [ 'order_id' => $orders['ann'] ] ) );
+            $kids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d ORDER BY id', RunStore::table(), $child ) ) );
+            foreach ( $kids as $kid ) {
+                $work( $kid );
+            }
+            $keys  = fn( int $run ) => array_values( array_filter( array_map( 'strval', $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', Schema::table( Schema::RUN_EMAILS ), $run ) ) ), fn( $key ) => false === strpos( $key, '@' ) ) );
+            $note  = fn( int $run ) => RunStore::find( $run )['scope']['trigger']['note'] ?? null;
+            $got   = fn( int $run ) => RunStepStore::find( $run, 'got', 0 )['output']['value'] ?? null;
+            $ann_k = "order:{$orders['ann']}";
+            $bea_k = "order:{$orders['bea']}";
+            $ok( 3 === count( $kids ) && [ [ $ann_k ], [ $bea_k ] ] === [ $keys( $kids[0] ), $keys( $kids[1] ) ] && [ $ann_k ] === $keys( $kids[2] ), 'each loop child is linked to its own order, the single call’s child to the trigger’s: ' . wp_json_encode( array_map( $keys, $kids ) ) );
+            $ok( 'Note for Ann Lee' === $note( $kids[0] ) && 'Got Note for Ann Lee' === $got( $kids[0] ) && 'Note for Bea Hill' === $note( $kids[1] ), 'the children hold the names' );
+
+            \YayMatik\Engine\Privacy\PersonalData::get_instance()->erase( $email( 'ann' ), 1 );
+            foreach ( [ 0 => 'loop child', 2 => 'single call’s child' ] as $at => $label ) {
+                $ok( '[deleted]' === $note( $kids[ $at ] ) && '[deleted]' === $got( $kids[ $at ] ) && 'partner@shop.test' === ( RunStore::find( $kids[ $at ] )['scope']['trigger']['partner'] ?? '' ) && [] === $keys( $kids[ $at ] ), "erase Ann: her {$label}’s text input and variable blanked, the partner address kept, its link gone" );
+            }
+            $ok( 'Note for Bea Hill' === $note( $kids[1] ) && 'Got Note for Bea Hill' === $got( $kids[1] ) && [ $bea_k ] === $keys( $kids[1] ), 'erase Ann: Bea’s child untouched' );
             break;
 
         case 'optin-cart':

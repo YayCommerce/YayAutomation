@@ -6,6 +6,7 @@ use YayMatik\Tests\Support\FakeQueue;
 use YayMatik\Tests\Support\FakeRunRepository;
 use YayMatik\Tests\Support\FakeWorkflows;
 use YayMatik\Workflow\Actions\CallWorkflow;
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\Core\Steps\StepResult;
@@ -138,6 +139,35 @@ final class CallWorkflowTest extends TestCase {
             $this->runs->runs[2]['scope']['trigger']
         );
         $this->assertSame( 'call:7.1000', $this->runs->runs[2]['subject'] );
+    }
+
+    public function test_a_call_in_a_loop_links_each_child_to_its_item_and_outside_one_to_the_trigger(): void {
+        $config = $this->config( [ 'note' => 'For {{ loop.index }}' ] );
+        foreach ( [ 1 => new Ref( 'order', '12' ), 2 => new Ref( 'order', '13' ) ] as $index => $item ) {
+            $scope = new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', '99' ) ] ] );
+            $scope->set_loop( [ $item ], $index );
+            $scope->set_current_step( 1, 'call', "7.{$index}", (string) $index );
+            $this->step->run( $scope, $config );
+        }
+        $this->assertSame( [ 2 => [ ( new Ref( 'order', '12' ) )->to_json() ], 3 => [ ( new Ref( 'order', '13' ) )->to_json() ] ], $this->runs->about, 'each child its own order, never the trigger’s' );
+
+        $scope = new Scope(
+            [
+                'trigger' => [
+                    'order'    => new Ref( 'order', '12' ),
+                    'customer' => new Ref( 'customer', 'order:12' ),
+                    'note'     => 'plain fact',
+                ],
+            ]
+        );
+        $scope->set_current_step( 1, 'call', '8.1000', '' );
+        $this->step->run( $scope, $config );
+        $this->assertSame( [ ( new Ref( 'order', '12' ) )->to_json(), ( new Ref( 'customer', 'order:12' ) )->to_json() ], $this->runs->about[4], 'outside a loop: the trigger’s refs' );
+
+        $this->step->run( $this->scope( [ 'status' => 'failed' ] ), $this->config( [ 'note' => 'x' ] ) );
+        $before = $this->runs->about;
+        $this->step->run( $this->scope( [ 'status' => 'failed' ] ), $this->config( [ 'note' => 'x' ] ) );
+        $this->assertSame( $before, $this->runs->about, 'a replayed call starts no child and links nothing again' );
     }
 
     public function test_a_second_try_gets_the_same_child(): void {

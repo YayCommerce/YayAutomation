@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Actions;
 
 use YayMatik\Workflow\Core\Data\DataItem;
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Template;
 use YayMatik\Workflow\Core\Data\Type;
@@ -133,7 +134,19 @@ class CallWorkflow extends Action {
         if ( ! $dispatcher ) {
             return self::no_dispatcher();
         }
-        return self::result( $dispatcher->call( (int) $config['workflow'], self::given( $scope, $config ), (int) $scope->get( 'run.id' ), $scope->step_key(), null !== $scope->reopened() ) );
+        return self::result( $dispatcher->call( (int) $config['workflow'], self::given( $scope, $config ), (int) $scope->get( 'run.id' ), $scope->step_key(), null !== $scope->reopened(), self::about( $scope ) ) );
+    }
+
+    /**
+     * Who the call is for: inside a loop the item, else the caller's trigger refs.
+     *
+     * @param Scope $scope
+     * @return array[] `Ref::to_json()` values.
+     */
+    private static function about( Scope $scope ): array {
+        $item = $scope->loop_item();
+        $refs = $item ? [ $item ] : array_filter( $scope->trigger_data(), fn( $value ) => $value instanceof Ref );
+        return array_values( array_map( fn( Ref $ref ) => $ref->to_json(), $refs ) );
     }
 
     private static function no_dispatcher(): StepResult {

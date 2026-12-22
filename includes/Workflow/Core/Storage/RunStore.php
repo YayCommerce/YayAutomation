@@ -3,6 +3,7 @@ namespace YayMatik\Workflow\Core\Storage;
 
 use YayMatik\Utils\Logger;
 use YayMatik\Workflow\Core\Data\Ref;
+use YayMatik\Workflow\Triggers\CalledBy;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 
 defined( 'ABSPATH' ) || exit;
@@ -722,7 +723,7 @@ final class RunStore {
         // Steps first: their rows tell which scope values are Set variable text, and whose a loop step's last row is.
         $tables   = [
             RunStepStore::table() => [ 'run_id', [ 'input', 'output' ], [ 'error' ], [ 'step_id', 'path' ] ],
-            self::table()         => [ 'id', [ 'scope' ], [ 'error' ], [ 'status' ] ],
+            self::table()         => [ 'id', [ 'scope' ], [ 'error' ], [ 'status', 'trigger_id' ] ],
         ];
         $text     = [];
         $last     = [];
@@ -778,6 +779,9 @@ final class RunStore {
                     $update['scope'] = RunScrub::scope( $update['scope'], array_values( array_intersect( $steps, array_keys( $text[ $run_id ] ?? [] ) ) ), $waiting ? [] : $steps );
                 } else {
                     $update['scope'] = RunScrub::scope( $update['scope'], array_keys( $text[ $run_id ] ?? [] ) );
+                }
+                if ( CalledBy::ID === ( $row['trigger_id'] ?? '' ) ) {
+                    $update['scope'] = RunScrub::inputs( $update['scope'] );
                 }
                 foreach ( $text_columns as $column ) {
                     $update[ $column ] = self::replace_text( (string) $row[ $column ], $email );

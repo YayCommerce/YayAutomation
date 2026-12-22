@@ -6,7 +6,7 @@ use YayMatik\Workflow\Core\Data\DataRegistry;
 
 defined( 'ABSPATH' ) || exit;
 
-/** What erase blanks besides the email in a run it handles: Set variable text and the free-text values of rules. */
+/** What erase blanks besides the email in a run it handles: Set variable text, free-text rule values, a called run's text inputs. */
 final class RunScrub {
 
     private const DELETED = '[deleted]';
@@ -75,6 +75,26 @@ final class RunScrub {
                 foreach ( $only as $step_id ) {
                     if ( isset( $value['steps'][ $step_id ] ) ) {
                         $value['steps'][ $step_id ] = self::walk( $value['steps'][ $step_id ], $changed );
+                    }
+                }
+                return $value;
+            }
+        );
+    }
+
+    /**
+     * A called run's text inputs (`trigger.<key>`); numbers, yes/no and email addresses stay, as an address is
+     * erased only when it is the person's.
+     *
+     * @param string $scope JSON.
+     */
+    public static function inputs( string $scope ): string {
+        return self::rewrite(
+            $scope,
+            function ( $value, bool &$changed ) {
+                foreach ( is_array( $value['trigger'] ?? null ) ? $value['trigger'] : [] as $key => $input ) {
+                    if ( is_string( $input ) && ! is_email( $input ) ) {
+                        $value['trigger'][ $key ] = self::blank( $input, $changed );
                     }
                 }
                 return $value;
