@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, Search } from 'lucide-react';
+import { Check, Plus, Search, X } from 'lucide-react';
 import { __, sprintf } from '@wordpress/i18n';
 
+import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { ComboboxBadge } from '@/components/ui/combobox';
 import { Command, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
@@ -37,6 +39,12 @@ export function TagSelect({
   invalid: boolean;
 }) {
   const [open, setOpen] = useState(false);
+  // cmdk marks the row it highlights as selected; it starts on the chosen tag each time the list opens.
+  const [active, setActive] = useState('');
+  const show = () => {
+    if (!open) setActive(value.key);
+    setOpen(true);
+  };
   const [typed, setTyped] = useState('');
   const [term, setTerm] = useState('');
   useEffect(() => {
@@ -64,33 +72,71 @@ export function TagSelect({
       onSuccess: (tag) => pick(tag),
     });
 
+  const clear = () => {
+    onChange({ key: '', name: '' });
+    input.current?.focus();
+  };
+
   const anchor = useRef<HTMLDivElement>(null);
+  const input = useRef<HTMLInputElement>(null);
 
   return (
     <div className="flex flex-col gap-1">
-      <Command shouldFilter={false} loop className="overflow-visible bg-transparent">
+      <Command
+        shouldFilter={false}
+        loop
+        value={active}
+        onValueChange={setActive}
+        className="overflow-visible bg-transparent"
+      >
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverAnchor asChild>
-            <InputGroup ref={anchor} aria-invalid={invalid}>
-              <InputGroupInput
-                id={id}
-                role="combobox"
-                aria-expanded={open}
-                aria-autocomplete="list"
-                aria-invalid={invalid}
-                placeholder={current || __('Search or create a tag', 'yaymatik-automation-for-woocommerce')}
-                className={current ? 'placeholder:text-foreground' : undefined}
-                value={typed}
-                onChange={(event) => {
-                  setTyped(event.target.value);
-                  setOpen(true);
-                }}
-                onFocus={() => setOpen(true)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') setOpen(false);
-                  else if (!open && event.key === 'ArrowDown') setOpen(true);
-                }}
-              />
+            <InputGroup
+              ref={anchor}
+              aria-invalid={invalid}
+              className="h-auto min-h-9 cursor-text"
+              onClick={() => input.current?.focus()}
+            >
+              <div className="my-1 flex flex-1 flex-wrap items-center gap-1 ps-1">
+                {current && (
+                  <ComboboxBadge>
+                    <span className="max-w-60 truncate">{current}</span>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground hover:text-destructive size-4 rounded-xs p-0"
+                      aria-label={__('Remove tag', 'yaymatik-automation-for-woocommerce')}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        clear();
+                      }}
+                    >
+                      <X aria-hidden className="size-3.5 stroke-[2.5px]" />
+                    </Button>
+                  </ComboboxBadge>
+                )}
+                <InputGroupInput
+                  ref={input}
+                  id={id}
+                  role="combobox"
+                  aria-expanded={open}
+                  aria-autocomplete="list"
+                  aria-invalid={invalid}
+                  className="min-w-20 pl-1"
+                  placeholder={__('Search or create a tag', 'yaymatik-automation-for-woocommerce')}
+                  value={typed}
+                  onChange={(event) => {
+                    setTyped(event.target.value);
+                    show();
+                  }}
+                  onFocus={show}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Escape') setOpen(false);
+                    else if (event.key === 'Backspace' && !typed && value.key) clear();
+                    else if (!open && event.key === 'ArrowDown') show();
+                  }}
+                />
+              </div>
               <InputGroupAddon align="inline-end">
                 <Search aria-hidden />
               </InputGroupAddon>
@@ -135,9 +181,11 @@ export function TagSelect({
                   <CommandItem
                     key={option.value}
                     value={option.value}
+                    data-chosen={option.value === value.key}
                     onSelect={() => pick({ key: option.value, name: option.label })}
                   >
                     <span className="min-w-0 flex-1 truncate">{option.label}</span>
+                    <Check aria-hidden className={cn('size-4', option.value !== value.key && 'invisible')} />
                   </CommandItem>
                 ))}
               </CommandGroup>

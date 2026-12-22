@@ -178,6 +178,8 @@ Jack's corrections at /wdev start:
 
 - Review (after CP9): `TagKey::from()` folded symbols into `-`, so "C++" / "C", "A+" / "A" / "A-", "VIP+" / "VIP" and "50%" / "50" were one tag, and find-or-create of "A" returned "A+". Folding is now for case, spacing and accents only: a name with any other character (or a leading or trailing `-` / `_`) is lossy and its hash keeps the symbols (T2). A suffixed name such as "VIP (2)" now has a hashed `name_key` (`vip-2-<hash>`); its `tag_key` is unchanged.
 
+- Browser test (after CP9): the tag field showed the chosen tag as its placeholder, with no way to clear it. It is now a chip with × ("Remove tag"), Backspace in an empty field clears it, and the list marks the chosen tag with a check. cmdk sets `aria-selected` on the row it highlights and overrides the prop, so the chosen tag is the highlighted row each time the list opens (selected until the keyboard or pointer moves) and keeps its check. The trigger's "Only this tag." with the tag cleared is a client-only `pick: true` in the config: it fails the check ("Choose a tag."), so Update is blocked, and PHP's sanitize keeps only declared fields, so it can't be saved.
+
 Small choices made while building:
 - CP1: code in `includes/Workflow/Core/Tags/` (`TagKey`, `TagStore`, `TagsNotReady`); the transaction helper moved to `Storage/Transaction::run()`, used by `WorkflowStore` and tag delete.
 - CP1: an account that already reads a tag through its account email gets no second link from Add (no `changed`, no trigger), so "a re-add never fires" holds for that case too.
