@@ -1071,7 +1071,7 @@
                 "category": "flow",
                 "requires": [],
                 "label": "Send Slack message",
-                "description": "Post to a Slack channel by its webhook URL.",
+                "description": "Post to a channel or message a person.",
                 "icon": "hash",
                 "summary": "{{ config.message }}",
                 "onError": "stop",
@@ -1085,14 +1085,31 @@
                         "key": "post_with",
                         "type": "select",
                         "label": "Post with",
-                        "help": "A webhook URL posts to its one channel.",
+                        "help": "A webhook URL posts to its one channel. For a channel picker or direct messages, add your Slack app as an account.",
                         "options": [
+                            {
+                                "value": "account",
+                                "label": "A Slack account"
+                            },
                             {
                                 "value": "url",
                                 "label": "A webhook URL"
                             }
                         ],
-                        "default": "url"
+                        "default": "account"
+                    },
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Account",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Slack account.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "default": null,
+                        "app": "slack"
                     },
                     {
                         "key": "url",
@@ -1103,7 +1120,60 @@
                         "secret": true,
                         "placeholder": "https://hooks.slack.com/services/…",
                         "help": "Slack › your app › Incoming Webhooks › Add New Webhook. Stored encrypted; hidden after you save.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "url"
+                        },
                         "default": ""
+                    },
+                    {
+                        "key": "send_to",
+                        "type": "select",
+                        "label": "Send to",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "options": [
+                            {
+                                "value": "channel",
+                                "label": "A channel"
+                            },
+                            {
+                                "value": "person",
+                                "label": "A person (direct message)"
+                            }
+                        ],
+                        "default": "channel"
+                    },
+                    {
+                        "key": "channel",
+                        "type": "select",
+                        "label": "Channel",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a channel.",
+                        "remote": "channels",
+                        "help": "Can’t see a private channel? Invite the app there with /invite @YayMatik, then Refresh.",
+                        "showIf": {
+                            "field": "send_to",
+                            "value": "channel"
+                        },
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "person",
+                        "type": "select",
+                        "label": "Person",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a person.",
+                        "remote": "people",
+                        "showIf": {
+                            "field": "send_to",
+                            "value": "person"
+                        },
+                        "options": [],
+                        "default": null
                     },
                     {
                         "key": "message",
@@ -1114,6 +1184,17 @@
                         "variables": true,
                         "placeholder": "New order #{{ order.number }} from {{ customer.first_name }}",
                         "default": ""
+                    },
+                    {
+                        "key": "thread",
+                        "type": "toggle",
+                        "label": "Reply in a thread",
+                        "help": "Groups messages about the same order under its first message.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "default": false
                     }
                 ],
                 "outputs": []

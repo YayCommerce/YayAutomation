@@ -65,11 +65,12 @@ final class HttpTest {
         $trigger                 = $trigger_node && $trigger_node['data']['block'] ? StepRegistry::get( $trigger_node['data']['block'] ) : null;
         $trigger                 = $trigger instanceof Trigger ? $trigger->configured( (array) $trigger_node['data']['config'] ) : null;
         list( $values, $sample ) = EmailPreview::sample_values( $graph, $node_id );
-        $request                 = $step->request( $values, $trigger, $step->sanitize( $node['data']['config'] ) );
+        $config                  = $step->sanitize( $node['data']['config'] );
+        $request                 = $step->request( $values, $trigger, $config );
         if ( is_string( $request ) ) {
             return new \WP_Error( 'yaymatik_http_request', $request, [ 'status' => 400 ] );
         }
-        $sent = OutgoingRequest::send( ...$request );
+        $sent = $step->answered( OutgoingRequest::send( ...$request ), $config );
         return [
             'ok'      => $sent['ok'],
             'status'  => $sent['status'],

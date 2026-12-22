@@ -203,7 +203,7 @@ class SendHttpRequest extends Action {
         if ( is_string( $request ) ) {
             return StepResult::failed( $request );
         }
-        $sent = OutgoingRequest::send( ...$request );
+        $sent = $this->answered( OutgoingRequest::send( ...$request ), $config );
         if ( ! $sent['ok'] ) {
             return StepResult::failed( $sent['message'], $sent['retry'] )->with_detail( $sent['detail'] );
         }
@@ -255,6 +255,16 @@ class SendHttpRequest extends Action {
             $headers['Content-Type'] = 'application/json';
         }
         return [ $config['method'], self::render_url( $config['url'], $values ), $headers, $body, $secret ];
+    }
+
+    /**
+     * `OutgoingRequest::send()`'s result as this step reads the answer: a service that refuses with a 200 turns it into a failure here.
+     *
+     * @param array $sent
+     * @param array $config
+     */
+    public function answered( array $sent, array $config ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- a step reading its answer may need its config.
+        return $sent;
     }
 
     /**

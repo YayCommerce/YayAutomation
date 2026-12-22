@@ -6,8 +6,9 @@ import { useAccountsQuery } from '@/routes/integrations/api/integrations.query';
 
 const ADD = 'add';
 const NONE = 'none';
+const OTHER = 'other';
 
-/** Catalog `account`: the app's saved accounts ("None" first when it isn't required), and "Add account", which opens the app in Integrations in a new tab. */
+/** Catalog `account`: the app's accounts ("None" first unless required), `other` (e.g. "A webhook URL"), and "Add account" in a new tab. */
 export function AccountSelect({
   app,
   id,
@@ -15,6 +16,7 @@ export function AccountSelect({
   onChange,
   optional,
   invalid,
+  other,
 }: {
   app: string;
   id: string;
@@ -22,15 +24,17 @@ export function AccountSelect({
   onChange: (value: number | null) => void;
   optional: boolean;
   invalid: boolean;
+  other?: { label: string; chosen: boolean; onChoose: () => void };
 }) {
   const { data: accounts = [] } = useAccountsQuery(app);
   // A value no item matches would leave the trigger blank, without the placeholder.
   const known = accounts.some((account) => account.id === value);
   return (
     <Select
-      value={known ? String(value) : optional && value === null ? NONE : ''}
+      value={other?.chosen ? OTHER : known ? String(value) : optional && value === null ? NONE : ''}
       onValueChange={(next) => {
         if (next === ADD) window.open(`#/integrations/apps/${app}?add=1`, '_blank');
+        else if (next === OTHER) other?.onChoose();
         else onChange(next === NONE ? null : Number(next));
       }}
     >
@@ -46,7 +50,8 @@ export function AccountSelect({
               : account.label}
           </SelectItem>
         ))}
-        {accounts.length > 0 && <SelectSeparator />}
+        {other && <SelectItem value={OTHER}>{other.label}</SelectItem>}
+        {(accounts.length > 0 || other) && <SelectSeparator />}
         <SelectItem value={ADD}>
           <Plus aria-hidden /> {__('Add account', 'yaymatik-automation-for-woocommerce')}
         </SelectItem>

@@ -11,6 +11,15 @@ export interface AppTypeMeta {
   kind: 'service' | 'api';
   /** What the secret is called, e.g. "API key". */
   secretLabel: string;
+  /** The account name's example. */
+  namePlaceholder: string;
+  /** Steps to get the secret, shown when adding an account. */
+  setup: {
+    title: string;
+    body: string;
+    link?: { label: string; url: string };
+    copy?: { label: string; text: string };
+  }[];
   /** Plain fields an account keeps beside its secret. */
   fields: { key: string; label: string; placeholder?: string; help?: string }[];
   /** Steps that sign in with it. */
@@ -72,6 +81,8 @@ interface RemoteItem {
 export interface AccountCheck {
   ok: boolean;
   message: string;
+  /** A name the service gives the account, e.g. the workspace's. */
+  label?: string;
 }
 
 /** A refused request; `field` is the form field it's about. */

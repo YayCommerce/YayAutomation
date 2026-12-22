@@ -32,8 +32,9 @@ final class SendChatMessageTest extends TestCase {
             null,
             $step->sanitize(
                 [
-                    'url'     => self::URL,
-                    'message' => $message,
+                    'post_with' => SendSlackMessage::POST_URL,
+                    'url'       => self::URL,
+                    'message'   => $message,
                 ]
             )
         );
@@ -51,8 +52,9 @@ final class SendChatMessageTest extends TestCase {
             null,
             $step->sanitize(
                 [
-                    'url'     => self::URL,
-                    'message' => 'Hi',
+                    'post_with' => SendSlackMessage::POST_URL,
+                    'url'       => self::URL,
+                    'message'   => 'Hi',
                 ]
             )
         );
@@ -115,7 +117,6 @@ final class SendChatMessageTest extends TestCase {
             )->get_error_data()['field']
         );
         $this->assertSame( 'message', $step->validate( $step->sanitize( [ 'url' => self::URL ] ) )->get_error_data()['field'] );
-        $this->assertSame( 'url', ( new SendSlackMessage() )->sanitize( [ 'post_with' => 'account' ] )['post_with'] );
     }
 
     public function test_an_empty_message_once_filled_is_not_sent(): void {
@@ -166,8 +167,9 @@ final class SendChatMessageTest extends TestCase {
             new Scope( [], null, [] ),
             $step->sanitize(
                 [
-                    'url'     => self::URL,
-                    'message' => 'Hi',
+                    'post_with' => SendSlackMessage::POST_URL,
+                    'url'       => self::URL,
+                    'message'   => 'Hi',
                 ]
             )
         );

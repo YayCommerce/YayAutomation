@@ -13,12 +13,18 @@ import { TestResult } from '../send-http-request/Form';
 import { sendHttpTest, type HttpTestResult } from '../send-http-request/http.api';
 
 /** The message as the channel will show it, each variable by its name. */
-function MessagePreview({ message }: { message: string }) {
+function MessagePreview({ message, where }: { message: string; where: string }) {
   const { fields } = useVariableScope();
   return (
     <div className="bg-card flex flex-col gap-3 rounded-xl border p-4 shadow-sm">
       <span className="text-muted-foreground text-[11px] font-semibold tracking-wider uppercase">
-        {__('Preview', 'yaymatik-automation-for-woocommerce')}
+        {where
+          ? sprintf(
+              /* translators: %s: where the message goes, e.g. "#orders" or "Direct message" */
+              __('Preview · %s', 'yaymatik-automation-for-woocommerce'),
+              where,
+            )
+          : __('Preview', 'yaymatik-automation-for-woocommerce')}
       </span>
       <div className="flex gap-3">
         <span className="bg-primary text-primary-foreground flex size-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold">
@@ -45,8 +51,8 @@ function MessagePreview({ message }: { message: string }) {
   );
 }
 
-/** Slack's preview, then Send test: one real message with sample data. */
-export const chatFooter = (app: string, preview: boolean) =>
+/** A preview (with `where`), then Send test: one real message with sample data. */
+export const chatFooter = (app: string, where?: (config: Config) => string) =>
   function ChatFooter({ config }: { config: Config }) {
     const { workflowId = '' } = useParams();
     const tools = useEmailTools();
@@ -65,7 +71,7 @@ export const chatFooter = (app: string, preview: boolean) =>
     const result = test.result;
     return (
       <div className="flex flex-col gap-5">
-        {preview && <MessagePreview message={String(config.message ?? '')} />}
+        {where && <MessagePreview message={String(config.message ?? '')} where={where(config)} />}
         <div className="flex flex-col gap-3 border-t pt-4">
           <LoadingButton
             size="sm"

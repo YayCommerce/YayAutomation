@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '16';
+    private const DB_VERSION        = '17';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
@@ -29,6 +29,7 @@ final class Schema {
     public const SEGMENTS          = 'segments';
     public const BROADCASTS        = 'broadcasts';
     public const HOOKS             = 'hooks';
+    public const SLACK_THREADS     = 'slack_threads';
 
     /**
      * @param string $name One of the table constants.
@@ -75,7 +76,7 @@ final class Schema {
         $charset = $wpdb->get_charset_collate();
         dbDelta( array_map( fn( string $columns ) => $columns . " {$charset};", self::tables() ) );
         // Without every table, keep the old version so the next load tries again.
-        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::ACCOUNTS, self::SEGMENTS, self::BROADCASTS, self::HOOKS ] as $name ) {
+        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::ACCOUNTS, self::SEGMENTS, self::BROADCASTS, self::HOOKS, self::SLACK_THREADS ] as $name ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
             if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
@@ -129,6 +130,7 @@ final class Schema {
         $segments  = self::table( self::SEGMENTS );
         $broadcast = self::table( self::BROADCASTS );
         $hooks     = self::table( self::HOOKS );
+        $threads   = self::table( self::SLACK_THREADS );
         return [
             // `trigger_id` is the live graph's trigger. `settings` is JSON the graph doesn't hold (`runLimit`). A draft exists only once turned on (`activated_at`
             // set); never turned on, edits go to the live row in place. `hidden` 1: a broadcast's, run but never listed.
@@ -312,6 +314,19 @@ final class Schema {
                 PRIMARY KEY  (id),
                 UNIQUE KEY workflow_id (workflow_id),
                 UNIQUE KEY token (token)
+            )",
+            // YayMatik Pro's Slack threads: the first message a Slack account sent to `target` (a channel or person id) about an order.
+            // `channel` and `ts` are where Slack put it; later messages reply under it.
+            "CREATE TABLE {$threads} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                account_id bigint(20) unsigned NOT NULL,
+                target varchar(32) NOT NULL,
+                order_id bigint(20) unsigned NOT NULL,
+                channel varchar(32) NOT NULL,
+                ts varchar(32) NOT NULL,
+                created_at datetime NOT NULL,
+                PRIMARY KEY  (id),
+                UNIQUE KEY thread (account_id,target,order_id)
             )",
         ];
     }

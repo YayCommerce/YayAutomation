@@ -20,6 +20,11 @@ A store owner connects their Slack workspace without any sign-in server, then po
 ## Decisions
 - D4 from the v1.1 board; 7, 15 from [connectors-brainstorm.md](connectors-brainstorm.md).
 - 18 (auto): Reply in a thread stays in v1.1, off by default.
+- Post with: one select lists the Slack accounts, "A webhook URL" and "+ Add account" (as the draft); it stores `post_with` (`account` default, or `url`) and `account`. confirmed (auto)
+- A field's `show_if` naming a hidden field hides it too (Channel under Send to under Post with), in PHP and TS. confirmed (auto)
+- Account name: left blank, Save and Check take the workspace name from `auth.test`. confirmed (auto)
+- `invalid_auth` (and `not_authed`, `token_revoked`, `token_expired`, `account_inactive`) on a post empties the saved token, which is the existing "Re-enter the key" state. confirmed (auto, review): reuses every place that state already shows; the token is dead anyway, and re-entering it restores the account.
+- Threads table `slack_threads` keyed by account, target (channel or person id) and order; replies go to the channel Slack answered with (a DM's `D…`). Rows aren't cleaned up. confirmed (auto)
 
 ## Meta
 - Target branch: feature/connectors-slack

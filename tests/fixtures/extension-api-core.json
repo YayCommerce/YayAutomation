@@ -386,8 +386,13 @@
             "category": "flow",
             "config": [
                 "post_with",
+                "account",
                 "url",
-                "message"
+                "send_to",
+                "channel",
+                "person",
+                "message",
+                "thread"
             ],
             "outputs": [],
             "tier": "pro"

@@ -182,9 +182,13 @@ final class Accounts {
             // A step that isn't registered now (its plugin or license is off) still holds its account, under the one key an account field has.
             $keys = [ Field::ACCOUNT ];
             if ( $step ) {
-                $keys = [];
+                $keys   = [];
+                $hidden = [];
                 foreach ( $step->fields() as $field ) {
-                    if ( Field::ACCOUNT === $field->type() ) {
+                    // A hidden account field keeps its value (Slack's Post with a webhook URL), unused.
+                    if ( ! $field->visible( $config, $hidden ) ) {
+                        $hidden[] = $field->key();
+                    } elseif ( Field::ACCOUNT === $field->type() ) {
                         $keys[] = $field->key();
                     }
                 }
@@ -200,7 +204,7 @@ final class Accounts {
     }
 
     /**
-     * `clean()`, then refused when the app's check fails.
+     * `clean()`, then refused when the app's check fails or nothing names the account.
      *
      * @param AppType    $type
      * @param array      $body
@@ -213,11 +217,17 @@ final class Accounts {
             return $input;
         }
         $check = $type->check( $input['secret'], $input['fields'] );
-        return $check['ok'] ? $input : self::error( 'yaymatik_account_check_failed', (string) $check['message'] );
+        if ( ! $check['ok'] ) {
+            return self::error( 'yaymatik_account_check_failed', (string) $check['message'] );
+        }
+        if ( '' === $input['label'] ) {
+            $input['label'] = mb_substr( sanitize_text_field( (string) ( $check['label'] ?? '' ) ), 0, 190 );
+        }
+        return '' === $input['label'] ? self::error( 'yaymatik_invalid_account', __( 'Give this account a name.', 'yaymatik-automation-for-woocommerce' ), 'label' ) : $input;
     }
 
     /**
-     * The form's input, cleaned and checked; a blank secret keeps the saved one.
+     * The form's input, cleaned and checked; a blank secret keeps the saved one. The label may be blank until the app's check names it.
      *
      * @param AppType    $type
      * @param array      $body
@@ -226,9 +236,6 @@ final class Accounts {
      */
     private static function clean( AppType $type, array $body, ?array $row ) {
         $label = sanitize_text_field( is_scalar( $body['label'] ?? null ) ? (string) $body['label'] : '' );
-        if ( '' === $label ) {
-            return self::error( 'yaymatik_invalid_account', __( 'Give this account a name.', 'yaymatik-automation-for-woocommerce' ), 'label' );
-        }
         $secret = is_scalar( $body['secret'] ?? null ) ? trim( (string) $body['secret'] ) : '';
         if ( '' === $secret && $row ) {
             $secret = (string) SecretBox::open( $row['secret'] );

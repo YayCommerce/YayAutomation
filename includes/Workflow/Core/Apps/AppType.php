@@ -24,6 +24,16 @@ abstract class AppType {
     /** What the secret is called, e.g. "API key". */
     abstract public function secret_label(): string;
 
+    /** The account name's example. */
+    public function name_placeholder(): string {
+        return __( 'e.g. Shipping API', 'yaymatik-automation-for-woocommerce' );
+    }
+
+    /** @return array[] Steps to get the secret, shown when adding an account: `title`, `body`, optional `link` and `copy` (`label`, `url` or `text`). */
+    public function setup(): array {
+        return [];
+    }
+
     /** @return array[] Plain fields by key: `label`, `placeholder`, `help`. */
     public function fields(): array {
         return [];
@@ -34,7 +44,7 @@ abstract class AppType {
      *
      * @param string $secret
      * @param array  $meta
-     * @return array `ok` (bool), `message`.
+     * @return array `ok` (bool), `message`, and `label`: a name for the account, when the service gives one.
      */
     abstract public function check( string $secret, array $meta ): array;
 
@@ -57,13 +67,15 @@ abstract class AppType {
             $fields[] = [ 'key' => (string) $key ] + $field;
         }
         return [
-            'id'          => $this->id(),
-            'label'       => $this->label(),
-            'description' => $this->description(),
-            'icon'        => $this->icon(),
-            'kind'        => $this->kind(),
-            'secretLabel' => $this->secret_label(),
-            'fields'      => $fields,
+            'id'              => $this->id(),
+            'label'           => $this->label(),
+            'description'     => $this->description(),
+            'icon'            => $this->icon(),
+            'kind'            => $this->kind(),
+            'secretLabel'     => $this->secret_label(),
+            'namePlaceholder' => $this->name_placeholder(),
+            'setup'           => $this->setup(),
+            'fields'          => $fields,
         ];
     }
 }
