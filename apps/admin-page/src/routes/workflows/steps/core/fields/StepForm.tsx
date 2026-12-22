@@ -8,6 +8,7 @@ import { FieldGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Config, StepFormProps } from '../types';
+import { AccountSelect } from './AccountSelect';
 import { isFieldVisible } from './catalogSchema';
 import { ConfigField } from './ConfigField';
 import { FieldIssueContext, useMarkInvalid, useShowErrors } from './feedback';
@@ -133,6 +134,10 @@ function Widget({ errors, ...props }: WidgetProps & { errors: ({ message?: strin
       );
     case 'number':
       return labelled(<NumberInput {...props} />);
+    case 'account':
+      return labelled(
+        <AccountSelect app={field.app ?? ''} id={id} value={value} onChange={onChange} invalid={invalid} />,
+      );
     default:
       return null;
   }

@@ -31,7 +31,8 @@ export type FieldWidget =
   | 'rules'
   | 'paths'
   | 'inputs'
-  | 'input_values';
+  | 'input_values'
+  | 'account';
 
 /** PHP `Field::to_array()`: one setting of a step. Optional keys are sent only when set. */
 export interface StepFieldMeta {
@@ -57,6 +58,8 @@ export interface StepFieldMeta {
   max?: number;
   /** notice: the text shown. */
   text?: string;
+  /** account: the app whose accounts it picks from. */
+  app?: string;
 }
 
 /** One declared output: later steps read it at `steps.<id>.<key>`. */

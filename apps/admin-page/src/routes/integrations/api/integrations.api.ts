@@ -1,0 +1,98 @@
+import { api } from '@/lib/api/api';
+import { request } from '@/routes/settings/api/request';
+
+/** PHP `AppType::to_client()` plus the counts `IntegrationRoutes::apps()` adds. */
+export interface AppTypeMeta {
+  id: string;
+  label: string;
+  description: string;
+  /** A lucide name. */
+  icon: string;
+  kind: 'service' | 'api';
+  /** What the secret is called, e.g. "API key". */
+  secretLabel: string;
+  /** Plain fields an account keeps beside its secret. */
+  fields: { key: string; label: string; placeholder?: string; help?: string }[];
+  /** Steps that sign in with it. */
+  steps: number;
+  accounts: number;
+  /** Accounts whose secret can't be read since the site moved. */
+  reenter: number;
+  /** Needs YayMatik Pro: shown locked. */
+  pro?: true;
+}
+
+/** A plugin with steps, other than YayMatik and WooCommerce. */
+export interface IntegrationPlugin {
+  id: string;
+  label: string;
+  description: string;
+  active: boolean;
+  /** One-colour SVG drawn as a mask; '' when off and never seen this load. */
+  logo: string;
+  /** wordpress.org icon of a Yay plugin; ''. */
+  icon: string;
+  steps: number;
+}
+
+export interface AppsResponse {
+  apps: AppTypeMeta[];
+  plugins: IntegrationPlugin[];
+}
+
+/** PHP `Accounts::present()`: never the secret. */
+export interface Account {
+  id: number;
+  app: string;
+  label: string;
+  fields: Record<string, string>;
+  /** '' when the secret is short or can't be read. */
+  last4: string;
+  status: 'ok' | 'reenter';
+  usedBy: { id: string; name: string }[];
+  createdAt: string;
+}
+
+/** What the account form sends; a blank `secret` keeps the saved one. */
+export interface AccountInput {
+  app: string;
+  label: string;
+  secret: string;
+  fields: Record<string, string>;
+}
+
+export interface AccountCheck {
+  ok: boolean;
+  message: string;
+}
+
+/** A refused request; `field` is the form field it's about. */
+export class AccountError extends Error {
+  constructor(
+    message: string,
+    readonly field = '',
+  ) {
+    super(message);
+  }
+}
+
+const accountRequest = <T>(response: Parameters<typeof request>[0]) =>
+  request<T>(response, (message, json) => {
+    const field = (json as { data?: { field?: unknown } } | null)?.data?.field;
+    return new AccountError(message, typeof field === 'string' ? field : '');
+  });
+
+export const getApps = () => request<AppsResponse>(api.get('apps'));
+
+export const getAccounts = (app: string) => request<Account[]>(api.get('accounts', { searchParams: { app } }));
+
+export const createAccount = (input: AccountInput) => accountRequest<Account>(api.post('accounts', { json: input }));
+
+export const updateAccount = (id: number, input: AccountInput) =>
+  accountRequest<Account>(api.put(`accounts/${id}`, { json: input }));
+
+export const deleteAccount = (id: number) => accountRequest<{ deleted: true }>(api.delete(`accounts/${id}`));
+
+/** A saved account (`id`), with the form's changes when given; or a new one from the form. */
+export const checkAccount = (input: AccountInput, id?: number) =>
+  accountRequest<AccountCheck>(api.post(id ? `accounts/${id}/check` : 'accounts/check', { json: input }));

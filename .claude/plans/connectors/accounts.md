@@ -27,6 +27,14 @@ A store owner saves a key or token for an outside app once, sees every app YayMa
 - 19 (auto): the All Access line ships only once the Builder confirms the YayCommerce licenses page takes an All Access key; otherwise drop the line, keep per-plugin Enter license.
 - 20 (auto): Yay plugin logos come from the admin shell's recommended plugins data; plugins not listed there use their module logo.
 - 22 (auto): an account in use can't be deleted; the dialog names the workflows.
+- 19 resolved: the YayCommerce licenses page takes no All Access key (the admin shell refuses a bundle's parent license), so the line is dropped. — confirmed (auto)
+- 24: per-plugin "Needs a license" isn't built: the license registry lives in whichever admin-shell copy wins the version election, so YayMatik's copy can't read other plugins' license state reliably. No license links on the page yet. — confirmed (auto, review)
+- 25: plugin cards are the plugins YayMatik knows (registered, or seen before and off now, linking to Plugins to activate); no "Not installed / Install" cards, as no list says which uninstalled Yay plugins ship steps. — confirmed (auto, review)
+- 26: Lite shows Other APIs locked with a Pro badge, as planned, though the step picker's Pro teaser is hidden for the WordPress.org review. — confirmed (auto, review)
+- 27: an account field's key is always `account` (one per step), so a step whose plugin or license is off still counts as using its account. Delete also counts versions that unfinished runs are pinned to. — confirmed (auto)
+- 28: Save runs the app's check and refuses when it fails; Other APIs checks only the header name (no address to call before a step sends). — confirmed (auto)
+- 29: App detail columns: Name, key (•••• last 4), Used by, Added. "Last used" waits until a step reads keys (CN4). — confirmed (auto)
+- 30: Integrations sits before Settings in the header; Segments isn't built yet. — confirmed (auto)
 
 ## Meta
 - Target branch: feature/connectors-accounts
