@@ -467,6 +467,58 @@ final class RunEmailsTest extends TestCase {
         $this->assertSame( [], RunStore::covering_others( [], 'ann@x.test', [] ) );
     }
 
+    public function test_a_failed_run_erase_changed_is_marked_and_one_it_left_alone_is_not(): void {
+        $variable = [
+            'name'  => 'Contact',
+            'type'  => 'text',
+            'value' => 'Contact {{ customer.full_name }}',
+        ];
+        foreach ( [ 'failed' => true, 'completed' => false ] as $status => $marked ) {
+            $this->db->calls   = [];
+            $this->db->results = [
+                [ '4' ],
+                [
+                    [
+                        'id'      => '7',
+                        'run_id'  => '4',
+                        'input'   => wp_json_encode( $variable ),
+                        'output'  => '{"value":"Contact Ann Lee"}',
+                        'error'   => null,
+                        'step_id' => 'v1',
+                    ],
+                ],
+                [
+                    [
+                        'id'     => '4',
+                        'scope'  => '{"steps":{"v2":{"count":1}}}',
+                        'error'  => null,
+                        'status' => $status,
+                    ],
+                ],
+            ];
+            RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ] );
+            $scopes = array_column( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] && isset( $call[2]['scope'] ) ), 2 );
+            $this->assertSame( $marked ? [ [ 'scope' => '{"steps":{"v2":{"count":1}},"erased":true}' ] ] : [], $scopes, "{$status}: only a step row changed" );
+        }
+
+        $this->db->calls   = [];
+        $this->db->results = [
+            [ '4' ],
+            [],
+            [
+                [
+                    'id'     => '4',
+                    'scope'  => '{"to":"bob@x.test"}',
+                    'error'  => null,
+                    'status' => 'failed',
+                ],
+            ],
+            [],
+        ];
+        RunStore::anonymize( [ 4 ], 'cy@x.test', [] );
+        $this->assertSame( [], array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ), 'a failed run with nothing of the person is left alone' );
+    }
+
     public function test_a_guest_customer_ref_by_email_is_indexed_and_erased(): void {
         $scope = wp_json_encode( [ 'trigger' => [ 'customer' => ( new Ref( 'customer', 'bob@x.test' ) )->to_json() ] ] );
         $this->assertSame( [ 'bob@x.test' ], $this->indexed( [ $scope ] ) );

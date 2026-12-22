@@ -718,7 +718,10 @@ try {
             $ok( 30.0 === (float) $total( $ann ) && false !== strpos( $after, '"value":"-1"' ), 'erase Ann: the money variable and the number rule stay' );
             $ok( 'Contact {{ customer.full_name }}' === ( RunStepStore::find( $ann, 'contact', 0 )['input']['value'] ?? '' ), 'erase Ann: the variable’s settings stay' );
             $ok( false !== strpos( $raw( $bea ), 'Contact Bea Hill' ), 'erase Ann: Bea’s run untouched' );
+            $wpdb->update( RunStore::table(), [ 'status' => RunStore::STATUS_FAILED ], [ 'id' => $bea ] );
+            $ok( null === Runtime::replay()->blocked( RunStore::find( $bea ) ), 'Bea’s run, failed: can run again' );
             $erase( 'bea' );
+            $ok( 'A customer’s personal data was erased from this run, so it can’t run again.' === Runtime::replay()->blocked( RunStore::find( $bea ) ), 'erase Bea: her failed run can’t run again' );
             $ok( false === strpos( $raw( $bea ), 'Bea Hill' ) && 30.0 === (float) $total( $bea ), 'erase Bea: her run blanked, the money kept' );
             $graph = wp_json_encode( WorkflowStore::find( $flow )['graph'] ?? [] );
             $ok( false !== strpos( (string) $graph, 'Bea Hill' ), 'the workflow’s own rule values stay' );

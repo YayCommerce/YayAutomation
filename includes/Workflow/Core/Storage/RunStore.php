@@ -36,6 +36,9 @@ final class RunStore {
     public const MODE_LIVE = 'live';
     public const MODE_TEST = 'test';
 
+    /** Scope key of a failed run erase changed: it can't run again. */
+    public const ERASED = 'erased';
+
     public const PER_PAGE = 20;
 
     /** A worker holds the run's scope in memory; writing to it now would be undone. */
@@ -715,7 +718,7 @@ final class RunStore {
         // Steps first: their rows tell which scope values are Set variable text, and whose a loop step's last row is.
         $tables = [
             RunStepStore::table() => [ 'run_id', [ 'input', 'output' ], [ 'error' ], [ 'step_id' ] ],
-            self::table()         => [ 'id', [ 'scope' ], [ 'error' ], [] ],
+            self::table()         => [ 'id', [ 'scope' ], [ 'error' ], [ 'status' ] ],
         ];
         $text   = [];
         $last   = [];
@@ -765,6 +768,14 @@ final class RunStore {
                     $update[ $column ] = self::replace_text( (string) $row[ $column ], $email );
                 }
                 $update = array_filter( $update, fn( $value, $column ) => $value !== (string) $row[ $column ], ARRAY_FILTER_USE_BOTH );
+                // Run again would go on from `[deleted]` values: a Get data filter blanked matches nearly every order.
+                if ( self::STATUS_FAILED === ( $row['status'] ?? '' ) && ( $update || isset( $changed[ $run_id ] ) ) ) {
+                    $scope = json_decode( $update['scope'] ?? (string) $row['scope'], true );
+                    if ( is_array( $scope ) && empty( $scope[ self::ERASED ] ) ) {
+                        $scope[ self::ERASED ] = true;
+                        $update['scope']       = (string) wp_json_encode( $scope );
+                    }
+                }
                 if ( ! $update ) {
                     continue;
                 }
