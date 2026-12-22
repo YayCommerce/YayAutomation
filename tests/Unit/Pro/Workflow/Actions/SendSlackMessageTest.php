@@ -23,9 +23,13 @@ final class SendSlackMessageTest extends TestCase {
     /** @var array[] [ url, args ] per request. */
     private $sent = [];
 
+    /** @var string The account's token, sealed once as the row keeps it. */
+    private $sealed;
+
     protected function setUp(): void {
         $this->db        = new FakeWpdb();
         $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        $this->sealed    = SecretBox::seal( 'xoxb-test-secret-token' );
     }
 
     protected function tearDown(): void {
@@ -57,7 +61,7 @@ final class SendSlackMessageTest extends TestCase {
             'id'         => '7',
             'app'        => 'slack',
             'label'      => 'Acme workspace',
-            'secret'     => SecretBox::seal( 'xoxb-test-secret-token' ),
+            'secret'     => $this->sealed,
             'meta'       => '{}',
             'created_at' => '2026-12-01 10:00:00',
             'updated_at' => '2026-12-01 10:00:00',
@@ -165,7 +169,7 @@ final class SendSlackMessageTest extends TestCase {
         ( new SendSlackMessage() )->run( self::scope(), self::config() );
 
         $this->assertSame( '1700000000.000100', json_decode( $this->sent[1][1]['body'], true )['thread_ts'] );
-        $this->assertStringContainsString( "order_id = 12", $this->db->calls[0][1] );
+        $this->assertStringContainsString( 'order_id = 12', $this->db->calls[0][1] );
         $this->assertSame( [], array_filter( $this->db->calls, fn( array $call ) => 'insert' === $call[0] ), 'the thread is kept, not added again' );
     }
 
@@ -214,6 +218,56 @@ final class SendSlackMessageTest extends TestCase {
         $update = array_values( array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
         $this->assertSame( '', $update[0][2]['secret'] );
         $this->assertSame( [ 'id' => 7 ], $update[0][3] );
+    }
+
+    public function test_a_thread_slack_no_longer_takes_is_dropped_and_the_message_starts_a_new_one(): void {
+        $answers                  = [
+            [
+                'ok'    => false,
+                'error' => 'thread_not_found',
+            ],
+            [
+                'ok'      => true,
+                'channel' => 'C1',
+                'ts'      => '2.0',
+            ],
+        ];
+        $GLOBALS['yaymatik_http'] = function ( string $url, array $args ) use ( &$answers ) {
+            $this->sent[] = [ $url, $args ];
+            return [
+                'response' => [
+                    'code'    => 200,
+                    'message' => 'OK',
+                ],
+                'body'     => wp_json_encode( array_shift( $answers ) ),
+            ];
+        };
+        $this->db->results[]      = [
+            'channel' => 'C1',
+            'ts'      => '1.0',
+        ];
+        $this->account();
+        $this->account();
+        $result = ( new SendSlackMessage() )->run( self::scope(), self::config() );
+
+        $this->assertSame( 'ok', $result->status() );
+        $this->assertArrayNotHasKey( 'thread_ts', json_decode( $this->sent[1][1]['body'], true ) );
+        $this->assertSame( [ 'delete', 'insert' ], array_values( array_filter( array_column( $this->db->calls, 0 ), fn( string $call ) => in_array( $call, [ 'delete', 'insert' ], true ) ) ) );
+    }
+
+    public function test_a_token_saved_since_the_refused_request_is_kept(): void {
+        $this->slack(
+            [
+                'ok'    => false,
+                'error' => 'invalid_auth',
+            ]
+        );
+        $this->account();
+        $this->account();
+        $this->db->results[1]['secret'] = SecretBox::seal( 'xoxb-test-new-token' );
+        ( new SendSlackMessage() )->run( new Scope( [] ), self::config( [ 'thread' => false ] ) );
+
+        $this->assertSame( [], array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
     }
 
     public function test_a_webhook_url_needs_no_channel_and_an_account_needs_one(): void {

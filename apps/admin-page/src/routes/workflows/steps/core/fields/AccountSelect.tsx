@@ -8,10 +8,7 @@ const ADD = 'add';
 const NONE = 'none';
 const OTHER = 'other';
 
-/**
- * Catalog `account`: the app's saved accounts ("None" first when it isn't required), `other` (a way
- * that needs no account, e.g. "A webhook URL") and "Add account", which opens the app in Integrations in a new tab.
- */
+/** Catalog `account`: the app's accounts ("None" first unless required), `other` (e.g. "A webhook URL"), and "Add account" in a new tab. */
 export function AccountSelect({
   app,
   id,

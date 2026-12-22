@@ -86,7 +86,11 @@ function SetupSteps({ steps }: { steps: AppTypeMeta['setup'] }) {
                     size="sm"
                     variant="ghost"
                     onClick={() => {
-                      void navigator.clipboard.writeText(step.copy!.text).then(() => setCopied(true));
+                      // No clipboard outside https or localhost: the Open Slack link carries the same manifest.
+                      navigator.clipboard
+                        ?.writeText(step.copy!.text)
+                        .then(() => setCopied(true))
+                        .catch(() => setCopied(false));
                     }}
                   >
                     <Copy aria-hidden />{' '}

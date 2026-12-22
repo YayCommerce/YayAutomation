@@ -182,9 +182,13 @@ final class Accounts {
             // A step that isn't registered now (its plugin or license is off) still holds its account, under the one key an account field has.
             $keys = [ Field::ACCOUNT ];
             if ( $step ) {
-                $keys = [];
+                $keys   = [];
+                $hidden = [];
                 foreach ( $step->fields() as $field ) {
-                    if ( Field::ACCOUNT === $field->type() ) {
+                    // A hidden account field keeps its value (Slack's Post with a webhook URL), unused.
+                    if ( ! $field->visible( $config, $hidden ) ) {
+                        $hidden[] = $field->key();
+                    } elseif ( Field::ACCOUNT === $field->type() ) {
                         $keys[] = $field->key();
                     }
                 }

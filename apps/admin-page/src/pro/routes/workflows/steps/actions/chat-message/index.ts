@@ -8,10 +8,7 @@ import { chatFooter } from './Footer';
 import { schema, type ChatStepId } from './schema';
 import { SlackForm } from './SlackForm';
 
-/**
- * One chat app's step: fields drawn from the catalog, Send test, and run history as Send HTTP
- * request's. With `where`, a preview of the message titled with where it goes.
- */
+/** One chat app's step: catalog fields, Send test, run history as Send HTTP request's, and a preview when `where` is given. */
 const chatStep = (
   id: ChatStepId,
   app: string,

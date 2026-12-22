@@ -232,6 +232,14 @@ final class AccountsTest extends TestCase {
         $this->assertArrayNotHasKey( 'secret', $update[2], 'the key is kept' );
     }
 
+    public function test_an_account_its_step_hides_is_not_in_use(): void {
+        $graph                                      = self::graph( 7 );
+        $graph['nodes'][0]['data']['config']['via'] = 'url';
+        $this->db->results                          = [ self::row( SecretBox::seal( self::SECRET ) ), [ [ 'live_graph' => wp_json_encode( $graph ) ] + self::workflow( 7, 'Order alert' ) ] ];
+
+        $this->assertSame( [ 'deleted' => true ], IntegrationRoutes::get_instance()->delete_account( new \WP_REST_Request( [ 'id' => 7 ] ) ) );
+    }
+
     public function test_an_account_no_workflow_uses_is_deleted(): void {
         $this->db->results = [ self::row( SecretBox::seal( self::SECRET ) ), [ self::workflow( 8, 'Other' ) ] ];
 
@@ -315,7 +323,17 @@ final class TestAccountStep extends Action {
     }
 
     public function fields(): array {
-        return [ Field::account( 'Account', 'test_app' ) ];
+        return [
+            Field::select(
+                'via',
+                'Via',
+                [
+                    'account' => 'Account',
+                    'url'     => 'URL',
+                ]
+            ),
+            Field::account( 'Account', 'test_app' )->show_if( 'via', [ null, '', 'account' ] ),
+        ];
     }
 
     public function summary(): string {

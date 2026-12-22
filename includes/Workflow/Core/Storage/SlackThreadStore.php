@@ -51,6 +51,26 @@ final class SlackThreadStore {
         );
     }
 
+    /**
+     * A thread Slack no longer takes: the next message starts a new one.
+     *
+     * @param int    $account_id
+     * @param string $target
+     * @param int    $order_id
+     */
+    public static function delete( int $account_id, string $target, int $order_id ): void {
+        global $wpdb;
+        $wpdb->delete(
+            self::table(),
+            [
+                'account_id' => $account_id,
+                'target'     => $target,
+                'order_id'   => $order_id,
+            ],
+            [ '%d', '%s', '%d' ]
+        );
+    }
+
     private static function table(): string {
         return Schema::table( Schema::SLACK_THREADS );
     }

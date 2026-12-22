@@ -17,6 +17,9 @@ final class Slack extends AppType {
 
     private const SCOPES = [ 'chat:write', 'chat:write.public', 'channels:read', 'groups:read', 'users:read', 'im:write' ];
 
+    /** Errors about `thread_ts`: the thread's first message is gone. */
+    public const THREAD_ERRORS = [ 'thread_not_found', 'invalid_thread_ts', 'message_not_found' ];
+
     // Slack lists at most 1,000 items a page; a list past 5 pages is cut.
     private const PAGES = 5;
 
@@ -190,6 +193,9 @@ final class Slack extends AppType {
      * @param string $code
      */
     public static function error_message( string $code ): string {
+        if ( '' === $code ) {
+            return __( 'Slack answered with no data. Try again later.', 'yaymatik-automation-for-woocommerce' );
+        }
         if ( in_array( $code, self::TOKEN_ERRORS, true ) ) {
             return __( 'Slack refused the bot token. Re-enter it in Integrations › Slack.', 'yaymatik-automation-for-woocommerce' );
         }

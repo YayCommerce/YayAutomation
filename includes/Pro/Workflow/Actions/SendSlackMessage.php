@@ -23,6 +23,9 @@ class SendSlackMessage extends SendChatMessage {
     public const POST_ACCOUNT = 'account';
     public const POST_URL     = 'url';
 
+    /** @var string The sealed token of the last request built, so a refusal empties only that token. */
+    private $sealed = '';
+
     public function id(): string {
         return self::ID;
     }
@@ -125,6 +128,15 @@ class SendSlackMessage extends SendChatMessage {
             return StepResult::failed( $request );
         }
         $sent = $this->answered( OutgoingRequest::send( ...$request ), $config );
+        if ( ! $sent['ok'] && $thread && in_array( self::error_code( $sent ), Slack::THREAD_ERRORS, true ) ) {
+            SlackThreadStore::delete( $account, $target, $order_id );
+            $thread  = null;
+            $request = $this->api_request( $scope, $config, null );
+            if ( is_string( $request ) ) {
+                return StepResult::failed( $request );
+            }
+            $sent = $this->answered( OutgoingRequest::send( ...$request ), $config );
+        }
         if ( ! $sent['ok'] ) {
             return StepResult::failed( $sent['message'], $sent['retry'] )->with_detail( $sent['detail'] );
         }
@@ -149,10 +161,11 @@ class SendSlackMessage extends SendChatMessage {
         if ( ! empty( $answer['ok'] ) ) {
             return $sent;
         }
-        $code = is_array( $answer ) ? (string) ( $answer['error'] ?? '' ) : '';
+        $code = self::error_code( $sent );
         if ( in_array( $code, Slack::TOKEN_ERRORS, true ) ) {
             $row = AccountStore::find( (int) $config['account'] );
-            if ( $row ) {
+            // A token saved since the request was sent stays.
+            if ( $row && $row['secret'] === $this->sealed ) {
                 // An empty secret is the account's "Re-enter the key" state.
                 AccountStore::update( $row['id'], $row['label'], $row['meta'], '' );
             }
@@ -199,8 +212,9 @@ class SendSlackMessage extends SendChatMessage {
      */
     private function api_request( Values $values, array $config, ?array $thread ) {
         // Checked by the field: the account exists.
-        $account = (array) AccountStore::find( (int) $config['account'] );
-        $token   = SecretBox::open( (string) ( $account['secret'] ?? '' ) );
+        $account      = (array) AccountStore::find( (int) $config['account'] );
+        $this->sealed = (string) ( $account['secret'] ?? '' );
+        $token        = SecretBox::open( $this->sealed );
         if ( null === $token ) {
             /* translators: %s: account name, e.g. "Acme workspace" */
             return sprintf( __( 'The bot token of “%s” can’t be used. Re-enter it in Integrations › Slack.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
@@ -226,6 +240,16 @@ class SendSlackMessage extends SendChatMessage {
             (string) wp_json_encode( $body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ),
             [],
         ];
+    }
+
+    /**
+     * Slack's error code in a refused answer; '' when the body isn't Slack's JSON.
+     *
+     * @param array $sent
+     */
+    private static function error_code( array $sent ): string {
+        $answer = json_decode( $sent['body'], true );
+        return is_array( $answer ) && is_string( $answer['error'] ?? null ) ? $answer['error'] : '';
     }
 
     /**
