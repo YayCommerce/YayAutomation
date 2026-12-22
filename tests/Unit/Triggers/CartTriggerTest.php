@@ -79,7 +79,7 @@ final class CartTriggerTest extends TestCase {
         $this->db->results = [ $ordered ];
         $this->assertSame( 'The shopper placed order #31.', $trigger->skip_reason( [ 'cart_id' => 7 ] ) );
 
-        $this->db->results = [ $row, 'unsubscribed' ];
+        $this->db->results = [ $row, [ [ 'status' => 'unsubscribed' ] ] ];
         $this->assertSame( 'The shopper unsubscribed from these emails.', $trigger->skip_reason( [ 'cart_id' => 7 ] ) );
 
         $this->db->results = [ $row, null, '1' ];
@@ -111,14 +111,12 @@ final class CartTriggerTest extends TestCase {
         ];
         $trigger = new CartAbandoned();
 
-        $this->db->results    = [ $row, null ];
-        $this->db->last_error = 'Lost connection';
+        $this->db->results = [ $row, false ];
         $this->assertSame( 'Couldn’t check the shopper’s email consent.', $trigger->skip_reason( [ 'cart_id' => 7 ] ) );
-        $this->db->results = [ $row, null, $row, null ];
+        $this->db->results = [ $row, false, $row, false ];
         $this->assertFalse( $trigger->claim( [ 'cart_id' => 7 ] ) );
         $this->assertStringNotContainsString( 'series_at =', implode( "\n", array_column( $this->db->calls, 1 ) ), 'series_at stays empty' );
 
-        $this->db->last_error             = '';
         $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
         $this->db->results                = [ $row ];
         $this->assertSame( 'Couldn’t check the shopper’s email consent.', $trigger->skip_reason( [ 'cart_id' => 7 ] ), 'another load is installing' );
@@ -136,12 +134,10 @@ final class CartTriggerTest extends TestCase {
         $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
 
         $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
-        $this->db->results                = [ $row, null ];
-        $this->db->last_error             = 'Lost connection';
+        $this->db->results                = [ $row, false ];
         $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
 
-        $this->db->last_error = '';
-        $this->db->results    = [ $row, 'unsubscribed' ];
+        $this->db->results = [ $row, [ [ 'status' => 'unsubscribed' ] ] ];
         $this->assertSame( 'The shopper unsubscribed from these emails.', ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
     }
 }

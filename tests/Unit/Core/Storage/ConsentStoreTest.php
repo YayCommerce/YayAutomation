@@ -24,7 +24,7 @@ final class ConsentStoreTest extends TestCase {
     }
 
     public function test_status_reads_the_channel_row_of_the_normalized_address(): void {
-        $this->db->results = [ 'unsubscribed' ];
+        $this->db->results = [ [ [ 'status' => 'unsubscribed' ] ] ];
         $this->assertSame( 'unsubscribed', ConsentStore::status( ' Ann@Example.TEST ' ) );
         $this->assertSame( "SELECT status FROM `wp_yaymatik_unsubscribes` WHERE email = 'ann@example.test' AND channel = 'email'", $this->db->last_sql() );
 
@@ -38,8 +38,8 @@ final class ConsentStoreTest extends TestCase {
     }
 
     public function test_a_failed_read_throws_instead_of_reading_as_no_row(): void {
-        $this->db->results    = [ null ];
-        $this->db->last_error = 'Lost connection to MySQL server';
+        // query() returns false for an error, a query a filter dropped and a lost connection: last_error may be empty.
+        $this->db->results = [ false ];
         $this->expectException( ConsentUnavailable::class );
         ConsentStore::status( 'ann@example.test' );
     }
@@ -70,8 +70,7 @@ final class ConsentStoreTest extends TestCase {
         $this->assertSame( $rows, ConsentStore::find( 'Ann@example.test' ) );
         $this->assertStringContainsString( "WHERE email = 'ann@example.test' ORDER BY id", $this->db->last_sql() );
 
-        $this->db->results    = [ null ];
-        $this->db->last_error = 'Table is marked as crashed';
+        $this->db->results = [ false ];
         $this->expectException( ConsentUnavailable::class );
         ConsentStore::find( 'ann@example.test' );
     }

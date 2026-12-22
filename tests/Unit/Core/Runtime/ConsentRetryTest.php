@@ -191,8 +191,7 @@ final class ConsentRetryTest extends TestCase {
 
     public function test_a_failed_consent_query_never_sends(): void {
         $this->install( true );
-        $this->db->results    = [ null ];
-        $this->db->last_error = 'Lost connection to MySQL server during query';
+        $this->db->results = [ false ];
         $this->chain( 'mail', 0 );
         $id = $this->customer_run();
 
@@ -200,7 +199,6 @@ final class ConsentRetryTest extends TestCase {
         $this->assertSame( 'Couldn’t check the customer’s email consent.', $this->row( $id, 'step' )['error'] );
         $this->assertSame( [], FakeMailer::$current->sent );
 
-        $this->db->last_error = '';
         $this->wake( $id );
         $this->assertSame( 'completed', $this->slice( $id ) );
         $this->assertCount( 1, FakeMailer::$current->sent );

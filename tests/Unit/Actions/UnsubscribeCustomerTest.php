@@ -52,10 +52,10 @@ final class UnsubscribeCustomerTest extends TestCase {
         $this->assertStringStartsWith( "INSERT INTO `wp_yaymatik_unsubscribes` (email, channel, status, source, created_at, updated_at) VALUES ('ann@x.test', 'email', 'unsubscribed', 'workflow',", $this->sql()[1] );
 
         $this->db->calls   = [];
-        $this->db->results = [ 'subscribed', 2, [] ];
+        $this->db->results = [ [ [ 'status' => 'subscribed' ] ], 2, [] ];
         $this->assertSame( [ 'changed' => true ], ( new UnsubscribeCustomer() )->run( self::scope( 'ann@x.test' ), [] )->outputs(), 'over an opt-in' );
 
-        $this->db->results = [ 'unsubscribed', 0, [] ];
+        $this->db->results = [ [ [ 'status' => 'unsubscribed' ] ], 0, [] ];
         $this->assertSame( [ 'changed' => false ], ( new UnsubscribeCustomer() )->run( self::scope( 'ann@x.test' ), [] )->outputs(), 'already unsubscribed' );
     }
 
@@ -86,8 +86,7 @@ final class UnsubscribeCustomerTest extends TestCase {
         $this->db->results                = [ null, false ];
         $this->assertTrue( ( new UnsubscribeCustomer() )->run( self::scope( 'ann@x.test' ), [] )->is_unavailable(), 'the write failed' );
 
-        $this->db->results    = [ null ];
-        $this->db->last_error = 'Lost connection';
+        $this->db->results = [ false ];
         $this->expectException( ConsentUnavailable::class );
         ( new UnsubscribeCustomer() )->run( self::scope( 'ann@x.test' ), [] );
     }

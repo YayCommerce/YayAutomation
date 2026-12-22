@@ -54,14 +54,12 @@ final class UnsubscribePageTest extends TestCase {
         $GLOBALS['wpdb']                  = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
         try {
-            $db->results = [ 'unsubscribed' ];
+            $db->results = [ [ [ 'status' => 'unsubscribed' ] ] ];
             $this->assertSame( 'done', UnsubscribePage::state( self::EMAIL ) );
-            $db->results = [ 'subscribed' ];
+            $db->results = [ [ [ 'status' => 'subscribed' ] ] ];
             $this->assertSame( 'confirm', UnsubscribePage::state( self::EMAIL ) );
-            $db->results    = [ null ];
-            $db->last_error = 'Lost connection';
+            $db->results = [ false ];
             $this->assertSame( 'confirm', UnsubscribePage::state( self::EMAIL ), 'a failed read' );
-            $db->last_error                   = '';
             $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
             $this->assertSame( 'confirm', UnsubscribePage::state( self::EMAIL ), 'another load installs' );
         } finally {
