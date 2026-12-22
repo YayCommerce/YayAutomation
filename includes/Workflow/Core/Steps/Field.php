@@ -274,8 +274,7 @@ final class Field {
     }
 
     /**
-     * A select whose items come from the service of the step's `account` field, stored as
-     * [ 'value' => id, 'label' => name ] so an item gone from the service still shows by name; blank is null.
+     * A select filled from the step account's service, stored as [ 'value', 'label' ]; blank is null.
      *
      * @param string $list_key
      */

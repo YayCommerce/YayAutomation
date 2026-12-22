@@ -86,3 +86,51 @@ it('asks for an account first, and Refresh skips the cache', async () => {
 
   expect(listCalls().at(-1)?.searchParams).toEqual({ account: 7, refresh: 1 });
 });
+
+it('clears the picked item when the account changes', async () => {
+  vi.mocked(api.get).mockImplementation(((url: string) => {
+    const body =
+      url === 'accounts'
+        ? [
+            { id: 7, app: 'list_app', label: 'Acme workspace', status: 'ok' },
+            { id: 8, app: 'list_app', label: 'Other workspace', status: 'ok' },
+          ]
+        : channels;
+    return { json: () => Promise.resolve(body) };
+  }) as never);
+  const onChange = vi.fn();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  act(() =>
+    root.render(
+      <QueryClientProvider client={client}>
+        <StepForm
+          fields={fields}
+          schema={schemaFromFields(fields, 'Send')}
+          config={{ account: 7, channel: { value: 'C1', label: '#orders' } }}
+          onChange={onChange}
+        />
+      </QueryClientProvider>,
+    ),
+  );
+  await act(() => new Promise((done) => setTimeout(done, 5)));
+
+  // Radix Select calls these, which jsdom lacks.
+  Object.assign(Element.prototype, {
+    hasPointerCapture: () => false,
+    releasePointerCapture: () => {},
+    scrollIntoView: () => {},
+  });
+  const account = container.querySelector<HTMLButtonElement>('#step-field-account')!;
+  act(() => {
+    account.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' }));
+  });
+  await act(() => new Promise((done) => setTimeout(done, 5)));
+  const other = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent === 'Other workspace')!;
+  act(() => {
+    other.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, pointerType: 'mouse' }));
+    (other as HTMLElement).click();
+  });
+  await act(() => new Promise((done) => setTimeout(done, 5)));
+
+  expect(onChange).toHaveBeenLastCalledWith({ account: 8, channel: null });
+});

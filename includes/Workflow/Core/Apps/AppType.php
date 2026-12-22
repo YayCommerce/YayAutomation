@@ -39,12 +39,12 @@ abstract class AppType {
     abstract public function check( string $secret, array $meta ): array;
 
     /**
-     * One of the service's lists for a step's dropdown (`Field::remote()`), read with an account.
+     * A list's items (`value`, `label`, `hint`) for a `remote()` select, or why the service refused.
      *
      * @param string $list
      * @param string $secret
      * @param array  $meta
-     * @return array[]|\WP_Error Items: `value`, `label`, `hint`; an error says why the service refused.
+     * @return array[]|\WP_Error
      */
     public function remote_list( string $list, string $secret, array $meta ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- an app with lists reads them.
         return new \WP_Error( 'yaymatik_unknown_list', __( 'This list isn’t available.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );

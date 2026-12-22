@@ -62,7 +62,7 @@ export interface AccountInput {
 }
 
 /** PHP `RemoteLists::get()`: one item of a service's list. */
-export interface RemoteItem {
+interface RemoteItem {
   value: string;
   label: string;
   /** Muted after the label, e.g. "12 members"; ''. */

@@ -64,7 +64,19 @@ export function StepForm({
         .map((field) => {
           if (field.type === 'notice') return <Notice key={field.key} label={field.label} text={field.text ?? ''} />;
           return (
-            <form.Field key={field.key} name={field.key}>
+            <form.Field
+              key={field.key}
+              name={field.key}
+              listeners={
+                // Another account's service has other items, so its remote picks start blank.
+                field.type === 'account'
+                  ? {
+                      onChange: () =>
+                        fields.filter((other) => other.remote).forEach((other) => form.setFieldValue(other.key, null)),
+                    }
+                  : undefined
+              }
+            >
               {(api) => (
                 <Widget
                   field={field}
@@ -146,6 +158,7 @@ function Widget({ errors, ...props }: WidgetProps & { errors: ({ message?: strin
       if (field.remote) {
         return (
           <RemoteSelect
+            key={props.source.account}
             field={field}
             id={id}
             app={props.source.app}

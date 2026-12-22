@@ -9,7 +9,7 @@ import { useRemoteList } from '@/routes/integrations/api/integrations.query';
 import { ConfigField } from './ConfigField';
 
 /** What a `remote` select stores: the item's id and its name when picked. */
-export interface RemoteChoice {
+interface RemoteChoice {
   value: string;
   label: string;
 }
@@ -17,10 +17,7 @@ export interface RemoteChoice {
 const isChoice = (value: unknown): value is RemoteChoice =>
   typeof (value as RemoteChoice | null)?.value === 'string' && typeof (value as RemoteChoice).label === 'string';
 
-/**
- * Catalog `select` with `remote`: items from the service of the step's account, Refresh on the label
- * row. A saved item the service no longer lists still shows by its saved name, with a warning.
- */
+/** Catalog `select` with `remote`: the account's service's items, Refresh, and a saved item gone from the list kept with a warning. */
 export function RemoteSelect({
   field,
   id,
@@ -87,7 +84,7 @@ export function RemoteSelect({
           {items.map((item) => (
             <SelectItem key={item.value} value={item.value}>
               {item.label}
-              {item.hint && <span className="text-muted-foreground">· {item.hint}</span>}
+              {item.hint && <span className="text-muted-foreground">{`· ${item.hint}`}</span>}
             </SelectItem>
           ))}
         </SelectContent>
