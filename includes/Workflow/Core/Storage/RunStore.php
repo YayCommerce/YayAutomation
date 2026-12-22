@@ -603,7 +603,7 @@ final class RunStore {
      * Whether a queued or running run is about the person.
      *
      * @param string   $email Normalized.
-     * @param string[] $subjects `PersonSubjects::for_email()`.
+     * @param string[] $subjects `PersonSubjects::waiting_for_email()`: a billing-matched account's run may mail them later.
      */
     public static function in_progress_mentioning( string $email, array $subjects ): bool {
         global $wpdb;
@@ -628,15 +628,25 @@ final class RunStore {
      * @param string   $email
      * @param string[] $strict           The person's own subjects; their core shapes are the ref keys.
      * @param string[] $subjects
-     * @param bool     $waiting_subjects Subjects match waiting runs only: a finished run is found by its ref keys.
+     * @param bool     $waiting_subjects Subjects match waiting runs only, ref keys the others: a waiting run linked to
+     *                                   the person only by a loop row or a step value is someone else's and goes on.
      * @return array [ string $sql, array $params ]
      */
     private static function about( string $email, array $strict, array $subjects, bool $waiting_subjects ): array {
         // A guest's milestone run holds only the claim key made from the email; a run a core trigger started
         // holds refs, indexed as ref keys. A guest's run by email holds the email itself.
-        $keys   = array_merge( [ self::index_key( $email ), self::index_key( TriggerClaimStore::email_key( $email ) ) ], self::ref_keys( $strict ) );
+        $keys  = [ self::index_key( $email ), self::index_key( TriggerClaimStore::email_key( $email ) ) ];
+        $refs  = self::ref_keys( $strict );
+        $index = Schema::table( Schema::RUN_EMAILS );
+        if ( ! $waiting_subjects ) {
+            $keys = array_merge( $keys, $refs );
+        }
         $sql    = 'SELECT run_id AS id FROM %i WHERE email IN (' . Schema::in( count( $keys ), '%s' ) . ')';
-        $params = array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $keys );
+        $params = array_merge( [ $index ], $keys );
+        if ( $refs && $waiting_subjects ) {
+            $sql   .= ' UNION SELECT e.run_id FROM %i e INNER JOIN %i r ON r.id = e.run_id WHERE e.email IN (' . Schema::in( count( $refs ), '%s' ) . ') AND r.status <> %s';
+            $params = array_merge( $params, [ $index, self::table() ], $refs, [ self::STATUS_WAITING ] );
+        }
         if ( $subjects ) {
             $sql   .= ' UNION SELECT id FROM %i WHERE subject IN (' . Schema::in( count( $subjects ), '%s' ) . ')' . ( $waiting_subjects ? ' AND status = %s' : '' );
             $params = array_merge( $params, [ self::table() ], array_values( $subjects ), $waiting_subjects ? [ self::STATUS_WAITING ] : [] );

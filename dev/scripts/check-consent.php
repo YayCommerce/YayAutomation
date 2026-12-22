@@ -562,6 +562,9 @@ try {
                 'completed',
                 'test'
             );
+            $digest    = $make( '', [ 'trigger' => [] ], 'waiting' );
+            RunStepStore::start( $digest, 'each', 1, [ RunStepStore::ITEM_KEY => "order:{$ann_order}" ] );
+            $b_queued  = $make( "user:{$b}", [ 'trigger' => [ 'customer' => $ref( 'customer', "user:{$b}" ) ] ], 'queued' );
             $paged     = [];
             for ( $i = 0; $i < 120; $i++ ) {
                 $paged[] = $make( "order:{$ann_order}", [ 'trigger' => [ 'order' => $ref( 'order', $ann_order ) ] ], 'completed' );
@@ -596,6 +599,8 @@ try {
             }
             $status = fn( int $run ) => (string) $wpdb->get_var( $wpdb->prepare( 'SELECT status FROM %i WHERE id = %d', RunStore::table(), $run ) );
             $ok( [ false, false, true ] === $pages, 'erase pages through 120 runs and ends: ' . wp_json_encode( $pages ) );
+            $ok( $result['items_retained'] && in_array( 'A workflow run is in progress; erase again in a few minutes.', $result['messages'], true ), 'erase: account B’s queued run holds back the last step, as it may mail the address' );
+            $ok( 'waiting' === $status( $digest ), 'erase: someone else’s waiting run with her order in a loop row goes on' );
             $ok( [] === $keys_of( $a_done ) && 'cancelled' === $status( $a_wait ), 'erase: A’s finished run loses its ref row, its waiting run is cancelled' );
             $ok( $before_b === $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $b_done ) ) && [ "user:{$b}" ] === $keys_of( $b_done ) && 'completed' === $status( $b_done ), 'erase: B’s finished run untouched, its ref row kept' );
             $b_scope = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $b_wait ) );

@@ -188,7 +188,8 @@ final class RunEmailsTest extends TestCase {
         $this->assertSame( 'SELECT r.id, r.status, r.started_at, w.name AS workflow_name FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, "'cart:4','order:9','acme:3'", '' ) . ' ON m.id = r.id LEFT JOIN `wp_yaymatik_workflows` w ON w.id = r.workflow_id ORDER BY r.id LIMIT 20 OFFSET 40', $this->db->last_sql(), 'a module subject is matched by subject only' );
 
         RunStore::ids_mentioning( 'bob@x.test', [ 'cart:4', 'order:9' ], [ 'cart:4', 'order:9', 'user:6' ], 20 );
-        $this->assertSame( 'SELECT r.id, r.status FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, "'cart:4','order:9','user:6'", " AND status = 'waiting'" ) . " ON m.id = r.id WHERE r.status NOT IN ('queued','running') ORDER BY r.id LIMIT 20", $this->db->last_sql(), 'finished runs by the strict ref keys; waiting ones by the wider subjects' );
+        $mentioning = "(SELECT run_id AS id FROM `wp_yaymatik_run_emails` WHERE email IN ('bob@x.test','{$key}') UNION SELECT e.run_id FROM `wp_yaymatik_run_emails` e INNER JOIN `wp_yaymatik_runs` r ON r.id = e.run_id WHERE e.email IN ('cart:4','order:9') AND r.status <> 'waiting' UNION SELECT id FROM `wp_yaymatik_runs` WHERE subject IN ('cart:4','order:9','user:6') AND status = 'waiting') m";
+        $this->assertSame( "SELECT r.id, r.status FROM `wp_yaymatik_runs` r INNER JOIN {$mentioning} ON m.id = r.id WHERE r.status NOT IN ('queued','running') ORDER BY r.id LIMIT 20", $this->db->last_sql(), 'finished runs by the strict ref keys; waiting ones by the wider subjects only' );
 
         $this->db->result = null;
         $this->assertFalse( RunStore::in_progress_mentioning( 'bob@x.test', [] ) );

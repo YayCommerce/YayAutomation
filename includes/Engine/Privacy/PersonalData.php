@@ -156,7 +156,7 @@ class PersonalData {
             return $result;
         }
         // Carts stay while a run about them is in progress, so erasing again still finds it by its subject.
-        if ( RunStore::in_progress_mentioning( $email, $subjects ) ) {
+        if ( RunStore::in_progress_mentioning( $email, PersonSubjects::waiting_for_email( $email ) ) ) {
             $result['items_retained'] = true;
             $result['messages'][]     = __( 'A workflow run is in progress; erase again in a few minutes.', 'yaymatik-automation-for-woocommerce' );
             return $result;
