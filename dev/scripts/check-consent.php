@@ -40,16 +40,16 @@ const CHECK_CONSENT_DOMAIN  = 'check-consent.test';
 const CHECK_CONSENT_SUBJECT = 'check-consent mail';
 
 global $wpdb;
-$mode  = (string) ( $args[0] ?? 'store' );
-$store = (string) ( $args[1] ?? '' );
-$fails = 0;
-$ok    = function ( $pass, string $what ) use ( &$fails, $store ) {
+$mode   = (string) ( $args[0] ?? 'store' );
+$store  = (string) ( $args[1] ?? '' );
+$fails  = 0;
+$ok     = function ( $pass, string $what ) use ( &$fails, $store ) {
     echo ( $pass ? 'PASS ' : 'FAIL ' ), $store ? "[{$store}] " : '', $what, "\n";
     $fails += $pass ? 0 : 1;
 };
-$email   = fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN;
-$unsubs  = Schema::table( Schema::UNSUBSCRIBES );
-$row     = fn( string $address ) => $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE email = %s AND channel = %s', $unsubs, $address, 'email' ), ARRAY_A );
+$email  = fn( string $who ) => "{$who}@" . CHECK_CONSENT_DOMAIN;
+$unsubs = Schema::table( Schema::UNSUBSCRIBES );
+$row    = fn( string $address ) => $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE email = %s AND channel = %s', $unsubs, $address, 'email' ), ARRAY_A );
 // The site's version, kept aside while a call pretends to install, so a later call puts it back.
 $version = (string) get_option( 'yaymatik_check_consent_version', get_option( 'yaymatik_db_version' ) );
 // Another load installing DB 14: the old version saved, the install lock fresh, so this load's code meets the old schema.
@@ -64,7 +64,7 @@ $installed  = function () use ( $version ) {
     delete_option( 'yaymatik_check_consent_version' );
 };
 /** Mails the dev log holds with the check's subject, to the address given. */
-$mails   = fn( string $to ) => count(
+$mails = fn( string $to ) => count(
     array_filter(
         get_posts(
             [
@@ -77,7 +77,7 @@ $mails   = fn( string $to ) => count(
         fn( WP_Post $mail ) => false !== stripos( $mail->post_excerpt, $to )
     )
 );
-$node    = fn( string $id, string $kind, string $block, array $config, array $extra = [] ) => [
+$node  = fn( string $id, string $kind, string $block, array $config, array $extra = [] ) => [
     'id'       => $id,
     'kind'     => $kind,
     'type'     => $kind,
@@ -90,7 +90,7 @@ $node    = fn( string $id, string $kind, string $block, array $config, array $ex
         'config' => $config,
     ] + $extra,
 ];
-$edge    = fn( string $from, string $to, ?string $handle = null ) => [
+$edge  = fn( string $from, string $to, ?string $handle = null ) => [
     'id'           => "{$from}-{$to}",
     'source'       => $from,
     'target'       => $to,
@@ -107,7 +107,7 @@ $workflow = function ( string $name, array $nodes, array $edges ): int {
     );
     return is_array( $flow ) && true === WorkflowStore::activate( (int) $flow['id'] ) ? (int) $flow['id'] : 0;
 };
-$pending = function ( int $run_id ): int {
+$pending  = function ( int $run_id ): int {
     $found = as_get_scheduled_actions(
         [
             'hook'   => ActionSchedulerQueue::HOOK,
@@ -139,10 +139,10 @@ $keep_settings = function () {
         false
     );
 };
-$since   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
+$since         = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
 // Billing emails of every order the check places.
 const CHECK_CONSENT_BUYERS = [ 'bea', 'cara', 'dan', 'eve', 'order', 'page', 'account', 'guest', 'ann', 'bob', 'optin-block', 'nooptin-block', 'optout', 'optacct', 'optin-classic', 'nooptin-classic', 'optin-off', 'optin-classic-off', 'optnew-block', 'optnew-classic' ];
-$cleanup = function () use ( $wpdb, $unsubs, $since, $installed ) {
+$cleanup                   = function () use ( $wpdb, $unsubs, $since, $installed ) {
     $installed();
     // The site's settings and Cash on delivery as they were before `optin-prepare`.
     $saved = get_option( 'yaymatik_check_consent_restore' );
@@ -198,10 +198,10 @@ try {
     switch ( $mode ) {
         case 'schema':
             // Every table under a temporary prefix: the real ones are never touched, the version option is put back after.
-            $real          = $wpdb->prefix;
-            $wpdb->prefix  = $real . 'ckc_';
-            $temp          = Schema::table( Schema::UNSUBSCRIBES );
-            $drop_temp     = function () use ( $wpdb ) {
+            $real         = $wpdb->prefix;
+            $wpdb->prefix = $real . 'ckc_';
+            $temp         = Schema::table( Schema::UNSUBSCRIBES );
+            $drop_temp    = function () use ( $wpdb ) {
                 foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'yaymatik_' ) . '%' ) ) as $table ) {
                     $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
                 }
@@ -413,10 +413,24 @@ try {
                     }
                 }
             }
-            $preview = fn( int $flow ) => (string) ( $rest( 'POST', "/workflows/{$flow}/preview", [ 'nodeId' => 'mail', 'config' => $mail['data']['config'] ] )->get_data()['html'] ?? '' );
+            $preview = fn( int $flow ) => (string) ( $rest(
+                'POST',
+                "/workflows/{$flow}/preview",
+                [
+                    'nodeId' => 'mail',
+                    'config' => $mail['data']['config'],
+                ]
+            )->get_data()['html'] ?? '' );
             $ok( false === strpos( $preview( $tx ), 'Unsubscribe' ) && false !== strpos( $preview( $mk ), 'Unsubscribe' ), 'Preview: no link for the transactional workflow, the link for the other' );
-            $sent = [];
-            $rest( 'POST', "/workflows/{$tx}/send-test", [ 'nodeId' => 'mail', 'config' => $mail['data']['config'] ] );
+            $sent    = [];
+            $rest(
+                'POST',
+                "/workflows/{$tx}/send-test",
+                [
+                    'nodeId' => 'mail',
+                    'config' => $mail['data']['config'],
+                ]
+            );
             $ok( 1 === count( $sent ) && false === strpos( (string) $sent[0]['message'], 'Unsubscribe' ), 'Send test matches: no link' );
 
             // Cart triggers: refused on PUT, Activate and Apply.
@@ -463,11 +477,17 @@ try {
                     $wpdb->query( "DROP TABLE IF EXISTS {$temp}" );
                     $wpdb->query( "CREATE TABLE {$temp} LIKE " . $real . substr( $temp, strlen( $wpdb->prefix ) ) );
                 }
-                foreach ( [ $wpdb->postmeta => 'post_id', $wpdb->prefix . 'wc_orders_meta' => 'order_id' ] as $table => $column ) {
+                foreach ( [
+                    $wpdb->postmeta                  => 'post_id',
+                    $wpdb->prefix . 'wc_orders_meta' => 'order_id',
+                ] as $table => $column ) {
                     $wpdb->query( $wpdb->prepare( "INSERT INTO {$table} ({$column}, meta_key, meta_value) VALUES (1, %s, '1'), (1, '_billing_email', %s), (1, '_wc_other/other-plugin/field', 'x')", OptIn::META, $email( 'ann' ) ) );
                 }
                 \YayMatik\Uninstaller::site( true );
-                foreach ( [ $wpdb->postmeta => 'posts', $wpdb->prefix . 'wc_orders_meta' => 'HPOS' ] as $table => $label ) {
+                foreach ( [
+                    $wpdb->postmeta                  => 'posts',
+                    $wpdb->prefix . 'wc_orders_meta' => 'HPOS',
+                ] as $table => $label ) {
                     $left = $wpdb->get_col( "SELECT meta_key FROM {$table} ORDER BY meta_key" );
                     $ok( [ '_billing_email', '_wc_other/other-plugin/field' ] === $left, "remove-all uninstall: the opt-in tick gone from {$label} order meta, other meta kept" );
                 }
@@ -567,13 +587,13 @@ try {
             );
             $digest    = $make( '', [ 'trigger' => [] ], 'waiting' );
             RunStepStore::start( $digest, 'each', 1, [ RunStepStore::ITEM_KEY => "order:{$ann_order}" ] );
-            $b_queued  = $make( "user:{$b}", [ 'trigger' => [ 'customer' => $ref( 'customer', "user:{$b}" ) ] ], 'queued' );
-            $paged     = [];
+            $b_queued = $make( "user:{$b}", [ 'trigger' => [ 'customer' => $ref( 'customer', "user:{$b}" ) ] ], 'queued' );
+            $paged    = [];
             for ( $i = 0; $i < 120; $i++ ) {
                 $paged[] = $make( "order:{$ann_order}", [ 'trigger' => [ 'order' => $ref( 'order', $ann_order ) ] ], 'completed' );
             }
-            $index    = Schema::table( Schema::RUN_EMAILS );
-            $keys_of  = fn( int $run ) => array_map( 'strval', $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', $index, $run ) ) );
+            $index   = Schema::table( Schema::RUN_EMAILS );
+            $keys_of = fn( int $run ) => array_map( 'strval', $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', $index, $run ) ) );
             $ok( [ "order:{$ann_order}", "order:{$bob_order}" ] === $keys_of( $both ) && [ "user:{$a}" ] === $keys_of( $a_done ), 'the index holds each run’s ref keys' );
 
             $privacy  = \YayMatik\Engine\Privacy\PersonalData::get_instance();
@@ -610,7 +630,8 @@ try {
             $ok( 'cancelled' === $status( $b_wait ) && false === stripos( $b_scope, $email( 'ann' ) ) && false !== strpos( $b_scope, "user:{$b}" ) && [ "user:{$b}" ] === $keys_of( $b_wait ), 'erase: B’s waiting run that mails the address is cancelled, only the address replaced, its ref row kept' );
             $ok( [ "order:{$bob_order}" ] === $keys_of( $both ), 'erase: a run about two people keeps the other’s ref row' );
             $ok( [] === $keys_of( $test ) && false !== strpos( (string) $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $test ) ), '"started_by":"Store manager"' ), 'erase: the test run found and handled; started_by untouched' );
-            $ok( [ $digest => 'waiting' ] === RunStore::ids_mentioning( $email( 'ann' ), PersonSubjects::for_email( $email( 'ann' ) ), PersonSubjects::waiting_for_email( $email( 'ann' ) ), 50 ), 'erase: nothing left to find but the waiting run about several people, found again after it ends' );
+            $left = RunStore::ids_mentioning( $email( 'ann' ), PersonSubjects::for_email( $email( 'ann' ) ), PersonSubjects::waiting_for_email( $email( 'ann' ) ), 50 );
+            $ok( [ $digest => 'waiting' ] === $left, 'erase: nothing left to find but the waiting run about several people, found again after it ends' );
             break;
 
         case 'privacy-text':
@@ -686,7 +707,7 @@ try {
                 [ $edge( 'trigger', 'contact' ), $edge( 'contact', 'total' ), $edge( 'total', 'rule' ), $edge( 'rule', 'orders', 'then' ) ]
             );
             $ok( 0 < $flow, 'the workflow activates' );
-            $start  = function ( string $who, string $first, string $last ) use ( $flow, $email ) {
+            $start = function ( string $who, string $first, string $last ) use ( $flow, $email ) {
                 $order = wc_create_order();
                 $order->set_billing_email( $email( $who ) );
                 $order->set_billing_first_name( $first );
@@ -698,19 +719,20 @@ try {
                 Runtime::worker()->run( $run_id );
                 return $run_id;
             };
-            $ann    = $start( 'ann', 'Ann', 'Lee' );
-            $bea    = $start( 'bea', 'Bea', 'Hill' );
-            $raw    = function ( int $run_id ) use ( $wpdb ): string {
+            $ann   = $start( 'ann', 'Ann', 'Lee' );
+            $bea   = $start( 'bea', 'Bea', 'Hill' );
+            $raw   = function ( int $run_id ) use ( $wpdb ): string {
                 $steps = $wpdb->get_col( $wpdb->prepare( 'SELECT CONCAT(input, output) FROM %i WHERE run_id = %d', RunStepStore::table(), $run_id ) );
                 return (string) $wpdb->get_var( $wpdb->prepare( 'SELECT scope FROM %i WHERE id = %d', RunStore::table(), $run_id ) ) . implode( '', $steps );
             };
-            $total  = fn( int $run_id ) => RunStepStore::find( $run_id, 'total', 0 )['output']['value'] ?? null;
+            $total = fn( int $run_id ) => RunStepStore::find( $run_id, 'total', 0 )['output']['value'] ?? null;
             $ok( 'completed' === RunStore::find( $ann )['status'] && false !== strpos( $raw( $ann ), 'Contact Ann Lee' ) && false !== strpos( $raw( $ann ), 'Bea Hill' ), 'Ann’s run: completed, holds her name and Bea’s in the filters' );
             $ok( false !== strpos( $raw( $bea ), 'Contact Bea Hill' ), 'Bea’s run holds her name' );
-            $erase  = function ( string $who ) use ( $email ) {
+            $erase = function ( string $who ) use ( $email ) {
                 $privacy = \YayMatik\Engine\Privacy\PersonalData::get_instance();
-                for ( $page = 1; $page < 5 && ! $privacy->erase( $email( $who ), $page )['done']; $page++ ) {
-                    continue;
+                $page    = 1;
+                while ( $page < 5 && ! $privacy->erase( $email( $who ), $page )['done'] ) {
+                    ++$page;
                 }
             };
             $erase( 'ann' );
@@ -732,8 +754,8 @@ try {
             // An Interval run loops over Ann's and Bea's orders with a text Set variable, then waits: it is about both.
             // Then Ann's own order run with the same loop: erasing her blanks it whole, Bea's row too.
             $cleanup();
-            $total     = '7.31';
-            $orders    = [];
+            $total  = '7.31';
+            $orders = [];
             foreach ( [
                 'ann' => [ 'Ann', 'Lee' ],
                 'bea' => [ 'Bea', 'Hill' ],
@@ -747,7 +769,7 @@ try {
                 $order->save();
                 $orders[ $who ] = $order->get_id();
             }
-            $body      = fn( string $trigger, array $config, bool $wait ) => [
+            $body     = fn( string $trigger, array $config, bool $wait ) => [
                 'nodes' => array_merge(
                     [
                         $node( 'trigger', 'trigger', $trigger, $config ),
@@ -797,12 +819,12 @@ try {
                 ),
                 'edges' => array_merge( [ $edge( 'trigger', 'get' ), $edge( 'get', 'loop' ), $edge( 'loop', 'contact', 'body' ) ], $wait ? [ $edge( 'loop', 'wait', \YayMatik\Workflow\Actions\ForEachItem::DONE ) ] : [] ),
             ];
-            $make      = function ( string $name, array $graph ) {
+            $make     = function ( string $name, array $graph ) {
                 $flow = WorkflowStore::create( CHECK_CONSENT_PREFIX . " {$name} (temporary)", $graph );
                 $done = is_array( $flow ) ? WorkflowStore::activate( (int) $flow['id'] ) : null;
                 return true === $done ? (int) $flow['id'] : 0;
             };
-            $interval  = $make(
+            $interval = $make(
                 'privacy loop interval',
                 $body(
                     \YayMatik\Workflow\Triggers\Interval::ID,
@@ -815,9 +837,9 @@ try {
                     true
                 )
             );
-            $own       = $make( 'privacy loop order', $body( 'order_created', [], false ) );
+            $own      = $make( 'privacy loop order', $body( 'order_created', [], false ) );
             $ok( $interval && $own, 'both workflows activate' );
-            $work      = function ( int $run_id ): string {
+            $work = function ( int $run_id ): string {
                 as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
                 $status = '';
                 for ( $i = 0; $i < 10; $i++ ) {
@@ -830,11 +852,11 @@ try {
             };
             $wpdb->query( $wpdb->prepare( 'UPDATE %i SET activated_at = activated_at - INTERVAL 2 DAY WHERE id = %d', Schema::table( Schema::WORKFLOWS ), $interval ) );
             do_action( \YayMatik\Workflow\Core\Runtime\IntervalJob::HOOK, $interval );
-            $loop_run  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d ORDER BY id DESC LIMIT 1', RunStore::table(), $interval ) );
-            $looped    = $work( $loop_run );
-            $own_run   = Runtime::dispatcher()->start_run( WorkflowStore::find( $own ), StepRegistry::get( 'order_created' ), [ 'order_id' => $orders['ann'] ] );
-            $ownd      = $work( $own_run );
-            $rows      = fn( int $run_id ) => array_column(
+            $loop_run = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d ORDER BY id DESC LIMIT 1', RunStore::table(), $interval ) );
+            $looped   = $work( $loop_run );
+            $own_run  = Runtime::dispatcher()->start_run( WorkflowStore::find( $own ), StepRegistry::get( 'order_created' ), [ 'order_id' => $orders['ann'] ] );
+            $ownd     = $work( $own_run );
+            $rows     = fn( int $run_id ) => array_column(
                 array_map(
                     fn( $row ) => [ $row['input'][ RunStepStore::ITEM_KEY ] ?? '', $row['output']['value'] ?? '' ],
                     array_filter( RunStepStore::for_run( $run_id ), fn( $row ) => 'contact' === $row['step_id'] )
@@ -842,25 +864,49 @@ try {
                 1,
                 0
             );
-            $value     = fn( int $run_id ) => RunStore::find( $run_id )['scope']['steps']['contact']['value'] ?? null;
-            $ann_key   = "order:{$orders['ann']}";
-            $bea_key   = "order:{$orders['bea']}";
+            $value    = fn( int $run_id ) => RunStore::find( $run_id )['scope']['steps']['contact']['value'] ?? null;
+            $ann_key  = "order:{$orders['ann']}";
+            $bea_key  = "order:{$orders['bea']}";
             $ok( 'waiting' === $looped && 'completed' === $ownd, "the loop run waits ({$looped}), Ann's order run completes ({$ownd})" );
-            $ok( [ $ann_key => 'Contact Ann Lee', $bea_key => 'Contact Bea Hill' ] === $rows( $loop_run ) && 'Contact Bea Hill' === $value( $loop_run ), 'the loop holds both names, Bea’s row last' );
+            $ok(
+                [
+                    $ann_key => 'Contact Ann Lee',
+                    $bea_key => 'Contact Bea Hill',
+                ] === $rows( $loop_run ) && 'Contact Bea Hill' === $value( $loop_run ),
+                'the loop holds both names, Bea’s row last'
+            );
 
             $privacy = \YayMatik\Engine\Privacy\PersonalData::get_instance();
             $result  = $privacy->erase( $email( 'ann' ), 1 );
-            $ok( [ $ann_key => '[deleted]', $bea_key => 'Contact Bea Hill' ] === $rows( $loop_run ), 'erase Ann: her loop row blanked, Bea’s kept' );
+            $ok(
+                [
+                    $ann_key => '[deleted]',
+                    $bea_key => 'Contact Bea Hill',
+                ] === $rows( $loop_run ),
+                'erase Ann: her loop row blanked, Bea’s kept'
+            );
             $ok( 'Contact Bea Hill' === $value( $loop_run ), 'erase Ann: the step’s scope value is Bea’s (her row is last), kept' );
             $ok( 'waiting' === RunStore::find( $loop_run )['status'], 'erase Ann: the loop run about both goes on' );
             $ok( $result['items_retained'] && in_array( 'A workflow run about several customers is waiting; erase again after it ends.', $result['messages'], true ), 'erase Ann: reported retained' );
-            $ok( [ $ann_key => '[deleted]', $bea_key => '[deleted]' ] === $rows( $own_run ) && '[deleted]' === $value( $own_run ), 'erase Ann: her own order run blanked whole, Bea’s loop row too (over-erase)' );
+            $ok(
+                [
+                    $ann_key => '[deleted]',
+                    $bea_key => '[deleted]',
+                ] === $rows( $own_run ) && '[deleted]' === $value( $own_run ),
+                'erase Ann: her own order run blanked whole, Bea’s loop row too (over-erase)'
+            );
             $waits = 'A workflow run about several customers is waiting; erase again after it ends.';
             $again = $privacy->erase( $email( 'ann' ), 1 );
             $ok( $again['done'] && in_array( $waits, $again['messages'], true ), 'erase Ann again while it waits: found again, reported again' );
 
             $privacy->erase( $email( 'bea' ), 1 );
-            $ok( [ $ann_key => '[deleted]', $bea_key => '[deleted]' ] === $rows( $loop_run ) && '[deleted]' === $value( $loop_run ), 'erase Bea: her row and, as hers is last, the scope value' );
+            $ok(
+                [
+                    $ann_key => '[deleted]',
+                    $bea_key => '[deleted]',
+                ] === $rows( $loop_run ) && '[deleted]' === $value( $loop_run ),
+                'erase Bea: her row and, as hers is last, the scope value'
+            );
             $ok( 'waiting' === RunStore::find( $loop_run )['status'], 'erase Bea: the loop run still goes on' );
 
             $wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - 1 ) ], [ 'id' => $loop_run ] );
@@ -1026,7 +1072,16 @@ try {
             );
             $ok( $grand && $child && $parent && $single, 'the grandchild, the child and both callers activate' );
             $ann_order = wc_get_order( $orders['ann'] );
-            $ann_order->add_product( wc_get_product( (int) ( wc_get_products( [ 'limit' => 1, 'return' => 'ids', 'status' => 'publish' ] )[0] ?? 0 ) ) ?: new WC_Product_Simple(), 1 );
+            $product   = wc_get_product(
+                (int) ( wc_get_products(
+                    [
+                        'limit'  => 1,
+                        'return' => 'ids',
+                        'status' => 'publish',
+                    ]
+                )[0] ?? 0 )
+            );
+            $ann_order->add_product( $product ? $product : new WC_Product_Simple(), 1 );
             $ann_order->set_total( $total );
             $ann_order->save();
             $work = function ( int $run_id ): string {
@@ -1052,16 +1107,20 @@ try {
             foreach ( $grandkids as $kid ) {
                 $work( $kid );
             }
-            $keys  = fn( int $run ) => array_values( array_filter( array_map( 'strval', $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', Schema::table( Schema::RUN_EMAILS ), $run ) ) ), fn( $key ) => false === strpos( $key, '@' ) ) );
-            $note  = fn( int $run ) => RunStore::find( $run )['scope']['trigger']['note'] ?? null;
-            $got   = fn( int $run ) => RunStepStore::find( $run, 'got', 0 )['output']['value'] ?? null;
-            $ann_k = "order:{$orders['ann']}";
-            $bea_k = "order:{$orders['bea']}";
-            $ok( 3 === count( $kids ) && [ [ $ann_k ], [ $bea_k ] ] === [ $keys( $kids[0] ), $keys( $kids[1] ) ] && [ $ann_k ] === $keys( $kids[2] ), 'each loop child is linked to its own order; the call in a loop over Ann’s products, to her order: ' . wp_json_encode( array_map( $keys, $kids ) ) );
+            $keys   = fn( int $run ) => array_values( array_filter( array_map( 'strval', $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', Schema::table( Schema::RUN_EMAILS ), $run ) ) ), fn( $key ) => false === strpos( $key, '@' ) ) );
+            $note   = fn( int $run ) => RunStore::find( $run )['scope']['trigger']['note'] ?? null;
+            $got    = fn( int $run ) => RunStepStore::find( $run, 'got', 0 )['output']['value'] ?? null;
+            $ann_k  = "order:{$orders['ann']}";
+            $bea_k  = "order:{$orders['bea']}";
+            $linked = array_map( $keys, $kids );
+            $ok( [ [ $ann_k ], [ $bea_k ], [ $ann_k ] ] === $linked, 'each loop child is linked to its own order; the call in a loop over Ann’s products, to her order: ' . wp_json_encode( array_map( $keys, $kids ) ) );
             $ok( 'Note for Ann Lee' === $note( $kids[0] ) && 'Got Note for Ann Lee' === $got( $kids[0] ) && 'Note for Bea Hill' === $note( $kids[1] ), 'the children hold the names' );
 
             \YayMatik\Engine\Privacy\PersonalData::get_instance()->erase( $email( 'ann' ), 1 );
-            foreach ( [ 0 => 'loop child', 2 => 'product loop’s child' ] as $at => $label ) {
+            foreach ( [
+                0 => 'loop child',
+                2 => 'product loop’s child',
+            ] as $at => $label ) {
                 $ok( '[deleted]' === $note( $kids[ $at ] ) && '[deleted]' === $got( $kids[ $at ] ) && 'partner@shop.test' === ( RunStore::find( $kids[ $at ] )['scope']['trigger']['partner'] ?? '' ) && [] === $keys( $kids[ $at ] ), "erase Ann: her {$label}’s text input and variable blanked, the partner address kept, its link gone" );
             }
             $ok( 'Note for Bea Hill' === $note( $kids[1] ) && 'Got Note for Bea Hill' === $got( $kids[1] ) && [ $bea_k ] === $keys( $kids[1] ), 'erase Ann: Bea’s child untouched' );
@@ -1097,8 +1156,8 @@ try {
             );
             $ok( (bool) $flow, 'a cart workflow activates' );
             ConsentStore::subscribe( $email( 'cara' ), 'checkout', true );
-            $carts = Schema::table( Schema::CARTS );
-            $cart  = function ( string $who ) use ( $email, $wpdb, $carts ): int {
+            $carts  = Schema::table( Schema::CARTS );
+            $cart   = function ( string $who ) use ( $email, $wpdb, $carts ): int {
                 $now = gmdate( 'Y-m-d H:i:s', time() - DAY_IN_SECONDS );
                 $wpdb->insert(
                     $carts,

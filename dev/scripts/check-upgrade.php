@@ -922,7 +922,7 @@ switch ( $phase ) {
         $no_limit = array_filter(
             WorkflowStore::all(),
             fn( $flow ) => [
-                'runLimit' => [
+                'runLimit'      => [
                     'perHour' => null,
                     'perDay'  => null,
                 ],

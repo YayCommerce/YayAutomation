@@ -119,7 +119,7 @@ try {
     $before = $rest( 'GET', "/workflows/{$id}" )->get_data();
     $ok(
         [
-            'runLimit' => [
+            'runLimit'      => [
                 'perHour' => null,
                 'perDay'  => null,
             ],
@@ -167,7 +167,7 @@ try {
     $broken = $rest( 'GET', "/workflows/{$id}" )->get_data();
     $ok(
         [
-            'runLimit' => [
+            'runLimit'      => [
                 'perHour' => null,
                 'perDay'  => null,
             ],

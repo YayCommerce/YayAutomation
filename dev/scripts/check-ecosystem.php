@@ -337,7 +337,7 @@ switch ( $phase ) {
         $ok( [] === $tags( $softened ), 'bounce: a soft bounce tags nothing' );
         $consent = fn( string $email ) => YayMatik\Workflow\Core\Storage\ConsentStore::status( $email );
         $ok( 'unsubscribed' === $consent( $bounced ) && null === $consent( $softened ), 'bounce: a hard bounce unsubscribes the address, a soft one doesn’t' );
-        $tag = YayMatik\Workflow\Core\Tags\TagStore::find( 'email-bounced' );
+        $tag     = YayMatik\Workflow\Core\Tags\TagStore::find( 'email-bounced' );
         $ok( $tag && 'Email bounced' === $tag['name'], 'bounce: the tag is made with its name' );
         yaymatik_check_remove_runs( $since, [ $id ] );
         yaymatik_check_remove_workflows( CHECK_ECO_PREFIX );
