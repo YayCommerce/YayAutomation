@@ -122,6 +122,25 @@ final class CartTriggerTest extends TestCase {
         $this->assertSame( 'Couldn’t check the shopper’s email consent.', $trigger->skip_reason( [ 'cart_id' => 7 ] ), 'another load is installing' );
     }
 
+    public function test_the_claims_refusal_is_the_reason_given_after_it_even_if_consent_reads_again(): void {
+        $row     = [
+            'id'     => '7',
+            'email'  => 'ann@x.test',
+            'status' => 'abandoned',
+        ];
+        $trigger = new CartAbandoned();
+        // The claim's read fails; a second read would work and find nothing to refuse.
+        $this->db->results = [ $row, false, $row, [], null ];
+        $this->assertFalse( $trigger->claim( [ 'cart_id' => 7 ] ) );
+        $this->assertSame( 'Couldn’t check the shopper’s email consent.', $trigger->skip_reason( [ 'cart_id' => 7 ] ) );
+        $this->assertNull( $trigger->skip_reason( [ 'cart_id' => 7 ] ), 'read again after that' );
+
+        $this->db->results = [ $row, false ];
+        $trigger->claim( [ 'cart_id' => 7 ] );
+        $this->db->results = [ null ];
+        $this->assertNull( $trigger->skip_reason( [ 'cart_id' => 8 ] ), 'another cart is read' );
+    }
+
     public function test_a_failed_consent_read_never_stops_a_running_series(): void {
         $row = [
             'id'     => '7',

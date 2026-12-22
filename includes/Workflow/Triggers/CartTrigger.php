@@ -21,6 +21,9 @@ abstract class CartTrigger extends Trigger {
     /** One reminder series per email in this time. */
     private const SERIES_EVERY = 7 * DAY_IN_SECONDS;
 
+    /** @var array|null [ cart id, reason ] of the claim just refused, for the Dispatcher's `skip_reason()` right after. */
+    private $refused = null;
+
     public function category(): string {
         return 'cart';
     }
@@ -81,7 +84,14 @@ abstract class CartTrigger extends Trigger {
      * @param array $args
      */
     public function claim( array $args ): bool {
-        return null === $this->skip_reason( $args ) && CartStore::start_series( (int) ( $args['cart_id'] ?? 0 ), $this->id() );
+        $id     = (int) ( $args['cart_id'] ?? 0 );
+        $reason = $this->skip_reason( $args );
+        if ( null !== $reason ) {
+            // A second read could differ (a consent read that failed now works) and leave no Skipped run to say why.
+            $this->refused = [ $id, $reason ];
+            return false;
+        }
+        return CartStore::start_series( $id, $this->id() );
     }
 
     /**
@@ -90,7 +100,12 @@ abstract class CartTrigger extends Trigger {
      * @param array $args
      */
     public function skip_reason( array $args ): ?string {
-        $id  = (int) ( $args['cart_id'] ?? 0 );
+        $id            = (int) ( $args['cart_id'] ?? 0 );
+        $refused       = $this->refused;
+        $this->refused = null;
+        if ( $refused && $refused[0] === $id ) {
+            return $refused[1];
+        }
         $row = CartStore::find( $id );
         if ( ! $row ) {
             return null;
