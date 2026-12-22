@@ -231,7 +231,8 @@ export type WorkflowIssueCode =
   | 'cart_tracking_off'
   | 'setup_issue'
   | 'missing_plugin'
-  | 'needs_pro';
+  | 'needs_pro'
+  | 'transactional_cart';
 
 /** Something that blocks Activate or Update. `nodeId` is set when the issue belongs to one step. */
 export interface WorkflowIssue {
