@@ -12,6 +12,7 @@ use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
+use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Triggers\CalledBy;
 
 defined( 'ABSPATH' ) || exit;
@@ -138,15 +139,21 @@ class CallWorkflow extends Action {
     }
 
     /**
-     * Who the call is for: inside a loop the item, else the caller's trigger refs.
+     * Who the call is for, as index keys: the innermost loop item that is a person (a loop over an order's products
+     * inside a loop over orders gives the order), else the caller's trigger refs.
      *
      * @param Scope $scope
-     * @return array[] `Ref::to_json()` values.
+     * @return string[]
      */
     private static function about( Scope $scope ): array {
-        $item = $scope->loop_item();
-        $refs = $item ? [ $item ] : array_filter( $scope->trigger_data(), fn( $value ) => $value instanceof Ref );
-        return array_values( array_map( fn( Ref $ref ) => $ref->to_json(), $refs ) );
+        foreach ( array_reverse( $scope->loop_items() ) as $item ) {
+            $key = RunStore::person_key( $item );
+            if ( null !== $key ) {
+                return [ $key ];
+            }
+        }
+        $refs = array_filter( $scope->trigger_data(), fn( $value ) => $value instanceof Ref );
+        return array_values( array_unique( array_filter( array_map( [ RunStore::class, 'person_key' ], $refs ) ) ) );
     }
 
     private static function no_dispatcher(): StepResult {

@@ -123,6 +123,15 @@ final class Scope implements Values {
         ] : [];
     }
 
+    /**
+     * The item of every loop the step is in, outermost first.
+     *
+     * @return Ref[]
+     */
+    public function loop_items(): array {
+        return $this->loops;
+    }
+
     /** The innermost loop's item, or null outside loops. */
     public function loop_item(): ?Ref {
         return $this->loop['item'] ?? null;

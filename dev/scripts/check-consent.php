@@ -894,6 +894,28 @@ try {
                 $done = is_array( $flow ) ? WorkflowStore::activate( (int) $flow['id'] ) : null;
                 return true === $done ? (int) $flow['id'] : 0;
             };
+            $grand  = $make(
+                'privacy call grandchild',
+                [
+                    'nodes' => [
+                        $node(
+                            't',
+                            'trigger',
+                            \YayMatik\Workflow\Triggers\CalledBy::ID,
+                            [
+                                'inputs' => [
+                                    [
+                                        'label' => 'Note',
+                                        'key'   => 'note',
+                                        'type'  => 'text',
+                                    ],
+                                ],
+                            ]
+                        ),
+                    ],
+                    'edges' => [],
+                ]
+            );
             $child  = $make(
                 'privacy call child',
                 [
@@ -927,8 +949,17 @@ try {
                                 'value' => 'Got {{ trigger.note }}',
                             ]
                         ),
+                        $node(
+                            'again',
+                            'action',
+                            'call_workflow',
+                            [
+                                'workflow' => (string) $grand,
+                                'inputs'   => [ 'note' => '{{ trigger.note }}' ],
+                            ]
+                        ),
                     ],
-                    'edges' => [ $edge( 't', 'got' ) ],
+                    'edges' => [ $edge( 't', 'got' ), $edge( 'got', 'again' ) ],
                 ]
             );
             $call   = $node(
@@ -985,11 +1016,19 @@ try {
             $single = $make(
                 'privacy call order',
                 [
-                    'nodes' => [ $node( 'trigger', 'trigger', 'order_created', [] ), $call ],
-                    'edges' => [ $edge( 'trigger', 'call' ) ],
+                    'nodes' => [
+                        $node( 'trigger', 'trigger', 'order_created', [] ),
+                        $node( 'items', 'action', 'for_each', [ 'source' => 'order.items' ] ),
+                        $call + [ 'parentId' => 'items' ],
+                    ],
+                    'edges' => [ $edge( 'trigger', 'items' ), $edge( 'items', 'call', 'body' ) ],
                 ]
             );
-            $ok( $child && $parent && $single, 'the child and both callers activate' );
+            $ok( $grand && $child && $parent && $single, 'the grandchild, the child and both callers activate' );
+            $ann_order = wc_get_order( $orders['ann'] );
+            $ann_order->add_product( wc_get_product( (int) ( wc_get_products( [ 'limit' => 1, 'return' => 'ids', 'status' => 'publish' ] )[0] ?? 0 ) ) ?: new WC_Product_Simple(), 1 );
+            $ann_order->set_total( $total );
+            $ann_order->save();
             $work = function ( int $run_id ): string {
                 as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
                 $status = '';
@@ -1009,19 +1048,24 @@ try {
             foreach ( $kids as $kid ) {
                 $work( $kid );
             }
+            $grandkids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d ORDER BY id', RunStore::table(), $grand ) ) );
+            foreach ( $grandkids as $kid ) {
+                $work( $kid );
+            }
             $keys  = fn( int $run ) => array_values( array_filter( array_map( 'strval', $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', Schema::table( Schema::RUN_EMAILS ), $run ) ) ), fn( $key ) => false === strpos( $key, '@' ) ) );
             $note  = fn( int $run ) => RunStore::find( $run )['scope']['trigger']['note'] ?? null;
             $got   = fn( int $run ) => RunStepStore::find( $run, 'got', 0 )['output']['value'] ?? null;
             $ann_k = "order:{$orders['ann']}";
             $bea_k = "order:{$orders['bea']}";
-            $ok( 3 === count( $kids ) && [ [ $ann_k ], [ $bea_k ] ] === [ $keys( $kids[0] ), $keys( $kids[1] ) ] && [ $ann_k ] === $keys( $kids[2] ), 'each loop child is linked to its own order, the single call’s child to the trigger’s: ' . wp_json_encode( array_map( $keys, $kids ) ) );
+            $ok( 3 === count( $kids ) && [ [ $ann_k ], [ $bea_k ] ] === [ $keys( $kids[0] ), $keys( $kids[1] ) ] && [ $ann_k ] === $keys( $kids[2] ), 'each loop child is linked to its own order; the call in a loop over Ann’s products, to her order: ' . wp_json_encode( array_map( $keys, $kids ) ) );
             $ok( 'Note for Ann Lee' === $note( $kids[0] ) && 'Got Note for Ann Lee' === $got( $kids[0] ) && 'Note for Bea Hill' === $note( $kids[1] ), 'the children hold the names' );
 
             \YayMatik\Engine\Privacy\PersonalData::get_instance()->erase( $email( 'ann' ), 1 );
-            foreach ( [ 0 => 'loop child', 2 => 'single call’s child' ] as $at => $label ) {
+            foreach ( [ 0 => 'loop child', 2 => 'product loop’s child' ] as $at => $label ) {
                 $ok( '[deleted]' === $note( $kids[ $at ] ) && '[deleted]' === $got( $kids[ $at ] ) && 'partner@shop.test' === ( RunStore::find( $kids[ $at ] )['scope']['trigger']['partner'] ?? '' ) && [] === $keys( $kids[ $at ] ), "erase Ann: her {$label}’s text input and variable blanked, the partner address kept, its link gone" );
             }
             $ok( 'Note for Bea Hill' === $note( $kids[1] ) && 'Got Note for Bea Hill' === $got( $kids[1] ) && [ $bea_k ] === $keys( $kids[1] ), 'erase Ann: Bea’s child untouched' );
+            $ok( 3 === count( $grandkids ) && [ '[deleted]', 'Note for Bea Hill', '[deleted]' ] === array_map( $note, $grandkids ), 'a chain: each grandchild linked as its caller, Ann’s blanked, Bea’s kept: ' . wp_json_encode( array_map( $note, $grandkids ) ) );
             break;
 
         case 'optin-cart':

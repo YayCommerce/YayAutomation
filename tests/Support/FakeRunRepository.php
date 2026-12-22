@@ -32,9 +32,6 @@ class FakeRunRepository implements RunRepository {
     /** @var bool started_since() throws, as a failing query does. */
     public $started_fails = false;
 
-    /** @var array[] Run id => the refs index_about() linked it to. */
-    public $about = [];
-
     /** @var array[] Each note_refused_starts() call: [ workflow id, since, count, last ]. */
     public $refused_starts = [];
 
@@ -67,6 +64,7 @@ class FakeRunRepository implements RunRepository {
             'mode'          => RunStore::MODE_TEST === ( $run['mode'] ?? '' ) ? RunStore::MODE_TEST : RunStore::MODE_LIVE,
             'started_at'    => '2026-10-12 10:00:00',
             'finished_at'   => $skipped ? '2026-10-12 10:00:00' : null,
+            'about'         => array_values( (array) ( $run['about'] ?? [] ) ),
         ];
         return $id;
     }
@@ -173,8 +171,8 @@ class FakeRunRepository implements RunRepository {
         return 0;
     }
 
-    public function index_about( int $run_id, array $refs ): void {
-        $this->about[ $run_id ] = array_merge( $this->about[ $run_id ] ?? [], $refs );
+    public function person_keys( int $run_id ): array {
+        return $this->runs[ $run_id ]['about'] ?? [];
     }
 
     public function has_unfinished( int $workflow_id ): bool {

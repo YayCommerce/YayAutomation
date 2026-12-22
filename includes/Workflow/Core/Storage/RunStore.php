@@ -88,6 +88,7 @@ final class RunStore {
         // Rows a failed delete left for this id belong to an older run: MySQL 5.7 can hand out an id again after a restart.
         $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE run_id = %d', Schema::table( Schema::RUN_EMAILS ), $id ) );
         self::index_emails( [ $scope ], $skipped ? [ (string) ( $run['error'] ?? '' ) ] : [], 'SELECT %d AS run_id', [ $id ] );
+        self::index_keys( $id, array_values( array_filter( (array) ( $run['about'] ?? [] ), fn( $key ) => is_string( $key ) && ( [] !== self::ref_keys( [ $key ] ) || is_email( $key ) ) ) ) );
         return $id;
     }
 
@@ -780,7 +781,7 @@ final class RunStore {
                 } else {
                     $update['scope'] = RunScrub::scope( $update['scope'], array_keys( $text[ $run_id ] ?? [] ) );
                 }
-                if ( CalledBy::ID === ( $row['trigger_id'] ?? '' ) ) {
+                if ( CalledBy::ID === ( $row['trigger_id'] ?? '' ) && ! isset( $covering[ $run_id ] ) ) {
                     $update['scope'] = RunScrub::inputs( $update['scope'] );
                 }
                 foreach ( $text_columns as $column ) {
@@ -891,6 +892,50 @@ final class RunStore {
             self::text_emails( (string) $value, $found );
         }
         return array_keys( $found );
+    }
+
+    /**
+     * The index key of a person ref (`order:12`; a customer by order or account; a guest customer's address), null
+     * for a product.
+     *
+     * @param Ref $ref
+     */
+    public static function person_key( Ref $ref ): ?string {
+        $key = self::ref_key( $ref->type(), $ref->id() );
+        if ( null === $key && 'customer' === $ref->type() && is_email( $ref->id() ) ) {
+            $key = self::index_key( UnsubscribeLink::normalize( $ref->id() ) );
+        }
+        return $key;
+    }
+
+    /**
+     * The index keys of the people a run is about; none when the read fails.
+     *
+     * @param int $run_id
+     * @return string[]
+     */
+    public static function person_keys( int $run_id ): array {
+        global $wpdb;
+        $rows = (array) $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', Schema::table( Schema::RUN_EMAILS ), $run_id ) );
+        return self::ref_keys( array_map( 'strval', $rows ) );
+    }
+
+    /**
+     * Adds these index keys to a run; logs a failure, as any index write.
+     *
+     * @param int      $run_id
+     * @param string[] $keys
+     */
+    private static function index_keys( int $run_id, array $keys ): void {
+        global $wpdb;
+        if ( ! $keys ) {
+            return;
+        }
+        $list = implode( ' UNION ALL ', array_fill( 0, count( $keys ), 'SELECT %s AS email' ) );
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $list has one placeholder per key.
+        if ( false === $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (run_id, email) SELECT %d, e.email FROM ({$list}) e", array_merge( [ Schema::table( Schema::RUN_EMAILS ), $run_id ], $keys ) ) ) ) {
+            Logger::error( 'Could not index who a run is for: ' . $wpdb->last_error, [ 'run_id' => $run_id ] );
+        }
     }
 
     /**

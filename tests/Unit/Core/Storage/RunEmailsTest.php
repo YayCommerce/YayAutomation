@@ -580,6 +580,41 @@ final class RunEmailsTest extends TestCase {
         $this->assertSame( [], array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ), 'a failed run with nothing of the person is left alone' );
     }
 
+    public function test_a_called_run_is_indexed_with_who_it_is_for_as_it_is_created(): void {
+        $this->db->result = 1;
+        RunStore::create(
+            [
+                'workflow_id' => 2,
+                'version_id'  => 22,
+                'about'       => [ 'order:12', 'bob@x.test', 'product:5', 'not an email' ],
+            ]
+        );
+        $this->assertContains( "INSERT IGNORE INTO `wp_yaymatik_run_emails` (run_id, email) SELECT 1, e.email FROM (SELECT 'order:12' AS email UNION ALL SELECT 'bob@x.test' AS email) e", array_column( $this->db->calls, 1 ), 'person keys and addresses only' );
+
+        $this->db->result = [ 'bob@x.test', 'order:12', 'user:7' ];
+        $this->assertSame( [ 'order:12', 'user:7' ], RunStore::person_keys( 4 ), 'a run’s person keys, never the addresses it mentions' );
+    }
+
+    public function test_erase_leaves_the_inputs_of_a_called_run_about_several_people(): void {
+        $this->db->results = [
+            [ '4' ],
+            [],
+            [
+                [
+                    'id'         => '4',
+                    'scope'      => '{"trigger":{"note":"For Bob Ray"}}',
+                    'error'      => null,
+                    'status'     => 'waiting',
+                    'trigger_id' => 'called_by',
+                ],
+            ],
+            1,
+            [ '4' ],
+        ];
+        RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ], [ 4 ] );
+        $this->assertSame( [], array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ), 'Bob’s note stays' );
+    }
+
     public function test_erase_blanks_a_called_runs_text_inputs_only(): void {
         foreach ( [ 'called_by' => '[deleted]', 'order_paid' => 'Gift for Ann Lee' ] as $trigger => $note ) {
             $this->db->calls   = [];

@@ -94,12 +94,12 @@ interface RunRepository {
     public function has_unfinished( int $workflow_id ): bool;
 
     /**
-     * Links a run to the people these refs are, as its own refs would: erase finds a called run by its caller's item.
+     * The index keys of the people a run is about (`order:12`, `user:7`), for the runs it calls.
      *
-     * @param int     $run_id
-     * @param array[] $refs `Ref::to_json()` values.
+     * @param int $run_id
+     * @return string[]
      */
-    public function index_about( int $run_id, array $refs ): void;
+    public function person_keys( int $run_id ): array;
 
     /**
      * @param int    $run_id

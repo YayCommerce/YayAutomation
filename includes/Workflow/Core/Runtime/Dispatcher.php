@@ -169,9 +169,10 @@ final class Dispatcher {
      * @param array|null $parent_run
      * @param array|null $refs       `$trigger->resolved_refs( $args )` when already loaded.
      * @param string     $refusal
+     * @param string[]   $about      Index keys of the people a called run is for, written with the run.
      * @return int Run id; 0 when no run was started.
      */
-    public function start_run( array $workflow, Trigger $trigger, array $args, ?array $parent_run = null, ?array $refs = null, string &$refusal = '' ): int {
+    public function start_run( array $workflow, Trigger $trigger, array $args, ?array $parent_run = null, ?array $refs = null, string &$refusal = '', array $about = [] ): int {
         $workflow_id = (int) $workflow['id'];
         $context     = [
             'workflow_id' => $workflow_id,
@@ -242,6 +243,7 @@ final class Dispatcher {
                 'parent_run_id' => $parent_run ? (int) $parent_run['id'] : 0,
                 'root_run_id'   => $root_id,
                 'depth'         => $depth,
+                'about'         => $about,
             ]
         );
         if ( $run_id ) {
@@ -470,12 +472,13 @@ final class Dispatcher {
     /**
      * Another workflow's run for a Call workflow step: once per calling step, always queued, never inline.
      *
-     * @param int     $workflow_id
-     * @param array   $inputs
-     * @param int     $caller_run_id
-     * @param string  $key
-     * @param bool    $reopened
-     * @param array[] $about    `Ref::to_json()` of who the call is for: the caller's loop item, else its trigger refs.
+     * @param int      $workflow_id
+     * @param array    $inputs
+     * @param int      $caller_run_id
+     * @param string   $key
+     * @param bool     $reopened
+     * @param string[] $about   Index keys of who the call is for (`RunStore::person_key()`); none: the caller's own,
+     *                          so a chain of calls stays linked to the person its first run was about.
      */
     public function call( int $workflow_id, array $inputs, int $caller_run_id, string $key, bool $reopened, array $about = [] ): CallResult {
         try {
@@ -514,14 +517,13 @@ final class Dispatcher {
                 ],
                 $caller,
                 null,
-                $refusal
+                $refusal,
+                $about ? $about : $this->runs->person_keys( $caller_run_id )
             );
             $this->note_limited();
             if ( ! $run_id ) {
                 return '' === $refusal ? CallResult::failed( __( 'The called workflow’s run could not be saved.', 'yaymatik-automation-for-woocommerce' ) ) : CallResult::skipped( $refusal );
             }
-            // Before it is queued, so no erase can find the run unlinked.
-            $this->runs->index_about( $run_id, $about );
             if ( ! $this->queue->enqueue( $run_id ) ) {
                 Logger::error( "Run {$run_id}: could not queue it.", [ 'run_id' => $run_id ] );
             }

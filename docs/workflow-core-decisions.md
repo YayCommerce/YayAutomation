@@ -761,7 +761,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 **Rejected.**
 - A `call_id` column or a lookup table (a schema change for what the step key already is); running the child inline when there is no queue; refusing text over the limit (it would skip a call over a long note); order and customer inputs in 1.1; a Call that waits.
 
-**Cost.** Each call reads the target workflow with its graph, the live version and the chain; 150 calls cost about 0.6 s and 11 queries each on the check site. Erase finds a child by the caller's loop item or trigger refs, indexed on the child when it starts, and blanks its text inputs (CN, P5); a child called from a run with neither is found only by the emails it holds.
+**Cost.** Each call reads the target workflow with its graph, the live version and the chain; 150 calls cost about 0.6 s and 11 queries each on the check site. Erase finds a child by its caller's person keys, indexed on the child as it is created, and blanks its text inputs (CN, P5); a child of a run about no one (an Interval run outside a loop) is found only by the emails it holds.
 
 ## MR. Manual runs
 
@@ -823,7 +823,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - **P2 Paging.** Erase deletes the index rows of the keys it used, so the next page doesn't find the run again.
 - **P3 Text and rule values.** Erase blanks text Set variable values and free-text values in every `rules` list (Condition, Switch, Get data and its descriptor). Numbers, money, yes/no, dates and keys stay, and the workflow's own graph stays. A failed run it changed can't run again, as a blanked filter would match nearly every order.
 - **P4 Loop rows.** A run about several people (loop rows over orders, customers, carts or reviews, and a subject not the person's) is not cancelled. Erase blanks only her rows and inner rows of her iteration, and a step's scope value only when her row is its last. A waiting one keeps its scope's rule values and its index rows, and erase reports it retained. A run whose subject is hers is blanked whole, other people's loop rows included (over-erase).
-- **P5 Call children.** The child is indexed with the caller's loop item, else its trigger refs. Erase blanks its text inputs; numbers, yes/no and addresses stay.
+- **P5 Call children.** The child is indexed as it is created with the caller's innermost person loop item, else its trigger refs, else (a chain) the caller's own keys. Erase blanks its text inputs; numbers, yes/no and addresses stay.
 - **P6 No backfill.** 1.1 dev runs written before DB 14 lack ref rows; dev sites reset.
 
 **Why.**

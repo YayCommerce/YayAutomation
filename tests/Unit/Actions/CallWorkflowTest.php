@@ -143,31 +143,45 @@ final class CallWorkflowTest extends TestCase {
 
     public function test_a_call_in_a_loop_links_each_child_to_its_item_and_outside_one_to_the_trigger(): void {
         $config = $this->config( [ 'note' => 'For {{ loop.index }}' ] );
-        foreach ( [ 1 => new Ref( 'order', '12' ), 2 => new Ref( 'order', '13' ) ] as $index => $item ) {
+        $about  = fn( int $run ) => $this->runs->runs[ $run ]['about'];
+        foreach ( [ 1 => new Ref( 'order', '12' ), 2 => new Ref( 'customer', 'user:13' ) ] as $index => $item ) {
             $scope = new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', '99' ) ] ] );
             $scope->set_loop( [ $item ], $index );
             $scope->set_current_step( 1, 'call', "7.{$index}", (string) $index );
             $this->step->run( $scope, $config );
         }
-        $this->assertSame( [ 2 => [ ( new Ref( 'order', '12' ) )->to_json() ], 3 => [ ( new Ref( 'order', '13' ) )->to_json() ] ], $this->runs->about, 'each child its own order, never the trigger’s' );
+        $this->assertSame( [ [ 'order:12' ], [ 'user:13' ] ], [ $about( 2 ), $about( 3 ) ], 'each child its own item, never the trigger’s' );
+
+        $scope = new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', '99' ) ] ] );
+        $scope->set_loop( [ new Ref( 'order', '12' ), new Ref( 'product', '55' ) ], 1 );
+        $scope->set_current_step( 1, 'call', '7.9', '1.1' );
+        $this->step->run( $scope, $config );
+        $this->assertSame( [ 'order:12' ], $about( 4 ), 'a loop over products inside one over orders: the order' );
 
         $scope = new Scope(
             [
                 'trigger' => [
                     'order'    => new Ref( 'order', '12' ),
                     'customer' => new Ref( 'customer', 'order:12' ),
+                    'guest'    => new Ref( 'customer', 'Bob@X.test' ),
                     'note'     => 'plain fact',
                 ],
             ]
         );
         $scope->set_current_step( 1, 'call', '8.1000', '' );
         $this->step->run( $scope, $config );
-        $this->assertSame( [ ( new Ref( 'order', '12' ) )->to_json(), ( new Ref( 'customer', 'order:12' ) )->to_json() ], $this->runs->about[4], 'outside a loop: the trigger’s refs' );
+        $this->assertSame( [ 'order:12', 'bob@x.test' ], $about( 5 ), 'outside a loop: the trigger’s people, once each' );
 
+        $before = count( $this->runs->runs );
         $this->step->run( $this->scope( [ 'status' => 'failed' ] ), $this->config( [ 'note' => 'x' ] ) );
-        $before = $this->runs->about;
         $this->step->run( $this->scope( [ 'status' => 'failed' ] ), $this->config( [ 'note' => 'x' ] ) );
-        $this->assertSame( $before, $this->runs->about, 'a replayed call starts no child and links nothing again' );
+        $this->assertCount( $before + 1, $this->runs->runs, 'a replayed call starts no second child' );
+    }
+
+    public function test_a_called_run_that_calls_again_passes_on_its_own_people(): void {
+        $this->runs->runs[1]['about'] = [ 'order:12' ];
+        $this->step->run( $this->scope(), $this->config( [ 'note' => '{{ trigger.note }}' ] ) );
+        $this->assertSame( [ 'order:12' ], $this->runs->runs[2]['about'], 'the caller has no person refs: its own keys' );
     }
 
     public function test_a_second_try_gets_the_same_child(): void {
