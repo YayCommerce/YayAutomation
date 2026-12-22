@@ -672,9 +672,11 @@ final class Executor {
             $mark   = 'wait';
         }
         $tries   = $reopened ? (int) $reopened['attempt'] : 1;
-        $consent = $result->is_failed() && $result->is_unavailable() && ! $scope->is_test() && $tries <= count( self::CONSENT_BACKOFF ) && $this->queue->available();
-        if ( $consent || ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) ) {
-            $delay          = $consent ? self::CONSENT_BACKOFF[ $tries - 1 ] : self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ];
+        $retries = (int) ( $node['data']['retries'] ?? 0 );
+        // Past its own tries, a consent failure still has what is left of the step's Retries, as any passing failure.
+        $consent = $result->is_failed() && $result->is_unavailable() && ! $scope->is_test() && ( $tries <= count( self::CONSENT_BACKOFF ) || $tries <= $retries ) && $this->queue->available();
+        if ( $consent || ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= $retries && $this->queue->available() ) ) {
+            $delay          = $consent && $tries <= count( self::CONSENT_BACKOFF ) ? self::CONSENT_BACKOFF[ $tries - 1 ] : self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ];
             $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + $delay );
             $outcome['row'] = $row_id;
             return $outcome;

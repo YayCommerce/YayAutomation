@@ -158,21 +158,22 @@ final class ConsentRetryTest extends TestCase {
 
     /**
      * @dataProvider retries
-     * @param int $retries The node's Retries: ignored.
+     * @param int   $retries The node's Retries.
+     * @param int[] $delays  Each wait: 2, 5, 15 minutes whatever the Retries, then the step backoff for what Retries has left.
      */
-    public function test_send_email_retries_at_2_5_15_minutes_whatever_its_retries_then_fails_replayable( int $retries ): void {
+    public function test_send_email_retries_at_2_5_15_minutes_whatever_its_retries_then_fails_replayable( int $retries, array $delays ): void {
         $this->chain( 'mail', $retries );
-        $id     = $this->customer_run();
-        $delays = [];
-        for ( $i = 0; $i < 3; $i++ ) {
+        $id   = $this->customer_run();
+        $seen = [];
+        foreach ( $delays as $i => $unused ) {
             $this->assertSame( 'waiting', $this->slice( $id ), "try {$i}" );
-            $delays[] = $this->delay( $id );
+            $seen[] = $this->delay( $id );
             $this->wake( $id );
         }
-        $this->assertSame( [ 120, 300, 900 ], $delays );
-        $this->assertSame( 'failed', $this->slice( $id ), 'the fourth try is the last' );
+        $this->assertSame( $delays, $seen );
+        $this->assertSame( 'failed', $this->slice( $id ), 'the last try' );
         $row = $this->row( $id, 'step' );
-        $this->assertSame( [ 'failed', 4, 'Couldn’t check the customer’s email consent.' ], [ $row['status'], $row['attempt'], $row['error'] ] );
+        $this->assertSame( [ 'failed', count( $delays ) + 1, 'Couldn’t check the customer’s email consent.' ], [ $row['status'], $row['attempt'], $row['error'] ] );
         $this->assertSame( [], FakeMailer::$current->sent, 'never sent' );
         $this->assertFalse( $this->ran( $id, 'after' ) );
 
@@ -184,8 +185,8 @@ final class ConsentRetryTest extends TestCase {
 
     public function retries(): array {
         return [
-            'Retries 0' => [ 0 ],
-            'Retries 5' => [ 5 ],
+            'Retries 0' => [ 0, [ 120, 300, 900 ] ],
+            'Retries 5' => [ 5, [ 120, 300, 900, 3600, 10800 ] ],
         ];
     }
 
@@ -202,6 +203,37 @@ final class ConsentRetryTest extends TestCase {
         $this->wake( $id );
         $this->assertSame( 'completed', $this->slice( $id ) );
         $this->assertCount( 1, FakeMailer::$current->sent );
+    }
+
+    public function test_a_consent_failure_past_its_own_tries_uses_what_is_left_of_the_steps_retries(): void {
+        $this->install( true );
+        $tries                                = 0;
+        $this->steps['flaky_mail']            = new FakeStep(
+            'flaky_mail',
+            function () use ( &$tries ) {
+                // Three send failures, then consent can't be read, then the mail goes.
+                ++$tries;
+                if ( $tries <= 3 ) {
+                    return StepResult::failed( 'Couldn’t send the email.', true );
+                }
+                if ( 4 === $tries ) {
+                    throw new \YayMatik\Workflow\Core\Consent\ConsentUnavailable( 'blip' );
+                }
+                return StepResult::ok( [ 'to' => 'ann@x.com' ] );
+            }
+        );
+        $this->steps['flaky_mail']->retryable = true;
+        $this->chain( 'flaky_mail', 5 );
+        $id     = $this->customer_run();
+        $delays = [];
+        for ( $i = 0; $i < 4; $i++ ) {
+            $this->assertSame( 'waiting', $this->slice( $id ), "try {$i}" );
+            $delays[] = $this->delay( $id );
+            $this->wake( $id );
+        }
+        $this->assertSame( [ 60, 300, 900, 3600 ], $delays, 'attempt 4 is a consent failure: Retries 5 still allows it, on the step backoff' );
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( 5, $this->row( $id, 'step' )['attempt'] );
     }
 
     public function test_consent_back_mid_way_sends_once(): void {
