@@ -64,6 +64,8 @@ $expected = [
     $wpdb->prefix . 'yaymatik_runs',
     $wpdb->prefix . 'yaymatik_run_steps',
     $wpdb->prefix . 'yaymatik_workflows',
+    // DB 14 adds the consent columns and swaps `email` for `email_channel`; the rows are checked below.
+    $wpdb->prefix . 'yaymatik_unsubscribes',
 ];
 
 $fails = 0;
@@ -877,6 +879,36 @@ switch ( $phase ) {
             $table = Schema::table( $name );
             $ok( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) && 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ), "{$table}: made, empty" );
         }
+        $unsubs = Schema::table( Schema::UNSUBSCRIBES );
+        $ok( $before['tables'][ $unsubs ]['count'] === $after['tables'][ $unsubs ]['count'], 'unsubscribes: no row added or lost' );
+        $ok( 2 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$unsubs} WHERE Key_name = 'email_channel'" ) ) && ! $wpdb->get_results( "SHOW INDEX FROM {$unsubs} WHERE Key_name = 'email'" ), 'unsubscribes: unique key on email and channel; the old `email` key is gone' );
+        $gone = $wpdb->get_row( $wpdb->prepare( "SELECT channel, status, source, updated_at FROM {$unsubs} WHERE email = %s", 'gone@upgrade.test' ), ARRAY_A );
+        $ok(
+            [
+                'channel'    => 'email',
+                'status'     => ConsentStore::UNSUBSCRIBED,
+                'source'     => '',
+                'updated_at' => null,
+            ] === $gone,
+            'unsubscribes: the 1.0 row reads email / unsubscribed (' . wp_json_encode( $gone ) . ')'
+        );
+        $second = $wpdb->insert(
+            $unsubs,
+            [
+                'email'      => 'gone@upgrade.test',
+                'channel'    => 'sms',
+                'created_at' => current_time( 'mysql', true ),
+            ]
+        );
+        $ok( 1 === $second, 'unsubscribes: a second channel for the same address can be stored' );
+        $wpdb->delete(
+            $unsubs,
+            [
+                'email'   => 'gone@upgrade.test',
+                'channel' => 'sms',
+            ]
+        );
+        $ok( ! Settings::get( 'marketing_opt_in' ) && ! \YayMatik\Workflow\Core\Consent\OptIn::on(), 'Opt-in mode is off after the update' );
         $runs_table  = RunStore::table();
         $mode_column = $wpdb->get_row( "SHOW COLUMNS FROM {$runs_table} LIKE 'mode'", ARRAY_A );
         $ok( $mode_column && RunStore::MODE_LIVE === $mode_column['Default'], 'runs: the mode column exists, default live' );
@@ -898,7 +930,7 @@ switch ( $phase ) {
                 'transactional' => false,
             ] !== $flow['settings']
         );
-        $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit and replaces no feature' );
+        $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit, replaces no feature and is not transactional-only' );
         // A Lite→Pro update turns the Pro steps the Lite catalog listed as inactive or missing into live ones.
         $lost_paths = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/#', $path ) ) );
         $ok( ! $lost_paths, 'Catalog: the new build only adds to the 1.0 catalog' . ( $lost_paths ? ' (changed: ' . implode( ', ', array_slice( $lost_paths, 0, 8 ) ) . ')' : '' ) );
