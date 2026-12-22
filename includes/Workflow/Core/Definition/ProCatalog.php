@@ -31,6 +31,7 @@ final class ProCatalog {
         'update_customer_meta'         => 'action',
         'change_customer_role'         => 'action',
         'send_http_request'            => 'action',
+        'send_to_zapier_make'          => 'action',
         'ab_split'                     => 'condition',
     ];
 
@@ -116,11 +117,12 @@ final class ProCatalog {
                 ],
             ],
             'send_http_request'            => [ __( 'Send HTTP request', 'yaymatik-automation-for-woocommerce' ), [ 'status' => __( 'Response status', 'yaymatik-automation-for-woocommerce' ) ] ],
+            'send_to_zapier_make'          => [ __( 'Send to Zapier or Make', 'yaymatik-automation-for-woocommerce' ), [] ],
             'ab_split'                     => [ __( 'A/B split', 'yaymatik-automation-for-woocommerce' ), [] ],
         ];
         list( $label, $outputs ) = $names[ $id ];
         return [
-            'module'  => in_array( $id, [ 'wait_until', 'ab_split', 'webhook_received', 'send_http_request' ], true ) ? 'yaymatik' : 'woocommerce',
+            'module'  => in_array( $id, [ 'wait_until', 'ab_split', 'webhook_received', 'send_http_request', 'send_to_zapier_make' ], true ) ? 'yaymatik' : 'woocommerce',
             'plugin'  => self::PLUGIN,
             'kind'    => self::STEPS[ $id ],
             'label'   => $label,

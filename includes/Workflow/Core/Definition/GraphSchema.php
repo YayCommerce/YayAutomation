@@ -3,6 +3,7 @@ namespace YayMatik\Workflow\Core\Definition;
 
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\EndsRun;
+use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 
@@ -279,6 +280,22 @@ final class GraphSchema {
             },
             $graph['nodes']
         );
+        return $graph;
+    }
+
+    /**
+     * The logic with each secret field sealed: what a version row stores.
+     *
+     * @param array $graph From `logic()`.
+     */
+    public static function sealed( array $graph ): array {
+        foreach ( $graph['nodes'] as &$node ) {
+            $step = StepRegistry::get( (string) ( $node['data']['block'] ?? '' ) );
+            if ( $step && is_array( $node['data']['config'] ?? null ) ) {
+                $node['data']['config'] = Field::seal_all( $step->fields(), $node['data']['config'] );
+            }
+        }
+        unset( $node );
         return $graph;
     }
 

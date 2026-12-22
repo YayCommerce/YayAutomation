@@ -41,6 +41,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `send_email` | action | `email` | `from`, `to`, `subject`, `preheader`, `heading`, `message` | `to` | lite |
 | `send_http_request` | action | `flow` | `method`, `url`, `account`, `body`, `json`, `headers`, `fields` | `status` | pro |
 | `send_internal_email` | action | `email` | `from`, `recipients`, `subject`, `message` | `to` | lite |
+| `send_to_zapier_make` | action | `flow` | `url` | — | pro |
 | `set_variable` | action | `flow` | `name`, `type`, `value` | `value` | lite |
 | `stop` | action | `flow` | `reason` | — | lite |
 | `switch` | condition | — | `cases` | — | lite |

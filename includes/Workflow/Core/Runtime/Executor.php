@@ -17,6 +17,7 @@ use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\EndsRun;
+use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\StepResult;
@@ -658,7 +659,8 @@ final class Executor {
             $broken = StepResult::failed( self::message( $e ) );
         }
         $item   = $scope->loop_item();
-        $row_id = $reopened ? (int) $reopened['id'] : $this->runs->start_step( $run_id, $step_id, $iteration, $item ? $config + [ RunStepStore::ITEM_KEY => $item->key() ] : $config, $path );
+        $input  = $step && ! $broken ? Field::seal_all( $step->fields(), $config ) : $config;
+        $row_id = $reopened ? (int) $reopened['id'] : $this->runs->start_step( $run_id, $step_id, $iteration, $item ? $input + [ RunStepStore::ITEM_KEY => $item->key() ] : $input, $path );
         if ( ! $row_id ) {
             throw new \RuntimeException( esc_html__( 'Could not save the step result.', 'yaymatik-automation-for-woocommerce' ) );
         }

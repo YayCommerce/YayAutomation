@@ -42,6 +42,7 @@ final class ProStepsTest extends TestCase {
                 'update_customer_meta'         => [ 'key', 'changed' ],
                 'change_customer_role'         => [ 'from', 'to' ],
                 'send_http_request'            => [ 'status' ],
+                'send_to_zapier_make'          => [],
                 'ab_split'                     => [],
             ],
             array_map( fn( string $id ) => array_keys( StepRegistry::all()[ $id ]->outputs( [] ) ), array_combine( array_keys( ProCatalog::STEPS ), array_keys( ProCatalog::STEPS ) ) )
