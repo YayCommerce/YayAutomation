@@ -1,5 +1,5 @@
-import { useContext } from 'react';
-import { useForm, useStore } from '@tanstack/react-form';
+import { useContext, type ComponentType } from 'react';
+import { useForm, useStore, type AnyFieldApi } from '@tanstack/react-form';
 import type * as v from 'valibot';
 import { __ } from '@wordpress/i18n';
 
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Config, StepFormProps } from '../types';
 import { AccountSelect } from './AccountSelect';
-import { isFieldVisible } from './catalogSchema';
+import { visibleFields } from './catalogSchema';
 import { ConfigField } from './ConfigField';
 import { FieldIssueContext, useMarkInvalid, useShowErrors } from './feedback';
 import { MultiSelect } from './MultiSelect';
@@ -30,6 +30,22 @@ interface WidgetProps {
   source: { app: string; account: number | null };
 }
 
+/** One field as a widget draws it: value, setter and its errors. */
+export interface DrawnField {
+  field: StepFieldMeta;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  invalid: boolean;
+  errors: ({ message?: string } | undefined)[];
+}
+
+/** A step's own widget for the field `key` that also sets the field `with`, which isn't drawn on its own. */
+export interface JoinedWidget {
+  key: string;
+  with: string;
+  Widget: ComponentType<DrawnField & { id: string; other: DrawnField }>;
+}
+
 /**
  * The form of a step without a custom one, drawn from its catalog `fields` in order. Checks come
  * from `schema` (built from the same fields); a field hidden by `showIf` isn't drawn. `number_unit`
@@ -40,7 +56,8 @@ export function StepForm({
   schema,
   config,
   onChange,
-}: StepFormProps<Config> & { fields: StepFieldMeta[]; schema: v.GenericSchema<Config> }) {
+  joined,
+}: StepFormProps<Config> & { fields: StepFieldMeta[]; schema: v.GenericSchema<Config>; joined?: JoinedWidget }) {
   const form = useForm({
     defaultValues: config,
     validators: { onChange: schema },
@@ -56,42 +73,65 @@ export function StepForm({
     app: fields.find((field) => field.type === 'account')?.app ?? '',
     account: typeof values.account === 'number' ? values.account : null,
   };
+  const listenersFor = (field: StepFieldMeta) =>
+    // Another account's service has other items, so its remote picks start blank.
+    field.type === 'account'
+      ? {
+          onChange: () =>
+            fields.filter((other) => other.remote).forEach((other) => form.setFieldValue(other.key, null)),
+        }
+      : undefined;
+  const drawn = (field: StepFieldMeta, api: AnyFieldApi): DrawnField => ({
+    field,
+    value: api.state.value,
+    onChange: api.handleChange,
+    invalid: markInvalid(api.state.meta) || (showErrors && fieldIssue?.field === field.key),
+    errors: [...api.state.meta.errors, fieldIssue?.field === field.key ? fieldIssue : undefined],
+  });
+  const joinedWith = fields.find((field) => field.key === joined?.with);
 
   return (
     <FieldGroup>
-      {fields
-        .filter((field) => isFieldVisible(field, values))
-        .map((field) => {
-          if (field.type === 'notice') return <Notice key={field.key} label={field.label} text={field.text ?? ''} />;
+      {visibleFields(fields, values).map((field) => {
+        if (field.type === 'notice') return <Notice key={field.key} label={field.label} text={field.text ?? ''} />;
+        if (field.key === joined?.with) return null;
+        if (joined && joinedWith && field.key === joined.key) {
           return (
-            <form.Field
-              key={field.key}
-              name={field.key}
-              listeners={
-                // Another account's service has other items, so its remote picks start blank.
-                field.type === 'account'
-                  ? {
-                      onChange: () =>
-                        fields.filter((other) => other.remote).forEach((other) => form.setFieldValue(other.key, null)),
-                    }
-                  : undefined
-              }
-            >
+            <form.Field key={field.key} name={field.key}>
               {(api) => (
+                <form.Field name={joinedWith.key} listeners={listenersFor(joinedWith)}>
+                  {(other) => (
+                    <joined.Widget
+                      id={`step-field-${field.key}`}
+                      {...drawn(field, api)}
+                      other={drawn(joinedWith, other)}
+                    />
+                  )}
+                </form.Field>
+              )}
+            </form.Field>
+          );
+        }
+        return (
+          <form.Field key={field.key} name={field.key} listeners={listenersFor(field)}>
+            {(api) => {
+              const { invalid, errors } = drawn(field, api);
+              return (
                 <Widget
                   field={field}
                   id={`step-field-${field.key}`}
                   value={api.state.value}
                   onChange={api.handleChange}
                   onBlur={api.handleBlur}
-                  invalid={markInvalid(api.state.meta) || (showErrors && fieldIssue?.field === field.key)}
+                  invalid={invalid}
                   source={source}
-                  errors={[...api.state.meta.errors, fieldIssue?.field === field.key ? fieldIssue : undefined]}
+                  errors={errors}
                 />
-              )}
-            </form.Field>
-          );
-        })}
+              );
+            }}
+          </form.Field>
+        );
+      })}
     </FieldGroup>
   );
 }

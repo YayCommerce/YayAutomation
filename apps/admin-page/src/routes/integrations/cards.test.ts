@@ -10,6 +10,8 @@ const app = (id: string, extra: Partial<AppTypeMeta> = {}): AppTypeMeta => ({
   icon: 'key-round',
   kind: 'api',
   secretLabel: 'API key',
+  namePlaceholder: '',
+  setup: [],
   fields: [],
   steps: 0,
   accounts: 0,

@@ -339,7 +339,7 @@ final class Field {
     }
 
     /**
-     * Show the field only when another field has a value. A hidden field is never checked.
+     * Show the field only when another field, listed before it and shown itself, has a value. A hidden field is never checked.
      *
      * @param string $field
      * @param mixed  $value Value, or a list of values.
@@ -494,13 +494,17 @@ final class Field {
     }
 
     /**
-     * Whether the field shows for this config (`show_if`).
+     * Whether the field shows for this config (`show_if`); never while the field it names is hidden.
      *
-     * @param array $config
+     * @param array    $config
+     * @param string[] $hidden Keys of the fields hidden so far.
      */
-    public function visible( array $config ): bool {
+    public function visible( array $config, array $hidden = [] ): bool {
         if ( ! $this->show_if ) {
             return true;
+        }
+        if ( in_array( $this->show_if['field'], $hidden, true ) ) {
+            return false;
         }
         $wanted = (array) $this->show_if['value'];
         return in_array( $config[ $this->show_if['field'] ] ?? null, $wanted, true );
@@ -591,7 +595,12 @@ final class Field {
      * @return array|null [ 'field' => key, 'message' => text ]
      */
     public static function first_error( array $fields, array $config, string $step = '' ): ?array {
+        $hidden = [];
         foreach ( $fields as $field ) {
+            if ( ! $field->visible( $config, $hidden ) ) {
+                $hidden[] = $field->key();
+                continue;
+            }
             $message = $field->validate( $config[ $field->key() ] ?? null, $config, $step );
             if ( null !== $message ) {
                 return [

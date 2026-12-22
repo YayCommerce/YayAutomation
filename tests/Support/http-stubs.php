@@ -12,6 +12,10 @@ if ( ! function_exists( 'wp_remote_request' ) ) {
         return ( $GLOBALS['yaymatik_http'] )( $url, $args );
     }
 
+    function wp_remote_post( $url, $args = [] ) {
+        return ( $GLOBALS['yaymatik_http'] )( $url, [ 'method' => 'POST' ] + $args );
+    }
+
     function wp_remote_retrieve_response_code( $response ) {
         return $response['response']['code'] ?? '';
     }

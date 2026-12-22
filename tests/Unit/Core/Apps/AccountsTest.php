@@ -5,6 +5,7 @@ use PHPUnit\Framework\TestCase;
 use YayMatik\Engine\API\IntegrationRoutes;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Utils\SecretBox;
+use YayMatik\Workflow\Core\Apps\Accounts;
 use YayMatik\Workflow\Core\Apps\AppType;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\Action;
@@ -149,6 +150,27 @@ final class AccountsTest extends TestCase {
         $this->assertTrue( $checked['ok'] );
     }
 
+    public function test_a_blank_name_takes_the_one_the_check_gives(): void {
+        $this->db->results = [ self::row( SecretBox::seal( self::SECRET ) ) ];
+        Accounts::create(
+            [
+                'app'    => 'test_app',
+                'label'  => ' ',
+                'secret' => self::SECRET,
+                'fields' => [ 'header' => 'X-API-Key' ],
+            ]
+        );
+        $this->assertSame( 'Named by the app', $this->db->calls[0][2]['label'] );
+
+        $refused = Accounts::create(
+            [
+                'app'    => 'test_app',
+                'secret' => self::SECRET,
+            ]
+        );
+        $this->assertSame( 'yaymatik_account_check_failed', $refused->get_error_code(), 'a failed check says why before the name is asked for' );
+    }
+
     public function test_an_account_in_use_is_not_deleted_and_the_workflows_are_named(): void {
         $this->db->results = [ self::row( SecretBox::seal( self::SECRET ) ), [ self::workflow( 7, 'Order alert' ) ] ];
 
@@ -268,6 +290,7 @@ final class TestApp extends AppType {
         return [
             'ok'      => '' !== ( $meta['header'] ?? '' ),
             'message' => 'Checked.',
+            'label'   => 'Named by the app',
         ];
     }
 }

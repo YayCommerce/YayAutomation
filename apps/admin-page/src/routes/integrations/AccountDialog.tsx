@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Copy, ExternalLink } from 'lucide-react';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { Button, LoadingButton } from '@/components/ui/button';
@@ -54,6 +55,50 @@ function DialogField({
         help && <p className="text-muted-foreground text-[13px]">{help}</p>
       )}
     </div>
+  );
+}
+
+/** The app's numbered steps to get its secret, with a link to open and a text to copy. */
+function SetupSteps({ steps }: { steps: AppTypeMeta['setup'] }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <ol className="m-0 flex list-none flex-col gap-3 p-0">
+      {steps.map((step, index) => (
+        <li key={step.title} className="flex gap-3">
+          <span className="bg-primary/10 text-primary flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold">
+            {index + 1}
+          </span>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-sm font-medium">{step.title}</span>
+            <span className="text-muted-foreground text-[13px]">{step.body}</span>
+            {(step.link || step.copy) && (
+              <div className="flex gap-2">
+                {step.link && (
+                  <Button size="sm" variant="outline" asChild>
+                    <a href={step.link.url} target="_blank" rel="noreferrer">
+                      <ExternalLink aria-hidden /> {step.link.label}
+                    </a>
+                  </Button>
+                )}
+                {step.copy && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(step.copy!.text).then(() => setCopied(true));
+                    }}
+                  >
+                    <Copy aria-hidden />{' '}
+                    {copied ? __('Copied', 'yaymatik-automation-for-woocommerce') : step.copy.label}
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -127,11 +172,12 @@ export function AccountDialog({
           <DialogField
             id="account-label"
             label={__('Name', 'yaymatik-automation-for-woocommerce')}
-            placeholder={__('e.g. Shipping API', 'yaymatik-automation-for-woocommerce')}
+            placeholder={app.namePlaceholder}
             value={input.label}
             onChange={(label) => change({ label })}
             error={fieldError('label')}
           />
+          {!account && app.setup.length > 0 && <SetupSteps steps={app.setup} />}
           {app.fields.map((field) => (
             <DialogField
               key={field.key}
@@ -162,7 +208,7 @@ export function AccountDialog({
             help={
               reenter
                 ? __(
-                    'The saved key can’t be read since the site moved or its keys changed. Enter it again.',
+                    'The saved key can’t be used: the service refused it, or the site moved. Enter it again.',
                     'yaymatik-automation-for-woocommerce',
                   )
                 : undefined
@@ -180,7 +226,16 @@ export function AccountDialog({
               loading={check.isPending}
               onClick={() => {
                 save.reset();
-                check.mutate({ input, id: account?.id });
+                check.mutate(
+                  { input, id: account?.id },
+                  {
+                    onSuccess: (result) => {
+                      if (result.ok && result.label && !input.label.trim()) {
+                        setInput((old) => ({ ...old, label: result.label! }));
+                      }
+                    },
+                  },
+                );
               }}
             >
               {__('Check', 'yaymatik-automation-for-woocommerce')}

@@ -95,6 +95,21 @@ abstract class SendChatMessage extends SendHttpRequest {
      * @return array|string
      */
     public function request( Values $values, ?Trigger $trigger, array $config ) {
+        $message = $this->message( $values, $config );
+        if ( '' === trim( $message ) ) {
+            return __( 'The message is empty once its variables are filled in.', 'yaymatik-automation-for-woocommerce' );
+        }
+        $body = (string) wp_json_encode( $this->payload( $message ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
+        return [ 'POST', $config['url'], [ 'Content-Type' => 'application/json' ], $body, [], true ];
+    }
+
+    /**
+     * The typed message with each variable's text escaped.
+     *
+     * @param Values $values
+     * @param array  $config
+     */
+    protected function message( Values $values, array $config ): string {
         $template = new Template();
         $message  = '';
         foreach ( $template->parse( $config['message'] ) as $token ) {
@@ -106,10 +121,6 @@ abstract class SendChatMessage extends SendHttpRequest {
                 $message .= $this->escape( $template->render( $token['raw'], $values ) );
             }
         }
-        if ( '' === trim( $message ) ) {
-            return __( 'The message is empty once its variables are filled in.', 'yaymatik-automation-for-woocommerce' );
-        }
-        $body = (string) wp_json_encode( $this->payload( $message ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
-        return [ 'POST', $config['url'], [ 'Content-Type' => 'application/json' ], $body, [], true ];
+        return $message;
     }
 }
