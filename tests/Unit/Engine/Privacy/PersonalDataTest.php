@@ -5,6 +5,8 @@ use PHPUnit\Framework\TestCase;
 use YayMatik\Engine\Privacy\PersonalData;
 use YayMatik\Tests\Support\FakeWpdb;
 
+require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
+
 /** The consent record in export and erase: every row exported; erase keeps an unsubscribe and deletes an opt-in. */
 final class PersonalDataTest extends TestCase {
 
@@ -22,6 +24,45 @@ final class PersonalDataTest extends TestCase {
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the bootstrap's empty one.
         $GLOBALS['wpdb']                  = new FakeWpdb();
         $GLOBALS['yaymatik_test_options'] = [];
+        unset( $GLOBALS['yaymatik_test_order_ids'], $GLOBALS['yaymatik_test_users'], $GLOBALS['yaymatik_test_comment_queries'], $GLOBALS['yaymatik_test_order_queries'] );
+    }
+
+    public function test_a_waiting_run_about_several_people_goes_on_and_the_persons_own_is_cancelled(): void {
+        $GLOBALS['yaymatik_test_order_ids']       = [ 12 ];
+        $GLOBALS['yaymatik_test_users']           = [];
+        $GLOBALS['yaymatik_test_comment_queries'] = [];
+        // Carts twice (strict, waiting), then the runs found: 4 an Interval loop over Ann's and Bea's orders, 5 Ann's.
+        $this->db->results = [
+            [],
+            [],
+            [
+                [
+                    'id'     => '4',
+                    'status' => 'waiting',
+                ],
+                [
+                    'id'     => '5',
+                    'status' => 'waiting',
+                ],
+            ],
+            [ '4' ],
+            1,
+            1,
+            [ '4' ],
+            [],
+            [],
+            1,
+            [ '4' ],
+            1,
+        ];
+        $result = PersonalData::get_instance()->erase( 'ann@x.test', 2 );
+        $sql    = array_column( $this->db->calls, 1 );
+        $cancel = array_values( array_filter( $sql, fn( $query ) => is_string( $query ) && 0 === strpos( $query, 'UPDATE' ) && false !== strpos( $query, "status = 'cancelled'" ) ) );
+        $this->assertCount( 2, $cancel );
+        $this->assertStringContainsString( 'IN (5)', $cancel[0], 'the run and its steps: only her own run' );
+        $this->assertStringContainsString( 'IN (5)', $cancel[1] );
+        $this->assertTrue( $result['items_retained'] );
+        $this->assertContains( 'A workflow run about several customers is waiting; erase again after it ends.', $result['messages'] );
     }
 
     /**

@@ -188,8 +188,7 @@ final class RunEmailsTest extends TestCase {
         $this->assertSame( 'SELECT r.id, r.status, r.started_at, w.name AS workflow_name FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, "'cart:4','order:9','acme:3'", '' ) . ' ON m.id = r.id LEFT JOIN `wp_yaymatik_workflows` w ON w.id = r.workflow_id ORDER BY r.id LIMIT 20 OFFSET 40', $this->db->last_sql(), 'a module subject is matched by subject only' );
 
         RunStore::ids_mentioning( 'bob@x.test', [ 'cart:4', 'order:9' ], [ 'cart:4', 'order:9', 'user:6' ], 20 );
-        $mentioning = "(SELECT run_id AS id FROM `wp_yaymatik_run_emails` WHERE email IN ('bob@x.test','{$key}') UNION SELECT e.run_id FROM `wp_yaymatik_run_emails` e INNER JOIN `wp_yaymatik_runs` r ON r.id = e.run_id WHERE e.email IN ('cart:4','order:9') AND r.status <> 'waiting' UNION SELECT id FROM `wp_yaymatik_runs` WHERE subject IN ('cart:4','order:9','user:6') AND status = 'waiting') m";
-        $this->assertSame( "SELECT r.id, r.status FROM `wp_yaymatik_runs` r INNER JOIN {$mentioning} ON m.id = r.id WHERE r.status NOT IN ('queued','running') ORDER BY r.id LIMIT 20", $this->db->last_sql(), 'finished runs by the strict ref keys; waiting ones by the wider subjects only' );
+        $this->assertSame( 'SELECT r.id, r.status FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, "'cart:4','order:9','user:6'", " AND status = 'waiting'" ) . " ON m.id = r.id WHERE r.status NOT IN ('queued','running') ORDER BY r.id LIMIT 20", $this->db->last_sql(), 'runs by the strict ref keys; waiting ones by the wider subjects too' );
 
         $this->db->result = null;
         $this->assertFalse( RunStore::in_progress_mentioning( 'bob@x.test', [] ) );
@@ -370,6 +369,102 @@ final class RunEmailsTest extends TestCase {
             $after = json_decode( $updates[2]['scope'], true );
             $this->assertSame( [ '[deleted]', '[deleted]', 1 ], [ $after['steps']['v1']['value'], $after['steps']['g1']['orders']['rules'][0]['value'], $after['steps']['g1']['count'] ], "{$email}: the scope; the count stays" );
         }
+    }
+
+    /**
+     * A For each over Ann's order 12 and Bea's order 13 with a text Set variable, as anonymize reads it.
+     *
+     * @param bool $ann_last Ann's row is the step's last.
+     */
+    private function loop_run( bool $ann_last ): array {
+        $variable = [
+            'name'  => 'Contact',
+            'type'  => 'text',
+            'value' => 'Contact {{ customer.full_name }}',
+        ];
+        $row      = fn( int $id, string $item, string $name ) => [
+            'id'      => (string) $id,
+            'run_id'  => '4',
+            'input'   => wp_json_encode( $variable + [ RunStepStore::ITEM_KEY => $item ] ),
+            'output'  => wp_json_encode( [ 'value' => "Contact {$name}" ] ),
+            'error'   => null,
+            'step_id' => 'v1',
+        ];
+        $rows     = $ann_last ? [ $row( 7, 'order:13', 'Bea Hill' ), $row( 8, 'order:12', 'Ann Lee' ) ] : [ $row( 7, 'order:12', 'Ann Lee' ), $row( 8, 'order:13', 'Bea Hill' ) ];
+        $scope    = [
+            'steps' => [
+                'v1' => [ 'value' => $ann_last ? 'Contact Ann Lee' : 'Contact Bea Hill' ],
+                'g1' => [
+                    'orders' => [
+                        'rules' => [
+                            [
+                                'field' => 'order.customer_note',
+                                'value' => 'gift',
+                            ],
+                        ],
+                    ],
+                ],
+            ],
+        ];
+        return [
+            [ '4' ],
+            $rows,
+            [
+                [
+                    'id'    => '4',
+                    'scope' => wp_json_encode( $scope ),
+                    'error' => null,
+                ],
+            ],
+        ];
+    }
+
+    /** Each row and scope update anonymize sent, by row id; the run's under 'scope'. */
+    private function updates(): array {
+        $out = [];
+        foreach ( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ) as $call ) {
+            $out[ isset( $call[2]['scope'] ) ? 'scope' : $call[3]['id'] ] = $call[2];
+        }
+        return $out;
+    }
+
+    public function test_a_loop_about_several_people_loses_only_the_persons_rows(): void {
+        $this->db->results = $this->loop_run( false );
+        RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ], [ 4 ] );
+        $updates = $this->updates();
+        $this->assertSame( '{"value":"[deleted]"}', $updates[7]['output'], 'Ann’s row' );
+        $this->assertArrayNotHasKey( 8, $updates, 'Bea’s row untouched' );
+        $this->assertArrayNotHasKey( 'scope', $updates, 'the scope holds Bea’s value (her row is last), and the filters before the loop stay' );
+
+        $this->db->calls   = [];
+        $this->db->results = $this->loop_run( true );
+        RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ], [ 4 ] );
+        $updates = $this->updates();
+        $this->assertSame( [ 8 ], array_keys( array_diff_key( $updates, [ 'scope' => true ] ) ), 'only Ann’s row' );
+        $scope = json_decode( $updates['scope']['scope'], true )['steps'];
+        $this->assertSame( [ '[deleted]', 'gift' ], [ $scope['v1']['value'], $scope['g1']['orders']['rules'][0]['value'] ], 'her row is last: the step’s scope value too; the filters stay' );
+    }
+
+    public function test_the_persons_own_run_is_blanked_whole_other_loop_rows_included(): void {
+        $this->db->results = $this->loop_run( false );
+        RunStore::anonymize( [ 4 ], 'ann@x.test', [ 'order:12' ] );
+        $updates = $this->updates();
+        $this->assertSame( [ '{"value":"[deleted]"}', '{"value":"[deleted]"}' ], [ $updates[7]['output'], $updates[8]['output'] ], 'over-erase: Bea’s loop row too' );
+        $scope = json_decode( $updates['scope']['scope'], true )['steps'];
+        $this->assertSame( [ '[deleted]', '[deleted]' ], [ $scope['v1']['value'], $scope['g1']['orders']['rules'][0]['value'] ] );
+    }
+
+    public function test_runs_covering_others_have_loop_rows_and_a_subject_not_the_persons(): void {
+        $key               = 'email:' . hash( 'sha256', 'ann@x.test' );
+        $this->db->results = [ [ '4', '6' ] ];
+        $this->assertSame( [ 4, 6 ], RunStore::covering_others( [ 4, 5, 6 ], 'ann@x.test', [ 'order:12', 'acme:3' ] ) );
+        $this->assertSame( "SELECT DISTINCT r.id FROM `wp_yaymatik_runs` r INNER JOIN `wp_yaymatik_run_steps` s ON s.run_id = r.id WHERE r.id IN (4,5,6) AND r.subject NOT IN ('order:12','acme:3','{$key}') AND s.input LIKE '%\\\"\\\\_\\\\_item\\\":%' ORDER BY r.id", $this->db->last_sql() );
+
+        $this->db->results    = [ [] ];
+        $this->db->last_error = 'gone away';
+        $this->assertSame( [], RunStore::covering_others( [ 4 ], 'ann@x.test', [] ), 'a failed read: each run erased whole' );
+        $this->db->last_error = '';
+        $this->assertSame( [], RunStore::covering_others( [], 'ann@x.test', [] ) );
     }
 
     public function test_a_guest_customer_ref_by_email_is_indexed_and_erased(): void {

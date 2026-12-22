@@ -56,19 +56,28 @@ final class RunScrub {
     /**
      * A run's scope: the text Set variables' `steps.<id>.value`, and rule values (a Get data descriptor's filters).
      *
-     * @param string   $scope      JSON.
-     * @param string[] $text_steps Step ids of the run's text Set variables.
+     * @param string        $scope      JSON.
+     * @param string[]      $text_steps Step ids of the run's text Set variables.
+     * @param string[]|null $only       Rule values only in these steps' values; null: anywhere in the scope.
      */
-    public static function scope( string $scope, array $text_steps ): string {
+    public static function scope( string $scope, array $text_steps, ?array $only = null ): string {
         return self::rewrite(
             $scope,
-            function ( $value, bool &$changed ) use ( $text_steps ) {
+            function ( $value, bool &$changed ) use ( $text_steps, $only ) {
                 foreach ( $text_steps as $step_id ) {
                     if ( is_array( $value['steps'][ $step_id ] ?? null ) && array_key_exists( 'value', $value['steps'][ $step_id ] ) ) {
                         $value['steps'][ $step_id ]['value'] = self::blank( $value['steps'][ $step_id ]['value'], $changed );
                     }
                 }
-                return self::walk( $value, $changed );
+                if ( null === $only ) {
+                    return self::walk( $value, $changed );
+                }
+                foreach ( $only as $step_id ) {
+                    if ( isset( $value['steps'][ $step_id ] ) ) {
+                        $value['steps'][ $step_id ] = self::walk( $value['steps'][ $step_id ], $changed );
+                    }
+                }
+                return $value;
             }
         );
     }

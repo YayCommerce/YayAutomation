@@ -10,7 +10,8 @@
  * `optin-check`: the checkout checkbox, posted from the host; `optin-cart <store>`: opt-in mode on abandoned carts;
  * `privacy <store>`: consent in WordPress's export and erase, and the opt-in tick after a remove-all uninstall;
  * `privacy-keys <store>`: ref keys in the index, strict person keys, erase paging;
- * `privacy-text <store>`: Set variable text and rule values erased per person.
+ * `privacy-text <store>`: Set variable text and rule values erased per person;
+ * `privacy-loop <store>`: a loop about two people erased row by row, the person's own run whole.
  * Prints PASS / FAIL / INFO lines.
  *
  * @package YayMatik
@@ -721,6 +722,141 @@ try {
             $ok( false === strpos( $raw( $bea ), 'Bea Hill' ) && 30.0 === (float) $total( $bea ), 'erase Bea: her run blanked, the money kept' );
             $graph = wp_json_encode( WorkflowStore::find( $flow )['graph'] ?? [] );
             $ok( false !== strpos( (string) $graph, 'Bea Hill' ), 'the workflow’s own rule values stay' );
+            break;
+
+        case 'privacy-loop':
+            // An Interval run loops over Ann's and Bea's orders with a text Set variable, then waits: it is about both.
+            // Then Ann's own order run with the same loop: erasing her blanks it whole, Bea's row too.
+            $cleanup();
+            $total     = '7.31';
+            $orders    = [];
+            foreach ( [
+                'ann' => [ 'Ann', 'Lee' ],
+                'bea' => [ 'Bea', 'Hill' ],
+            ] as $who => list( $first, $last ) ) {
+                $order = wc_create_order();
+                $order->set_billing_email( $email( $who ) );
+                $order->set_billing_first_name( $first );
+                $order->set_billing_last_name( $last );
+                $order->set_total( $total );
+                $order->set_status( 'processing' );
+                $order->save();
+                $orders[ $who ] = $order->get_id();
+            }
+            $body      = fn( string $trigger, array $config, bool $wait ) => [
+                'nodes' => array_merge(
+                    [
+                        $node( 'trigger', 'trigger', $trigger, $config ),
+                        $node(
+                            'get',
+                            'action',
+                            'get_orders',
+                            [
+                                'match' => 'all',
+                                'rules' => [
+                                    [
+                                        'field'     => 'order.total',
+                                        'operator'  => 'equal',
+                                        'value'     => $total,
+                                        'valueType' => 'value',
+                                    ],
+                                ],
+                                'sort'  => 'asc',
+                                'limit' => 10,
+                            ]
+                        ),
+                        $node( 'loop', 'action', 'for_each', [ 'source' => 'steps.get.orders' ] ),
+                        $node(
+                            'contact',
+                            'action',
+                            'set_variable',
+                            [
+                                'name'  => 'Contact',
+                                'type'  => 'text',
+                                'value' => 'Contact {{ customer.full_name }}',
+                            ]
+                        ) + [ 'parentId' => 'loop' ],
+                    ],
+                    $wait ? [
+                        $node(
+                            'wait',
+                            'action',
+                            'wait',
+                            [
+                                'delay' => [
+                                    'value' => 1,
+                                    'unit'  => 'days',
+                                ],
+                            ]
+                        ),
+                    ] : []
+                ),
+                'edges' => array_merge( [ $edge( 'trigger', 'get' ), $edge( 'get', 'loop' ), $edge( 'loop', 'contact', 'body' ) ], $wait ? [ $edge( 'loop', 'wait', \YayMatik\Workflow\Actions\ForEachItem::DONE ) ] : [] ),
+            ];
+            $make      = function ( string $name, array $graph ) {
+                $flow = WorkflowStore::create( CHECK_CONSENT_PREFIX . " {$name} (temporary)", $graph );
+                $done = is_array( $flow ) ? WorkflowStore::activate( (int) $flow['id'] ) : null;
+                return true === $done ? (int) $flow['id'] : 0;
+            };
+            $interval  = $make(
+                'privacy loop interval',
+                $body(
+                    \YayMatik\Workflow\Triggers\Interval::ID,
+                    ( new \YayMatik\Workflow\Triggers\Interval() )->sanitize(
+                        [
+                            'unit' => 'days',
+                            'time' => '09:00',
+                        ]
+                    ),
+                    true
+                )
+            );
+            $own       = $make( 'privacy loop order', $body( 'order_created', [], false ) );
+            $ok( $interval && $own, 'both workflows activate' );
+            $work      = function ( int $run_id ): string {
+                as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
+                $status = '';
+                for ( $i = 0; $i < 10; $i++ ) {
+                    $status = (string) Runtime::worker()->run( $run_id );
+                    if ( ! in_array( $status, [ 'queued', 'running' ], true ) ) {
+                        break;
+                    }
+                }
+                return $status;
+            };
+            $wpdb->query( $wpdb->prepare( 'UPDATE %i SET activated_at = activated_at - INTERVAL 2 DAY WHERE id = %d', Schema::table( Schema::WORKFLOWS ), $interval ) );
+            do_action( \YayMatik\Workflow\Core\Runtime\IntervalJob::HOOK, $interval );
+            $loop_run  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d ORDER BY id DESC LIMIT 1', RunStore::table(), $interval ) );
+            $looped    = $work( $loop_run );
+            $own_run   = Runtime::dispatcher()->start_run( WorkflowStore::find( $own ), StepRegistry::get( 'order_created' ), [ 'order_id' => $orders['ann'] ] );
+            $ownd      = $work( $own_run );
+            $rows      = fn( int $run_id ) => array_column(
+                array_map(
+                    fn( $row ) => [ $row['input'][ RunStepStore::ITEM_KEY ] ?? '', $row['output']['value'] ?? '' ],
+                    array_filter( RunStepStore::for_run( $run_id ), fn( $row ) => 'contact' === $row['step_id'] )
+                ),
+                1,
+                0
+            );
+            $value     = fn( int $run_id ) => RunStore::find( $run_id )['scope']['steps']['contact']['value'] ?? null;
+            $ann_key   = "order:{$orders['ann']}";
+            $bea_key   = "order:{$orders['bea']}";
+            $ok( 'waiting' === $looped && 'completed' === $ownd, "the loop run waits ({$looped}), Ann's order run completes ({$ownd})" );
+            $ok( [ $ann_key => 'Contact Ann Lee', $bea_key => 'Contact Bea Hill' ] === $rows( $loop_run ) && 'Contact Bea Hill' === $value( $loop_run ), 'the loop holds both names, Bea’s row last' );
+
+            $privacy = \YayMatik\Engine\Privacy\PersonalData::get_instance();
+            $result  = $privacy->erase( $email( 'ann' ), 1 );
+            $ok( [ $ann_key => '[deleted]', $bea_key => 'Contact Bea Hill' ] === $rows( $loop_run ), 'erase Ann: her loop row blanked, Bea’s kept' );
+            $ok( 'Contact Bea Hill' === $value( $loop_run ), 'erase Ann: the step’s scope value is Bea’s (her row is last), kept' );
+            $ok( 'waiting' === RunStore::find( $loop_run )['status'], 'erase Ann: the loop run about both goes on' );
+            $ok( $result['items_retained'] && in_array( 'A workflow run about several customers is waiting; erase again after it ends.', $result['messages'], true ), 'erase Ann: reported retained' );
+            $ok( [ $ann_key => '[deleted]', $bea_key => '[deleted]' ] === $rows( $own_run ) && '[deleted]' === $value( $own_run ), 'erase Ann: her own order run blanked whole, Bea’s loop row too (over-erase)' );
+            $again = $privacy->erase( $email( 'ann' ), 1 );
+            $ok( $again['done'] && ! in_array( 'A workflow run about several customers is waiting; erase again after it ends.', $again['messages'], true ), 'erase Ann again: the loop run isn’t found again' );
+
+            $privacy->erase( $email( 'bea' ), 1 );
+            $ok( [ $ann_key => '[deleted]', $bea_key => '[deleted]' ] === $rows( $loop_run ) && '[deleted]' === $value( $loop_run ), 'erase Bea: her row and, as hers is last, the scope value' );
+            $ok( 'waiting' === RunStore::find( $loop_run )['status'], 'erase Bea: the loop run still goes on' );
             break;
 
         case 'optin-cart':

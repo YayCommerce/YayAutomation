@@ -133,8 +133,15 @@ class PersonalData {
         $subjects  = PersonSubjects::for_email( $email );
         $runs      = RunStore::ids_mentioning( $email, $subjects, PersonSubjects::waiting_for_email( $email ), self::PER_PAGE );
         $ids       = array_keys( $runs );
+        $covering  = RunStore::covering_others( $ids, $email, $subjects );
         $waiting   = array_keys( $runs, RunStore::STATUS_WAITING, true );
+        $going_on  = array_intersect( $waiting, $covering );
+        $waiting   = array_values( array_diff( $waiting, $covering ) );
         $cancelled = 0;
+        if ( $going_on ) {
+            $result['items_retained'] = true;
+            $result['messages'][]     = __( 'A workflow run about several customers is waiting; erase again after it ends.', 'yaymatik-automation-for-woocommerce' );
+        }
         // A waiting run would resume with `[deleted]` as its data, or still email the person.
         if ( $waiting ) {
             $reason    = __( "The customer's personal data was erased.", 'yaymatik-automation-for-woocommerce' );
@@ -143,7 +150,7 @@ class PersonalData {
                 RunStepStore::cancel_waiting( $waiting, $reason );
             }
         }
-        $changed = $cancelled + RunStore::anonymize( $ids, $email, $subjects );
+        $changed = $cancelled + RunStore::anonymize( $ids, $email, $subjects, $covering );
         if ( $ids && ! $changed ) {
             Logger::error( 'Erase found runs but changed none; stopped.', [ 'run_ids' => $ids ] );
             $result['items_retained'] = true;
