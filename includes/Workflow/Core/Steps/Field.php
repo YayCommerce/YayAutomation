@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Steps;
 
 use YayMatik\Workflow\Core\Data\Template;
+use YayMatik\Workflow\Core\Storage\AccountStore;
 use YayMatik\Workflow\Core\Definition\Catalog;
 use YayMatik\Workflow\Core\Definition\Messages;
 
@@ -26,6 +27,7 @@ final class Field {
     public const PATHS        = 'paths';
     public const INPUTS       = 'inputs';
     public const INPUT_VALUES = 'input_values';
+    public const ACCOUNT      = 'account';
 
     /** @var string */
     private $key;
@@ -71,6 +73,9 @@ final class Field {
 
     /** @var string Notice text. */
     private $text = '';
+
+    /** @var string The app an `account` field picks from. */
+    private $app = '';
 
     private function __construct( string $type, string $key, string $label ) {
         $this->type  = $type;
@@ -231,6 +236,18 @@ final class Field {
     }
 
     /**
+     * A saved account of an app, stored as its id under the key `account`; blank is null.
+     *
+     * @param string $label
+     * @param string $app
+     */
+    public static function account( string $label, string $app ): self {
+        $field      = new self( self::ACCOUNT, self::ACCOUNT, $label );
+        $field->app = $app;
+        return $field;
+    }
+
+    /**
      * Must not be blank.
      *
      * @param string $message `{{ step }}` is the step's label, filled when shown so a renamed step never leaves a stale name; '' = a generic one.
@@ -317,6 +334,11 @@ final class Field {
         return $this->label;
     }
 
+    /** The app an `account` field picks from; '' for other fields. */
+    public function app(): string {
+        return $this->app;
+    }
+
     /** Whether the field accepts merge tags (`variables()`). */
     public function accepts_variables(): bool {
         return $this->variables;
@@ -368,6 +390,9 @@ final class Field {
                 return is_array( $raw ) ? array_values( $raw ) : $this->default;
             case self::INPUT_VALUES:
                 return is_array( $raw ) ? $raw : $this->default;
+            case self::ACCOUNT:
+                $id = is_numeric( $raw ) ? (int) $raw : 0;
+                return $id > 0 ? $id : null;
         }
         return null;
     }
@@ -402,6 +427,9 @@ final class Field {
                 return $this->range_error( $value, $step );
             case self::NUMBER_UNIT:
                 return $this->range_error( $value['value'], $step );
+            case self::ACCOUNT:
+                $account = AccountStore::find( (int) $value );
+                return $account && $account['app'] === $this->app ? null : Messages::get( 'chooseOption' );
         }
         return null;
     }
@@ -465,6 +493,9 @@ final class Field {
         }
         if ( self::NOTICE === $this->type ) {
             $data['text'] = $this->text;
+        }
+        if ( self::ACCOUNT === $this->type ) {
+            $data['app'] = $this->app;
         }
         return $data;
     }

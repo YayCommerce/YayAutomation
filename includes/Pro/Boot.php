@@ -6,6 +6,7 @@ use YayMatik\Pro\Engine\API\CustomerMetaKeysRoute;
 use YayMatik\Pro\Engine\API\SegmentRoutes;
 use YayMatik\Pro\Engine\Privacy\ActivityData;
 use YayMatik\Pro\Frontend\SeenBeacon;
+use YayMatik\Pro\Workflow\Apps\OtherApis;
 use YayMatik\Pro\Workflow\Core\Cart\CartActivity;
 use YayMatik\Pro\Workflow\Core\Email\OrderGrid;
 use YayMatik\Pro\Workflow\Core\Runtime\InactiveSweep;
@@ -44,6 +45,7 @@ final class Boot {
             return;
         }
         add_filter( 'yaymatik_modules', [ self::class, 'modules' ] );
+        add_filter( 'yaymatik_app_types', fn( array $types ) => array_merge( $types, [ OtherApis::class ] ) );
         CustomerMetaKeysRoute::register();
         SegmentRoutes::register();
         SeenBeacon::register();
