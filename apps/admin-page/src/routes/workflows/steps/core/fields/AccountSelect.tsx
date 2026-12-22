@@ -21,9 +21,11 @@ export function AccountSelect({
   invalid: boolean;
 }) {
   const { data: accounts = [] } = useAccountsQuery(app);
+  // A value no item matches would leave the trigger blank, without the placeholder.
+  const known = accounts.some((account) => account.id === value);
   return (
     <Select
-      value={typeof value === 'number' ? String(value) : ''}
+      value={known ? String(value) : ''}
       onValueChange={(next) => {
         if (next === ADD) window.open(`#/integrations/apps/${app}?add=1`, '_blank');
         else onChange(Number(next));

@@ -34,17 +34,28 @@ const usedByLabel = (account: Account) =>
       )
     : __('No workflows', 'yaymatik-automation-for-woocommerce');
 
-function DeleteAccountDialog({ app, account, onClose }: { app: string; account: Account | null; onClose: () => void }) {
+/** Mounted anew each time it opens (keyed), so an earlier refusal never shows again. */
+function DeleteAccountDialog({
+  app,
+  account,
+  open,
+  onClose,
+}: {
+  app: string;
+  account: Account;
+  open: boolean;
+  onClose: () => void;
+}) {
   const remove = useDeleteAccount(app);
   return (
-    <AlertDialog open={!!account} onOpenChange={(open) => !open && !remove.isPending && onClose()}>
+    <AlertDialog open={open} onOpenChange={(next) => !next && !remove.isPending && onClose()}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {sprintf(
               /* translators: %s: account name */
               __('Delete “%s”?', 'yaymatik-automation-for-woocommerce'),
-              account?.label ?? '',
+              account.label,
             )}
           </AlertDialogTitle>
           <AlertDialogDescription>
@@ -62,7 +73,7 @@ function DeleteAccountDialog({ app, account, onClose }: { app: string; account: 
             <LoadingButton
               variant="destructive"
               loading={remove.isPending}
-              onClick={() => account && remove.mutate(account.id, { onSuccess: onClose })}
+              onClick={() => remove.mutate(account.id, { onSuccess: onClose })}
             >
               {__('Delete', 'yaymatik-automation-for-woocommerce')}
             </LoadingButton>
@@ -103,16 +114,18 @@ function AccountRow({ account, onEdit, onDelete }: { account: Account; onEdit: (
             aria-label={__('Check', 'yaymatik-automation-for-woocommerce')}
             loading={check.isPending}
             onClick={() =>
-              check.mutate(
-                {
-                  input: { app: account.app, label: account.label, secret: '', fields: account.fields },
-                  id: account.id,
-                },
-                {
-                  onSuccess: (result) => (result.ok ? toast.success : toast.error)(result.message),
-                  onError: (error) => toast.error(errorMessage(error)),
-                },
-              )
+              account.status === 'reenter'
+                ? onEdit()
+                : check.mutate(
+                    {
+                      input: { app: account.app, label: account.label, secret: '', fields: account.fields },
+                      id: account.id,
+                    },
+                    {
+                      onSuccess: (result) => (result.ok ? toast.success : toast.error)(result.message),
+                      onError: (error) => toast.error(errorMessage(error)),
+                    },
+                  )
             }
           >
             <CircleCheck />
@@ -125,10 +138,9 @@ function AccountRow({ account, onEdit, onDelete }: { account: Account; onEdit: (
           >
             <Pencil />
           </Button>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={__('Delete', 'yaymatik-automation-for-woocommerce')}
+          {/* The title sits on a wrapper: a disabled button gets no hover in some browsers. */}
+          <span
+            className="inline-flex"
             title={
               inUse
                 ? sprintf(
@@ -138,11 +150,17 @@ function AccountRow({ account, onEdit, onDelete }: { account: Account; onEdit: (
                   )
                 : undefined
             }
-            disabled={inUse}
-            onClick={onDelete}
           >
-            <Trash2 />
-          </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={__('Delete', 'yaymatik-automation-for-woocommerce')}
+              disabled={inUse}
+              onClick={onDelete}
+            >
+              <Trash2 />
+            </Button>
+          </span>
         </div>
       </TableCell>
     </TableRow>
@@ -153,6 +171,9 @@ function Accounts({ app }: { app: AppTypeMeta }) {
   const [params, setParams] = useSearchParams();
   const [editing, setEditing] = useState<Account | null>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
+  // Kept after closing, so the title doesn't empty while the dialog fades out.
+  const [lastDeleting, setLastDeleting] = useState<Account | null>(null);
+  const [deletes, setDeletes] = useState(0);
   const { data: accounts, error, isPending } = useAccountsQuery(app.id);
   const adding = params.get('add') === '1';
   const setAdding = (on: boolean) =>
@@ -198,7 +219,11 @@ function Accounts({ app }: { app: AppTypeMeta }) {
                 key={account.id}
                 account={account}
                 onEdit={() => setEditing(account)}
-                onDelete={() => setDeleting(account)}
+                onDelete={() => {
+                  setDeleting(account);
+                  setLastDeleting(account);
+                  setDeletes((count) => count + 1);
+                }}
               />
             ))}
             {!isPending && !accounts?.length && (
@@ -213,7 +238,15 @@ function Accounts({ app }: { app: AppTypeMeta }) {
       </CardContent>
       {adding && <AccountDialog app={app} open onClose={() => setAdding(false)} />}
       {editing && <AccountDialog app={app} account={editing} open onClose={() => setEditing(null)} />}
-      <DeleteAccountDialog app={app.id} account={deleting} onClose={() => setDeleting(null)} />
+      {lastDeleting && (
+        <DeleteAccountDialog
+          key={deletes}
+          app={app.id}
+          account={lastDeleting}
+          open={!!deleting}
+          onClose={() => setDeleting(null)}
+        />
+      )}
     </Card>
   );
 }

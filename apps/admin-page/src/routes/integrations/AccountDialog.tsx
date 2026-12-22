@@ -80,11 +80,13 @@ export function AccountDialog({
   const change = (next: Partial<AccountInput>) => {
     setInput((old) => ({ ...old, ...next }));
     check.reset();
+    save.reset();
   };
   const failure = save.error ?? check.error;
-  const fieldError = (key: string) =>
-    failure instanceof AccountError && failure.field === key ? failure.message : undefined;
-  const formError = failure && !(failure instanceof AccountError && failure.field) ? failure.message : undefined;
+  const shownFields = ['label', 'secret', ...app.fields.map((field) => field.key)];
+  const onField = failure instanceof AccountError && shownFields.includes(failure.field) ? failure.field : '';
+  const fieldError = (key: string) => (onField === key ? failure?.message : undefined);
+  const formError = failure && !onField ? failure.message : undefined;
   const reenter = account?.status === 'reenter';
 
   return (
@@ -99,13 +101,17 @@ export function AccountDialog({
         >
           <DialogHeader>
             <DialogTitle>
-              {sprintf(
-                /* translators: %s: app name, e.g. "Other APIs" */
-                account
-                  ? __('Edit a %s account', 'yaymatik-automation-for-woocommerce')
-                  : __('Add a %s account', 'yaymatik-automation-for-woocommerce'),
-                app.label,
-              )}
+              {account
+                ? sprintf(
+                    /* translators: %s: app name, e.g. "Other APIs" */
+                    __('Edit a %s account', 'yaymatik-automation-for-woocommerce'),
+                    app.label,
+                  )
+                : sprintf(
+                    /* translators: %s: app name, e.g. "Other APIs" */
+                    __('Add a %s account', 'yaymatik-automation-for-woocommerce'),
+                    app.label,
+                  )}
             </DialogTitle>
             <DialogDescription>
               {sprintf(
