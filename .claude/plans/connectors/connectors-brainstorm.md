@@ -33,3 +33,7 @@ Conclusions from the UX look at n8n, Make, Shopify Flow. Rows live in [connector
 - 9 Webhook: 60 calls a minute per URL (429 after), a repeat call with the same id field is ignored. — confirmed (auto)
 - 10 Telegram "Find my chats" reads the bot's recent messages; works only while the bot has no other webhook, and says so. — confirmed (auto)
 - Screen draft: branch `explore/connectors-segments-ui`, `#/drafts` (never merged).
+- 12 Words: App (a service or plugin YayMatik has steps for), Account (how we sign in to an app), API key (sign-in for "Other APIs", used by HTTP request), Destination URL (an address a step posts to), Incoming webhook (our URL others call). Never "webhook" alone. — confirmed (auto)
+- 13 A header item "Integrations" with tabs Apps and Incoming webhooks; Settings keeps only how the site behaves. — confirmed
+- 14 Apps lists WordPress plugins next to outside services, one model with the step picker's groups. — confirmed (auto)
+- 15 Chat webhook URLs (Slack, Discord, Google Chat) live in the step, stored encrypted; Slack's step offers "Post with": an account or a webhook URL. — confirmed (auto)
