@@ -20,9 +20,6 @@ class SendSlackMessage extends SendChatMessage {
 
     public const ID = 'send_slack_message';
 
-    public const POST_ACCOUNT = 'account';
-    public const POST_URL     = 'url';
-
     /** @var string The sealed token of the last request built, so a refusal empties only that token. */
     private $sealed = '';
 

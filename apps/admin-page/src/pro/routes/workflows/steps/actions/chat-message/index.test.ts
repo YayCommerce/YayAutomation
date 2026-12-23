@@ -21,7 +21,13 @@ describe('chat messages', () => {
       message: 'Hi',
       thread: false,
     });
-    expect(discord.normalize({ url, message: 'Hi', post_with: 'url' })).toEqual({ url, message: 'Hi' });
+    expect(discord.normalize({ url, message: 'Hi', post_with: 'url', send_to: 'person' })).toEqual({
+      post_with: 'url',
+      account: null,
+      url,
+      channel: null,
+      message: 'Hi',
+    });
   });
 
   it('check the URL and message as PHP validate() does', () => {
@@ -43,6 +49,14 @@ describe('chat messages', () => {
     const channel = { value: 'C1', label: '#orders' };
     expect(slack.firstIssue(slack.normalize({ account: 7, channel, message: 'Hi' }))).toBeNull();
     expect(slack.firstIssue(slack.normalize({ ...byUrl, channel: null, url, message: 'Hi' }))).toBeNull();
+  });
+
+  it('Discord with an account needs the account and a channel, never a URL', () => {
+    expect(discord.firstIssue(discord.normalize({ message: 'Hi' }))?.field).toBe('account');
+    expect(discord.firstIssue(discord.normalize({ account: 7, message: 'Hi' }))?.field).toBe('channel');
+    const channel = { value: '101', label: '#orders' };
+    expect(discord.firstIssue(discord.normalize({ account: 7, channel, message: 'Hi' }))).toBeNull();
+    expect(discord.firstIssue(discord.normalize({ ...byUrl, url, message: 'Hi' }))).toBeNull();
   });
 
   it('Telegram needs an account and a chat, never a URL', () => {

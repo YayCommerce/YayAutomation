@@ -87,20 +87,20 @@ final class SendChatMessageTest extends TestCase {
             $step->validate(
                 $step->sanitize(
                     [
-                        'url'     => self::URL,
-                        'message' => 'Hi',
+                        'post_with' => SendDiscordMessage::POST_URL,
+                        'url'       => self::URL,
+                        'message'   => 'Hi',
                     ]
                 )
             )
         );
-        $this->assertSame( 'url', $step->validate( $step->sanitize( [ 'message' => 'Hi' ] ) )->get_error_data()['field'] );
         $this->assertSame(
             'url',
             $step->validate(
                 $step->sanitize(
                     [
-                        'url'     => 'discord.com/api/webhooks/1',
-                        'message' => 'Hi',
+                        'post_with' => SendDiscordMessage::POST_URL,
+                        'message'   => 'Hi',
                     ]
                 )
             )->get_error_data()['field']
@@ -110,13 +110,36 @@ final class SendChatMessageTest extends TestCase {
             $step->validate(
                 $step->sanitize(
                     [
-                        'url'     => self::URL . '{{ order.number }}',
-                        'message' => 'Hi',
+                        'post_with' => SendDiscordMessage::POST_URL,
+                        'url'       => 'discord.com/api/webhooks/1',
+                        'message'   => 'Hi',
                     ]
                 )
             )->get_error_data()['field']
         );
-        $this->assertSame( 'message', $step->validate( $step->sanitize( [ 'url' => self::URL ] ) )->get_error_data()['field'] );
+        $this->assertSame(
+            'url',
+            $step->validate(
+                $step->sanitize(
+                    [
+                        'post_with' => SendDiscordMessage::POST_URL,
+                        'url'       => self::URL . '{{ order.number }}',
+                        'message'   => 'Hi',
+                    ]
+                )
+            )->get_error_data()['field']
+        );
+        $this->assertSame(
+            'message',
+            $step->validate(
+                $step->sanitize(
+                    [
+                        'post_with' => SendDiscordMessage::POST_URL,
+                        'url'       => self::URL,
+                    ]
+                )
+            )->get_error_data()['field']
+        );
     }
 
     public function test_an_empty_message_once_filled_is_not_sent(): void {

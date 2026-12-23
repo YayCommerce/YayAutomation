@@ -1205,7 +1205,7 @@
                 "category": "flow",
                 "requires": [],
                 "label": "Send Discord message",
-                "description": "Post to a Discord channel by its webhook URL.",
+                "description": "Post to a channel with your bot or a webhook URL.",
                 "icon": "message-circle",
                 "summary": "{{ config.message }}",
                 "onError": "stop",
@@ -1216,6 +1216,36 @@
                 "effects": true,
                 "fields": [
                     {
+                        "key": "post_with",
+                        "type": "select",
+                        "label": "Post with",
+                        "help": "A webhook URL posts to its one channel. For a channel picker, add your Discord bot as an account.",
+                        "options": [
+                            {
+                                "value": "account",
+                                "label": "A Discord account"
+                            },
+                            {
+                                "value": "url",
+                                "label": "A webhook URL"
+                            }
+                        ],
+                        "default": "account"
+                    },
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Account",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Discord account.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "default": null,
+                        "app": "discord"
+                    },
+                    {
                         "key": "url",
                         "type": "text",
                         "label": "Webhook URL",
@@ -1224,7 +1254,26 @@
                         "secret": true,
                         "placeholder": "https://discord.com/api/webhooks/…",
                         "help": "Discord › Channel settings › Integrations › Webhooks › New webhook. Stored encrypted; hidden after you save.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "url"
+                        },
                         "default": ""
+                    },
+                    {
+                        "key": "channel",
+                        "type": "select",
+                        "label": "Channel",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a channel.",
+                        "remote": "channels",
+                        "help": "Every text channel of the servers your bot is in. For a private one, add the bot to it. Not listed? Invite the bot to that server, then Refresh.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "options": [],
+                        "default": null
                     },
                     {
                         "key": "message",

@@ -5,8 +5,8 @@ import { defineStep } from '@/routes/workflows/steps/core/defineStep';
 import type { Config, StepFormProps } from '@/routes/workflows/steps/core/types';
 import { httpDetail, HttpRunDetail } from '../send-http-request/RunDetail';
 import { chatFooter } from './Footer';
+import { postWithForm } from './PostWithForm';
 import { schema, type ChatStepId } from './schema';
-import { SlackForm } from './SlackForm';
 
 /** One chat app's step: catalog fields, Send test, run history as Send HTTP request's, and a preview when `where` is given. */
 const chatStep = (
@@ -35,8 +35,12 @@ const slackWhere = (config: Config) => {
 };
 
 export const sendSlackMessageStep = () =>
-  chatStep('send_slack_message', 'Slack', { Form: SlackForm, where: slackWhere });
-export const sendDiscordMessageStep = () => chatStep('send_discord_message', 'Discord');
+  chatStep('send_slack_message', 'Slack', { Form: postWithForm('send_slack_message'), where: slackWhere });
+export const sendDiscordMessageStep = () =>
+  chatStep('send_discord_message', 'Discord', {
+    Form: postWithForm('send_discord_message'),
+    where: (config) => (config.post_with === 'account' ? pickedLabel(config.channel) : ''),
+  });
 export const sendGoogleChatMessageStep = () => chatStep('send_google_chat_message', 'Google Chat');
 export const sendTelegramMessageStep = () =>
   chatStep('send_telegram_message', 'Telegram', { where: (config) => pickedLabel(config.chat) });

@@ -11,6 +11,10 @@ defined( 'ABSPATH' ) || exit;
 /** Posts a message to a chat channel by its webhook URL, kept encrypted; each app only shapes the body. */
 abstract class SendChatMessage extends SendHttpRequest {
 
+    /** `post_with` of an app that also posts with an account: its bot, or the webhook URL. */
+    public const POST_ACCOUNT = 'account';
+    public const POST_URL     = 'url';
+
     /**
      * The JSON body the app takes for a message.
      *
