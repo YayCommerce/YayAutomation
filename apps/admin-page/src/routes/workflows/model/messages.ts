@@ -21,6 +21,10 @@ export const messages = {
     'Needs YayMatik Pro. Activate YayMatik Pro to turn the workflow on.',
     'yaymatik-automation-for-woocommerce',
   ),
+  transactionalCart: __(
+    'Cart reminders are marketing emails. Turn off “Transactional emails only” or choose another trigger.',
+    'yaymatik-automation-for-woocommerce',
+  ),
   /* translators: %s: data item or step, e.g. "Order" */
   missingData: __('%s data isn’t available at this step.', 'yaymatik-automation-for-woocommerce'),
   /* translators: 1: data item, e.g. "Order"; 2: Get data steps, e.g. "Get orders" */

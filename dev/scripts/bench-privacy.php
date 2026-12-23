@@ -131,7 +131,7 @@ foreach ( $sizes as $size ) {
     $lookups  = [
         'for_export p1'            => [ fn() => RunStore::for_export( BENCH_HEAVY, $subjects, 50, 0 ), fn() => yaymatik_old_for_export( BENCH_HEAVY, $subjects, 50, 0 ) ],
         'for_export p2'            => [ fn() => RunStore::for_export( BENCH_HEAVY, $subjects, 50, 50 ), fn() => yaymatik_old_for_export( BENCH_HEAVY, $subjects, 50, 50 ) ],
-        'ids_mentioning'           => [ fn() => RunStore::ids_mentioning( BENCH_HEAVY, $subjects, 50 ), fn() => yaymatik_old_ids_mentioning( BENCH_HEAVY, $subjects, 50 ) ],
+        'ids_mentioning'           => [ fn() => RunStore::ids_mentioning( BENCH_HEAVY, $subjects, $subjects, 50 ), fn() => yaymatik_old_ids_mentioning( BENCH_HEAVY, $subjects, 50 ) ],
         'in_progress_mentioning'   => [ fn() => RunStore::in_progress_mentioning( BENCH_HEAVY, $subjects ), fn() => yaymatik_old_in_progress_mentioning( BENCH_HEAVY, $subjects ) ],
         'waiting_ids_for_subjects' => [
             fn() => RunStore::waiting_ids_for_subjects( $subjects ),

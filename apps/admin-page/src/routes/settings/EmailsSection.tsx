@@ -3,8 +3,9 @@ import { __ } from '@wordpress/i18n';
 
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Field, FieldGroup } from '@/components/ui/field';
-import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
+import { Field, FieldGroup, FieldSeparator } from '@/components/ui/field';
+import { InputGroup, InputGroupAddon, InputGroupInput, InputGroupTextarea } from '@/components/ui/input-group';
+import { OptInSetting } from './OptInSetting';
 import { describedBy, SettingText, type ServerErrors } from './SettingFields';
 import type { SettingsForm } from './settingsForm';
 
@@ -23,6 +24,8 @@ export function EmailsSection({
 }) {
   const id = 'yaymatik-setting-unsubscribeText';
   const error = serverErrors.unsubscribeText;
+  const labelId = 'yaymatik-setting-optInLabel';
+  const labelError = serverErrors.optInLabel;
 
   return (
     <Card>
@@ -34,6 +37,38 @@ export function EmailsSection({
       </CardHeader>
       <CardContent>
         <FieldGroup>
+          <OptInSetting form={form} serverErrors={serverErrors} />
+          <form.Field name="optInLabel">
+            {(field) => (
+              <Field data-invalid={!!labelError}>
+                <SettingText
+                  id={labelId}
+                  label={__('Checkbox text', 'yaymatik-automation-for-woocommerce')}
+                  description={__(
+                    'Next to the checkout checkbox while the setting above is on. Leave blank for the default text.',
+                    'yaymatik-automation-for-woocommerce',
+                  )}
+                  error={labelError}
+                />
+                <InputGroup>
+                  <InputGroupInput
+                    id={labelId}
+                    maxLength={TEXT_MAX}
+                    placeholder={__('Email me news and offers', 'yaymatik-automation-for-woocommerce')}
+                    value={field.state.value}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={field.handleBlur}
+                    aria-describedby={describedBy(labelId, labelError)}
+                    aria-invalid={!!labelError}
+                  />
+                  <InputGroupAddon align="inline-end" className="text-xs tabular-nums">
+                    {field.state.value.length} / {TEXT_MAX}
+                  </InputGroupAddon>
+                </InputGroup>
+              </Field>
+            )}
+          </form.Field>
+          <FieldSeparator />
           <form.Field name="unsubscribeText">
             {(field) => (
               <Field data-invalid={!!error}>

@@ -24,11 +24,11 @@ class SendEmail extends Action implements EmailStep {
     private $delivery;
 
     /**
-     * @param UnsubscribeLink|null $links        Null = with the stored secret.
-     * @param callable|null        $unsubscribed fn( string $email ): bool; null = `UnsubscribeStore::has()`.
+     * @param UnsubscribeLink|null $links   Null = with the stored secret.
+     * @param callable|null        $consent fn( string $email ): ?string; null = `ConsentStore::status()`.
      */
-    public function __construct( ?UnsubscribeLink $links = null, ?callable $unsubscribed = null ) {
-        $this->delivery = new EmailDelivery( $links, $unsubscribed );
+    public function __construct( ?UnsubscribeLink $links = null, ?callable $consent = null ) {
+        $this->delivery = new EmailDelivery( $links, $consent );
     }
 
     public function id(): string {
@@ -63,7 +63,7 @@ class SendEmail extends Action implements EmailStep {
                 ->required( __( '{{ step }} needs an email address.', 'yaymatik-automation-for-woocommerce' ) )
                 ->variables()
                 ->default( '{{ customer.email }}' )
-                ->help( __( 'One email address, or a variable such as the customer’s email.', 'yaymatik-automation-for-woocommerce' ) ),
+                ->help( __( 'One email address, or a variable such as the customer’s email. Use Send internal email for staff and partners.', 'yaymatik-automation-for-woocommerce' ) ),
             Field::text( 'subject', __( 'Subject', 'yaymatik-automation-for-woocommerce' ) )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
                 ->required( __( '{{ step }} needs a subject.', 'yaymatik-automation-for-woocommerce' ) )
@@ -139,24 +139,24 @@ class SendEmail extends Action implements EmailStep {
     /**
      * The email as it goes out: subject, wrapped body with the unsubscribe link, headers.
      *
-     * @param array       $config
-     * @param Values      $values
-     * @param string|null $unsubscribe Null = a link to `#` and no List-Unsubscribe headers.
-     * @param bool        $test        Not used: Send test gets the same email.
+     * @param array  $config
+     * @param Values $values
+     * @param string $mode
+     * @param string $unsubscribe
      * @return array [ 'subject' => string, 'heading' => string, 'body' => HTML, 'headers' => string, 'raw' => false ]
      */
-    public function compose_email( array $config, Values $values, ?string $unsubscribe, bool $test = false ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- EmailStep's signature.
+    public function compose_email( array $config, Values $values, string $mode, string $unsubscribe ): array {
         $subject = self::plain_line( $config['subject'], $values );
         $heading = self::plain_line( $config['heading'], $values );
         $heading = '' === $heading ? $subject : $heading;
 
-        $body = EmailBody::render( $config['message'], $values ) . self::footer( $unsubscribe ?? '#' );
+        $body = EmailBody::render( $config['message'], $values ) . self::footer( $unsubscribe );
         return [
             'subject' => $subject,
             'heading' => $heading,
             // WooCommerce's template; the mailer inlines its styles when it sends.
             'body'    => WC()->mailer()->wrap_message( $heading, $body ),
-            'headers' => self::headers( (string) $unsubscribe ),
+            'headers' => self::headers( self::MODE_SEND === $mode ? $unsubscribe : '' ),
             'raw'     => false,
         ];
     }
@@ -169,6 +169,13 @@ class SendEmail extends Action implements EmailStep {
      */
     public function email_recipient( array $config, Values $values ): string {
         return UnsubscribeLink::normalize( Field::single_line( self::render( $config['to'], $values ) ) );
+    }
+
+    /**
+     * @param array $config
+     */
+    public function email_recipient_typed( array $config ): bool {
+        return false === strpos( (string) $config['to'], '{{' );
     }
 
     /**

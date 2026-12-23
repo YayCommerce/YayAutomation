@@ -35,6 +35,9 @@ final class FakeWpdb {
     /** @var string */
     public $last_error = '';
 
+    /** @var object[] The rows of the last query() that returned some. */
+    public $last_result = [];
+
     /** @var array[] [ method, ...args ] per call. */
     public $calls = [];
 
@@ -87,7 +90,14 @@ final class FakeWpdb {
     }
 
     public function query( $sql ) {
-        return $this->read( 'query', $sql );
+        $out = $this->read( 'query', $sql );
+        // A SELECT's rows, as wpdb keeps them for the next get_*() and in `last_result`.
+        if ( is_array( $out ) ) {
+            $this->last_result = array_map( fn( $row ) => (object) $row, $out );
+            return count( $out );
+        }
+        $this->last_result = [];
+        return $out;
     }
 
     public function get_results( $sql, $output = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as wpdb.

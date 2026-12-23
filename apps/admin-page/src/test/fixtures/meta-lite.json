@@ -1161,7 +1161,7 @@
                         "required": true,
                         "requiredMessage": "{{ step }} needs an email address.",
                         "variables": true,
-                        "help": "One email address, or a variable such as the customer’s email.",
+                        "help": "One email address, or a variable such as the customer’s email. Use Send internal email for staff and partners.",
                         "default": "{{ customer.email }}"
                     },
                     {
@@ -1622,6 +1622,32 @@
                     {
                         "key": "changed",
                         "label": "Tag removed",
+                        "type": "boolean"
+                    }
+                ]
+            },
+            "unsubscribe_customer": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "customer",
+                "requires": [
+                    "customer"
+                ],
+                "label": "Unsubscribe customer",
+                "description": "Stop workflow emails to the customer’s email address, as their unsubscribe link does. Transactional-only workflows still email them.",
+                "icon": "bell",
+                "summary": "",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [],
+                "outputs": [
+                    {
+                        "key": "changed",
+                        "label": "Newly unsubscribed",
                         "type": "boolean"
                     }
                 ]
@@ -5646,6 +5672,13 @@
                         "conditional": true
                     },
                     {
+                        "key": "customer.subscribed",
+                        "label": "Customer opted in to marketing emails",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true
+                    },
+                    {
                         "key": "customer.tags",
                         "label": "Customer tags",
                         "type": "list",
@@ -6076,6 +6109,7 @@
             "missingPlugin": "This workflow uses %1$s, which isn’t active. Activate %1$s to turn the workflow on.",
             "deleteActive": "Deactivate this workflow before you delete it.",
             "needsPro": "Needs YayMatik Pro. Activate YayMatik Pro to turn the workflow on.",
+            "transactionalCart": "Cart reminders are marketing emails. Turn off “Transactional emails only” or choose another trigger.",
             "missingData": "%s data isn’t available at this step.",
             "missingDataIn": "%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.",
             "mayRefire": "This step can set off this workflow’s own trigger. The workflow won’t start again from it.",

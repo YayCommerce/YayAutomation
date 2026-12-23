@@ -3,12 +3,13 @@ namespace YayMatik\Workflow\Triggers;
 
 use YayMatik\Workflow\Core\Cart\CartCustomer;
 use YayMatik\Workflow\Core\Cart\SavedCart;
+use YayMatik\Workflow\Core\Consent\Consent;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Runtime\Cancellation;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Storage\Settings;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
 use YayMatik\Workflow\DataItems\CartData;
 use YayMatik\Workflow\DataItems\CustomerData;
 
@@ -19,6 +20,9 @@ abstract class CartTrigger extends Trigger {
 
     /** One reminder series per email in this time. */
     private const SERIES_EVERY = 7 * DAY_IN_SECONDS;
+
+    /** @var array|null [ cart id, reason ] of the claim just refused, for the Dispatcher's `skip_reason()` right after. */
+    private $refused = null;
 
     public function category(): string {
         return 'cart';
@@ -80,7 +84,14 @@ abstract class CartTrigger extends Trigger {
      * @param array $args
      */
     public function claim( array $args ): bool {
-        return null === $this->skip_reason( $args ) && CartStore::start_series( (int) ( $args['cart_id'] ?? 0 ), $this->id() );
+        $id     = (int) ( $args['cart_id'] ?? 0 );
+        $reason = $this->skip_reason( $args );
+        if ( null !== $reason ) {
+            // A second read could differ (a consent read that failed now works) and leave no Skipped run to say why.
+            $this->refused = [ $id, $reason ];
+            return false;
+        }
+        return CartStore::start_series( $id, $this->id() );
     }
 
     /**
@@ -89,7 +100,12 @@ abstract class CartTrigger extends Trigger {
      * @param array $args
      */
     public function skip_reason( array $args ): ?string {
-        $id  = (int) ( $args['cart_id'] ?? 0 );
+        $id            = (int) ( $args['cart_id'] ?? 0 );
+        $refused       = $this->refused;
+        $this->refused = null;
+        if ( $refused && $refused[0] === $id ) {
+            return $refused[1];
+        }
         $row = CartStore::find( $id );
         if ( ! $row ) {
             return null;
@@ -100,8 +116,14 @@ abstract class CartTrigger extends Trigger {
         if ( CartStore::ORDERED === $row['status'] ) {
             return Cancellation::order_placed( (int) $row['order_id'] );
         }
-        if ( UnsubscribeStore::has( $row['email'] ) ) {
-            return Cancellation::unsubscribed();
+        try {
+            $block = Consent::marketing_block( (string) $row['email'] );
+        } catch ( ConsentUnavailable $e ) {
+            // A skip reason makes claim() refuse: no series starts, `series_at` stays empty and the next abandon tries again.
+            return __( 'Couldn’t check the shopper’s email consent.', 'yaymatik-automation-for-woocommerce' );
+        }
+        if ( null !== $block ) {
+            return $block;
         }
         // Events are claimed in order, so the older cart of a sweep starts and blocks the next.
         if ( CartStore::series_taken( $row['email'], $id, gmdate( 'Y-m-d H:i:s', time() - self::SERIES_EVERY ) ) ) {
@@ -137,6 +159,11 @@ abstract class CartTrigger extends Trigger {
         if ( CartStore::ORDERED === $row['status'] ) {
             return Cancellation::order_placed( (int) $row['order_id'] );
         }
-        return UnsubscribeStore::has( $row['email'] ) ? Cancellation::unsubscribed() : null;
+        try {
+            return Consent::marketing_block( (string) $row['email'] );
+        } catch ( ConsentUnavailable $e ) {
+            // A blip must not cancel a series; each email checks consent again and holds back on a failed read.
+            return null;
+        }
     }
 }

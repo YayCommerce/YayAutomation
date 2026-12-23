@@ -3,7 +3,12 @@ namespace YayMatik\Engine\API;
 
 use YayMatik\Engine\FEPages\UnsubscribePage;
 use YayMatik\Utils\SingletonTrait;
+use YayMatik\Workflow\Core\Definition\Validator;
+use YayMatik\Workflow\Core\Email\EmailStep;
+use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\Settings;
+use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,6 +38,61 @@ class SettingsRoutes {
                 ],
             ]
         );
+        register_rest_route(
+            RestAPI::REST_NAMESPACE,
+            '/settings/opt-in-impact',
+            [
+                'methods'             => \WP_REST_Server::READABLE,
+                'callback'            => [ $this, 'opt_in_impact' ],
+                'permission_callback' => [ RestAPI::get_instance(), 'can_manage' ],
+            ]
+        );
+    }
+
+    /**
+     * What turning opt-in mode on holds back: `workflows` (active, emailing customers, not transactional-only),
+     * `cartWorkflows` (active cart workflows), `optedIn` (addresses opted in so far; null when unreadable).
+     */
+    public function opt_in_impact() {
+        $active = WorkflowStore::active();
+        if ( null === $active ) {
+            return new \WP_Error( 'yaymatik_db_error', __( 'Couldn’t read the workflows.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 500 ] );
+        }
+        $workflows = [];
+        $carts     = [];
+        foreach ( $active as $workflow ) {
+            $row = [
+                'id'   => (string) $workflow['id'],
+                'name' => (string) $workflow['name'],
+            ];
+            if ( Validator::has_cart_trigger( $workflow['graph'] ) ) {
+                $carts[] = $row;
+            } elseif ( ! $workflow['settings']['transactional'] && self::emails_customers( $workflow['graph'] ) ) {
+                $workflows[] = $row;
+            }
+        }
+        return rest_ensure_response(
+            [
+                'workflows'     => $workflows,
+                'cartWorkflows' => $carts,
+                'optedIn'       => ConsentStore::subscribed_count(),
+            ]
+        );
+    }
+
+    /**
+     * Whether a step of the graph emails the run's customer.
+     *
+     * @param array $graph
+     */
+    private static function emails_customers( array $graph ): bool {
+        foreach ( $graph['nodes'] ?? [] as $node ) {
+            $step = is_string( $node['data']['block'] ?? null ) ? StepRegistry::get( $node['data']['block'] ) : null;
+            if ( $step instanceof EmailStep && EmailStep::AUDIENCE_CUSTOMER === $step->email_audience() ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public function get_settings() {

@@ -99,7 +99,7 @@ $compare = function ( string $when ) use ( $ok, $ids, $people ) {
             $label = $email . ( $subjects ? ' + cart' : '' );
             $ok( $ids( yaymatik_old_for_export( $email, $subjects, 1000, 0 ) ) === $ids( RunStore::for_export( $email, $subjects, 1000, 0 ) ), "{$when}: for_export {$label}" );
             $ok( $ids( yaymatik_old_for_export( $email, $subjects, 2, 1 ) ) === $ids( RunStore::for_export( $email, $subjects, 2, 1 ) ), "{$when}: for_export page 2 of 1-row pages, {$label}" );
-            $ok( yaymatik_old_ids_mentioning( $email, $subjects, 1000 ) === RunStore::ids_mentioning( $email, $subjects, 1000 ), "{$when}: ids_mentioning {$label}" );
+            $ok( yaymatik_old_ids_mentioning( $email, $subjects, 1000 ) === RunStore::ids_mentioning( $email, $subjects, $subjects, 1000 ), "{$when}: ids_mentioning {$label}" );
             $ok( yaymatik_old_in_progress_mentioning( $email, $subjects ) === RunStore::in_progress_mentioning( $email, $subjects ), "{$when}: in_progress_mentioning {$label}" );
         }
     }
@@ -117,13 +117,39 @@ $privacy = PersonalData::get_instance();
 for ( $page = 1, $erase = [ 'done' => false ]; ! $erase['done'] && $page <= 5; $page++ ) {
     $erase = $privacy->erase( $bob, $page );
 }
-$ok( $erase['done'] && [] === RunStore::ids_mentioning( $bob, [], 1000 ) && [] === yaymatik_old_ids_mentioning( $bob, [], 1000 ), 'erase bob: done, nothing left by either lookup' );
+$ok( $erase['done'] && [] === RunStore::ids_mentioning( $bob, [], [], 1000 ) && [] === yaymatik_old_ids_mentioning( $bob, [], 1000 ), 'erase bob: done, nothing left by either lookup' );
 $ok( 0 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE email = %s', Schema::table( Schema::RUN_EMAILS ), $bob ) ), 'erase bob: no index row left' );
 $compare( 'after erase' );
 
 RunStore::delete_with_steps( [ $seeded['step input'], $seeded['long local part'] ] );
 $ok( 0 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE run_id IN (%d, %d)', Schema::table( Schema::RUN_EMAILS ), $seeded['step input'], $seeded['long local part'] ) ), 'delete: the runs\' index rows gone' );
 $compare( 'after delete' );
+
+// Ref keys: each run's index holds the core refs it is about (orders, carts, reviews, customers, a loop row's item),
+// never a product's; and the index finds no less than the old scan by subject.
+$ref      = fn( string $type, string $id ) => [
+    '__ref' => [
+        'type' => $type,
+        'id'   => $id,
+    ],
+];
+$ref_runs = [
+    'order and its customer' => [ $run( [ 'trigger' => [ 'order' => $ref( 'order', '999997101' ), 'customer' => $ref( 'customer', 'order:999997101' ) ] ], 'order:999997101' ), [ 'order:999997101' ] ],
+    'a customer by account'  => [ $run( [ 'trigger' => [ 'customer' => $ref( 'customer', 'user:999997102' ) ] ] ), [ 'user:999997102' ] ],
+    'cart, review, product'  => [ $run( [ 'trigger' => [ 'cart' => $ref( 'cart', '999997103' ), 'review' => $ref( 'review', '999997104' ), 'product' => $ref( 'product', '5' ) ] ] ), [ 'cart:999997103', 'review:999997104' ] ],
+    'a loop row'             => [ $run( [] ), [ 'order:999997105' ] ],
+];
+RunStepStore::start( $ref_runs['a loop row'][0], 'n1', 1, [ RunStepStore::ITEM_KEY => 'order:999997105' ] );
+foreach ( $ref_runs as $label => list( $id, $keys ) ) {
+    $rows = array_values( array_filter( array_map( 'strval', $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', Schema::table( Schema::RUN_EMAILS ), $id ) ) ), fn( $key ) => false === strpos( $key, '@' ) ) );
+    $ok( $keys === $rows, "ref rows equal the refs: {$label} (" . implode( ', ', $rows ) . ')' );
+    RunStore::save( $id, [ 'status' => RunStore::STATUS_COMPLETED ] );
+}
+foreach ( [ 'order:999997101', 'user:999997102', 'cart:999997103', 'review:999997104', 'order:999997105' ] as $key ) {
+    $old = $ids( yaymatik_old_for_export( "nobody@{$domain}", [ $key ], 1000, 0 ) );
+    $new = $ids( RunStore::for_export( "nobody@{$domain}", [ $key ], 1000, 0 ) );
+    $ok( [] === array_diff( $old, $new ) && count( $new ) >= 1, "the index finds no less than the old scan, and the run by its ref key: {$key}" );
+}
 
 // An index row a failed delete left for the next id must not list the run that gets that id.
 $next   = (int) $wpdb->get_row( $wpdb->prepare( 'SHOW TABLE STATUS LIKE %s', RunStore::table() ), ARRAY_A )['Auto_increment'];
@@ -216,7 +242,9 @@ $ok( $skipped['id'] && Cancellation::order_placed( 0 ) === $skipped['error'], 's
 $subjects = PersonSubjects::for_email( $shopper );
 $exported = fn() => array_column( $privacy->export( $shopper, 1 )['data'], 'item_id' );
 $ok( in_array( "yaymatik-run-{$skipped['id']}", $exported(), true ), 'skipped run: export lists it, by its cart' );
-$ok( $ids( yaymatik_old_for_export( $shopper, $subjects, 1000, 0 ) ) === $ids( RunStore::for_export( $shopper, $subjects, 1000, 0 ) ) && yaymatik_old_ids_mentioning( $shopper, $subjects, 1000 ) === RunStore::ids_mentioning( $shopper, $subjects, 1000 ), 'skipped run: export and erase lookups match the old scan' );
+$waiting = PersonSubjects::waiting_for_email( $shopper );
+$ok( $ids( yaymatik_old_for_export( $shopper, $subjects, 1000, 0 ) ) === $ids( RunStore::for_export( $shopper, $subjects, 1000, 0 ) ) && [] === array_diff_key( yaymatik_old_ids_mentioning( $shopper, $waiting, 1000 ), RunStore::ids_mentioning( $shopper, $subjects, $waiting, 1000 ) ), 'skipped run: export matches the old scan; erase finds no less' );
+$ok( isset( RunStore::ids_mentioning( $shopper, $subjects, $waiting, 1000 )[ $skipped['id'] ] ), 'skipped run: erase finds the finished run by its cart ref key' );
 $erase = $privacy->erase( $shopper, 1 );
 $row   = RunStore::find( (int) $skipped['id'] );
 $ok( $erase['done'] && [] === CartStore::for_email( $shopper ) && ! in_array( "yaymatik-run-{$skipped['id']}", $exported(), true ), 'skipped run: erase deletes the cart; export no longer finds the run' );

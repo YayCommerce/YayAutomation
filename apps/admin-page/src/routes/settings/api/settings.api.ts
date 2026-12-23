@@ -1,4 +1,4 @@
-import type { Settings, SettingsFieldError, SettingsResponse } from '@yaymatik/types';
+import type { OptInImpact, Settings, SettingsFieldError, SettingsResponse } from '@yaymatik/types';
 import type { ResponsePromise } from 'ky';
 
 import { api } from '@/lib/api/api';
@@ -24,3 +24,5 @@ export const getSettings = () => settingsRequest(api.get('settings'));
 
 /** Partial: keys left out keep their value. */
 export const saveSettings = (changes: Partial<Settings>) => settingsRequest(api.put('settings', { json: changes }));
+
+export const getOptInImpact = () => request<OptInImpact>(api.get('settings/opt-in-impact'));

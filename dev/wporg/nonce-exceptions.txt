@@ -3,3 +3,4 @@
 includes/Engine/FEPages/UnsubscribePage.php::maybe_handle — the email's unsubscribe link: a mail app's one-click (RFC 8058) posts with no browser or session, so the signed (HMAC) link is the proof; the page's own button also needs a nonce (request()).
 includes/Engine/FEPages/RestoreCart.php::maybe_handle — the email's restore-cart link: the shopper has no session to hold a nonce; the signed (HMAC) token is the proof.
 includes/Fallback.php::{closure} — reads $_GET['activate'] only to hide WordPress's "Plugin activated" notice next to its own; changes nothing.
+includes/Workflow/Core/Consent/OptIn.php::classic_order — runs on woocommerce_checkout_order_created, inside WooCommerce's checkout, which checked its own nonce first; a check here fails when that checkout opened an account and logged the customer in, so the nonce no longer matches the user.

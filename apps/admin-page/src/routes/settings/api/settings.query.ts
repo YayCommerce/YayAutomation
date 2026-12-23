@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { workflowKeys } from '@/routes/workflows/api/workflow.query';
-import { getSettings, saveSettings } from './settings.api';
+import { getOptInImpact, getSettings, saveSettings } from './settings.api';
 
 const settingsKey = ['settings'] as const;
 
@@ -30,5 +30,18 @@ export function useSaveSettings() {
       wc.cartTracking = saved.cartTracking;
       wc.abandonMinutes = saved.abandonMinutes;
     },
+  });
+}
+
+/** Read fresh each time the opt-in dialog opens: workflows change between visits. */
+export function useOptInImpactQuery(enabled: boolean) {
+  return useQuery({
+    queryKey: ['settings', 'opt-in-impact'],
+    queryFn: getOptInImpact,
+    enabled,
+    staleTime: 0,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    retry: 1,
   });
 }

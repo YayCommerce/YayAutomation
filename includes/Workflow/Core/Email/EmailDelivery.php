@@ -1,36 +1,44 @@
 <?php
 namespace YayMatik\Workflow\Core\Email;
 
+use YayMatik\Workflow\Core\Consent\Consent;
+use YayMatik\Workflow\Core\Consent\OptIn;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\StepResult;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Sends one email step's email at run time: recipient, unsubscribed check, link, send, output `to`.
+ * Sends one email step's email at run time: recipient, consent check, link, send, output `to`.
  */
 final class EmailDelivery {
 
     /** @var UnsubscribeLink|null Null = from the stored secret, when first needed. */
     private $links;
 
-    /** @var callable fn( string $email ): bool */
-    private $unsubscribed;
+    /** @var callable fn( string $email ): ?string, as `ConsentStore::status()`. */
+    private $consent;
+
+    /** @var callable fn(): bool, as `OptIn::on()`. */
+    private $opt_in;
 
     /**
-     * @param UnsubscribeLink|null $links        Null = with the stored secret.
-     * @param callable|null        $unsubscribed fn( string $email ): bool; null = `UnsubscribeStore::has()`.
+     * @param UnsubscribeLink|null $links   Null = with the stored secret.
+     * @param callable|null        $consent fn( string $email ): ?string; null = `ConsentStore::status()`.
+     * @param callable|null        $opt_in  fn(): bool; null = `OptIn::on()`.
      */
-    public function __construct( ?UnsubscribeLink $links = null, ?callable $unsubscribed = null ) {
-        $this->links        = $links;
-        $this->unsubscribed = $unsubscribed ?? [ UnsubscribeStore::class, 'has' ];
+    public function __construct( ?UnsubscribeLink $links = null, ?callable $consent = null, ?callable $opt_in = null ) {
+        $this->links   = $links;
+        $this->consent = $consent ?? [ ConsentStore::class, 'status' ];
+        $this->opt_in  = $opt_in ?? [ OptIn::class, 'on' ];
     }
 
     /**
      * @param EmailStep $step
      * @param array     $config
      * @param Scope     $scope
+     * @throws \YayMatik\Workflow\Core\Consent\ConsentUnavailable When the consent read fails: the Executor retries.
      */
     public function deliver( EmailStep $step, array $config, Scope $scope ): StepResult {
         $to = $step->email_recipient( $config, $scope );
@@ -40,12 +48,17 @@ final class EmailDelivery {
         if ( self::went( $scope ) ) {
             return StepResult::ok( [ 'to' => $to ] );
         }
-        $customer = EmailStep::AUDIENCE_CUSTOMER === $step->email_audience();
-        if ( $customer && ( $this->unsubscribed )( $to ) ) {
-            return StepResult::skipped( __( 'The customer unsubscribed from these emails.', 'yaymatik-automation-for-woocommerce' ) );
+        // A transactional-only workflow emails every customer, unsubscribed or not, with no link to unsubscribe.
+        $marketing = EmailStep::AUDIENCE_CUSTOMER === $step->email_audience() && ! $scope->is_transactional();
+        // An address typed in To (a partner, a supplier) is held back only by an unsubscribe; anything rendered from data,
+        // even with no customer in the run, must have opted in. By how To was written, not by address: the typed one
+        // equal to the customer's is still typed.
+        $block = $marketing ? Consent::delivery_block( ( $this->consent )( $to ), ( $this->opt_in )() && ! $step->email_recipient_typed( $config ) ) : null;
+        if ( null !== $block ) {
+            return StepResult::skipped( $block );
         }
 
-        $email = $step->compose_email( $config, $scope, $customer ? $this->links()->url( $to ) : '', $scope->is_test() );
+        $email = $step->compose_email( $config, $scope, EmailStep::MODE_SEND, $marketing ? $this->links()->url( $to ) : '' );
         // Built, so an error in it shows; a test run sends nothing, so no delivery mark.
         if ( $scope->is_test() ) {
             return StepResult::ok( [ 'to' => $to ] );

@@ -14,6 +14,7 @@ use YayMatik\Workflow\Actions\RemoveCustomerTag;
 use YayMatik\Workflow\Actions\RemoveOrderTag;
 use YayMatik\Workflow\Actions\SendEmail;
 use YayMatik\Workflow\Actions\SendInternalEmail;
+use YayMatik\Workflow\Actions\UnsubscribeCustomer;
 use YayMatik\Workflow\DataItems\CartData;
 use YayMatik\Workflow\DataItems\CartItemData;
 use YayMatik\Workflow\DataItems\CouponData;
@@ -89,6 +90,7 @@ class WoocommerceModule extends Module {
             RemoveOrderTag::class,
             AddCustomerTag::class,
             RemoveCustomerTag::class,
+            UnsubscribeCustomer::class,
             GenerateCoupon::class,
             GetOrders::class,
             GetCustomers::class,

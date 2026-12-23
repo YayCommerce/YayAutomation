@@ -16,6 +16,7 @@ import { EmailActions } from './actions/send-email/EmailActions';
 import { sendInternalEmailStep } from './actions/send-internal-email';
 import { setVariableStep } from './actions/set-variable';
 import { stopStep } from './actions/stop';
+import { unsubscribeCustomerStep } from './actions/unsubscribe-customer';
 import { waitStep } from './actions/wait';
 import { criteriaStep } from './conditions/criteria';
 import { switchStep } from './conditions/switch';
@@ -65,6 +66,7 @@ const coreSteps = [
   removeOrderTagStep,
   addCustomerTagStep,
   removeCustomerTagStep,
+  unsubscribeCustomerStep,
   generateCouponStep,
   getOrdersStep,
   getCustomersStep,

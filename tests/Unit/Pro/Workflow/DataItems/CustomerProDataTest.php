@@ -47,7 +47,7 @@ final class CustomerProDataTest extends TestCase {
                 $ids             = isset( $query['customer_id'] ) ? ( $by_user[ $query['customer_id'] ] ?? [] ) : ( $by_email[ $query['billing_email'] ] ?? [] );
                 return array_slice( $ids, 0, $query['limit'] );
             },
-            fn( string $email ) => in_array( strtolower( $email ), $unsubscribed, true ),
+            fn( string $email ) => in_array( strtolower( $email ), $unsubscribed, true ) ? 'unsubscribed' : null,
             function ( int $user_id, string $email ) {
                 $this->stats_calls[] = [ $user_id, $email ];
                 return [

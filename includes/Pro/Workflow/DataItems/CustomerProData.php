@@ -14,7 +14,7 @@ defined( 'ABSPATH' ) || exit;
 final class CustomerProData extends CustomerData {
 
     /** Field order in the pickers: Pro's sit beside the free fields they belong with. */
-    private const ORDER = [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'paid_order_count', 'total_spent', 'last_order_date', 'last_added_to_cart', 'cart_item_count', 'registered_date', 'role', 'is_guest', 'purchased_product_ids', 'meta', 'unsubscribed', 'tags' ];
+    private const ORDER = [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'paid_order_count', 'total_spent', 'last_order_date', 'last_added_to_cart', 'cart_item_count', 'registered_date', 'role', 'is_guest', 'purchased_product_ids', 'meta', 'unsubscribed', 'subscribed', 'tags' ];
 
 
     /** @var callable fn( int $user_id, string $email ): array, as `CustomerStats::totals()`. */
@@ -28,12 +28,12 @@ final class CustomerProData extends CustomerData {
 
 
     /**
-     * @param callable|null $paid_orders  fn( array $query ): int[]; null = `find_paid_orders()`.
-     * @param callable|null $unsubscribed fn( string $email ): bool; null = `UnsubscribeStore::has()`.
-     * @param callable|null $stats        fn( int $user_id, string $email ): array; null = `CustomerStats::totals()`.
+     * @param callable|null $paid_orders fn( array $query ): int[]; null = `find_paid_orders()`.
+     * @param callable|null $consent     fn( string $email ): ?string; null = the stored status.
+     * @param callable|null $stats       fn( int $user_id, string $email ): array; null = `CustomerStats::totals()`.
      */
-    public function __construct( ?callable $paid_orders = null, ?callable $unsubscribed = null, ?callable $stats = null ) {
-        parent::__construct( $paid_orders, $unsubscribed );
+    public function __construct( ?callable $paid_orders = null, ?callable $consent = null, ?callable $stats = null ) {
+        parent::__construct( $paid_orders, $consent );
         $this->stats = $stats ?? [ CustomerStats::class, 'totals' ];
     }
 

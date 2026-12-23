@@ -68,8 +68,8 @@ final class UninstallerTest extends TestCase {
         $this->assertSame(
             [
                 "DELETE FROM `wp_options` WHERE option_name LIKE 'yaymatik\\\\_%'",
-                "DELETE FROM `wp_postmeta` WHERE meta_key LIKE '\\\\_yaymatik\\\\_%'",
-                "DELETE FROM `wp_wc_orders_meta` WHERE meta_key LIKE '\\\\_yaymatik\\\\_%'",
+                "DELETE FROM `wp_postmeta` WHERE meta_key LIKE '\\\\_yaymatik\\\\_%' OR meta_key = '_wc_other/yaymatik/marketing-opt-in'",
+                "DELETE FROM `wp_wc_orders_meta` WHERE meta_key LIKE '\\\\_yaymatik\\\\_%' OR meta_key = '_wc_other/yaymatik/marketing-opt-in'",
                 "DELETE FROM `wp_usermeta` WHERE meta_key LIKE 'yaymatik\\\\_%' OR meta_key LIKE '\\\\_yaymatik\\\\_%'",
             ],
             array_slice( $sql, count( $drops ) )
@@ -77,6 +77,7 @@ final class UninstallerTest extends TestCase {
         foreach ( $this->queries() as $query ) {
             $this->assertStringNotContainsString( 'wp_posts', $query );
         }
+        $this->assertSame( \YayMatik\Workflow\Core\Consent\OptIn::META, '_wc_other/yaymatik/marketing-opt-in', 'the key the checkout saves' );
     }
 
     public function test_without_hpos_tables_order_meta_is_skipped(): void {

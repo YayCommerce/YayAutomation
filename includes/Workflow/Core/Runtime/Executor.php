@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Utils\Logger;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\GoneEntity;
@@ -25,6 +26,7 @@ use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\Triggers\CartTrigger;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\Extension\Register\ExtensionAction;
 
@@ -47,6 +49,9 @@ final class Executor {
 
     /** Seconds before each next try: 1 minute, 5 minutes, 15 minutes, 1 hour, 3 hours. */
     private const BACKOFF = [ 60, 300, 900, 3600, 10800 ];
+
+    /** Seconds before each try again of a step whose consent read failed (2, 5, 15 minutes), whatever its Retries. */
+    private const CONSENT_BACKOFF = [ 120, 300, 900 ];
 
     /** Step result → `run_steps` status. */
     private const STATUS_OF = [
@@ -165,6 +170,28 @@ final class Executor {
         return $trigger instanceof Trigger ? $trigger->stop_reason( (string) ( $run['subject'] ?? '' ) ) : null;
     }
 
+    /**
+     * Transactional-only when the run's workflow and every run that called it have the switch on and none began with a
+     * cart trigger: a cart reminder must not reach an unsubscribed shopper through a called workflow, nor through a run
+     * pinned to a cart version of a workflow switched on later.
+     *
+     * @param array $run
+     */
+    private function transactional( array $run ): bool {
+        for ( $depth = 0; $run && $depth <= Dispatcher::MAX_DEPTH; ++$depth ) {
+            if ( ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) ) instanceof CartTrigger
+                || empty( $this->workflows->find( (int) $run['workflow_id'] )['settings']['transactional'] ) ) {
+                return false;
+            }
+            $parent = (int) ( $run['parent_run_id'] ?? 0 );
+            if ( ! $parent ) {
+                return true;
+            }
+            $run = $this->runs->find_run( $parent );
+        }
+        return false;
+    }
+
     private function slice( array $run ): string {
         $id    = (int) $run['id'];
         $graph = $this->graphs->graph( (int) $run['version_id'] );
@@ -176,6 +203,8 @@ final class Executor {
         $scope = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
         $test  = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
         $scope->set_test( $test );
+        // Read each slice: a waiting run follows the switch as it is when it resumes.
+        $scope->set_transactional( $this->transactional( $run ) );
         $trigger = ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) );
         $scope->set_trigger( $trigger instanceof Trigger ? $trigger->configured( (array) ( GraphSchema::trigger( $graph['nodes'] )['data']['config'] ?? [] ) ) : null );
         $scope->set_output_display( self::output_display( $nodes, $this->steps ) );
@@ -667,9 +696,13 @@ final class Executor {
             $result = StepResult::ok( $result->outputs() );
             $mark   = 'wait';
         }
-        $tries = $reopened ? (int) $reopened['attempt'] : 1;
-        if ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) {
-            $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ] );
+        $tries   = $reopened ? (int) $reopened['attempt'] : 1;
+        $retries = (int) ( $node['data']['retries'] ?? 0 );
+        // Past its own tries, a consent failure still has what is left of the step's Retries, as any passing failure.
+        $consent = $result->is_failed() && $result->is_unavailable() && ! $scope->is_test() && ( $tries <= count( self::CONSENT_BACKOFF ) || $tries <= $retries ) && $this->queue->available();
+        if ( $consent || ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= $retries && $this->queue->available() ) ) {
+            $delay          = $consent && $tries <= count( self::CONSENT_BACKOFF ) ? self::CONSENT_BACKOFF[ $tries - 1 ] : self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ];
+            $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + $delay );
             $outcome['row'] = $row_id;
             return $outcome;
         }
@@ -761,6 +794,8 @@ final class Executor {
             return $result;
         } catch ( GoneEntity $gone ) {
             return StepResult::skipped( self::gone_message( $gone ) );
+        } catch ( ConsentUnavailable $e ) {
+            return StepResult::unavailable( ConsentUnavailable::step_message() );
         } catch ( \Throwable $e ) {
             return StepResult::failed( self::message( $e ) );
         }
