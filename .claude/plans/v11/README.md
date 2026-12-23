@@ -4,12 +4,12 @@ Core and product work for v1.1, as `docs/ROADMAP-dev.md` § v1.1 lists it (desig
 
 Extensions are not here: they stay in `../ecosystem/` with lane A (`.claude/lanes/a.md`): activation-missing-plugin, yaymagic-live-preview, copy-scaffolds, then each product's real adapter in its own repo.
 
-Scope check (Dec 8, Jack): every v1.1 item in `docs/ROADMAP-dev.md` (V11.1–V11.10 and the whole Backlog line, not only picks), `docs/ROADMAP-v1.0.md` § Out of scope, `docs/extensions-roadmap.md` (D7, D10, D16, D22, D27–D30, D33) and `docs/workflow-core-design.md` §10 is in a plan below. Where the repo and the leader disagree, the leader's latest word wins: connectors are v1.2 (Dec 7), so Slack message moves there.
+Scope check (Dec 8, Jack): every v1.1 item in `docs/ROADMAP-dev.md` (V11.1–V11.10 and the whole Backlog line, not only picks), `docs/ROADMAP-v1.0.md` § Out of scope, `docs/extensions-roadmap.md` (D7, D10, D16, D22, D27–D30, D33) and `docs/workflow-core-design.md` §10 is in a plan below. Where the repo and the leader disagree, the leader's latest word wins. The [v1.1 release board](../versions/v1.1/v1.1-release-board.md) (D1, D2, Dec 21) replaces the Dec 7 note that put connectors and segments in v1.2: v1.1 also takes scheduling SC1–SC4 and SC11 (Jack, [scheduling-roadmap.md](../scheduling/scheduling-roadmap.md)) and connectors CN1–CN4 (Mike, [connectors-roadmap.md](../connectors/connectors-roadmap.md)). CN5 and later, and segments, ship in the first release they are ready for and never hold one. Their status lives in those roadmaps, not in the table below.
 
 ## Rules for every v11 plan
 
 - **1.0 has shipped.** Pro 1.0.0 sites hold live data in the same tables. Every schema change bumps `yaymatik_db_version` and upgrades with dbDelta; workflows, graphs, waiting runs and unsubscribes saved by 1.0 keep working. Each plan proves it with an upgrade test.
-- **v1.2 must not rewrite core.** v1.2 (leader, Dec 7) is template library + extensions, connectors, customer segments, AI. If getting a v11 piece wrong would force v1.2 to rewrite `Executor`, `GraphSchema`, `Validator`, `Scope` or migrate data, the v11 plan gets it right now. Anything v1.2 can add as new classes, tables or MINOR API keys stays out ("no code for later" still holds: each seam below has a v1.1 user).
+- **v1.2 must not rewrite core.** v1.2 ([release board](../versions/v1.2/v1.2-release-board.md)) is Mati (AI), template library TL1–TL2, subscribers SB1 and scheduling SC6; connectors CN5 and later and segments land in the first release they are ready for, under the same rule. If getting a v11 piece wrong would force v1.2 to rewrite `Executor`, `GraphSchema`, `Validator`, `Scope` or migrate data, the v11 plan gets it right now. Anything v1.2 can add as new classes, tables or MINOR API keys stays out ("no code for later" still holds: each seam below has a v1.1 user).
 - **Editions.** The runtime is Free (design §8): For each, Get data, Interval, Call workflow, retries, replay, manual runs, Switch, Set variable, Stop, tags. Pro: A/B split and templates that combine products (D7).
 - **WordPress.org.** Lite 1.0.0 is in review. Fixes for it go on `release/1.0` (tag `v1.0.0-wporg-r2`, plan 044), then merge into `develop`. `develop` stays at 1.0.0 until `release-1.1.0`. Lite 1.1 calls no external service.
 - **Declarative steps.** Every new step has `description`, typed settings and outputs, and its `handles`: the AI catalog in v1.2 reads them as they are.
@@ -55,7 +55,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - A/B split (Pro): weighted handles, picked from the run id so a replay takes the same path.
 
 ### 3 for-each
-- Container with `body` and `done`. Source: a list source, `page( $cursor, $size )` keyset by id. Order items and cart items are one-page sources; Get data (plan 4) and segments (v1.2) are query sources.
+- Container with `body` and `done`. Source: a list source, `page( $cursor, $size )` keyset by id. Order items and cart items are one-page sources; Get data (plan 4) and segments (when ready) are query sources.
 - The frame holds source, cursor, index; a slice ends at a batch boundary.
 - A limit per run (setting); hitting it adds a diagnostic to the run.
 - `loop.item`, `loop.index`; after `done`, `steps.<loop>.count`.
@@ -75,7 +75,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Health check notes when WP-Cron is off. Template: Daily order digest (Interval → Get orders → Send internal email).
 
 ### 5b loop-actions
-- Inside a For each body, `order` / `customer` data resolve to `loop.item` when its type matches, and a step's `requires` is met by the loop's item type: Add note, Change status, Add tag act on each item of Get orders / Get customers. Core change (`Scope`, `Validator`, TS `availableData` / `fieldsAt`) that plan 9's tag actions and v1.2 segments need to act on each loop item. Independent of plan 9 (its tag actions work on the trigger's customer / order); tagging each loop item works once both have landed, in either order. It lands before v1.2 segments.
+- Inside a For each body, `order` / `customer` data resolve to `loop.item` when its type matches, and a step's `requires` is met by the loop's item type: Add note, Change status, Add tag act on each item of Get orders / Get customers. Core change (`Scope`, `Validator`, TS `availableData` / `fieldsAt`) that plan 9's tag actions and segments need to act on each loop item. Independent of plan 9 (its tag actions work on the trigger's customer / order); tagging each loop item works once both have landed, in either order. It lands before segments.
 
 ### 6 retries-replay
 - Per-step retries (0–5) with backoff. Only `fail( $reason, true )` retries (D29); an interrupted step never retries by itself (it may have acted, or the old worker may be alive) but can be replayed. Same row, `attempt` + 1, run waiting until the next try; the step key stays.
@@ -88,7 +88,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Run limit per workflow: runs per hour / day as a workflow setting (`workflows.settings`, DB 11), beside the rate-limit pause. Over it a start is refused and counted.
 
 ### 7 call-workflow
-- Called by workflow trigger with typed inputs (the same declaration a v1.2 webhook-in trigger reuses).
+- Called by workflow trigger with typed inputs (the same declaration the webhook-in trigger, CN3 in v1.1, reuses).
 - Call workflow action: picks an active called workflow, maps inputs with variables. Async: the caller goes on; no return value in 1.1.
 - The child run stores the calling step's key, so a retried or replayed Call starts it once. Depth + 1, max 5, the loop guard as today. A called workflow off or deleted: the step is Skipped; the Validator warns.
 
@@ -99,7 +99,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 ### 9 tags
 - Two tables (DB 13): `tags` (immutable ASCII `tag_key`, display `name`) and `tag_links` for customers (user id, or lowercased email for a guest) and orders (order id); unique per tag and object; queryable for segments (D16).
 - Customer: Add customer tag, Remove customer tag, Customer tag added trigger, `customer.tags` in conditions. Order: Add order tag, Remove order tag, `order.tags` in conditions, tags shown and edited on the order edit screen.
-- Get orders / Get customers filter by tags (matches any / all / none) through one compiler path that v1.2 segments reuse.
+- Get orders / Get customers filter by tags (matches any / all / none) through one compiler path that segments reuse.
 - Tags page (counts, where used, rename, delete); privacy export and erase of tags; uninstall drops both tables. Template 8 (YaySMTP bounce → tag) joins.
 
 ### 9b consent
@@ -130,7 +130,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Wait inside For each: allowed.
 - Call workflow: async in 1.1; waiting for a result and a Return step come later with "wait for event" (D14), as new files.
 - Consent per channel, opt-in mode and transactional-only workflows come right after tags, as plan 9b.
-- Slack message moves to v1.2 Connectors (leader, Dec 7; D30). Retries stay in 1.1: Send email and extensions use them now, connectors in v1.2.
+- Slack message is connector CN5 (D30), shipped when ready (release board D1, Dec 21). Retries stay in 1.1: Send email and extensions use them now, HTTP request (CN4) in 1.1 too.
 - Order tags stay in 1.1, on the tags table.
 - Waiting runs on Update (design §10 P3): still cancelled in 1.1.
 - Get customers: accounts only; guests come through tags and segments.
@@ -139,4 +139,4 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 
 ## Out of scope for 1.1
 
-D11 search pickers and repeater, D12 promoting the API, D14 event timeline and waiting for events, D18 broadcasts and segments, connectors incl. Slack message, connections and HTTP (v1.2), segments (v1.2), AI (v1.2), the extensions-roadmap "Deferred" lines.
+D11 search pickers and repeater, D12 promoting the API, D14 event timeline and waiting for events, D18 broadcasts, AI (v1.2), the extensions-roadmap "Deferred" lines. When ready, never holding 1.1: Slack message and the other connectors from CN5, segments.
