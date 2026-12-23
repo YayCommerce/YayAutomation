@@ -1,7 +1,7 @@
 import type { DueSetting, DueWhen } from '@yaymatik/types';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
-export const MAX_DUE_DAYS = 365;
+const MAX_DUE_DAYS = 365;
 
 /** A timing a run can start on, or null. Mirrors PHP `GraphSchema::due()` and `DueTiming::of()`. */
 export function dueTiming(due: DueSetting | undefined, offered: DueWhen[]): DueSetting | null {
