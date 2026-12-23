@@ -64,7 +64,7 @@ final class DueList {
         $page   = Guard::call(
             $trigger->module(),
             $what,
-            fn() => ( $due['list'] )( self::range( $day, $after ) ),
+            fn() => ( $due['list'] )( self::range( $day, $day, $after, self::LIMIT ) ),
             function () use ( &$failed ) {
                 $failed = true;
                 return [];
@@ -117,6 +117,20 @@ final class DueList {
             'items' => $items,
             'after' => $next,
         ];
+    }
+
+    /**
+     * The first item due from today to a year ahead, for a test run; null when there is none or the list fails.
+     *
+     * @param ExtensionTrigger $trigger
+     */
+    public function first( ExtensionTrigger $trigger ): ?array {
+        $due   = (array) $trigger->due();
+        $what  = 'list ' . $trigger->id();
+        $today = ( new \DateTimeImmutable( '@' . $this->clock->now() ) )->setTimezone( wp_timezone() );
+        $page  = Guard::call( $trigger->module(), $what, fn() => ( $due['list'] )( self::range( $today->format( 'Y-m-d' ), $today->modify( '+' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), null, 1 ) ), fn() => [] );
+        $raw   = is_array( $page ) ? ( $page[0] ?? null ) : null;
+        return null === $raw ? null : $this->item( $trigger, $what, $raw );
     }
 
     /**
@@ -175,22 +189,23 @@ final class DueList {
     }
 
     /**
-     * `list`'s range for one store day.
+     * `list`'s range for store days `$from` to `$to`.
      *
-     * @param string     $day
+     * @param string     $from
+     * @param string     $to
      * @param array|null $after
+     * @param int        $limit
      */
-    private static function range( string $day, ?array $after ): array {
+    private static function range( string $from, string $to, ?array $after, int $limit ): array {
         $zone = wp_timezone();
         $utc  = new \DateTimeZone( 'UTC' );
-        $from = new \DateTimeImmutable( $day . ' 00:00:00', $zone );
         return [
-            'from'     => $day,
-            'to'       => $day,
-            'from_utc' => $from->setTimezone( $utc )->format( 'Y-m-d H:i:s' ),
-            'to_utc'   => $from->modify( '+1 day' )->setTimezone( $utc )->format( 'Y-m-d H:i:s' ),
+            'from'     => $from,
+            'to'       => $to,
+            'from_utc' => ( new \DateTimeImmutable( $from . ' 00:00:00', $zone ) )->setTimezone( $utc )->format( 'Y-m-d H:i:s' ),
+            'to_utc'   => ( new \DateTimeImmutable( $to . ' 00:00:00', $zone ) )->modify( '+1 day' )->setTimezone( $utc )->format( 'Y-m-d H:i:s' ),
             'after'    => $after,
-            'limit'    => self::LIMIT,
+            'limit'    => $limit,
         ];
     }
 

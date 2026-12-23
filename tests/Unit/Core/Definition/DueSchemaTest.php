@@ -4,6 +4,8 @@ namespace YayMatik\Tests\Unit\Core\Definition;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeDueItems;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
+use YayMatik\Workflow\Core\Definition\Validator;
+use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Extension\Register\TemplateBuilder;
 use YayMatik\Workflow\Extension\Register\TemplateCheck;
@@ -261,5 +263,53 @@ final class DueSchemaTest extends TestCase {
             );
             $this->assertSame( 'Step "trigger": "due" needs a "when" the trigger offers, and 1–365 "days" before or after.', $reason, wp_json_encode( $due ) );
         }
+    }
+
+    public function test_timings_match_the_editor_cases(): void {
+        $fixture = json_decode( (string) file_get_contents( dirname( __DIR__, 3 ) . '/fixtures/due-timings.json' ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local fixture.
+        $this->assertSame( [ 'before', 'on' ], $fixture['offered'], 'setUp offers these' );
+        foreach ( $fixture['cases'] as $case ) {
+            $timing = DueTiming::of( GraphSchema::prepare( self::graph( $case['due'] ) )['nodes'][0] );
+            // The editor's "on" has no days; the runtime's counts 0.
+            if ( $timing && 'on' === $timing['when'] ) {
+                unset( $timing['days'] );
+            }
+            $this->assertSame( $case['timing'], $timing, $case['name'] );
+        }
+    }
+
+    public function test_a_due_date_trigger_without_a_timing_it_can_run_blocks_activate(): void {
+        $issue    = function ( $due ): ?array {
+            $graph = GraphSchema::prepare( self::graph( $due ) );
+            foreach ( Validator::errors(
+                [
+                    'name'  => 'Due',
+                    'graph' => $graph,
+                ]
+            ) as $error ) {
+                if ( 't' === ( $error['nodeId'] ?? '' ) ) {
+                    return $error;
+                }
+            }
+            return null;
+        };
+        $expected = [
+            'code'    => 'invalid_config',
+            'message' => 'Choose when the workflow starts: how many days before or after the date, or on the day.',
+            'field'   => 'due',
+            'nodeId'  => 't',
+        ];
+
+        $this->assertSame( $expected, $issue( null ) );
+        $this->assertSame( $expected, $issue( [ 'when' => 'before' ] ) );
+        $this->assertNull(
+            $issue(
+                [
+                    'when' => 'before',
+                    'days' => 3,
+                ]
+            )
+        );
+        $this->assertNull( $issue( [ 'when' => 'on' ] ) );
     }
 }

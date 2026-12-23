@@ -13,6 +13,7 @@ import {
   type FieldSource,
 } from '../steps/core/data';
 import { fieldsAt, loopProvidedAt, readableInOrder } from '../steps/core/variables';
+import { dueTiming } from './due';
 import { descendantsOf, triggerOf } from './graph';
 import { messages } from './messages';
 import { needsPro } from './proUsage';
@@ -187,7 +188,7 @@ export function availableData(graph: WorkflowGraph, withLoops = true): ((nodeId:
 export const sameItems = (a: string[], b: string[]) => a.length === b.length && a.every((item, i) => item === b[i]);
 
 /**
- * The one issue of a step's own settings. Mirrors PHP `Validator::step_error()`: its settings and
+ * The one issue of a step's own settings. Mirrors PHP `Validator::step_error()`: a due-date trigger's timing, its settings and
  * merge-tag syntax (`firstIssue`), then its tags' paths (a step output not above it, data the trigger
  * doesn't supply), then the data it needs.
  */
@@ -202,6 +203,9 @@ function stepIssue(
     return node.kind === 'action' ? { code: 'no_block', message: messages.noBlock } : null;
   }
   if (stepDef.inactive) return null;
+  if (stepDef.due && !dueTiming(node.data.due, stepDef.due.when)) {
+    return { code: 'invalid_config', message: messages.dueRequired, field: 'due' };
+  }
 
   const fields = fieldsAt(graph, node.id, outputsOf, loopItemOf, factsOf);
   const readable = readableInOrder(graph, node.id);

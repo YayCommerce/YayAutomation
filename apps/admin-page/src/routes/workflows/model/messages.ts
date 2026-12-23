@@ -11,6 +11,10 @@ export const messages = {
   noAction: __('Add at least one action.', 'yaymatik-automation-for-woocommerce'),
   unlinked: __('Some steps aren’t connected. Connect them or remove them.', 'yaymatik-automation-for-woocommerce'),
   noBlock: __('Choose an action.', 'yaymatik-automation-for-woocommerce'),
+  dueRequired: __(
+    'Choose when the workflow starts: how many days before or after the date, or on the day.',
+    'yaymatik-automation-for-woocommerce',
+  ),
   /* translators: %s: plugin name, e.g. "YayMail" */
   missingPlugin: __(
     'This workflow uses %1$s, which isn’t active. Activate %1$s to turn the workflow on.',

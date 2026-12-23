@@ -5,6 +5,7 @@ import { Check, CircleAlert, X, type LucideIcon } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
 import { cn } from '@/lib/utils';
+import { dueSummary } from '../../model/due';
 import { handlesOf, nodeWidth } from '../../model/graph';
 import { needsPro } from '../../model/proUsage';
 import { plainSummary, stepOf, SummaryText } from '../../steps';
@@ -93,7 +94,9 @@ export function NodeCardView({
   const { label: kindLabel, choose } = kindMeta[type];
   const graph = useContext(CanvasGraphContext);
   const stepDef = stepOf(data);
-  const summary = stepDef?.summary(data.config, graph.fieldsOf(id));
+  const due = stepDef?.due ? dueSummary(data.due, stepDef.due) : null;
+  const base = stepDef?.summary(data.config, graph.fieldsOf(id));
+  const summary = due && base ? `${due} · ${base}` : (due ?? base);
   const note = stepDef?.container ? loopNote(stepDef.loopItem(data.config)) : null;
   // Kept as saved while YayMatik Pro isn't here: greyed like a step whose plugin is off.
   const needs = needsPro({ data });

@@ -1,6 +1,8 @@
 <?php
 namespace YayMatik\Workflow\Core\Definition;
 
+use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
+use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Actions\CallWorkflow;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
@@ -769,6 +771,9 @@ final class Validator {
             ] : null;
         }
 
+        if ( $step instanceof ExtensionTrigger && $step->due() && ! DueTiming::of( $node ) ) {
+            return self::issue( 'invalid_config', Messages::get( 'dueRequired' ), 'due' );
+        }
         $config = $node['data']['config'];
         $valid  = $step->validate( $config );
         if ( is_wp_error( $valid ) ) {

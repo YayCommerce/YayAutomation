@@ -3,8 +3,10 @@ namespace YayMatik\Workflow\Extension\Register;
 
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
+use YayMatik\Workflow\Core\Runtime\SystemClock;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Run\DueList;
 use YayMatik\Workflow\Extension\Run\Guard;
 use YayMatik\Workflow\Extension\Run\RefMap;
 
@@ -49,6 +51,21 @@ final class ExtensionTrigger extends Trigger {
      */
     public function due(): ?array {
         return $this->args['due'] ?? null;
+    }
+
+    /** A due-date trigger's test run takes its first item; other extension triggers offer none. */
+    public function test_pick(): ?string {
+        return $this->due() ? '' : null;
+    }
+
+    /**
+     * The first item due from today to a year ahead, with its due date; none: [].
+     *
+     * @param int $id
+     */
+    public function test_args( int $id ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- nothing is picked.
+        $item = $this->due() ? ( new DueList( new SystemClock() ) )->first( $this ) : null;
+        return $item ? [ DueList::FACT => $item['day'] ] + $item['args'] : [];
     }
 
     public function provides(): array {

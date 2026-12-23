@@ -449,6 +449,10 @@ final class Dispatcher {
             return 0;
         }
         $args = $trigger->test_args( $picked );
+        if ( ! $args && $trigger instanceof ExtensionTrigger && $trigger->due() ) {
+            $refusal = __( 'Nothing is due in the next year.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
         $refs = $trigger->resolved_refs( $args );
         if ( null === $refs ) {
             $refusal = 'customer' === $trigger->test_pick() ? __( 'No customer with this id.', 'yaymatik-automation-for-woocommerce' ) : __( 'No order with this id.', 'yaymatik-automation-for-woocommerce' );
