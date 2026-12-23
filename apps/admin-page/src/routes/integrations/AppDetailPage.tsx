@@ -18,12 +18,31 @@ import { Button, LoadingButton } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from '@/components/ui/sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { HelpTip } from '@/components/ui/tooltip';
 import { PageCard, PageTitle } from '@/components/widget/PageWidget';
 import { errorMessage } from '@/routes/workflows/api/workflow.api';
 import { AccountDialog } from './AccountDialog';
 import type { Account, AppTypeMeta } from './api/integrations.api';
 import { useAccountsQuery, useAppsQuery, useCheckAccount, useDeleteAccount } from './api/integrations.query';
 import { AppTile, okBadge, warnBadge } from './ui';
+
+const reenterTip = () =>
+  __(
+    'The service rejected the key, or this site moved to a new address. Paste the key again.',
+    'yaymatik-automation-for-woocommerce',
+  );
+
+/** The rejected key's badge and why. */
+function ReenterBadge() {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <Badge variant="secondary" className={warnBadge}>
+        {__('Key needs updating', 'yaymatik-automation-for-woocommerce')}
+      </Badge>
+      <HelpTip content={reenterTip()} />
+    </span>
+  );
+}
 
 const usedByLabel = (account: Account) =>
   account.usedBy.length
@@ -53,7 +72,7 @@ function DeleteAccountDialog({
         <AlertDialogHeader>
           <AlertDialogTitle>
             {sprintf(
-              /* translators: %s: account name */
+              /* translators: %s: connection name */
               __('Delete “%s”?', 'yaymatik-automation-for-woocommerce'),
               account.label,
             )}
@@ -84,7 +103,17 @@ function DeleteAccountDialog({
   );
 }
 
-function AccountRow({ account, onEdit, onDelete }: { account: Account; onEdit: () => void; onDelete: () => void }) {
+function AccountRow({
+  account,
+  canTest,
+  onEdit,
+  onDelete,
+}: {
+  account: Account;
+  canTest: boolean;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
   const check = useCheckAccount();
   const inUse = account.usedBy.length > 0;
   return (
@@ -92,11 +121,7 @@ function AccountRow({ account, onEdit, onDelete }: { account: Account; onEdit: (
       <TableCell className="font-medium">
         <div className="flex items-center gap-2">
           {account.label}
-          {account.status === 'reenter' && (
-            <Badge variant="secondary" className={warnBadge}>
-              {__('Re-enter the key', 'yaymatik-automation-for-woocommerce')}
-            </Badge>
-          )}
+          {account.status === 'reenter' && <ReenterBadge />}
         </div>
       </TableCell>
       <TableCell className="text-muted-foreground font-mono text-xs">
@@ -108,28 +133,31 @@ function AccountRow({ account, onEdit, onDelete }: { account: Account; onEdit: (
       <TableCell className="text-muted-foreground">{formatDate(account.createdAt)}</TableCell>
       <TableCell>
         <div className="flex justify-end">
-          <LoadingButton
-            variant="ghost"
-            size="icon-sm"
-            aria-label={__('Check', 'yaymatik-automation-for-woocommerce')}
-            loading={check.isPending}
-            onClick={() =>
-              account.status === 'reenter'
-                ? onEdit()
-                : check.mutate(
-                    {
-                      input: { app: account.app, label: account.label, secret: '', fields: account.fields },
-                      id: account.id,
-                    },
-                    {
-                      onSuccess: (result) => (result.ok ? toast.success : toast.error)(result.message),
-                      onError: (error) => toast.error(errorMessage(error)),
-                    },
-                  )
-            }
-          >
-            <CircleCheck />
-          </LoadingButton>
+          {canTest && (
+            <LoadingButton
+              variant="ghost"
+              size="icon-sm"
+              aria-label={__('Test connection', 'yaymatik-automation-for-woocommerce')}
+              title={__('Test connection', 'yaymatik-automation-for-woocommerce')}
+              loading={check.isPending}
+              onClick={() =>
+                account.status === 'reenter'
+                  ? onEdit()
+                  : check.mutate(
+                      {
+                        input: { app: account.app, label: account.label, secret: '', fields: account.fields },
+                        id: account.id,
+                      },
+                      {
+                        onSuccess: (result) => (result.ok ? toast.success : toast.error)(result.message),
+                        onError: (error) => toast.error(errorMessage(error)),
+                      },
+                    )
+              }
+            >
+              <CircleCheck />
+            </LoadingButton>
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -192,11 +220,11 @@ function Accounts({ app }: { app: AppTypeMeta }) {
       <CardHeader className="border-b">
         <div className="flex items-start justify-between gap-3">
           <div className="flex flex-col gap-1.5">
-            <CardTitle className="text-base">{__('Accounts', 'yaymatik-automation-for-woocommerce')}</CardTitle>
+            <CardTitle className="text-base">{__('Connections', 'yaymatik-automation-for-woocommerce')}</CardTitle>
             <CardDescription>{app.description}</CardDescription>
           </div>
           <Button size="sm" onClick={() => setAdding(true)}>
-            <Plus aria-hidden /> {__('Add account', 'yaymatik-automation-for-woocommerce')}
+            <Plus aria-hidden /> {__('Add connection', 'yaymatik-automation-for-woocommerce')}
           </Button>
         </div>
       </CardHeader>
@@ -206,7 +234,17 @@ function Accounts({ app }: { app: AppTypeMeta }) {
             <TableRow>
               <TableHead>{__('Name', 'yaymatik-automation-for-woocommerce')}</TableHead>
               <TableHead>{app.secretLabel}</TableHead>
-              <TableHead>{__('Used by', 'yaymatik-automation-for-woocommerce')}</TableHead>
+              <TableHead>
+                <span className="inline-flex items-center gap-1.5">
+                  {__('Used by', 'yaymatik-automation-for-woocommerce')}
+                  <HelpTip
+                    content={__(
+                      'Workflows using it. You can’t delete it while they do.',
+                      'yaymatik-automation-for-woocommerce',
+                    )}
+                  />
+                </span>
+              </TableHead>
               <TableHead>{__('Added', 'yaymatik-automation-for-woocommerce')}</TableHead>
               <TableHead className="w-28">
                 <span className="sr-only">{__('Actions', 'yaymatik-automation-for-woocommerce')}</span>
@@ -218,6 +256,7 @@ function Accounts({ app }: { app: AppTypeMeta }) {
               <AccountRow
                 key={account.id}
                 account={account}
+                canTest={app.kind !== 'api'}
                 onEdit={() => setEditing(account)}
                 onDelete={() => {
                   setDeleting(account);
@@ -229,7 +268,12 @@ function Accounts({ app }: { app: AppTypeMeta }) {
             {!isPending && !accounts?.length && (
               <TableRow>
                 <TableCell colSpan={5} className="text-muted-foreground py-8 text-center text-[13px]">
-                  {error ? errorMessage(error) : __('No accounts yet.', 'yaymatik-automation-for-woocommerce')}
+                  {error
+                    ? errorMessage(error)
+                    : __(
+                        'No connections yet. Add one to use it in your workflows.',
+                        'yaymatik-automation-for-woocommerce',
+                      )}
                 </TableCell>
               </TableRow>
             )}
@@ -251,7 +295,7 @@ function Accounts({ app }: { app: AppTypeMeta }) {
   );
 }
 
-/** One app: its accounts. Opened from its card, or from a step's "Add account" (`?add=1`). */
+/** One app: its connections. Opened from its card, or from a step's "Add connection" (`?add=1`). */
 export default function AppDetailPage() {
   const { appId = '' } = useParams();
   const { data, error, isPending } = useAppsQuery();
@@ -271,9 +315,7 @@ export default function AppDetailPage() {
               <AppTile icon={app.icon} />
               <PageTitle>{app.label}</PageTitle>
               {app.reenter > 0 ? (
-                <Badge variant="secondary" className={warnBadge}>
-                  {__('Re-enter the key', 'yaymatik-automation-for-woocommerce')}
-                </Badge>
+                <ReenterBadge />
               ) : (
                 app.accounts > 0 && (
                   <Badge variant="secondary" className={okBadge}>

@@ -214,7 +214,7 @@ final class SendSlackMessageTest extends TestCase {
         $result = ( new SendSlackMessage() )->run( new Scope( [] ), self::config( [ 'thread' => false ] ) );
 
         $this->assertSame( 'failed', $result->status() );
-        $this->assertStringContainsString( 'Re-enter it in Integrations › Slack', $result->message() );
+        $this->assertStringContainsString( 'Update it in Integrations › Slack', $result->message() );
         $update = array_values( array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
         $this->assertSame( '', $update[0][2]['secret'] );
         $this->assertSame( [ 'id' => 7 ], $update[0][3] );

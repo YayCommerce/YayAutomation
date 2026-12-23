@@ -35,6 +35,9 @@ A store owner saves a key or token for an outside app once, sees every app YayMa
 - 28: Save runs the app's check and refuses when it fails; Other APIs checks only the header name (no address to call before a step sends). — confirmed (auto)
 - 29: App detail columns: Name, key (•••• last 4), Used by, Added. "Last used" waits until a step reads keys (CN4). — confirmed (auto)
 - 30: Integrations sits before Settings in the header; Segments isn't built yet. — confirmed (auto)
+- 43: "Other APIs" is renamed **Custom API** everywhere (card, filter "Custom APIs", dialog, picker, Lite catalog). — confirmed
+- 44: user-facing word **connection** replaces "account" everywhere (step field label "Connection", "Add connection", empty states, Used by, delete messages, "Choose a connection first"). Internal code names (`account`, `AccountStore`, REST paths) stay unchanged. — confirmed
+- 45: the user-facing text pass covers all new screens. — confirmed
 
 ## Meta
 - Target branch: feature/connectors-accounts

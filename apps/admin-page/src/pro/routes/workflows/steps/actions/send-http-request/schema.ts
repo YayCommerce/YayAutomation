@@ -87,7 +87,7 @@ export const schema = () =>
       if (!TYPED_HOST.test(String(config.url ?? ''))) {
         addIssue({
           message: __(
-            'Start the URL with https:// and the server’s address, typed, not a variable.',
+            'Enter a URL that starts with https://. Type the address itself, not a variable.',
             'yaymatik-automation-for-woocommerce',
           ),
           path: path('url'),
@@ -106,7 +106,10 @@ export const schema = () =>
       }
       if (cleanHeaders(config.headers).some((header) => !headerNameValid(header.name))) {
         addIssue({
-          message: __('Enter each header’s name with no spaces, e.g. X-Source.', 'yaymatik-automation-for-woocommerce'),
+          message: __(
+            'Enter header names with no spaces, for example X-Source.',
+            'yaymatik-automation-for-woocommerce',
+          ),
           path: path('headers'),
         });
       }

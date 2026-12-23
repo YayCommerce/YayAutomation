@@ -24,7 +24,7 @@ class WebhookReceived extends Trigger {
     }
 
     public function description(): string {
-        return __( 'Starts when another service calls this workflow’s incoming webhook.', 'yaymatik-automation-for-woocommerce' );
+        return __( 'Starts when another app sends data to this workflow’s webhook URL.', 'yaymatik-automation-for-woocommerce' );
     }
 
     public function icon(): string {
@@ -36,7 +36,7 @@ class WebhookReceived extends Trigger {
     }
 
     public function summary(): string {
-        return __( 'When another service calls this workflow’s incoming webhook', 'yaymatik-automation-for-woocommerce' );
+        return __( 'When another app sends data to this workflow’s webhook URL', 'yaymatik-automation-for-woocommerce' );
     }
 
     public function provides(): array {
@@ -45,7 +45,7 @@ class WebhookReceived extends Trigger {
 
     public function fields(): array {
         return [
-            Field::inputs( 'fields', __( 'Fields from a test call', 'yaymatik-automation-for-woocommerce' ) ),
+            Field::inputs( 'fields', __( 'Sample data', 'yaymatik-automation-for-woocommerce' ) ),
         ];
     }
 

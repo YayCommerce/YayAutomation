@@ -457,9 +457,9 @@
                 "provides": [],
                 "category": "flow",
                 "label": "Webhook received",
-                "description": "Starts when another service calls this workflow’s incoming webhook.",
+                "description": "Starts when another app sends data to this workflow’s webhook URL.",
                 "icon": "webhook",
-                "summary": "When another service calls this workflow’s incoming webhook",
+                "summary": "When another app sends data to this workflow’s webhook URL",
                 "onError": "stop",
                 "retryable": false,
                 "handles": [],
@@ -470,7 +470,7 @@
                     {
                         "key": "fields",
                         "type": "inputs",
-                        "label": "Fields from a test call",
+                        "label": "Sample data",
                         "default": []
                     }
                 ],
@@ -915,7 +915,7 @@
                 "category": "flow",
                 "requires": [],
                 "label": "Send HTTP request",
-                "description": "Call an outside API and use its answer.",
+                "description": "Send data to another service, or get data back from it.",
                 "icon": "globe",
                 "summary": "{{ config.method }} {{ config.url }}",
                 "onError": "stop",
@@ -966,8 +966,8 @@
                     {
                         "key": "account",
                         "type": "account",
-                        "label": "Sign in with",
-                        "help": "Adds its key to the request. API keys live in Integrations › Other APIs.",
+                        "label": "Connection",
+                        "help": "Optional. Sends the API key of a Custom API connection.",
                         "default": null,
                         "app": "other_apis"
                     },
@@ -987,7 +987,7 @@
                         "options": [
                             {
                                 "value": "all",
-                                "label": "All trigger data, as JSON"
+                                "label": "All data from the trigger, as JSON"
                             },
                             {
                                 "value": "custom",
@@ -1023,7 +1023,7 @@
                     {
                         "key": "fields",
                         "type": "inputs",
-                        "label": "Fields from a test response",
+                        "label": "Data from a test",
                         "default": []
                     }
                 ],
@@ -1041,9 +1041,9 @@
                 "category": "flow",
                 "requires": [],
                 "label": "Send to Zapier or Make",
-                "description": "Send this workflow’s data to a Zapier or Make destination URL.",
+                "description": "Pass this workflow’s data to a Zap or a Make scenario.",
                 "icon": "zap",
-                "summary": "Send all trigger data, as JSON",
+                "summary": "Send all data from the trigger, as JSON",
                 "onError": "stop",
                 "retryable": true,
                 "handles": [],
@@ -1059,7 +1059,7 @@
                         "requiredMessage": "{{ step }} needs a Destination URL.",
                         "secret": true,
                         "placeholder": "https://hooks.zapier.com/hooks/catch/…",
-                        "help": "Zapier: a “Webhooks by Zapier · Catch Hook” trigger. Make: a “Custom webhook” module.",
+                        "help": "Copy it from a “Webhooks by Zapier · Catch Hook” trigger in Zapier, or a “Custom webhook” module in Make.",
                         "default": ""
                     }
                 ],
@@ -1085,11 +1085,11 @@
                         "key": "post_with",
                         "type": "select",
                         "label": "Post with",
-                        "help": "A webhook URL posts to its one channel. For a channel picker or direct messages, add your Slack app as an account.",
+                        "help": "A webhook URL posts to one fixed channel. To choose a channel or message a person, use a connection.",
                         "options": [
                             {
                                 "value": "account",
-                                "label": "A Slack account"
+                                "label": "A Slack connection"
                             },
                             {
                                 "value": "url",
@@ -1101,9 +1101,9 @@
                     {
                         "key": "account",
                         "type": "account",
-                        "label": "Account",
+                        "label": "Connection",
                         "required": true,
-                        "requiredMessage": "{{ step }} needs a Slack account.",
+                        "requiredMessage": "{{ step }} needs a Slack connection.",
                         "showIf": {
                             "field": "post_with",
                             "value": "account"
@@ -1119,7 +1119,7 @@
                         "requiredMessage": "{{ step }} needs a webhook URL.",
                         "secret": true,
                         "placeholder": "https://hooks.slack.com/services/…",
-                        "help": "Slack › your app › Incoming Webhooks › Add New Webhook. Stored encrypted; hidden after you save.",
+                        "help": "Find it in Slack › your app › Incoming Webhooks › Add New Webhook. Stored encrypted.",
                         "showIf": {
                             "field": "post_with",
                             "value": "url"
@@ -1153,7 +1153,7 @@
                         "required": true,
                         "requiredMessage": "{{ step }} needs a channel.",
                         "remote": "channels",
-                        "help": "Can’t see a private channel? Invite the app there with /invite @YayMatik, then Refresh.",
+                        "help": "Not listed? For a private channel, invite the app there with /invite @YayMatik, then click Refresh.",
                         "showIf": {
                             "field": "send_to",
                             "value": "channel"
@@ -1219,11 +1219,11 @@
                         "key": "post_with",
                         "type": "select",
                         "label": "Post with",
-                        "help": "A webhook URL posts to its one channel. For a channel picker, add your Discord bot as an account.",
+                        "help": "A webhook URL posts to one fixed channel. To choose a channel, use a connection.",
                         "options": [
                             {
                                 "value": "account",
-                                "label": "A Discord account"
+                                "label": "A Discord connection"
                             },
                             {
                                 "value": "url",
@@ -1235,9 +1235,9 @@
                     {
                         "key": "account",
                         "type": "account",
-                        "label": "Account",
+                        "label": "Connection",
                         "required": true,
-                        "requiredMessage": "{{ step }} needs a Discord account.",
+                        "requiredMessage": "{{ step }} needs a Discord connection.",
                         "showIf": {
                             "field": "post_with",
                             "value": "account"
@@ -1253,7 +1253,7 @@
                         "requiredMessage": "{{ step }} needs a webhook URL.",
                         "secret": true,
                         "placeholder": "https://discord.com/api/webhooks/…",
-                        "help": "Discord › Channel settings › Integrations › Webhooks › New webhook. Stored encrypted; hidden after you save.",
+                        "help": "Find it in Discord › Channel settings › Integrations › Webhooks › New webhook. Stored encrypted.",
                         "showIf": {
                             "field": "post_with",
                             "value": "url"
@@ -1267,7 +1267,7 @@
                         "required": true,
                         "requiredMessage": "{{ step }} needs a channel.",
                         "remote": "channels",
-                        "help": "Every text channel of the servers your bot is in. For a private one, add the bot to it. Not listed? Invite the bot to that server, then Refresh.",
+                        "help": "Not listed? Invite the bot to that server, or add it to the private channel, then click Refresh.",
                         "showIf": {
                             "field": "post_with",
                             "value": "account"
@@ -1312,7 +1312,7 @@
                         "requiredMessage": "{{ step }} needs a webhook URL.",
                         "secret": true,
                         "placeholder": "https://chat.googleapis.com/v1/spaces/…",
-                        "help": "Google Chat › Space › Apps & integrations › Webhooks. Stored encrypted; hidden after you save.",
+                        "help": "Find it in Google Chat › Space › Apps & integrations › Webhooks. Stored encrypted.",
                         "default": ""
                     },
                     {
@@ -1347,9 +1347,9 @@
                     {
                         "key": "account",
                         "type": "account",
-                        "label": "Account",
+                        "label": "Connection",
                         "required": true,
-                        "requiredMessage": "{{ step }} needs a Telegram account.",
+                        "requiredMessage": "{{ step }} needs a Telegram connection.",
                         "default": null,
                         "app": "telegram"
                     },
@@ -1360,7 +1360,7 @@
                         "required": true,
                         "requiredMessage": "{{ step }} needs a chat.",
                         "remote": "chats",
-                        "help": "Not listed? Send any message to your bot, or add it to a group and say hi, then Refresh.",
+                        "help": "Not listed? Send your bot a message, or add it to a group and say hi, then click Refresh.",
                         "options": [],
                         "default": null
                     },
@@ -1396,9 +1396,9 @@
                     {
                         "key": "account",
                         "type": "account",
-                        "label": "Account",
+                        "label": "Connection",
                         "required": true,
-                        "requiredMessage": "{{ step }} needs a Mailchimp account.",
+                        "requiredMessage": "{{ step }} needs a Mailchimp connection.",
                         "default": null,
                         "app": "mailchimp"
                     },
@@ -1471,9 +1471,9 @@
                     {
                         "key": "account",
                         "type": "account",
-                        "label": "Account",
+                        "label": "Connection",
                         "required": true,
-                        "requiredMessage": "{{ step }} needs a Mailchimp account.",
+                        "requiredMessage": "{{ step }} needs a Mailchimp connection.",
                         "default": null,
                         "app": "mailchimp"
                     },
@@ -7914,7 +7914,7 @@
                         "conditional": true,
                         "options": [],
                         "queryable": true,
-                        "help": "Worked out from the segment’s rules when the step runs.",
+                        "help": "Checked against the segment’s rules each time the step runs.",
                         "mergeTag": false
                     },
                     {

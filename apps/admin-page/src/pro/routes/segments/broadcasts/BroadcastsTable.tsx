@@ -48,7 +48,7 @@ export function BroadcastsTable() {
   if (!broadcasts.length) {
     return (
       <p className="text-muted-foreground px-2 py-10 text-center text-sm">
-        {__('No broadcasts yet. Send a segment one email with New broadcast.', 'yaymatik-automation-for-woocommerce')}
+        {__('No broadcasts yet. Click New broadcast to email a segment.', 'yaymatik-automation-for-woocommerce')}
       </p>
     );
   }
@@ -149,10 +149,10 @@ export function BroadcastsTable() {
         description={
           deleting?.status === 'sent'
             ? __(
-                'Its email and its report go. Emails already sent stay in inboxes.',
+                'The email and its report are deleted. Emails already sent stay in inboxes.',
                 'yaymatik-automation-for-woocommerce',
               )
-            : __('Its email goes, and it won’t be sent.', 'yaymatik-automation-for-woocommerce')
+            : __('The email is deleted and won’t be sent.', 'yaymatik-automation-for-woocommerce')
         }
         confirmLabel={__('Delete', 'yaymatik-automation-for-woocommerce')}
         onConfirm={() =>

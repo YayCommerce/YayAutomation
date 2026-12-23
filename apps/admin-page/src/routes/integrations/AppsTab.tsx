@@ -15,8 +15,8 @@ import { AppTile, mutedBadge, okBadge, PluginLogo, warnBadge } from './ui';
 const kinds = (): { value: Kind | null; label: string }[] => [
   { value: null, label: __('All apps', 'yaymatik-automation-for-woocommerce') },
   { value: 'plugin', label: __('WordPress plugins', 'yaymatik-automation-for-woocommerce') },
-  { value: 'service', label: __('Outside services', 'yaymatik-automation-for-woocommerce') },
-  { value: 'api', label: __('Other APIs', 'yaymatik-automation-for-woocommerce') },
+  { value: 'service', label: __('Online services', 'yaymatik-automation-for-woocommerce') },
+  { value: 'api', label: __('Custom APIs', 'yaymatik-automation-for-woocommerce') },
 ];
 
 const stateBadge: Record<CardState, string> = { on: okBadge, off: mutedBadge, warn: warnBadge };

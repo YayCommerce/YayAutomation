@@ -88,7 +88,7 @@ final class MailchimpTest extends TestCase {
         $check = ( new Mailchimp() )->check( self::KEY, [] );
 
         $this->assertFalse( $check['ok'] );
-        $this->assertStringContainsString( 'Re-enter it', $check['message'] );
+        $this->assertStringContainsString( 'Update it', $check['message'] );
     }
 
     public function test_audiences_are_listed_by_name_with_their_size(): void {

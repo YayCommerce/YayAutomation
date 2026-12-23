@@ -41,6 +41,10 @@ final class Discord extends AppType {
         return 'service';
     }
 
+    public function used_in(): string {
+        return __( 'Use it in the Send Discord message step.', 'yaymatik-automation-for-woocommerce' );
+    }
+
     public function secret_label(): string {
         return __( 'Bot token', 'yaymatik-automation-for-woocommerce' );
     }
@@ -61,7 +65,7 @@ final class Discord extends AppType {
             ],
             [
                 'title' => __( 'Invite the bot to your server', 'yaymatik-automation-for-woocommerce' ),
-                'body'  => __( 'Under OAuth2 › URL Generator, tick bot, then View Channels and Send Messages. Open the URL it makes and pick your server.', 'yaymatik-automation-for-woocommerce' ),
+                'body'  => __( 'Under OAuth2 › URL Generator, tick bot, then View Channels and Send Messages. Open the link it makes and choose your server.', 'yaymatik-automation-for-woocommerce' ),
             ],
             [
                 'title' => __( 'Paste the bot token', 'yaymatik-automation-for-woocommerce' ),
@@ -179,13 +183,13 @@ final class Discord extends AppType {
      */
     public static function error_message( int $status, int $code, string $message ): string {
         if ( 401 === $status && self::NEVER_ONLINE === $code ) {
-            return __( 'Discord refused the bot: it has never been online. Discord asks a new bot to connect once before it posts.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Discord rejected the bot: it has never been online. Discord asks a new bot to connect once before it posts.', 'yaymatik-automation-for-woocommerce' );
         }
         if ( 401 === $status ) {
-            return __( 'Discord refused the bot token. Re-enter it in Integrations › Discord.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Discord rejected the bot token. Update it in Integrations › Discord.', 'yaymatik-automation-for-woocommerce' );
         }
         if ( 429 === $status ) {
-            return __( 'Discord is busy: too many messages at once.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Discord is busy: too many messages at once. Try again in a minute.', 'yaymatik-automation-for-woocommerce' );
         }
         if ( $status >= 500 ) {
             /* translators: %d: HTTP status, e.g. 503 */
@@ -193,7 +197,7 @@ final class Discord extends AppType {
         }
         switch ( $code ) {
             case 10003:
-                return __( 'Discord can’t find this channel: it was deleted. Refresh and pick another.', 'yaymatik-automation-for-woocommerce' );
+                return __( 'Discord can’t find this channel: it was deleted. Click Refresh and choose another.', 'yaymatik-automation-for-woocommerce' );
             case 50001:
                 return __( 'The bot can’t see this channel. Give it View Channel there, or invite it to the server again.', 'yaymatik-automation-for-woocommerce' );
             case 50013:

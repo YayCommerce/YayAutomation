@@ -29,7 +29,7 @@ class SendGoogleChatMessage extends SendChatMessage {
     }
 
     protected function url_help(): string {
-        return __( 'Google Chat › Space › Apps & integrations › Webhooks. Stored encrypted; hidden after you save.', 'yaymatik-automation-for-woocommerce' );
+        return __( 'Find it in Google Chat › Space › Apps & integrations › Webhooks. Stored encrypted.', 'yaymatik-automation-for-woocommerce' );
     }
 
     /**

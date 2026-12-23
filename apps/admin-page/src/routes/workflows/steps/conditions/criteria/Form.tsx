@@ -355,6 +355,7 @@ function RuleBox({
       >
         <div className="col-span-2 min-w-0">
           <VariablePicker
+            title={__('Choose data', 'yaymatik-automation-for-woocommerce')}
             conditionalOnly
             autoOpen={autoOpen}
             onSelect={(key) => onChange(ruleForField(rule, key, fields))}

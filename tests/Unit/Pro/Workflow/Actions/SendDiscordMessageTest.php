@@ -140,7 +140,7 @@ final class SendDiscordMessageTest extends TestCase {
         $result = ( new SendDiscordMessage() )->run( new Scope( [] ), self::config() );
 
         $this->assertSame( 'failed', $result->status() );
-        $this->assertStringContainsString( 'Re-enter it in Integrations › Discord', $result->message() );
+        $this->assertStringContainsString( 'Update it in Integrations › Discord', $result->message() );
         $update = array_values( array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
         $this->assertSame( '', $update[0][2]['secret'] );
         $this->assertSame( [ 'id' => 7 ], $update[0][3] );
@@ -177,7 +177,7 @@ final class SendDiscordMessageTest extends TestCase {
         $this->account();
         $result = ( new SendDiscordMessage() )->run( new Scope( [] ), self::config() );
 
-        $this->assertSame( 'Discord is busy: too many messages at once.', $result->message() );
+        $this->assertSame( 'Discord is busy: too many messages at once. Try again in a minute.', $result->message() );
         $this->assertTrue( $result->retry() );
     }
 

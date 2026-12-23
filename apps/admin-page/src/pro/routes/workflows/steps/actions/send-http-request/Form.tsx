@@ -8,6 +8,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button, LoadingButton } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
+import { HelpTip } from '@/components/ui/tooltip';
 import { errorMessage } from '@/routes/workflows/api/workflow.api';
 import { useEmailTools } from '@/routes/workflows/steps/core/fields/emailTools';
 import { StepForm } from '@/routes/workflows/steps/core/fields/StepForm';
@@ -24,7 +25,15 @@ function Headers({ rows, onChange }: { rows: HttpHeader[]; onChange: (rows: Http
     onChange(rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium">{__('Headers', 'yaymatik-automation-for-woocommerce')}</span>
+      <span className="flex items-center gap-1.5 text-sm font-medium">
+        {__('Headers', 'yaymatik-automation-for-woocommerce')}
+        <HelpTip
+          content={__(
+            'Extra details sent with the request, such as an API version. The service’s API docs say which it needs.',
+            'yaymatik-automation-for-woocommerce',
+          )}
+        />
+      </span>
       {rows.map((row, index) => (
         <div key={index} className="flex gap-2">
           <Input
@@ -51,7 +60,7 @@ function Headers({ rows, onChange }: { rows: HttpHeader[]; onChange: (rows: Http
       ))}
       {invalid && (
         <p className="text-destructive m-0 text-[13px]">
-          {__('Enter each header’s name with no spaces, e.g. X-Source.', 'yaymatik-automation-for-woocommerce')}
+          {__('Enter header names with no spaces, for example X-Source.', 'yaymatik-automation-for-woocommerce')}
         </p>
       )}
       <Button
@@ -103,7 +112,7 @@ function Outputs({ keys }: { keys: string[] }) {
   );
 }
 
-/** Method, URL, account and body drawn from the catalog; headers under More options; Send test learns the response's fields. */
+/** Method, URL, connection and body drawn from the catalog; headers under More options; Send test learns the response's fields. */
 export function SendHttpRequestForm({ config, onChange }: StepFormProps<SendHttpRequestConfig>) {
   const { workflowId = '' } = useParams();
   const tools = useEmailTools();

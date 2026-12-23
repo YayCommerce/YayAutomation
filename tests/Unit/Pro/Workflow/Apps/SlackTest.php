@@ -70,7 +70,7 @@ final class SlackTest extends TestCase {
         );
         $check = ( new Slack() )->check( 'xoxb-test-1', [] );
         $this->assertFalse( $check['ok'] );
-        $this->assertStringContainsString( 'Re-enter it in Integrations › Slack', $check['message'] );
+        $this->assertStringContainsString( 'Update it in Integrations › Slack', $check['message'] );
     }
 
     public function test_channels_come_from_every_page_and_private_ones_say_so(): void {

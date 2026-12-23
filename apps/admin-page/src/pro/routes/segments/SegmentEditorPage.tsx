@@ -197,7 +197,7 @@ function Preview({ id, criteria, valid }: { id: number; criteria: CriteriaConfig
           </div>
           <p className="text-muted-foreground text-[12.5px]">
             {__(
-              'The first 10. A workflow or broadcast works out who matches when it uses the segment.',
+              'Showing the first 10. Workflows and broadcasts check who matches each time they use it.',
               'yaymatik-automation-for-woocommerce',
             )}
           </p>

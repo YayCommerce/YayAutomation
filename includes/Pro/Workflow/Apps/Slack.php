@@ -43,6 +43,10 @@ final class Slack extends AppType {
         return 'service';
     }
 
+    public function used_in(): string {
+        return __( 'Use it in the Send Slack message step.', 'yaymatik-automation-for-woocommerce' );
+    }
+
     public function secret_label(): string {
         return __( 'Bot token', 'yaymatik-automation-for-woocommerce' );
     }
@@ -54,14 +58,14 @@ final class Slack extends AppType {
     public function setup(): array {
         return [
             [
-                'title' => __( 'Create the app from our manifest', 'yaymatik-automation-for-woocommerce' ),
-                'body'  => __( 'Opens Slack with the app’s name and permissions filled in. Pick your workspace and click Create.', 'yaymatik-automation-for-woocommerce' ),
+                'title' => __( 'Create a Slack app for your store', 'yaymatik-automation-for-woocommerce' ),
+                'body'  => __( 'Opens Slack with everything filled in. Choose your workspace and click Create.', 'yaymatik-automation-for-woocommerce' ),
                 'link'  => [
                     'label' => __( 'Open Slack', 'yaymatik-automation-for-woocommerce' ),
                     'url'   => 'https://api.slack.com/apps?new_app=1&manifest_json=' . rawurlencode( self::manifest() ),
                 ],
                 'copy'  => [
-                    'label' => __( 'Copy manifest', 'yaymatik-automation-for-woocommerce' ),
+                    'label' => __( 'Copy app settings', 'yaymatik-automation-for-woocommerce' ),
                     'text'  => self::manifest(),
                 ],
             ],
@@ -71,7 +75,7 @@ final class Slack extends AppType {
             ],
             [
                 'title' => __( 'Paste the Bot User OAuth Token', 'yaymatik-automation-for-woocommerce' ),
-                'body'  => __( 'Under OAuth & Permissions. It starts with xoxb-.', 'yaymatik-automation-for-woocommerce' ),
+                'body'  => __( 'Find it under OAuth & Permissions. It starts with xoxb-.', 'yaymatik-automation-for-woocommerce' ),
             ],
         ];
     }
@@ -197,7 +201,7 @@ final class Slack extends AppType {
             return __( 'Slack answered with no data. Try again later.', 'yaymatik-automation-for-woocommerce' );
         }
         if ( in_array( $code, self::TOKEN_ERRORS, true ) ) {
-            return __( 'Slack refused the bot token. Re-enter it in Integrations › Slack.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Slack rejected the bot token. Update it in Integrations › Slack.', 'yaymatik-automation-for-woocommerce' );
         }
         switch ( $code ) {
             case 'not_in_channel':
@@ -210,11 +214,11 @@ final class Slack extends AppType {
             case 'cannot_dm_bot':
                 return __( 'Slack can’t message this person: they left the workspace or are a bot.', 'yaymatik-automation-for-woocommerce' );
             case 'missing_scope':
-                return __( 'The Slack app is missing a permission. Create it again from the manifest in Integrations › Slack.', 'yaymatik-automation-for-woocommerce' );
+                return __( 'The Slack app is missing a permission. Create it again from Integrations › Slack.', 'yaymatik-automation-for-woocommerce' );
             case 'msg_too_long':
                 return __( 'The message is too long for Slack.', 'yaymatik-automation-for-woocommerce' );
             case 'ratelimited':
-                return __( 'Slack is busy: too many messages at once.', 'yaymatik-automation-for-woocommerce' );
+                return __( 'Slack is busy: too many messages at once. Try again in a minute.', 'yaymatik-automation-for-woocommerce' );
         }
         /* translators: %s: Slack's error code, e.g. "no_text" */
         return sprintf( __( 'Slack refused it: %s.', 'yaymatik-automation-for-woocommerce' ), $code );

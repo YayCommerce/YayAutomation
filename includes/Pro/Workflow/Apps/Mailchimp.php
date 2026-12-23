@@ -36,6 +36,10 @@ final class Mailchimp extends AppType {
         return 'service';
     }
 
+    public function used_in(): string {
+        return __( 'Use it in the Mailchimp contact and tag steps.', 'yaymatik-automation-for-woocommerce' );
+    }
+
     public function secret_label(): string {
         return __( 'API key', 'yaymatik-automation-for-woocommerce' );
     }
@@ -172,10 +176,10 @@ final class Mailchimp extends AppType {
      */
     public static function error_message( int $status, string $title, string $detail ): string {
         if ( 401 === $status ) {
-            return __( 'Mailchimp refused the API key. Re-enter it in Integrations › Mailchimp.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Mailchimp rejected the API key. Update it in Integrations › Mailchimp.', 'yaymatik-automation-for-woocommerce' );
         }
         if ( 429 === $status ) {
-            return __( 'Mailchimp is busy: too many requests at once.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Mailchimp is busy right now. Try again in a minute.', 'yaymatik-automation-for-woocommerce' );
         }
         if ( $status >= 500 ) {
             /* translators: %d: HTTP status, e.g. 503 */

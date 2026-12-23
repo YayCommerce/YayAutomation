@@ -28,7 +28,7 @@ export default function SegmentTemplatesPage() {
             <h3 className="text-lg font-semibold">{__('Segment templates', 'yaymatik-automation-for-woocommerce')}</h3>
             <p className="text-muted-foreground text-[13px]">
               {__(
-                'Pick a group. Use opens it in the editor, where you can change any value.',
+                'Choose a group to start from. You can change any rule before you save.',
                 'yaymatik-automation-for-woocommerce',
               )}
             </p>

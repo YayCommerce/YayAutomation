@@ -8,7 +8,7 @@ const ADD = 'add';
 const NONE = 'none';
 const OTHER = 'other';
 
-/** Catalog `account`: the app's accounts ("None" first unless required), `other` (e.g. "A webhook URL"), and "Add account" in a new tab. */
+/** Catalog `account`: the app's connections ("None" first unless required), `other` (e.g. "A webhook URL"), and "Add connection" in a new tab. */
 export function AccountSelect({
   app,
   id,
@@ -39,21 +39,21 @@ export function AccountSelect({
       }}
     >
       <SelectTrigger id={id} className="w-full" aria-invalid={invalid}>
-        <SelectValue placeholder={__('Choose an account', 'yaymatik-automation-for-woocommerce')} />
+        <SelectValue placeholder={__('Choose a connection', 'yaymatik-automation-for-woocommerce')} />
       </SelectTrigger>
       <SelectContent>
         {optional && <SelectItem value={NONE}>{__('None', 'yaymatik-automation-for-woocommerce')}</SelectItem>}
         {accounts.map((account) => (
           <SelectItem key={account.id} value={String(account.id)}>
             {account.status === 'reenter'
-              ? `${account.label} (${__('re-enter the key', 'yaymatik-automation-for-woocommerce')})`
+              ? `${account.label} (${__('key needs updating', 'yaymatik-automation-for-woocommerce')})`
               : account.label}
           </SelectItem>
         ))}
         {other && <SelectItem value={OTHER}>{other.label}</SelectItem>}
         {(accounts.length > 0 || other) && <SelectSeparator />}
         <SelectItem value={ADD}>
-          <Plus aria-hidden /> {__('Add account', 'yaymatik-automation-for-woocommerce')}
+          <Plus aria-hidden /> {__('Add connection', 'yaymatik-automation-for-woocommerce')}
         </SelectItem>
       </SelectContent>
     </Select>

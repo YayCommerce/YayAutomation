@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { HelpTip } from '@/components/ui/tooltip';
 import { AccountError, type Account, type AccountInput, type AppTypeMeta } from './api/integrations.api';
 import { useCheckAccount, useSaveAccount } from './api/integrations.query';
 import { CheckResult } from './ui';
@@ -25,6 +26,7 @@ function DialogField({
   onChange,
   placeholder,
   help,
+  tip,
   error,
   secret,
 }: {
@@ -34,12 +36,16 @@ function DialogField({
   onChange: (value: string) => void;
   placeholder?: string;
   help?: string;
+  tip?: string;
   error?: string;
   secret?: boolean;
 }) {
   return (
     <div className="grid gap-2">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-center gap-1.5">
+        <Label htmlFor={id}>{label}</Label>
+        {tip && <HelpTip content={tip} />}
+      </div>
       <Input
         id={id}
         value={value}
@@ -106,7 +112,7 @@ function SetupSteps({ steps }: { steps: AppTypeMeta['setup'] }) {
   );
 }
 
-/** Add an account of an app, or edit one (`account`): its secret is never shown, only replaced. */
+/** Add a connection to an app, or edit one (`account`): its secret is never shown, only replaced. */
 export function AccountDialog({
   app,
   account,
@@ -122,7 +128,9 @@ export function AccountDialog({
     app: app.id,
     label: account?.label ?? '',
     secret: '',
-    fields: Object.fromEntries(app.fields.map((field) => [field.key, account?.fields[field.key] ?? ''])),
+    fields: Object.fromEntries(
+      app.fields.map((field) => [field.key, account ? (account.fields[field.key] ?? '') : (field.default ?? '')]),
+    ),
   }));
   const save = useSaveAccount(app.id, account?.id);
   const check = useCheckAccount();
@@ -137,6 +145,7 @@ export function AccountDialog({
   const fieldError = (key: string) => (onField === key ? failure?.message : undefined);
   const formError = failure && !onField ? failure.message : undefined;
   const reenter = account?.status === 'reenter';
+  const custom = app.kind === 'api';
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && !save.isPending && onClose()}>
@@ -152,25 +161,20 @@ export function AccountDialog({
             <DialogTitle>
               {account
                 ? sprintf(
-                    /* translators: %s: app name, e.g. "Other APIs" */
-                    __('Edit a %s account', 'yaymatik-automation-for-woocommerce'),
-                    app.label,
+                    /* translators: %s: connection name, e.g. "Acme workspace" */
+                    __('Edit %s', 'yaymatik-automation-for-woocommerce'),
+                    account.label,
                   )
-                : sprintf(
-                    /* translators: %s: app name, e.g. "Other APIs" */
-                    __('Add a %s account', 'yaymatik-automation-for-woocommerce'),
-                    app.label,
-                  )}
+                : custom
+                  ? __('Connect a custom API', 'yaymatik-automation-for-woocommerce')
+                  : sprintf(
+                      /* translators: %s: app name, e.g. "Slack" */
+                      __('Connect %s', 'yaymatik-automation-for-woocommerce'),
+                      app.label,
+                    )}
             </DialogTitle>
             <DialogDescription>
-              {sprintf(
-                /* translators: %s: what the secret is called, e.g. "API key" */
-                __(
-                  'Saved once, then picked in any step that signs in to it. The %s stays on this site and is hidden after you save.',
-                  'yaymatik-automation-for-woocommerce',
-                ),
-                app.secretLabel,
-              )}
+              {app.usedIn} {__('Your key is stored encrypted on this site.', 'yaymatik-automation-for-woocommerce')}
             </DialogDescription>
           </DialogHeader>
           <DialogField
@@ -179,6 +183,7 @@ export function AccountDialog({
             placeholder={app.namePlaceholder}
             value={input.label}
             onChange={(label) => change({ label })}
+            help={__('Use a name you’ll recognize.', 'yaymatik-automation-for-woocommerce')}
             error={fieldError('label')}
           />
           {!account && app.setup.length > 0 && <SetupSteps steps={app.setup} />}
@@ -188,7 +193,7 @@ export function AccountDialog({
               id={`account-${field.key}`}
               label={field.label}
               placeholder={field.placeholder}
-              help={field.help}
+              tip={field.tip}
               value={input.fields[field.key] ?? ''}
               onChange={(value) => change({ fields: { ...input.fields, [field.key]: value } })}
               error={fieldError(field.key)}
@@ -198,21 +203,22 @@ export function AccountDialog({
             id="account-secret"
             secret
             label={app.secretLabel}
+            tip={app.secretTip}
             placeholder={
               account && !reenter
                 ? account.last4
                   ? sprintf(
                       /* translators: %s: last 4 characters of the saved key */
-                      __('•••• %s (leave blank to keep it)', 'yaymatik-automation-for-woocommerce'),
+                      __('•••• %s · leave empty to keep it', 'yaymatik-automation-for-woocommerce'),
                       account.last4,
                     )
-                  : __('Saved (leave blank to keep it)', 'yaymatik-automation-for-woocommerce')
+                  : __('Saved · leave empty to keep it', 'yaymatik-automation-for-woocommerce')
                 : undefined
             }
             help={
               reenter
                 ? __(
-                    'The saved key can’t be used: the service refused it, or the site moved. Enter it again.',
+                    'The service rejected the key, or this site moved to a new address. Paste the key again.',
                     'yaymatik-automation-for-woocommerce',
                   )
                 : undefined
@@ -223,33 +229,37 @@ export function AccountDialog({
           />
           {check.data && <CheckResult ok={check.data.ok} message={check.data.message} />}
           {formError && <p className="text-destructive text-[13px]">{formError}</p>}
-          <DialogFooter className="sm:justify-between">
-            <LoadingButton
-              type="button"
-              variant="outline"
-              loading={check.isPending}
-              onClick={() => {
-                save.reset();
-                check.mutate(
-                  { input, id: account?.id },
-                  {
-                    onSuccess: (result) => {
-                      if (result.ok && result.label && !input.label.trim()) {
-                        setInput((old) => ({ ...old, label: result.label! }));
-                      }
+          <DialogFooter className={custom ? undefined : 'sm:justify-between'}>
+            {!custom && (
+              <LoadingButton
+                type="button"
+                variant="outline"
+                loading={check.isPending}
+                onClick={() => {
+                  save.reset();
+                  check.mutate(
+                    { input, id: account?.id },
+                    {
+                      onSuccess: (result) => {
+                        if (result.ok && result.label && !input.label.trim()) {
+                          setInput((old) => ({ ...old, label: result.label! }));
+                        }
+                      },
                     },
-                  },
-                );
-              }}
-            >
-              {__('Check', 'yaymatik-automation-for-woocommerce')}
-            </LoadingButton>
+                  );
+                }}
+              >
+                {__('Test connection', 'yaymatik-automation-for-woocommerce')}
+              </LoadingButton>
+            )}
             <div className="flex gap-2">
               <Button type="button" variant="outline" onClick={onClose} disabled={save.isPending}>
                 {__('Cancel', 'yaymatik-automation-for-woocommerce')}
               </Button>
               <LoadingButton type="submit" loading={save.isPending}>
-                {__('Save', 'yaymatik-automation-for-woocommerce')}
+                {account
+                  ? __('Save', 'yaymatik-automation-for-woocommerce')
+                  : __('Connect', 'yaymatik-automation-for-woocommerce')}
               </LoadingButton>
             </div>
           </DialogFooter>

@@ -39,7 +39,7 @@ final class Accounts {
         }
         $id = AccountStore::insert( $type->id(), $input['label'], SecretBox::seal( $input['secret'] ), $input['fields'] );
         if ( ! $id ) {
-            return self::error( 'yaymatik_db_error', __( 'The account couldn’t be saved.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
+            return self::error( 'yaymatik_db_error', __( 'The connection couldn’t be saved. Try again.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
         }
         return self::present( (array) AccountStore::find( $id ), [] );
     }
@@ -71,7 +71,7 @@ final class Accounts {
         }
         $replaced = '' !== trim( (string) ( $body['secret'] ?? '' ) );
         if ( ! AccountStore::update( $id, $input['label'], $input['fields'], $replaced ? SecretBox::seal( $input['secret'] ) : null ) ) {
-            return self::error( 'yaymatik_db_error', __( 'The account couldn’t be saved.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
+            return self::error( 'yaymatik_db_error', __( 'The connection couldn’t be saved. Try again.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
         }
         return self::present( (array) AccountStore::find( $id ), self::usage()[ $id ] ?? [] );
     }
@@ -83,7 +83,8 @@ final class Accounts {
      * @return true|\WP_Error
      */
     public static function delete( int $id ) {
-        if ( ! AccountStore::find( $id ) ) {
+        $row = AccountStore::find( $id );
+        if ( ! $row ) {
             return self::not_found();
         }
         $used_by = self::usage()[ $id ] ?? [];
@@ -91,8 +92,9 @@ final class Accounts {
             return new \WP_Error(
                 'yaymatik_account_in_use',
                 sprintf(
-                    /* translators: %s: workflow names, e.g. "Order alert, Welcome" */
-                    __( 'These workflows use this account: %s. Choose another account in them first.', 'yaymatik-automation-for-woocommerce' ),
+                    /* translators: 1: connection name, 2: workflow names, e.g. "Order alert, Welcome" */
+                    __( '%1$s is used by: %2$s. Switch those workflows to another connection first.', 'yaymatik-automation-for-woocommerce' ),
+                    $row['label'],
                     implode( wp_get_list_item_separator(), array_column( $used_by, 'name' ) )
                 ),
                 [
@@ -103,7 +105,7 @@ final class Accounts {
         }
         return AccountStore::delete( $id )
             ? true
-            : self::error( 'yaymatik_db_error', __( 'The account couldn’t be deleted.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
+            : self::error( 'yaymatik_db_error', __( 'The connection couldn’t be deleted. Try again.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
     }
 
     /**
@@ -223,7 +225,7 @@ final class Accounts {
         if ( '' === $input['label'] ) {
             $input['label'] = mb_substr( sanitize_text_field( (string) ( $check['label'] ?? '' ) ), 0, 190 );
         }
-        return '' === $input['label'] ? self::error( 'yaymatik_invalid_account', __( 'Give this account a name.', 'yaymatik-automation-for-woocommerce' ), 'label' ) : $input;
+        return '' === $input['label'] ? self::error( 'yaymatik_invalid_account', __( 'Give this connection a name.', 'yaymatik-automation-for-woocommerce' ), 'label' ) : $input;
     }
 
     /**
@@ -291,7 +293,7 @@ final class Accounts {
     }
 
     private static function not_found(): \WP_Error {
-        return self::error( 'yaymatik_account_not_found', __( 'This account was deleted.', 'yaymatik-automation-for-woocommerce' ), '', 404 );
+        return self::error( 'yaymatik_account_not_found', __( 'This connection was deleted.', 'yaymatik-automation-for-woocommerce' ), '', 404 );
     }
 
     /**

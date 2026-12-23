@@ -21,7 +21,7 @@ class SendToZapierMake extends SendHttpRequest {
     }
 
     public function description(): string {
-        return __( 'Send this workflow’s data to a Zapier or Make destination URL.', 'yaymatik-automation-for-woocommerce' );
+        return __( 'Pass this workflow’s data to a Zap or a Make scenario.', 'yaymatik-automation-for-woocommerce' );
     }
 
     public function icon(): string {
@@ -33,14 +33,14 @@ class SendToZapierMake extends SendHttpRequest {
             Field::text( 'url', __( 'Destination URL', 'yaymatik-automation-for-woocommerce' ) )
                 ->secret()
                 ->placeholder( 'https://hooks.zapier.com/hooks/catch/…' )
-                ->help( __( 'Zapier: a “Webhooks by Zapier · Catch Hook” trigger. Make: a “Custom webhook” module.', 'yaymatik-automation-for-woocommerce' ) )
+                ->help( __( 'Copy it from a “Webhooks by Zapier · Catch Hook” trigger in Zapier, or a “Custom webhook” module in Make.', 'yaymatik-automation-for-woocommerce' ) )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
                 ->required( __( '{{ step }} needs a Destination URL.', 'yaymatik-automation-for-woocommerce' ) ),
         ];
     }
 
     public function summary(): string {
-        return __( 'Send all trigger data, as JSON', 'yaymatik-automation-for-woocommerce' );
+        return __( 'Send all data from the trigger, as JSON', 'yaymatik-automation-for-woocommerce' );
     }
 
     /**

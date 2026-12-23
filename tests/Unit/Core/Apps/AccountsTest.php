@@ -286,12 +286,16 @@ final class TestApp extends AppType {
         return self::KIND_API;
     }
 
+    public function used_in(): string {
+        return '';
+    }
+
     public function secret_label(): string {
         return 'API key';
     }
 
     public function fields(): array {
-        return [ 'header' => [ 'label' => 'Header name' ] ];
+        return [ 'header' => [ 'label' => 'Key header' ] ];
     }
 
     public function check( string $secret, array $meta ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- same signature as the app type.

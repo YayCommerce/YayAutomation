@@ -156,7 +156,7 @@ function SegmentsTable({ segments }: { segments: SegmentRow[] }) {
               </TableCell>
               <TableCell
                 className="text-right tabular-nums"
-                title={__('Worked out when the page opened', 'yaymatik-automation-for-woocommerce')}
+                title={__('Counted when the page opened', 'yaymatik-automation-for-woocommerce')}
               >
                 {segment.count === null ? <span className="text-muted-foreground">—</span> : n(segment.count)}
               </TableCell>
@@ -217,10 +217,10 @@ function SegmentsTable({ segments }: { segments: SegmentRow[] }) {
         description={
           deleting?.workflows || deleting?.broadcasts
             ? __(
-                'Workflows that use it will match no one with its rule until you change them, and its broadcasts that haven’t sent can’t send.',
+                'Workflows using it will match no one until you change them, and its unsent broadcasts can’t send.',
                 'yaymatik-automation-for-woocommerce',
               )
-            : __('Its rules go. No customer or order is changed.', 'yaymatik-automation-for-woocommerce')
+            : __('Only the segment is deleted. No customer or order changes.', 'yaymatik-automation-for-woocommerce')
         }
         confirmLabel={__('Delete', 'yaymatik-automation-for-woocommerce')}
         onConfirm={() =>

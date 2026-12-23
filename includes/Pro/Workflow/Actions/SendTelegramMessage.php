@@ -43,12 +43,12 @@ class SendTelegramMessage extends SendChatMessage {
     public function fields(): array {
         $message = parent::fields()[1];
         return [
-            Field::account( __( 'Account', 'yaymatik-automation-for-woocommerce' ), Telegram::ID )
+            Field::account( __( 'Connection', 'yaymatik-automation-for-woocommerce' ), Telegram::ID )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
-                ->required( __( '{{ step }} needs a Telegram account.', 'yaymatik-automation-for-woocommerce' ) ),
+                ->required( __( '{{ step }} needs a Telegram connection.', 'yaymatik-automation-for-woocommerce' ) ),
             Field::select( 'chat', __( 'Chat', 'yaymatik-automation-for-woocommerce' ), [] )
                 ->remote( 'chats' )
-                ->help( __( 'Not listed? Send any message to your bot, or add it to a group and say hi, then Refresh.', 'yaymatik-automation-for-woocommerce' ) )
+                ->help( __( 'Not listed? Send your bot a message, or add it to a group and say hi, then click Refresh.', 'yaymatik-automation-for-woocommerce' ) )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
                 ->required( __( '{{ step }} needs a chat.', 'yaymatik-automation-for-woocommerce' ) ),
             $message,
@@ -78,11 +78,11 @@ class SendTelegramMessage extends SendChatMessage {
         $this->token  = (string) $token;
         if ( null === $token ) {
             /* translators: %s: account name, e.g. "Store alerts bot" */
-            return sprintf( __( 'The bot token of “%s” can’t be used. Re-enter it in Integrations › Telegram.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
+            return sprintf( __( 'Update the bot token of “%s” in Integrations › Telegram.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
         }
         $message = $this->message( $values, $config );
         if ( '' === trim( $message ) ) {
-            return __( 'The message is empty once its variables are filled in.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'The message is empty once its variables are filled in. Add some fixed text.', 'yaymatik-automation-for-woocommerce' );
         }
         $body = [ 'chat_id' => (string) ( $config['chat']['value'] ?? '' ) ] + $this->payload( $message );
         return [
