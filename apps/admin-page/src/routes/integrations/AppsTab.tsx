@@ -102,7 +102,9 @@ export function AppsTab() {
   const { data, error, isPending } = useAppsQuery();
   const cards = data ? appCards(data) : [];
   const shown = cards.filter(
-    (card) => (!kind || card.kind === kind) && card.name.toLowerCase().includes(query.trim().toLowerCase()),
+    (card) =>
+      (!kind || card.kind === kind) &&
+      `${card.name} ${card.about ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
     <div className="flex min-h-0 max-md:flex-col">

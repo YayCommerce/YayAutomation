@@ -304,6 +304,40 @@ final class Field {
     }
 
     /**
+     * The value as the admin app gets it: still sealed, then `|` and how to show it (`hooks.zapier.com/•••• 3xk9`).
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public function for_client( $value ) {
+        if ( ! $this->secret || ! is_string( $value ) || '' === $value ) {
+            return $value;
+        }
+        $plain = $this->sanitize( $value );
+        if ( '' === $plain ) {
+            return '';
+        }
+        $last4 = SecretBox::last4( rtrim( $plain, '/' ) );
+        $host  = preg_match( '#^https?://([^/?\#@]+)#i', $plain, $match ) ? strtolower( $match[1] ) . '/' : '';
+        return self::SEALED . SecretBox::seal( $plain ) . '|' . $host . '••••' . ( '' === $last4 ? '' : ' ' . $last4 );
+    }
+
+    /**
+     * A config with each secret field as `for_client()` gives it.
+     *
+     * @param Field[] $fields
+     * @param array   $config
+     */
+    public static function for_client_all( array $fields, array $config ): array {
+        foreach ( $fields as $field ) {
+            if ( isset( $config[ $field->key ] ) ) {
+                $config[ $field->key ] = $field->for_client( $config[ $field->key ] );
+            }
+        }
+        return $config;
+    }
+
+    /**
      * A config with each secret field sealed, as version rows and run history store it.
      *
      * @param Field[] $fields
@@ -421,7 +455,7 @@ final class Field {
                 $text = self::scalar_text( $raw );
                 if ( $this->secret && 0 === strpos( $text, self::SEALED ) ) {
                     // Unreadable since the site moved: empty, so the step asks for it again.
-                    $text = (string) SecretBox::open( substr( $text, strlen( self::SEALED ) ) );
+                    $text = (string) SecretBox::open( strtok( substr( $text, strlen( self::SEALED ) ), '|' ) );
                 }
                 // A secret URL keeps its `%3D`s, which sanitize_text_field() drops.
                 return $this->variables || $this->secret ? self::single_line( $text ) : sanitize_text_field( $text );

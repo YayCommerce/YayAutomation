@@ -300,6 +300,22 @@ final class GraphSchema {
     }
 
     /**
+     * The graph with each secret field as `Field::for_client()` gives it: the admin app never gets one in the clear.
+     *
+     * @param array $graph
+     */
+    public static function for_client( array $graph ): array {
+        foreach ( $graph['nodes'] as &$node ) {
+            $step = StepRegistry::get( (string) ( $node['data']['block'] ?? '' ) );
+            if ( $step && is_array( $node['data']['config'] ?? null ) ) {
+                $node['data']['config'] = Field::for_client_all( $step->fields(), $node['data']['config'] );
+            }
+        }
+        unset( $node );
+        return $graph;
+    }
+
+    /**
      * Step positions by step id: what a version stores as `layout`.
      *
      * @param array $graph From `prepare()`.

@@ -2,6 +2,7 @@ import * as v from 'valibot';
 import { __ } from '@wordpress/i18n';
 
 import { schemaFromFields, visibleFields } from '@/routes/workflows/steps/core/fields/catalogSchema';
+import { sealedShown } from '@/routes/workflows/steps/core/fields/widgets';
 import type { Config } from '@/routes/workflows/steps/core/types';
 
 export type ChatStepId =
@@ -18,6 +19,7 @@ export const schema = (id: ChatStepId) => {
       // "Post with" an account hides it.
       if (!visibleFields(catalog.fields, config).some((field) => field.key === 'url')) return;
       const url = String(config.url ?? '');
+      if (sealedShown(url) !== null) return;
       if (!/^https?:\/\/[^/?#{}\s]+(?:[/?#]|$)/i.test(url) || url.includes('{{')) {
         addIssue({
           message: __('Paste the whole webhook URL, starting with https://.', 'yaymatik-automation-for-woocommerce'),

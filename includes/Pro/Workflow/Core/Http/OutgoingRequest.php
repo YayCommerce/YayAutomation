@@ -91,7 +91,7 @@ final class OutgoingRequest {
     }
 
     /**
-     * The request as run history shows it: secret header values masked, the body cut.
+     * The request as run history shows it: secret header values masked (any whose name says key, token, secret, auth, password or signature), the body cut.
      *
      * @param string      $method
      * @param string      $url
@@ -103,7 +103,8 @@ final class OutgoingRequest {
         $secret = array_map( 'strtolower', array_merge( $secret, [ 'Authorization' ] ) );
         $lines  = [ $method . ' ' . $url ];
         foreach ( $headers as $name => $value ) {
-            $lines[] = $name . ': ' . ( in_array( strtolower( (string) $name ), $secret, true ) ? self::mask( (string) $value ) : $value );
+            $hide    = in_array( strtolower( (string) $name ), $secret, true ) || preg_match( '/key|token|secret|auth|password|signature/i', (string) $name );
+            $lines[] = $name . ': ' . ( $hide ? self::mask( (string) $value ) : $value );
         }
         return implode( "\n", $lines ) . ( null === $body || '' === $body ? '' : "\n\n" . self::cap( $body ) );
     }

@@ -49,6 +49,21 @@ final class OutgoingRequestTest extends TestCase {
         $this->assertSame( '••••', OutgoingRequest::mask( 'short' ) );
     }
 
+    public function test_a_typed_header_named_like_a_secret_is_masked(): void {
+        $text = OutgoingRequest::describe_request(
+            'GET',
+            'https://crm.example.test/api',
+            [
+                'X-Token'             => 'tok_1234567890b3d4',
+                'X-Webhook-Signature' => 'sig_1234567890e5f6',
+                'X-Source'            => 'yaymatik',
+            ],
+            null,
+            []
+        );
+        $this->assertSame( "GET https://crm.example.test/api\nX-Token: •••• b3d4\nX-Webhook-Signature: •••• e5f6\nX-Source: yaymatik", $text );
+    }
+
     public function test_bodies_are_cut_at_10_kb_on_a_character_boundary(): void {
         $this->assertSame( 'small', OutgoingRequest::cap( 'small' ) );
         $cut = OutgoingRequest::cap( str_repeat( 'a', OutgoingRequest::CAP - 1 ) . 'ééé' );

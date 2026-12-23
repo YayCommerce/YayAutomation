@@ -85,3 +85,14 @@ it('is a plain input while empty, also once something is typed', () => {
   type(container.querySelector('input')!, 'https://x.test/hook');
   expect(container.querySelector('input')!.value).toBe('https://x.test/hook');
 });
+
+it('shows a secret the server sent sealed by its shown part, and keeps the sealed value', () => {
+  const sealed = 'sealed:QUJDREVGR0g=|hooks.slack.com/•••• Xk2z';
+  act(() => root.render(<Harness initial={sealed} />));
+  expect(container.textContent).toContain('hooks.slack.com/•••• Xk2z');
+  expect(container.textContent).not.toContain('QUJD');
+  act(() => container.querySelector('button')!.click());
+  type(container.querySelector('input')!, 'a');
+  type(container.querySelector('input')!, '');
+  expect(values.at(-1)).toBe(sealed);
+});

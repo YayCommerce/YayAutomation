@@ -548,7 +548,7 @@ class RestAPI {
         $find      = fn( int $id ) => $by_id[ $id ] ?? null;
         return rest_ensure_response(
             array_map(
-                fn( array $workflow ) => $workflow + [
+                fn( array $workflow ) => self::for_client( $workflow ) + [
                     'issues'    => Validator::list_issues( $workflow ),
                     'warnings'  => Validator::list_warnings( $workflow, $find ),
                     'handovers' => Handovers::of_workflow( $workflow ),
@@ -565,7 +565,7 @@ class RestAPI {
      */
     public function get_workflow( \WP_REST_Request $request ) {
         $workflow = WorkflowStore::find( (int) $request['id'] );
-        return $workflow ? $workflow + [
+        return $workflow ? self::for_client( $workflow ) + [
             'issues'    => Validator::list_issues( $workflow ),
             'warnings'  => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
             'handovers' => Handovers::of_workflow( $workflow ),
@@ -994,11 +994,25 @@ class RestAPI {
      * @return array|\WP_Error|\WP_REST_Response
      */
     private static function with_issues( $workflow ) {
-        return is_array( $workflow ) ? $workflow + [
+        return is_array( $workflow ) ? self::for_client( $workflow ) + [
             'issues'    => Validator::issues( $workflow ),
             'warnings'  => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
             'handovers' => Handovers::of_workflow( $workflow ),
         ] + self::stats( $workflow ) : $workflow;
+    }
+
+    /**
+     * The workflow with its live graph and draft as `GraphSchema::for_client()` gives them.
+     *
+     * @param array $workflow
+     */
+    private static function for_client( array $workflow ): array {
+        foreach ( [ 'graph', 'draft' ] as $key ) {
+            if ( is_array( $workflow[ $key ] ?? null ) ) {
+                $workflow[ $key ] = GraphSchema::for_client( $workflow[ $key ] );
+            }
+        }
+        return $workflow;
     }
 
     /**

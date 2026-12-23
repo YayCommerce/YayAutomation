@@ -9,6 +9,17 @@ final class FieldTest extends TestCase {
 
     private const REQUIRED = 'This field is required.';
 
+    public function test_a_secret_reaches_the_admin_app_sealed_and_comes_back_whole(): void {
+        $field = Field::text( 'url', 'URL' )->secret();
+        $url   = 'https://hooks.zapier.com/hooks/catch/1/abc3xk9';
+        $out   = $field->for_client( $url );
+        $this->assertStringNotContainsString( 'catch', $out );
+        $this->assertStringEndsWith( '|hooks.zapier.com/•••• 3xk9', $out );
+        $this->assertSame( $url, $field->sanitize( $out ) );
+        $this->assertSame( $url, $field->sanitize( $field->seal( $url ) ) );
+        $this->assertSame( 'plain', Field::text( 'name', 'Name' )->for_client( 'plain' ) );
+    }
+
     /** Inputs no widget expects; sanitize must still return its stored shape. */
     private function junk(): array {
         return [ null, true, 12, 1.5, '', 'text', [], [ 'a' => [ 'b' ] ], new \stdClass() ];

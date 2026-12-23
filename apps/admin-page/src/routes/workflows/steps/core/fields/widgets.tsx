@@ -112,8 +112,12 @@ export function TextField({
   );
 }
 
+/** A saved secret as the server sends it, `sealed:<cipher>|<shown>`: its shown part (`hooks.zapier.com/•••• 3xk9`); null for typed text. */
+export const sealedShown = (value: string) =>
+  value.startsWith('sealed:') ? value.slice(value.indexOf('|') + 1) : null;
+
 /** `•••• /Xk2`: the last 4 characters of a long secret, none of a short one, as PHP `SecretBox::last4()`. */
-const masked = (secret: string) => (secret.length > 8 ? `•••• ${secret.slice(-4)}` : '••••');
+const masked = (secret: string) => sealedShown(secret) ?? (secret.length > 8 ? `•••• ${secret.slice(-4)}` : '••••');
 
 /** Text stored encrypted: once filled, its last 4 characters and Change; left blank, the old value stays. */
 export function SecretField({

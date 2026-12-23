@@ -3,6 +3,7 @@ import { __ } from '@wordpress/i18n';
 
 import { defineStep } from '@/routes/workflows/steps/core/defineStep';
 import { schemaFromFields } from '@/routes/workflows/steps/core/fields/catalogSchema';
+import { sealedShown } from '@/routes/workflows/steps/core/fields/widgets';
 import type { Config } from '@/routes/workflows/steps/core/types';
 import { httpDetail, HttpRunDetail } from '../send-http-request/RunDetail';
 import { ZapierFooter } from './Footer';
@@ -19,6 +20,7 @@ const schema = () =>
       if (!dataset.typed || dataset.issues) return;
       const config = dataset.value as Config;
       const url = String(config.url ?? '');
+      if (sealedShown(url) !== null) return;
       if (!/^https?:\/\/[^/?#{}\s]+(?:[/?#]|$)/i.test(url) || url.includes('{{')) {
         addIssue({
           message: __(

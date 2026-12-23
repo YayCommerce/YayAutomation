@@ -5,6 +5,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { LoadingButton } from '@/components/ui/button';
 import { errorMessage } from '@/routes/workflows/api/workflow.api';
 import { useEmailTools } from '@/routes/workflows/steps/core/fields/emailTools';
+import { sealedShown } from '@/routes/workflows/steps/core/fields/widgets';
 import type { Config } from '@/routes/workflows/steps/core/types';
 import { TestResult } from '../send-http-request/Form';
 import { sendHttpTest, type HttpTestResult } from '../send-http-request/http.api';
@@ -14,7 +15,7 @@ const MAKE_HELP = 'https://www.make.com/en/help/tools/webhooks';
 
 /** "Zapier answered 200. …" by the host the test went to. */
 function answered(url: string, status: number) {
-  const host = url
+  const host = (sealedShown(url) ?? url)
     .replace(/^https?:\/\//i, '')
     .replace(/[/?#].*$/s, '')
     .toLowerCase();
