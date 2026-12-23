@@ -5,7 +5,7 @@ import { ChevronLeft, Eye, Info, Palette, Send } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
-import { formatDate, shortDayTime } from '@/lib/helpers/date.helper';
+import { formatDate, shortDayTime, storeZone } from '@/lib/helpers/date.helper';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button, LoadingButton } from '@/components/ui/button';
 import { DatePicker } from '@/components/ui/date-picker';
@@ -433,7 +433,11 @@ export function BroadcastComposer({ start }: { start: Broadcast }) {
                 />
               </div>
               <p className="text-muted-foreground text-[12.5px]">
-                {__('In your store’s time zone.', 'yaymatik-automation-for-woocommerce')}
+                {sprintf(
+                  /* translators: %s: time zone, e.g. "Asia/Ho_Chi_Minh" */
+                  __('Store time (%s).', 'yaymatik-automation-for-woocommerce'),
+                  storeZone(),
+                )}
               </p>
             </div>
           )}

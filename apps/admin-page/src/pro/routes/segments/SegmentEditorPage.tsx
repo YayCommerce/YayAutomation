@@ -10,11 +10,13 @@ import { Input } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { HelpTip } from '@/components/ui/tooltip';
 import { errorMessage } from '@/routes/workflows/api/workflow.api';
 import { queryScope } from '@/routes/workflows/steps/actions/get-data/GetDataForm';
 import { schemaFor } from '@/routes/workflows/steps/actions/get-data/schema';
 import { CriteriaForm } from '@/routes/workflows/steps/conditions/criteria/Form';
 import type { CriteriaConfig } from '@/routes/workflows/steps/conditions/criteria/schema';
+import { FeedbackContext } from '@/routes/workflows/steps/core/fields/feedback';
 import { PREVIEW_COUNT_CAP } from '@/routes/workflows/steps/core/fields/queryPreview.query';
 import { useVariableScope, VariableScopeContext } from '@/routes/workflows/steps/core/fields/variableScope';
 import {
@@ -88,6 +90,7 @@ function Editor({ start }: { start: Segment }) {
   const navigate = useNavigate();
   const [name, setName] = useState(start.name);
   const [criteria, setCriteria] = useState<CriteriaConfig>({ match: start.match, rules: start.rules });
+  const [tried, setTried] = useState(false);
   const base = useVariableScope();
   const scope = useMemo(() => queryScope('customer', base), [base]);
   const save = useSaveSegmentMutation(start.id);
@@ -95,6 +98,8 @@ function Editor({ start }: { start: Segment }) {
   const back = () => navigate('/segments');
 
   const submit = () => {
+    setTried(true);
+    if (!valid) return;
     if (!name.trim()) {
       toast.error(__('Give the segment a name.', 'yaymatik-automation-for-woocommerce'));
       return;
@@ -126,7 +131,7 @@ function Editor({ start }: { start: Segment }) {
         <Button variant="outline" size="sm" onClick={back} disabled={save.isPending}>
           {__('Cancel', 'yaymatik-automation-for-woocommerce')}
         </Button>
-        <LoadingButton size="sm" loading={save.isPending} disabled={save.isPending || !valid} onClick={submit}>
+        <LoadingButton size="sm" loading={save.isPending} disabled={save.isPending} onClick={submit}>
           {__('Save segment', 'yaymatik-automation-for-woocommerce')}
         </LoadingButton>
       </div>
@@ -138,16 +143,18 @@ function Editor({ start }: { start: Segment }) {
             <Input id="segment-name" value={name} maxLength={190} onChange={(event) => setName(event.target.value)} />
           </Field>
           <VariableScopeContext.Provider value={scope}>
-            <CriteriaForm
-              filtering
-              flat
-              lead={
-                /* translators: %s: "all" or "any" */
-                __('Customers and guests where %s of these match:', 'yaymatik-automation-for-woocommerce')
-              }
-              config={criteria}
-              onChange={setCriteria}
-            />
+            <FeedbackContext.Provider value={tried ? 'error' : 'none'}>
+              <CriteriaForm
+                filtering
+                flat
+                lead={
+                  /* translators: %s: "all" or "any" */
+                  __('Customers and guests where %s of these match:', 'yaymatik-automation-for-woocommerce')
+                }
+                config={criteria}
+                onChange={setCriteria}
+              />
+            </FeedbackContext.Provider>
           </VariableScopeContext.Provider>
         </div>
         <Preview id={start.id} criteria={criteria} valid={valid} />
@@ -182,12 +189,20 @@ function Preview({ id, criteria, valid }: { id: number; criteria: CriteriaConfig
       ) : (
         <>
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-base font-semibold">
-              {sprintf(
-                /* translators: %s: how many, e.g. "12" or "1,000+" */
-                _n('%s customer matches', '%s customers match', count, 'yaymatik-automation-for-woocommerce'),
-                shown,
-              )}
+            <p className="flex items-center gap-1.5 text-base font-semibold">
+              {count === 0
+                ? __('No customers match', 'yaymatik-automation-for-woocommerce')
+                : sprintf(
+                    /* translators: %s: how many, e.g. "12" or "1,000+" */
+                    _n('%s customer matches', '%s customers match', count, 'yaymatik-automation-for-woocommerce'),
+                    shown,
+                  )}
+              <HelpTip
+                content={__(
+                  'Segments update by themselves. Each time a workflow or broadcast uses one, it checks who matches at that moment.',
+                  'yaymatik-automation-for-woocommerce',
+                )}
+              />
             </p>
             {dataUpdatedAt > 0 && (
               <span className="text-muted-foreground text-xs">
@@ -195,12 +210,17 @@ function Preview({ id, criteria, valid }: { id: number; criteria: CriteriaConfig
               </span>
             )}
           </div>
-          <p className="text-muted-foreground text-[12.5px]">
-            {__(
-              'Showing the first 10. Workflows and broadcasts check who matches each time they use it.',
-              'yaymatik-automation-for-woocommerce',
-            )}
-          </p>
+          {(count === 0 || count > data.rows.length) && (
+            <p className="text-muted-foreground text-[12.5px]">
+              {count === 0
+                ? __('Change a rule to widen it.', 'yaymatik-automation-for-woocommerce')
+                : sprintf(
+                    /* translators: %d: how many rows are shown, e.g. 10 */
+                    __('Showing the first %d.', 'yaymatik-automation-for-woocommerce'),
+                    data.rows.length,
+                  )}
+            </p>
+          )}
           {data.rows.length > 0 && (
             <div className="overflow-x-auto">
               <Table>

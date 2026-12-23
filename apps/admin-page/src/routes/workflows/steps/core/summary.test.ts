@@ -107,7 +107,7 @@ describe('catalog summaries', () => {
   it('condition: rules on one line, or "Not set" with none', () => {
     const rule = { field: 'order.total', operator: 'greater_than', value: '500', valueType: 'value' };
     expect(plain(steps.condition.summary({ match: 'any', rules: [rule, rule] }))).toBe(
-      'Order total is greater than 500 or Order total is greater than 500',
+      'Order total is greater than $500 or Order total is greater than $500',
     );
     expect(steps.condition.summary({ match: 'all', rules: [] })).toBe(PLACEHOLDER);
   });
