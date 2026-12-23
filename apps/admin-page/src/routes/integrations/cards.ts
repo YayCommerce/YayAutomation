@@ -10,7 +10,6 @@ export interface AppCard {
   id: string;
   name: string;
   kind: Kind;
-  steps: number;
   state: CardState;
   line: string;
   /** An app's lucide icon name; plugins have `logo` / `icon`. */
@@ -18,21 +17,23 @@ export interface AppCard {
   logo?: string;
   icon?: string;
   action?: 'manage' | 'connect' | 'activate' | 'install';
-  /** What a plugin adds, shown while it isn't installed. */
-  about?: string;
+  /** What it does, under its name. */
+  about: string;
+  /** A Yay plugin this site doesn't have. */
+  missing?: boolean;
   /** wordpress.org slug, for Install. */
   slug?: string;
 }
 
 /** Needing attention, in use, not set up, then off (a plugin not active), then not installed. */
 const rank = (card: AppCard) =>
-  card.about !== undefined ? 4 : card.action === 'activate' ? 3 : { warn: 0, on: 1, off: 2 }[card.state];
+  card.missing ? 4 : card.action === 'activate' ? 3 : { warn: 0, on: 1, off: 2 }[card.state];
 
-/** Every card in `rank` order, by name within each. */
+/** WordPress plugins first, then in `rank` order, by name within each. */
 export function appCards({ apps, plugins }: AppsResponse): AppCard[] {
   const cards: AppCard[] = [
     ...apps.map((app): AppCard => {
-      const base = { id: app.id, name: app.label, kind: app.kind, steps: app.steps, appIcon: app.icon };
+      const base = { id: app.id, name: app.label, kind: app.kind, about: app.description, appIcon: app.icon };
       if (app.reenter)
         return {
           ...base,
@@ -61,14 +62,14 @@ export function appCards({ apps, plugins }: AppsResponse): AppCard[] {
       id: plugin.id,
       name: plugin.label,
       kind: 'plugin',
-      steps: plugin.steps,
+      about: plugin.description,
       logo: plugin.logo,
       icon: plugin.icon,
       ...(plugin.installed === false
         ? {
             state: 'off',
             line: __('Not installed', 'yaymatik-automation-for-woocommerce'),
-            about: plugin.description,
+            missing: true,
             ...(plugin.slug ? { action: 'install', slug: plugin.slug } : {}),
           }
         : plugin.active
@@ -77,9 +78,9 @@ export function appCards({ apps, plugins }: AppsResponse): AppCard[] {
               state: 'off',
               line: __('Not active', 'yaymatik-automation-for-woocommerce'),
               action: 'activate',
-              ...(plugin.installed ? { about: plugin.description } : {}),
             }),
     })),
   ];
-  return cards.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));
+  const first = (card: AppCard) => (card.kind === 'plugin' ? 0 : 1);
+  return cards.sort((a, b) => first(a) - first(b) || rank(a) - rank(b) || a.name.localeCompare(b.name));
 }

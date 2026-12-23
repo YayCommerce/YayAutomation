@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
@@ -45,16 +45,7 @@ function AppCardView({ card }: { card: AppCard }) {
         )}
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{card.name}</div>
-          {card.about && <div className="text-muted-foreground mt-0.5 text-xs">{card.about}</div>}
-          {!card.about && card.steps > 0 && (
-            <div className="text-muted-foreground text-xs">
-              {sprintf(
-                /* translators: %d: number of steps */
-                _n('%d step', '%d steps', card.steps, 'yaymatik-automation-for-woocommerce'),
-                card.steps,
-              )}
-            </div>
-          )}
+          {card.about && <div className="text-muted-foreground mt-0.5 line-clamp-2 text-xs">{card.about}</div>}
         </div>
       </div>
       <div className="mt-auto flex items-center justify-between gap-2">
@@ -103,8 +94,7 @@ export function AppsTab() {
   const cards = data ? appCards(data) : [];
   const shown = cards.filter(
     (card) =>
-      (!kind || card.kind === kind) &&
-      `${card.name} ${card.about ?? ''}`.toLowerCase().includes(query.trim().toLowerCase()),
+      (!kind || card.kind === kind) && `${card.name} ${card.about}`.toLowerCase().includes(query.trim().toLowerCase()),
   );
   return (
     <div className="flex min-h-0 max-md:flex-col">

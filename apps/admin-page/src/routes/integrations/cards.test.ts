@@ -15,7 +15,6 @@ const app = (id: string, extra: Partial<AppTypeMeta> = {}): AppTypeMeta => ({
   namePlaceholder: '',
   setup: [],
   fields: [],
-  steps: 0,
   accounts: 0,
   reenter: 0,
   ...extra,
@@ -28,17 +27,20 @@ const plugin = (id: string, active: boolean): IntegrationPlugin => ({
   active,
   logo: '',
   icon: '',
-  steps: 1,
 });
 
 describe('appCards', () => {
-  it('puts what needs attention first, then what is in use, then the rest, then what is off', () => {
+  it('puts plugins first, then what needs attention, what is in use, the rest, what is off, what is not installed', () => {
     const cards = appCards({
       apps: [app('fresh'), app('used', { accounts: 2 }), app('moved', { accounts: 1, reenter: 1 })],
-      plugins: [plugin('off', false), plugin('on', true)],
+      plugins: [
+        { ...plugin('missing', false), installed: false, slug: 'missing' },
+        plugin('off', false),
+        plugin('on', true),
+      ],
     });
 
-    expect(cards.map((card) => card.id)).toEqual(['moved', 'on', 'used', 'fresh', 'off']);
-    expect(cards.map((card) => card.action)).toEqual(['manage', undefined, 'manage', 'connect', 'activate']);
+    expect(cards.map((card) => card.id)).toEqual(['on', 'off', 'missing', 'moved', 'used', 'fresh']);
+    expect(cards.map((card) => card.action)).toEqual([undefined, 'activate', 'install', 'manage', 'manage', 'connect']);
   });
 });
