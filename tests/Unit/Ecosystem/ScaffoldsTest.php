@@ -119,7 +119,7 @@ final class ScaffoldsTest extends TestCase {
         $this->assertSame( array_keys( self::PRODUCTS ), array_keys( $modules ) );
         $this->assertSame( [], Diagnostics::recent( 24 ) );
         $this->assertSame(
-            [ 'yaysmtp_email_failed', 'yaywholesale_request_submitted', 'yaywholesale_approved', 'yaywholesale_rejected', 'yayloyalty_points_earned', 'yayloyalty_tier_reached', 'yayloyalty_points_expiring' ],
+            [ 'yaysmtp_email_failed', 'yaysmtp_email_bounced', 'yaywholesale_request_submitted', 'yaywholesale_approved', 'yaywholesale_rejected', 'yayloyalty_points_earned', 'yayloyalty_tier_reached', 'yayloyalty_points_expiring' ],
             array_keys( array_filter( StepRegistry::triggers(), fn( $step ) => isset( $modules[ explode( '_', $step->id() )[0] ] ) ) )
         );
     }
@@ -128,7 +128,63 @@ final class ScaffoldsTest extends TestCase {
         $modules   = self::register();
         $templates = array_merge( ...array_map( fn( ExtensionModule $module ) => array_keys( $module->templates() ), array_values( $modules ) ) );
 
-        $this->assertCount( 15, $templates );
+        $this->assertCount( 16, $templates );
         $this->assertSame( YAYMATIK_TEST_LITE ? self::PRO_TEMPLATES : [], array_keys( TemplateCheck::hidden( $modules ) ) );
+    }
+
+    public function test_yaysmtp_on_api_1_0_registers_the_failed_alert_only_and_never_fires_a_bounce(): void {
+        require_once dirname( __DIR__, 3 ) . '/dev/ecosystem/yaysmtp/YaySMTP_YayMatik.php';
+        require_once dirname( __DIR__, 3 ) . '/dev/ecosystem/yaysmtp/YaySMTP_YayMatik_Fake_Adapter.php';
+        $declared  = [];
+        $module    = new class( $declared ) {
+            /** @var array */
+            private $declared;
+
+            /**
+             * @param array $declared
+             */
+            public function __construct( array &$declared ) {
+                $this->declared = &$declared;
+            }
+
+            public function ok(): bool {
+                return true;
+            }
+
+            /**
+             * @param string $kind
+             * @param array  $args
+             */
+            public function __call( $kind, $args ) {
+                $this->declared[] = $kind . ':' . $args[0];
+            }
+        };
+        $registrar = new class( $module ) {
+            /** @var object */
+            private $module;
+
+            /**
+             * @param object $module
+             */
+            public function __construct( $module ) {
+                $this->module = $module;
+            }
+
+            public function api_version(): string {
+                return '1.0.0';
+            }
+
+            /**
+             * @param array $args
+             */
+            public function module( array $args ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the Registrar's signature.
+                return $this->module;
+            }
+        };
+        $adapter   = new \YaySMTP_YayMatik_Fake_Adapter();
+        ( new \YaySMTP_YayMatik( $adapter ) )->register( $registrar );
+
+        $this->assertSame( [ 'data_item:yaysmtp_email', 'trigger:yaysmtp_email_failed', 'template:yaysmtp_failed_alert' ], $declared );
+        $this->assertFalse( $adapter->bounce( 'g@x.test', 'hard', '1' ) );
     }
 }

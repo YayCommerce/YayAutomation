@@ -44,6 +44,9 @@ final class FakeWpdb {
     /** @var array What the next reads return, in order, before `$result`. */
     public $results = [];
 
+    /** @var int|false What update() returns. */
+    public $updated = 1;
+
     public function prepare( $query, ...$args ) {
         $args = isset( $args[0] ) && is_array( $args[0] ) ? $args[0] : $args;
         $i    = 0;
@@ -75,7 +78,7 @@ final class FakeWpdb {
 
     public function update( $table, $data, $where, $format = null, $where_format = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as wpdb.
         $this->calls[] = [ 'update', $table, $data, $where ];
-        return 1;
+        return $this->updated;
     }
 
     public function delete( $table, $where, $where_format = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as wpdb.

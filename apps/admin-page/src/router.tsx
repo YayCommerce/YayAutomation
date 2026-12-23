@@ -5,6 +5,7 @@ import AppDetailPage from '@/routes/integrations/AppDetailPage';
 import IntegrationsPage from '@/routes/integrations/IntegrationsPage';
 import Layout from '@/routes/layout/Layout';
 import SettingsPage from '@/routes/settings/SettingsPage';
+import TagsPage from '@/routes/tags/TagsPage';
 import WorkflowEditorPage from '@/routes/workflows/pages/editor/WorkflowEditorPage';
 import WorkflowListPage from '@/routes/workflows/pages/list/WorkflowListPage';
 import WorkflowOverviewPage from '@/routes/workflows/pages/overview/WorkflowOverviewPage';
@@ -67,6 +68,10 @@ export const router = createHashRouter([
             element: <AppDetailPage />,
           },
         ],
+      },
+      {
+        path: 'tags',
+        element: <TagsPage />,
       },
       {
         path: 'settings',

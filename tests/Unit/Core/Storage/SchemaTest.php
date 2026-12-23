@@ -8,7 +8,7 @@ use YayMatik\Workflow\Core\Storage\Schema;
 /** The install records its DB version only when every table and the `settings` column are there. */
 final class SchemaTest extends TestCase {
 
-    private const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails', 'accounts', 'segments', 'broadcasts', 'hooks', 'slack_threads' ];
+    private const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails', 'accounts', 'segments', 'broadcasts', 'hooks', 'slack_threads', 'tags', 'tag_links' ];
 
     /** @var FakeWpdb */
     private $db;
@@ -54,11 +54,44 @@ final class SchemaTest extends TestCase {
         $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_workflows` LIKE 'settings'", $this->db->last_sql() );
     }
 
-    public function test_with_the_columns_the_version_moves_to_17(): void {
+    public function test_with_the_columns_the_version_moves_to_18(): void {
         $this->found( 'settings' );
         Schema::maybe_install();
 
-        $this->assertSame( '17', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '18', get_option( 'yaymatik_db_version' ) );
+    }
+
+    public function test_a_missing_tag_table_keeps_the_old_version(): void {
+        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, array_slice( self::TABLES, 0, -1 ) ), [ null ] );
+        Schema::maybe_install();
+
+        $this->assertSame( '10', get_option( 'yaymatik_db_version' ) );
+        $this->assertStringContainsString( "SHOW TABLES LIKE 'wp\\\\_yaymatik\\\\_tag\\\\_links'", $this->db->last_sql() );
+    }
+
+    public function test_the_tag_tables_have_their_unique_keys(): void {
+        $this->found( 'settings' );
+        Schema::maybe_install();
+
+        $sql = implode( "\n", $GLOBALS['yaymatik_test_dbdelta'][0] );
+        $this->assertStringContainsString( 'UNIQUE KEY tag_key (tag_key)', $sql );
+        $this->assertStringContainsString( 'UNIQUE KEY name_key (name_key)', $sql );
+        $this->assertStringContainsString( 'PRIMARY KEY  (tag_id,object_type,object_id,email)', $sql );
+        $this->assertStringContainsString( 'KEY email (object_type,email)', $sql );
+    }
+
+    public function test_tags_are_ready_from_db_18_up(): void {
+        $cases = [
+            '18' => true,
+            '19' => true,
+            '17' => false,
+        ];
+        foreach ( $cases as $version => $ready ) {
+            $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => (string) $version ];
+            $this->assertSame( $ready, Schema::tags_ready(), (string) $version );
+        }
+        $GLOBALS['yaymatik_test_options'] = [];
+        $this->assertFalse( Schema::tags_ready(), 'no option' );
     }
 
     public function test_a_missing_runs_mode_column_keeps_the_old_version(): void {

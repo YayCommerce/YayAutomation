@@ -58,8 +58,8 @@ final class UninstallerTest extends TestCase {
     }
 
     public function test_with_the_constant_tables_options_and_meta_go_but_coupons_stay(): void {
-        // Every read takes the next result: the Action Scheduler check, 17 queries, the option names, 2 queries, the wc_orders_meta check, a query, then the user ids.
-        $this->wpdb->results = array_merge( [ 'wp_actionscheduler_actions' ], array_fill( 0, 17, 1 ), [ [ 'yaymatik_settings' ] ], [ 1, 1, 'wp_wc_orders_meta', 1, [ '7' ] ] );
+        // Every read takes the next result: the Action Scheduler check, 19 queries, the option names, 2 queries, the wc_orders_meta check, a query, then the user ids.
+        $this->wpdb->results = array_merge( [ 'wp_actionscheduler_actions' ], array_fill( 0, 19, 1 ), [ [ 'yaymatik_settings' ] ], [ 1, 1, 'wp_wc_orders_meta', 1, [ '7' ] ] );
         Uninstaller::site( true );
         $sql = array_slice( $this->queries(), 4 );
 

@@ -13,6 +13,7 @@ use YayMatik\Workflow\Core\Query\Entity;
 use YayMatik\Workflow\Core\Query\InvalidQuery;
 use YayMatik\Workflow\Core\Query\WpdbRunner;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Core\Tags\TagsNotReady;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
@@ -131,6 +132,8 @@ final class Segments {
             $count                = (int) $runner->value( $sql, $params );
         } catch ( InvalidQuery $e ) {
             return new \WP_Error( 'yaymatik_invalid_query', $e->getMessage(), [ 'status' => 400 ] );
+        } catch ( TagsNotReady $e ) {
+            return new \WP_Error( 'yaymatik_tags_not_ready', __( 'Tags are being set up; reload in a minute.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 503 ] );
         }
         $entity   = CustomerEntity::current();
         $resolver = new RefResolver();

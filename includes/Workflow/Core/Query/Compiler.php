@@ -3,6 +3,8 @@ namespace YayMatik\Workflow\Core\Query;
 
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\Operators;
+use YayMatik\Workflow\Core\Storage\Schema;
+use YayMatik\Workflow\Core\Tags\TagsNotReady;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,6 +17,9 @@ final class Compiler {
     public const MAX_RULES = 10;
 
     public const MAX_LIST = 50;
+
+    /** "Matches all of" tags: one subquery per key. */
+    public const MAX_ALL_TAGS = 10;
 
     private const MAX_KEY = 191;
 
@@ -259,12 +264,19 @@ final class Compiler {
         if ( isset( $declared['has'] ) ) {
             return $this->has( $declared['has'], $operator, $rule['value'] ?? [], $now );
         }
+        if ( isset( $declared['tags'] ) ) {
+            return $this->tags( (string) $declared['tags'], $operator, $rule['value'] ?? [] );
+        }
         $column = $this->column( $q, $declared, $field['type'], $rule );
         $value  = $rule['value'] ?? '';
         if ( Operators::takes_list( $operator ) ) {
             $value = array_values( array_map( 'strval', (array) $value ) );
             if ( ! $value || count( $value ) > self::MAX_LIST ) {
                 throw new InvalidQuery( 'queryList' );
+            }
+            // One column holds one value: IN reads "any of", not "all of" or "none of".
+            if ( ! in_array( $operator, [ 'matches_any', 'is_any_of' ], true ) ) {
+                throw new InvalidQuery( 'ruleComparison' );
             }
             return $this->in( $column, $value );
         }
@@ -528,6 +540,59 @@ final class Compiler {
      */
     private function moment( array $column, int $timestamp ) {
         return 'unix' === $column['kind'] ? $timestamp : gmdate( 'Y-m-d H:i:s', $timestamp );
+    }
+
+    /**
+     * A rule on a row's tags: EXISTS per key set, never a join, so no row repeats.
+     *
+     * @param string $type  The field's `query['tags']`.
+     * @param string $operator
+     * @param mixed  $value Tag keys.
+     */
+    private function tags( string $type, string $operator, $value ): array {
+        // Before `tags()`: a customer's reads the links table's collation.
+        if ( ! Schema::tags_ready() ) {
+            throw new TagsNotReady();
+        }
+        $own = $this->entity->tags();
+        if ( ! $own || $own['type'] !== $type ) {
+            throw new InvalidQuery( 'queryField' );
+        }
+        $keys = array_values( array_unique( array_map( 'strval', (array) $value ) ) );
+        if ( ! $keys || count( $keys ) > ( 'matches_all' === $operator ? self::MAX_ALL_TAGS : self::MAX_LIST ) ) {
+            throw new InvalidQuery( 'queryList' );
+        }
+        if ( 'matches_all' === $operator ) {
+            $parts  = [];
+            $params = [];
+            foreach ( $keys as $key ) {
+                list( $sql, $args ) = $this->tagged( $own, [ $key ] );
+                $parts[]            = $sql;
+                $params             = array_merge( $params, $args );
+            }
+            return [ '( ' . implode( ' AND ', $parts ) . ' )', $params ];
+        }
+        $any = $this->tagged( $own, $keys );
+        return 'matches_none' === $operator ? [ "NOT {$any[0]}", $any[1] ] : $any;
+    }
+
+    /**
+     * Whether the row has any of the keys: its own links, or its email's (an account's account email, a guest's billing email), as the run reads them.
+     *
+     * @param array    $own  From `Entity::tags()`.
+     * @param string[] $keys
+     */
+    private function tagged( array $own, array $keys ): array {
+        $in     = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
+        $exists = "EXISTS ( SELECT 1 FROM %i l JOIN %i t ON t.id = l.tag_id WHERE t.tag_key IN ({$in}) AND l.object_type = %s AND ";
+        $tables = [ Schema::table( Schema::TAG_LINKS ), Schema::table( Schema::TAGS ) ];
+        $parts  = [ $exists . "l.object_id = {$own['id']} AND l.email = '' )" ];
+        $params = array_merge( $tables, $keys, [ $own['type'] ] );
+        if ( null !== $own['email'] ) {
+            $parts[] = $exists . "l.object_id = 0 AND l.email = {$own['email']} )";
+            $params  = array_merge( $params, $tables, $keys, [ $own['type'] ] );
+        }
+        return [ '( ' . implode( ' OR ', $parts ) . ' )', $params ];
     }
 
     /**

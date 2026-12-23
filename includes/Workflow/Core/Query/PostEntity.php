@@ -122,4 +122,8 @@ final class PostEntity implements Entity {
     public function meta_blocked( string $key ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the interface's signature.
         return true;
     }
+
+    public function tags(): ?array {
+        return null;
+    }
 }

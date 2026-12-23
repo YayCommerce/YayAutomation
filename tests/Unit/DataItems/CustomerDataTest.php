@@ -76,7 +76,7 @@ final class CustomerDataTest extends TestCase {
 
     public function test_the_free_edition_has_no_history_account_or_custom_fields(): void {
         $this->assertSame(
-            [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'has_account', 'unsubscribed' ],
+            [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'has_account', 'unsubscribed', 'tags' ],
             array_keys( $this->item( [], [] )->fields() )
         );
     }
