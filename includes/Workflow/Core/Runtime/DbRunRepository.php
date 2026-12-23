@@ -94,8 +94,12 @@ final class DbRunRepository implements RunRepository {
         return RunStepStore::for_run( $run_id );
     }
 
-    public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {
-        return TriggerClaimStore::claim( $workflow_id, $subject, $cooldown );
+    public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0, ?string $expires_on = null ): bool {
+        return TriggerClaimStore::claim( $workflow_id, $subject, $cooldown, $expires_on );
+    }
+
+    public function rekey_subject( int $workflow_id, string $old_key, string $new_key, string $expires_on, callable $save ): string {
+        return TriggerClaimStore::rekey( $workflow_id, $old_key, $new_key, $expires_on, $save );
     }
 
     public function release_subject( int $workflow_id, string $subject ): void {

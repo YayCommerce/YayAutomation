@@ -83,7 +83,8 @@ final class Replay {
         }
         $id       = (int) $run['id'];
         $position = is_array( $run['position'] ?? null ) ? $run['position'] : [];
-        unset( $position['retry'] );
+        // A replay tries a start check's waits again from the first.
+        unset( $position['retry'], $position['check'] );
         $marker = $this->marker( $run, $position );
         if ( $marker ) {
             $position['retry'] = $marker;

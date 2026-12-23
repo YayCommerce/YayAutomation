@@ -4,6 +4,7 @@ namespace YayMatik\Tests\Support;
 use YayMatik\Workflow\Core\Runtime\RunRepository;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 
 /** In-memory `runs` and `run_steps`, with the same rules as the stores (claim, finished_at, root id). */
 class FakeRunRepository implements RunRepository {
@@ -43,6 +44,12 @@ class FakeRunRepository implements RunRepository {
 
     /** @var string[] `<workflow id>|<subject>` => when it was claimed, GMT `Y-m-d H:i:s` (from `$now`). */
     public $claimed_at = [];
+
+    /** @var string[] Claim key => its expiry, for claims that have one. */
+    public $expires = [];
+
+    /** @var int The next re-keys that fail as a failed query would. */
+    public $rekey_fails = 0;
 
     public function create_run( array $run ): int {
         $skipped           = RunStore::STATUS_SKIPPED === ( $run['status'] ?? '' );
@@ -267,8 +274,11 @@ class FakeRunRepository implements RunRepository {
         ) : null;
     }
 
-    public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {
+    public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0, ?string $expires_on = null ): bool {
         $key = "{$workflow_id}|{$subject}";
+        if ( null !== $expires_on && ! isset( $this->claims[ $key ] ) ) {
+            $this->expires[ $key ] = $expires_on;
+        }
         $now = strtotime( $this->now . ' UTC' );
         // Like TriggerClaimStore: a held claim is taken again only past its cooldown.
         if ( isset( $this->claims[ $key ] ) && ( $cooldown <= 0 || strtotime( $this->claimed_at[ $key ] . ' UTC' ) >= $now - $cooldown ) ) {
@@ -285,6 +295,33 @@ class FakeRunRepository implements RunRepository {
     }
 
     public function release_subject( int $workflow_id, string $subject ): void {
-        unset( $this->claims[ "{$workflow_id}|{$subject}" ], $this->claimed_at[ "{$workflow_id}|{$subject}" ] );
+        unset( $this->claims[ "{$workflow_id}|{$subject}" ], $this->claimed_at[ "{$workflow_id}|{$subject}" ], $this->expires[ "{$workflow_id}|{$subject}" ] );
+    }
+
+    /**
+     * Like TriggerClaimStore: the new key first, then the old one goes and `$save` runs; a failed step puts everything back.
+     *
+     * @param int      $workflow_id
+     * @param string   $old_key
+     * @param string   $new_key
+     * @param string   $expires_on
+     * @param callable $save
+     */
+    public function rekey_subject( int $workflow_id, string $old_key, string $new_key, string $expires_on, callable $save ): string {
+        $kept = [ $this->claims, $this->claimed_at, $this->expires, $this->runs ];
+        if ( $this->rekey_fails ) {
+            --$this->rekey_fails;
+            return TriggerClaimStore::FAILED;
+        }
+        if ( isset( $this->claims[ "{$workflow_id}|{$new_key}" ] ) ) {
+            return TriggerClaimStore::TAKEN;
+        }
+        $this->release_subject( $workflow_id, $old_key );
+        $this->claim_subject( $workflow_id, $new_key, 0, $expires_on );
+        if ( ! $save() ) {
+            list( $this->claims, $this->claimed_at, $this->expires, $this->runs ) = $kept;
+            return TriggerClaimStore::FAILED;
+        }
+        return TriggerClaimStore::MOVED;
     }
 }

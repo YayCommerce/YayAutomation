@@ -50,8 +50,8 @@ final class Executor {
     /** Seconds before each next try: 1 minute, 5 minutes, 15 minutes, 1 hour, 3 hours. */
     private const BACKOFF = [ 60, 300, 900, 3600, 10800 ];
 
-    /** Seconds before each try again of a step whose consent read failed (2, 5, 15 minutes), whatever its Retries. */
-    private const CONSENT_BACKOFF = [ 120, 300, 900 ];
+    /** Seconds before each try again of a check core couldn't read (2, 5, 15 minutes), whatever the step's Retries: consent, a due date. */
+    public const UNAVAILABLE_BACKOFF = [ 120, 300, 900 ];
 
     /** Step result → `run_steps` status. */
     private const STATUS_OF = [
@@ -698,10 +698,10 @@ final class Executor {
         }
         $tries   = $reopened ? (int) $reopened['attempt'] : 1;
         $retries = (int) ( $node['data']['retries'] ?? 0 );
-        // Past its own tries, a consent failure still has what is left of the step's Retries, as any passing failure.
-        $consent = $result->is_failed() && $result->is_unavailable() && ! $scope->is_test() && ( $tries <= count( self::CONSENT_BACKOFF ) || $tries <= $retries ) && $this->queue->available();
-        if ( $consent || ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= $retries && $this->queue->available() ) ) {
-            $delay          = $consent && $tries <= count( self::CONSENT_BACKOFF ) ? self::CONSENT_BACKOFF[ $tries - 1 ] : self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ];
+        // Past its own tries, a check that couldn't be read still has what is left of the step's Retries, as any passing failure.
+        $unavailable = $result->is_failed() && $result->is_unavailable() && ! $scope->is_test() && ( $tries <= count( self::UNAVAILABLE_BACKOFF ) || $tries <= $retries ) && $this->queue->available();
+        if ( $unavailable || ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= $retries && $this->queue->available() ) ) {
+            $delay          = $unavailable && $tries <= count( self::UNAVAILABLE_BACKOFF ) ? self::UNAVAILABLE_BACKOFF[ $tries - 1 ] : self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ];
             $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + $delay );
             $outcome['row'] = $row_id;
             return $outcome;
