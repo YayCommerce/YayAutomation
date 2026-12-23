@@ -172,6 +172,13 @@ class SendEmail extends Action implements EmailStep {
     }
 
     /**
+     * @param array $config
+     */
+    public function email_recipient_typed( array $config ): bool {
+        return false === strpos( (string) $config['to'], '{{' );
+    }
+
+    /**
      * Headers for one-click unsubscribe (RFC 8058), after WooCommerce's HTML content type.
      *
      * @param string $url

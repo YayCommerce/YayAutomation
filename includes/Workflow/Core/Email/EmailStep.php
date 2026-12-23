@@ -42,4 +42,11 @@ interface EmailStep {
      * @param Values $values
      */
     public function email_recipient( array $config, Values $values ): string;
+
+    /**
+     * Whether the recipient is an address typed in the step, with no variable: only that one skips opt-in.
+     *
+     * @param array $config
+     */
+    public function email_recipient_typed( array $config ): bool;
 }

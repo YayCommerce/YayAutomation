@@ -3,15 +3,12 @@ namespace YayMatik\Tests\Unit\Core\Email;
 
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeMailer;
-use YayMatik\Tests\Support\FakeOrder;
 use YayMatik\Workflow\Core\Data\Ref;
-use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Values;
 use YayMatik\Workflow\Core\Email\EmailDelivery;
 use YayMatik\Workflow\Core\Email\EmailStep;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
-use YayMatik\Workflow\DataItems\CustomerData;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 require_once dirname( __DIR__, 3 ) . '/Support/fake-wc.php';
@@ -35,12 +32,13 @@ final class EmailDeliveryTest extends TestCase {
 
     /**
      * @param string $audience
-     * @param string $to
+     * @param string $to      The rendered recipient.
      * @param bool   $raw
+     * @param string $setting To as the step stores it.
      */
-    private function step( string $audience, string $to, bool $raw = false ): EmailStep {
+    private function step( string $audience, string $to, bool $raw = false, string $setting = '{{ customer.email }}' ): EmailStep {
         $test = $this;
-        return new class( $audience, $to, $raw, $test ) implements EmailStep {
+        return new class( $audience, $to, $raw, $test, $setting ) implements EmailStep {
             /** @var string */
             private $audience;
             /** @var string */
@@ -49,18 +47,22 @@ final class EmailDeliveryTest extends TestCase {
             private $raw;
             /** @var EmailDeliveryTest */
             private $test;
+            /** @var string */
+            private $setting;
 
             /**
              * @param string            $audience
              * @param string            $to
              * @param bool              $raw
              * @param EmailDeliveryTest $test
+             * @param string            $setting
              */
-            public function __construct( string $audience, string $to, bool $raw, EmailDeliveryTest $test ) {
+            public function __construct( string $audience, string $to, bool $raw, EmailDeliveryTest $test, string $setting ) {
                 $this->audience = $audience;
                 $this->to       = $to;
                 $this->raw      = $raw;
                 $this->test     = $test;
+                $this->setting  = $setting;
             }
 
             public function email_audience(): string {
@@ -90,6 +92,13 @@ final class EmailDeliveryTest extends TestCase {
              */
             public function email_recipient( array $config, Values $values ): string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- EmailStep's signature.
                 return $this->to;
+            }
+
+            /**
+             * @param array $config
+             */
+            public function email_recipient_typed( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- EmailStep's signature.
+                return false === strpos( $this->setting, '{{' );
             }
         };
     }
@@ -148,39 +157,20 @@ final class EmailDeliveryTest extends TestCase {
     }
 
     /**
-     * A scope whose customer is `customer@example.test` (a trigger fact), with a loop over another customer when asked,
-     * no customer, or one that was deleted.
-     *
-     * @param string $customer `trigger`, `loop`, `none` or `gone`.
-     */
-    private static function customer_scope( string $customer ): Scope {
-        $entities = [ 'customer' => new CustomerData( fn() => [], fn() => null ) ];
-        $resolver = new RefResolver( [ 'customer' => fn( string $id ) => 'order:8' === $id ? new FakeOrder( [ 'billing_email' => 'Looped@Example.test' ] ) : null ] );
-        $trigger  = [
-            'trigger' => 'none' === $customer ? [] : [ 'customer' => 'gone' === $customer ? new Ref( 'customer', 'order:404' ) : [ 'email' => 'Customer@Example.test' ] ],
-        ];
-        $scope    = new Scope( $trigger, $resolver, $entities );
-        if ( 'loop' === $customer ) {
-            $scope->set_loop( [ new Ref( 'customer', 'order:8' ) ], 1 );
-        }
-        return $scope;
-    }
-
-    /**
      * @dataProvider opt_in_table
      * @param string      $to            The rendered recipient.
-     * @param string      $customer      As `customer_scope()`.
+     * @param string      $setting       To as the step stores it.
      * @param string|null $status        The recipient's stored status.
      * @param bool        $opt_in
      * @param bool        $transactional
      * @param string|null $skipped       The Skipped reason, or null = sent.
      */
-    public function test_opt_in_holds_back_only_the_runs_customer_and_unsubscribe_every_recipient( string $to, string $customer, ?string $status, bool $opt_in, bool $transactional, ?string $skipped ): void {
-        $scope = self::customer_scope( $customer );
+    public function test_opt_in_holds_back_every_recipient_but_a_typed_address_and_unsubscribe_every_one( string $to, string $setting, ?string $status, bool $opt_in, bool $transactional, ?string $skipped ): void {
+        $scope = new Scope( [ 'trigger' => [ 'email' => 'Someone@Example.test' ] ] );
         $scope->set_transactional( $transactional );
         $delivery = new EmailDelivery( new UnsubscribeLink( 'secret' ), fn() => $status, fn() => $opt_in );
 
-        $result = $delivery->deliver( $this->step( 'customer', $to ), [], $scope );
+        $result = $delivery->deliver( $this->step( 'customer', $to, false, $setting ), [], $scope );
 
         $this->assertSame( $skipped, $result->is_skipped() ? $result->message() : null );
         $this->assertCount( null === $skipped ? 1 : 0, FakeMailer::$current->sent );
@@ -189,26 +179,26 @@ final class EmailDeliveryTest extends TestCase {
     public function opt_in_table(): array {
         $no_opt_in = 'The customer hasn’t opted in to marketing emails.';
         $unsub     = 'The customer unsubscribed from these emails.';
+        $customer  = '{{ customer.email }}';
         return [
-            'the customer, not opted in'              => [ 'customer@example.test', 'trigger', null, true, false, $no_opt_in ],
-            'the customer, opted in'                  => [ 'customer@example.test', 'trigger', 'subscribed', true, false, null ],
-            'the customer, mode off'                  => [ 'customer@example.test', 'trigger', null, false, false, null ],
-            'the customer, unsubscribed, mode off'    => [ 'customer@example.test', 'trigger', 'unsubscribed', false, false, $unsub ],
-            'the customer, transactional'             => [ 'customer@example.test', 'trigger', 'unsubscribed', true, true, null ],
-            'a fixed address'                         => [ 'partner@example.test', 'trigger', null, true, false, null ],
-            'a fixed address that unsubscribed'       => [ 'partner@example.test', 'trigger', 'unsubscribed', true, false, $unsub ],
-            'a fixed address equal to the customer’s' => [ 'customer@example.test', 'trigger', null, true, false, $no_opt_in ],
-            'no customer in the run'                  => [ 'partner@example.test', 'none', null, true, false, null ],
-            'the loop item’s customer'                => [ 'looped@example.test', 'loop', null, true, false, $no_opt_in ],
-            'the trigger’s customer inside the loop'  => [ 'customer@example.test', 'loop', null, true, false, null ],
-            'a customer that can’t be read: strict'   => [ 'partner@example.test', 'gone', null, true, false, $no_opt_in ],
+            'the customer, not opted in'                  => [ 'customer@example.test', $customer, null, true, false, $no_opt_in ],
+            'the customer, opted in'                      => [ 'customer@example.test', $customer, 'subscribed', true, false, null ],
+            'the customer, mode off'                      => [ 'customer@example.test', $customer, null, false, false, null ],
+            'the customer, unsubscribed, mode off'        => [ 'customer@example.test', $customer, 'unsubscribed', false, false, $unsub ],
+            'the customer, transactional'                 => [ 'customer@example.test', $customer, 'unsubscribed', true, true, null ],
+            'no customer in the run: {{ trigger.email }}' => [ 'someone@example.test', '{{ trigger.email }}', null, true, false, $no_opt_in ],
+            'a variable inside other text'                => [ 'someone@example.test', 'x{{ trigger.email }}', null, true, false, $no_opt_in ],
+            'a typed partner address'                     => [ 'partner@example.test', 'partner@example.test', null, true, false, null ],
+            'a typed partner address that unsubscribed'   => [ 'partner@example.test', 'partner@example.test', 'unsubscribed', true, false, $unsub ],
+            'a typed address equal to the customer’s'     => [ 'customer@example.test', 'Customer@Example.test', null, true, false, null ],
+            'a typed address equal to the customer’s, unsub' => [ 'customer@example.test', 'Customer@Example.test', 'unsubscribed', true, false, $unsub ],
         ];
     }
 
     public function test_a_staff_email_ignores_opt_in(): void {
         $delivery = new EmailDelivery( new UnsubscribeLink( 'secret' ), fn() => null, fn() => true );
 
-        $this->assertTrue( $delivery->deliver( $this->step( 'staff', 'customer@example.test' ), [], self::customer_scope( 'trigger' ) )->is_ok() );
+        $this->assertTrue( $delivery->deliver( $this->step( 'staff', 'customer@example.test' ), [], new Scope() )->is_ok() );
     }
 
     public function test_no_address_or_a_failed_send_fails(): void {

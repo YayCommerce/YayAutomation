@@ -6,7 +6,6 @@ use YayMatik\Workflow\Core\Consent\OptIn;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\ConsentStore;
-use YayMatik\Workflow\DataItems\CustomerData;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -51,8 +50,10 @@ final class EmailDelivery {
         }
         // A transactional-only workflow emails every customer, unsubscribed or not, with no link to unsubscribe.
         $marketing = EmailStep::AUDIENCE_CUSTOMER === $step->email_audience() && ! $scope->is_transactional();
-        // Opt-in is the customer's to give: an address typed in To (a partner, a supplier) is held back only by an unsubscribe.
-        $block = $marketing ? Consent::delivery_block( ( $this->consent )( $to ), ( $this->opt_in )() && self::is_customer( $to, $scope ) ) : null;
+        // An address typed in To (a partner, a supplier) is held back only by an unsubscribe; anything rendered from data,
+        // even with no customer in the run, must have opted in. By how To was written, not by address: the typed one
+        // equal to the customer's is still typed.
+        $block = $marketing ? Consent::delivery_block( ( $this->consent )( $to ), ( $this->opt_in )() && ! $step->email_recipient_typed( $config ) ) : null;
         if ( null !== $block ) {
             return StepResult::skipped( $block );
         }
@@ -66,24 +67,6 @@ final class EmailDelivery {
             return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }
         return StepResult::ok( [ 'to' => $to ] );
-    }
-
-    /**
-     * Whether the address is the run's customer's (in a For each, the loop item's), by address, not by how To was written.
-     * A run with no customer has none; a customer that can't be read counts as the recipient.
-     *
-     * @param string $to Normalized.
-     * @param Scope  $scope
-     */
-    private static function is_customer( string $to, Scope $scope ): bool {
-        try {
-            if ( null === $scope->get( CustomerData::ID ) ) {
-                return false;
-            }
-            return UnsubscribeLink::normalize( (string) $scope->get( CustomerData::ID . '.email' ) ) === $to;
-        } catch ( \Throwable $e ) {
-            return true;
-        }
     }
 
     /**

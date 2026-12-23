@@ -256,7 +256,7 @@ final class ExtensionEmailTest extends TestCase {
         $this->assertSame( [], $action->requires(), 'a typed recipient needs no customer' );
     }
 
-    public function test_with_opt_in_on_its_customer_recipient_needs_an_opt_in_and_a_setting_only_when_it_is_the_customer(): void {
+    public function test_with_opt_in_on_its_customer_recipient_and_a_setting_with_a_variable_need_an_opt_in_and_a_typed_address_does_not(): void {
         $declare = function ( string $recipient ) {
             $args = Declaration::action(
                 new ExtensionModule( 'acme', 'Acme', '', '', null, fn() => true ),
@@ -285,10 +285,12 @@ final class ExtensionEmailTest extends TestCase {
         $customer = $declare( 'customer' )->run( self::scope(), [] );
         $partner  = $declare( 'to' )->run( self::scope(), [ 'to' => 'partner@example.test' ] );
         $same     = $declare( 'to' )->run( self::scope(), [ 'to' => 'ANN@example.test' ] );
+        $rendered = $declare( 'to' )->run( self::scope(), [ 'to' => '{{ customer.email }}' ] );
 
         $this->assertSame( 'The customer hasn’t opted in to marketing emails.', $customer->message() );
-        $this->assertTrue( $partner->is_ok(), 'a typed address isn’t the customer' );
-        $this->assertSame( 'The customer hasn’t opted in to marketing emails.', $same->message(), 'by address, not by how it was written' );
+        $this->assertTrue( $partner->is_ok(), 'a typed address' );
+        $this->assertTrue( $same->is_ok(), 'typed, even when it is the customer’s address: by how it was written' );
+        $this->assertSame( 'The customer hasn’t opted in to marketing emails.', $rendered->message(), 'a setting with a variable' );
     }
 
     public function test_a_run_sends_to_the_customer_and_skips_one_who_unsubscribed(): void {

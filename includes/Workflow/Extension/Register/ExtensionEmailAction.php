@@ -105,6 +105,16 @@ final class ExtensionEmailAction extends ExtensionAction implements EmailStep {
     }
 
     /**
+     * `customer` and a setting with a variable are rendered from data; a setting with none is a typed address.
+     *
+     * @param array $config
+     */
+    public function email_recipient_typed( array $config ): bool {
+        $recipient = $this->args['email']['recipient'];
+        return 'customer' !== $recipient && false === strpos( (string) ( $config[ $recipient ] ?? '' ), '{{' );
+    }
+
+    /**
      * The plugin's `build`, then merge tags, then the footer when the HTML lacks the unsubscribe link.
      *
      * @param array  $config

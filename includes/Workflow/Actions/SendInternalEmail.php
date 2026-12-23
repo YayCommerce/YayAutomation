@@ -155,6 +155,13 @@ class SendInternalEmail extends Action implements EmailStep {
         return (string) $config['recipients'];
     }
 
+    /**
+     * @param array $config
+     */
+    public function email_recipient_typed( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- EmailStep's signature.
+        return true;
+    }
+
     /** A new step's message: who ordered, the total and the items. */
     private static function sample_message(): string {
         return '<p>' . __( 'Order {{ order.number }} from {{ customer.full_name }} is {{ order.status }}.', 'yaymatik-automation-for-woocommerce' ) . '</p>'
