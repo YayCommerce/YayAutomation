@@ -65,7 +65,7 @@ function OptInDialog({ open, onCancel, onConfirm }: { open: boolean; onCancel: (
               />
               <WorkflowList
                 title={__(
-                  'Cart reminders reach only shoppers who opted in on an earlier order:',
+                  'Cart workflows stop for shoppers who didn’t opt in on an earlier order, whoever they email:',
                   'yaymatik-automation-for-woocommerce',
                 )}
                 names={impact.data.cartWorkflows.map((workflow) => workflow.name)}

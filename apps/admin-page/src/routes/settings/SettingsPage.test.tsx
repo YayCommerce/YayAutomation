@@ -140,7 +140,9 @@ describe('opt-in mode', () => {
     expect(text).toContain('Only email customers who opted in?');
     expect(text).toContain('These workflows stop emailing customers who haven’t opted in:');
     expect(text).toContain('Win-back offer');
-    expect(text).toContain('Cart reminders reach only shoppers who opted in on an earlier order:');
+    expect(text).toContain(
+      'Cart workflows stop for shoppers who didn’t opt in on an earlier order, whoever they email:',
+    );
     expect(text).toContain('Cart reminder');
     expect(text).toContain('0 customers have opted in so far.');
     expect(text).toContain('Use Send internal email for staff and partners.');
