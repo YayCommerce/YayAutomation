@@ -6,6 +6,7 @@ use YayMatik\Tests\Support\FakeDueItems;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Extension\Register\TemplateBuilder;
+use YayMatik\Workflow\Extension\Register\TemplateCheck;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 
@@ -213,6 +214,52 @@ final class DueSchemaTest extends TestCase {
                 ],
             ]
         );
-        $this->assertSame( 'Step "note": "due" is the trigger\'s [ when, days ].', $error );
+        $this->assertSame( 'Step "note": "due" is a due-date trigger\'s [ when, days ].', $error );
+    }
+
+    public function test_a_template_refuses_due_on_a_trigger_without_dates_or_a_timing_it_cant_run(): void {
+        $this->assertSame(
+            'Step "trigger": "due" is a due-date trigger\'s [ when, days ].',
+            TemplateBuilder::graph(
+                [
+                    [
+                        'id'   => 'trigger',
+                        'step' => 'order_created',
+                        'due'  => [ 'when' => 'on' ],
+                    ],
+                ]
+            )
+        );
+        foreach ( [
+            [
+                'when' => 'after',
+                'days' => 3,
+            ],
+            [
+                'when' => 'befor',
+                'days' => 3,
+            ],
+            [ 'when' => 'before' ],
+            [
+                'when' => 'before',
+                'days' => 400,
+            ],
+        ] as $due ) {
+            $reason = TemplateCheck::reason(
+                'acme',
+                [
+                    'label' => 'Reward expires in 3 days',
+                    'steps' => [
+                        [
+                            'id'   => 'trigger',
+                            'step' => FakeDueItems::TRIGGER,
+                            'due'  => $due,
+                        ],
+                    ],
+                ],
+                [ FakeDueItems::TRIGGER => 'acme' ]
+            );
+            $this->assertSame( 'Step "trigger": "due" needs a "when" the trigger offers, and 1–365 "days" before or after.', $reason, wp_json_encode( $due ) );
+        }
     }
 }

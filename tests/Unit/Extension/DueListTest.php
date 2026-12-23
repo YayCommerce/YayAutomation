@@ -126,7 +126,7 @@ final class DueListTest extends TestCase {
 
         $this->assertSame( [ '8' ], array_column( $page['items'], 'id' ) );
         $messages = implode( "\n", self::diagnostics() );
-        $this->assertStringContainsString( 'Item "a@b.test" has an "id" that is not 1–64 letters', $messages );
+        $this->assertStringContainsString( 'Item "?" has an "id" that is not 1–64 letters', $messages );
         $this->assertStringContainsString( 'Item "3" has a "due" that is not a date, Y-m-d', $messages );
         $this->assertStringContainsString( 'Item "4" has a "due" that is not a date', $messages, 'a day that does not exist' );
         $this->assertStringContainsString( 'Item "5" has no "payload" array', $messages );
@@ -302,5 +302,31 @@ final class DueListTest extends TestCase {
         $this->assertSame( '2027-03-11', DueList::day( 'datetime', '2027-03-10 23:00:00' ) );
         $this->assertSame( '2027-03-10', DueList::day( 'datetime', '2027-03-10 22:59:59' ) );
         $this->assertNull( DueList::day( 'datetime', '2027-03-10' ) );
+    }
+
+    public function test_a_payload_due_date_is_dropped_for_cores_own(): void {
+        $page = $this->page_of(
+            [
+                [
+                    'id'      => '1',
+                    'due'     => '2027-03-10',
+                    'payload' => [
+                        'user_id'  => 5,
+                        'due_date' => 'soon',
+                    ],
+                ],
+            ]
+        );
+
+        $this->assertArrayNotHasKey( 'due_date', $page['items'][0]['args'] );
+    }
+
+    public function test_a_diagnostic_never_repeats_an_id_that_breaks_the_rule(): void {
+        $this->page_of( [ self::raw( 'jane@example.com' ), self::raw( str_repeat( 'x', 5000 ) ) ] );
+
+        $messages = implode( "\n", self::diagnostics() );
+        $this->assertStringNotContainsString( 'jane', $messages );
+        $this->assertStringNotContainsString( 'xxxx', $messages );
+        $this->assertStringContainsString( 'Item "?" has an "id" that is not', $messages );
     }
 }

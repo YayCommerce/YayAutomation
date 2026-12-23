@@ -203,9 +203,10 @@ final class DueList {
      * @param mixed            $raw
      */
     private function item( ExtensionTrigger $trigger, string $what, $raw ): ?array {
-        $type  = (string) ( $trigger->due()['type'] ?? self::DATE );
-        $id    = is_array( $raw ) ? ( $raw['id'] ?? null ) : null;
-        $label = is_string( $id ) || is_int( $id ) ? (string) $id : '?';
+        $type = (string) ( $trigger->due()['type'] ?? self::DATE );
+        $id   = is_array( $raw ) ? ( $raw['id'] ?? null ) : null;
+        // An id that breaks the rule may be an email or anything long: the diagnostic doesn't repeat it.
+        $label = is_string( $id ) && preg_match( self::ID, $id ) ? $id : '?';
         $skip  = function ( string $why ) use ( $trigger, $what, $label ) {
             Diagnostics::record( $trigger->module(), $what, sprintf( 'Item "%s" %s; it was skipped.', $label, $why ) );
             return null;
@@ -223,7 +224,10 @@ final class DueList {
         if ( ! is_array( $raw['payload'] ?? null ) ) {
             return $skip( 'has no "payload" array' );
         }
-        $args = $trigger->args( $raw['payload'] );
+        $payload = $raw['payload'];
+        // The due date is core's fact, set from `due`.
+        unset( $payload[ self::FACT ] );
+        $args = $trigger->args( $payload );
         if ( null === $args ) {
             return $skip( 'has a payload without what the trigger provides' );
         }

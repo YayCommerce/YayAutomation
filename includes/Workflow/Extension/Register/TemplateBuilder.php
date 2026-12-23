@@ -58,10 +58,10 @@ final class TemplateBuilder {
             if ( isset( $item['config'] ) && ! is_array( $item['config'] ) ) {
                 return "Step \"{$id}\": \"config\" must be an array.";
             }
-            if ( isset( $item['due'] ) && ( ! is_array( $item['due'] ) || null !== $above ) ) {
-                return "Step \"{$id}\": \"due\" is the trigger's [ when, days ].";
-            }
             $step = '' === $block ? null : StepRegistry::get( $block );
+            if ( isset( $item['due'] ) && ( ! is_array( $item['due'] ) || ! $step instanceof ExtensionTrigger || ! $step->due() ) ) {
+                return "Step \"{$id}\": \"due\" is a due-date trigger's [ when, days ].";
+            }
             $kind = $step ? $step->kind() : null;
             if ( null === $kind ) {
                 return "Step \"{$id}\": unknown step \"{$block}\".";
