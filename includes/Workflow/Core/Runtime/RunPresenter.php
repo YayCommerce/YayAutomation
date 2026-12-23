@@ -121,6 +121,15 @@ final class RunPresenter {
                 'subjectUrl'   => null,
             ];
         }
+        if ( 'hook' === $type ) {
+            return [
+                'subjectLabel' => '' === $id
+                    ? __( 'Incoming webhook call', 'yaymatik-automation-for-woocommerce' )
+                    /* translators: %s: the call's id field */
+                    : sprintf( __( 'Incoming webhook call “%s”', 'yaymatik-automation-for-woocommerce' ), $id ),
+                'subjectUrl'   => null,
+            ];
+        }
         if ( 'run' === $type && (int) $id > 0 ) {
             $found = self::run_link( (int) $id );
             return [
@@ -443,10 +452,15 @@ final class RunPresenter {
         $values = (array) ( $run['scope']['trigger'] ?? [] );
         $facts  = [];
         foreach ( $trigger instanceof Trigger ? $trigger->facts() : [] as $key => $fact ) {
-            if ( isset( $values[ $key ] ) && is_scalar( $values[ $key ] ) ) {
+            // A fact learned from a nested body (`customer.email`) is stored nested.
+            $value = $values;
+            foreach ( explode( '.', (string) $key ) as $segment ) {
+                $value = is_array( $value ) ? ( $value[ $segment ] ?? null ) : null;
+            }
+            if ( is_scalar( $value ) ) {
                 $facts[] = [
                     'label' => $fact['label'],
-                    'value' => DataItem::display( [ 'value' => fn() => Scope::fact_value( $fact, $values[ $key ] ) ] + $fact, null, false ),
+                    'value' => DataItem::display( [ 'value' => fn() => Scope::fact_value( $fact, $value ) ] + $fact, null, false ),
                 ];
             }
         }

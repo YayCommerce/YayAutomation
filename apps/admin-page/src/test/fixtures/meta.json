@@ -451,6 +451,31 @@
                 "fields": [],
                 "outputs": []
             },
+            "webhook_received": {
+                "kind": "trigger",
+                "plugin": "yaymatik",
+                "provides": [],
+                "category": "flow",
+                "label": "Webhook received",
+                "description": "Starts when another app sends data to this workflow’s webhook URL.",
+                "icon": "webhook",
+                "summary": "When another app sends data to this workflow’s webhook URL",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": "",
+                "fields": [
+                    {
+                        "key": "fields",
+                        "type": "inputs",
+                        "label": "Sample data",
+                        "default": []
+                    }
+                ],
+                "outputs": []
+            },
             "condition": {
                 "kind": "condition",
                 "plugin": "yaymatik",
@@ -883,6 +908,605 @@
                         "type": "date"
                     }
                 ]
+            },
+            "send_http_request": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send HTTP request",
+                "description": "Send data to another service, or get data back from it.",
+                "icon": "globe",
+                "summary": "{{ config.method }} {{ config.url }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "method",
+                        "type": "select",
+                        "label": "Method",
+                        "options": [
+                            {
+                                "value": "POST",
+                                "label": "POST"
+                            },
+                            {
+                                "value": "GET",
+                                "label": "GET"
+                            },
+                            {
+                                "value": "PUT",
+                                "label": "PUT"
+                            },
+                            {
+                                "value": "PATCH",
+                                "label": "PATCH"
+                            },
+                            {
+                                "value": "DELETE",
+                                "label": "DELETE"
+                            }
+                        ],
+                        "default": "POST"
+                    },
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a URL.",
+                        "variables": true,
+                        "placeholder": "https://api.example.com/leads",
+                        "default": ""
+                    },
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Connection",
+                        "help": "Optional. Sends the API key of a Custom API connection.",
+                        "default": null,
+                        "app": "other_apis"
+                    },
+                    {
+                        "key": "body",
+                        "type": "select",
+                        "label": "Body",
+                        "showIf": {
+                            "field": "method",
+                            "value": [
+                                "POST",
+                                "PUT",
+                                "PATCH",
+                                "DELETE"
+                            ]
+                        },
+                        "options": [
+                            {
+                                "value": "all",
+                                "label": "All data from the trigger, as JSON"
+                            },
+                            {
+                                "value": "custom",
+                                "label": "Custom JSON"
+                            },
+                            {
+                                "value": "none",
+                                "label": "No body"
+                            }
+                        ],
+                        "default": "all"
+                    },
+                    {
+                        "key": "json",
+                        "type": "textarea",
+                        "label": "JSON",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs its JSON.",
+                        "variables": true,
+                        "placeholder": "{ \"email\": \"{{ customer.email }}\" }",
+                        "showIf": {
+                            "field": "body",
+                            "value": "custom"
+                        },
+                        "default": ""
+                    },
+                    {
+                        "key": "headers",
+                        "type": "inputs",
+                        "label": "Headers",
+                        "default": []
+                    },
+                    {
+                        "key": "fields",
+                        "type": "inputs",
+                        "label": "Data from a test",
+                        "default": []
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "status",
+                        "label": "Response status",
+                        "type": "number"
+                    }
+                ]
+            },
+            "send_to_zapier_make": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send to Zapier or Make",
+                "description": "Pass this workflow’s data to a Zap or a Make scenario.",
+                "icon": "zap",
+                "summary": "Send all data from the trigger, as JSON",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "Destination URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Destination URL.",
+                        "secret": true,
+                        "placeholder": "https://hooks.zapier.com/hooks/catch/…",
+                        "help": "Copy it from a “Webhooks by Zapier · Catch Hook” trigger in Zapier, or a “Custom webhook” module in Make.",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
+            "send_slack_message": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send Slack message",
+                "description": "Post to a channel or message a person.",
+                "icon": "hash",
+                "summary": "{{ config.message }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "post_with",
+                        "type": "select",
+                        "label": "Post with",
+                        "help": "A webhook URL posts to one fixed channel. To choose a channel or message a person, use a connection.",
+                        "options": [
+                            {
+                                "value": "account",
+                                "label": "A Slack connection"
+                            },
+                            {
+                                "value": "url",
+                                "label": "A webhook URL"
+                            }
+                        ],
+                        "default": "account"
+                    },
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Connection",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Slack connection.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "default": null,
+                        "app": "slack"
+                    },
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "Webhook URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a webhook URL.",
+                        "secret": true,
+                        "placeholder": "https://hooks.slack.com/services/…",
+                        "help": "Find it in Slack › your app › Incoming Webhooks › Add New Webhook. Stored encrypted.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "url"
+                        },
+                        "default": ""
+                    },
+                    {
+                        "key": "send_to",
+                        "type": "select",
+                        "label": "Send to",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "options": [
+                            {
+                                "value": "channel",
+                                "label": "A channel"
+                            },
+                            {
+                                "value": "person",
+                                "label": "A person (direct message)"
+                            }
+                        ],
+                        "default": "channel"
+                    },
+                    {
+                        "key": "channel",
+                        "type": "select",
+                        "label": "Channel",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a channel.",
+                        "remote": "channels",
+                        "help": "Not listed? For a private channel, invite the app there with /invite @YayMatik, then click Refresh.",
+                        "showIf": {
+                            "field": "send_to",
+                            "value": "channel"
+                        },
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "person",
+                        "type": "select",
+                        "label": "Person",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a person.",
+                        "remote": "people",
+                        "showIf": {
+                            "field": "send_to",
+                            "value": "person"
+                        },
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "message",
+                        "type": "textarea",
+                        "label": "Message",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a message.",
+                        "variables": true,
+                        "placeholder": "New order #{{ order.number }} from {{ customer.first_name }}",
+                        "default": ""
+                    },
+                    {
+                        "key": "thread",
+                        "type": "toggle",
+                        "label": "Reply in a thread",
+                        "help": "Groups messages about the same order under its first message.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "default": false
+                    }
+                ],
+                "outputs": []
+            },
+            "send_discord_message": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send Discord message",
+                "description": "Post to a channel with your bot or a webhook URL.",
+                "icon": "message-circle",
+                "summary": "{{ config.message }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "post_with",
+                        "type": "select",
+                        "label": "Post with",
+                        "help": "A webhook URL posts to one fixed channel. To choose a channel, use a connection.",
+                        "options": [
+                            {
+                                "value": "account",
+                                "label": "A Discord connection"
+                            },
+                            {
+                                "value": "url",
+                                "label": "A webhook URL"
+                            }
+                        ],
+                        "default": "account"
+                    },
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Connection",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Discord connection.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "default": null,
+                        "app": "discord"
+                    },
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "Webhook URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a webhook URL.",
+                        "secret": true,
+                        "placeholder": "https://discord.com/api/webhooks/…",
+                        "help": "Find it in Discord › Channel settings › Integrations › Webhooks › New webhook. Stored encrypted.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "url"
+                        },
+                        "default": ""
+                    },
+                    {
+                        "key": "channel",
+                        "type": "select",
+                        "label": "Channel",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a channel.",
+                        "remote": "channels",
+                        "help": "Not listed? Invite the bot to that server, or add it to the private channel, then click Refresh.",
+                        "showIf": {
+                            "field": "post_with",
+                            "value": "account"
+                        },
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "message",
+                        "type": "textarea",
+                        "label": "Message",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a message.",
+                        "variables": true,
+                        "placeholder": "New order #{{ order.number }} from {{ customer.first_name }}",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
+            "send_google_chat_message": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send Google Chat message",
+                "description": "Post to a Google Chat space by its webhook URL.",
+                "icon": "messages-square",
+                "summary": "{{ config.message }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "url",
+                        "type": "text",
+                        "label": "Webhook URL",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a webhook URL.",
+                        "secret": true,
+                        "placeholder": "https://chat.googleapis.com/v1/spaces/…",
+                        "help": "Find it in Google Chat › Space › Apps & integrations › Webhooks. Stored encrypted.",
+                        "default": ""
+                    },
+                    {
+                        "key": "message",
+                        "type": "textarea",
+                        "label": "Message",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a message.",
+                        "variables": true,
+                        "placeholder": "New order #{{ order.number }} from {{ customer.first_name }}",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
+            "send_telegram_message": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [],
+                "label": "Send Telegram message",
+                "description": "Your bot posts to a chat or group.",
+                "icon": "send",
+                "summary": "{{ config.message }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Connection",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Telegram connection.",
+                        "default": null,
+                        "app": "telegram"
+                    },
+                    {
+                        "key": "chat",
+                        "type": "select",
+                        "label": "Chat",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a chat.",
+                        "remote": "chats",
+                        "help": "Not listed? Send your bot a message, or add it to a group and say hi, then click Refresh.",
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "message",
+                        "type": "textarea",
+                        "label": "Message",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a message.",
+                        "variables": true,
+                        "placeholder": "New order #{{ order.number }} from {{ customer.first_name }}",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
+            "add_mailchimp_contact": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "customer",
+                "requires": [],
+                "label": "Add or update Mailchimp contact",
+                "description": "Add the customer to an audience, or update them.",
+                "icon": "user-plus",
+                "summary": "{{ config.email }} to {{ config.audience }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Connection",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Mailchimp connection.",
+                        "default": null,
+                        "app": "mailchimp"
+                    },
+                    {
+                        "key": "audience",
+                        "type": "select",
+                        "label": "Audience",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs an audience.",
+                        "remote": "audiences",
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "email",
+                        "type": "text",
+                        "label": "Email",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs an email.",
+                        "variables": true,
+                        "default": "{{ customer.email }}"
+                    },
+                    {
+                        "key": "first_name",
+                        "type": "text",
+                        "label": "First name (FNAME)",
+                        "variables": true,
+                        "default": "{{ customer.first_name }}"
+                    },
+                    {
+                        "key": "last_name",
+                        "type": "text",
+                        "label": "Last name (LNAME)",
+                        "variables": true,
+                        "default": "{{ customer.last_name }}"
+                    },
+                    {
+                        "key": "tags",
+                        "type": "inputs",
+                        "label": "Tags",
+                        "help": "Added to the contact; existing tags stay.",
+                        "default": []
+                    },
+                    {
+                        "key": "double_opt_in",
+                        "type": "toggle",
+                        "label": "Ask new contacts to confirm",
+                        "help": "Mailchimp sends its confirmation email (double opt-in).",
+                        "default": false
+                    }
+                ],
+                "outputs": []
+            },
+            "add_mailchimp_tags": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "customer",
+                "requires": [],
+                "label": "Add Mailchimp tags",
+                "description": "Tag a contact in an audience.",
+                "icon": "tag",
+                "summary": "Tag {{ config.email }} in {{ config.audience }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Connection",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Mailchimp connection.",
+                        "default": null,
+                        "app": "mailchimp"
+                    },
+                    {
+                        "key": "audience",
+                        "type": "select",
+                        "label": "Audience",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs an audience.",
+                        "remote": "audiences",
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "email",
+                        "type": "text",
+                        "label": "Email",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs an email.",
+                        "variables": true,
+                        "default": "{{ customer.email }}"
+                    },
+                    {
+                        "key": "tags",
+                        "type": "inputs",
+                        "label": "Tags",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a tag.",
+                        "help": "Existing tags stay.",
+                        "default": []
+                    }
+                ],
+                "outputs": []
             },
             "order_created": {
                 "kind": "trigger",
@@ -1657,6 +2281,14 @@
                         "default": ""
                     },
                     {
+                        "key": "preheader",
+                        "type": "text",
+                        "label": "Preview text",
+                        "variables": true,
+                        "help": "Shown after the subject in most inboxes.",
+                        "default": ""
+                    },
+                    {
                         "key": "heading",
                         "type": "text",
                         "label": "Heading",
@@ -2327,7 +2959,7 @@
                 "category": "flow",
                 "requires": [],
                 "label": "Get customers",
-                "description": "Find the customer accounts that match filters, to count them or go through them.",
+                "description": "Find customers and guests that match rules, to count them or go through them.",
                 "icon": "users",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
@@ -7089,7 +7721,8 @@
                         "label": "Paid order count",
                         "type": "number",
                         "valueType": "number",
-                        "conditional": true
+                        "conditional": true,
+                        "queryable": true
                     },
                     {
                         "key": "customer.total_spent",
@@ -7097,6 +7730,7 @@
                         "type": "number",
                         "valueType": "money",
                         "conditional": true,
+                        "queryable": true,
                         "help": "Orders in other currencies are added as stored, not converted."
                     },
                     {
@@ -7105,6 +7739,7 @@
                         "type": "date",
                         "valueType": "date",
                         "conditional": true,
+                        "queryable": true,
                         "help": "The newest paid order; pending and failed orders don’t count."
                     },
                     {
@@ -7279,7 +7914,8 @@
                                 "value": "vip",
                                 "label": "VIP"
                             }
-                        ]
+                        ],
+                        "queryable": true
                     },
                     {
                         "key": "customer.is_guest",
@@ -7289,11 +7925,31 @@
                         "conditional": true
                     },
                     {
+                        "key": "customer.has_account",
+                        "label": "Has an account",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
+                        "key": "customer.segments",
+                        "label": "Segments",
+                        "type": "list",
+                        "valueType": "list<string>",
+                        "conditional": true,
+                        "options": [],
+                        "queryable": true,
+                        "help": "Checked against the segment’s rules each time the step runs.",
+                        "mergeTag": false
+                    },
+                    {
                         "key": "customer.purchased_product_ids",
                         "label": "Products bought",
                         "type": "list",
                         "valueType": "list<string>",
                         "conditional": true,
+                        "queryable": true,
                         "search": "product"
                     },
                     {
@@ -7754,6 +8410,7 @@
             "missingData": "%s data isn’t available at this step.",
             "missingDataIn": "%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.",
             "mayRefire": "This step can set off this workflow’s own trigger. The workflow won’t start again from it.",
+            "guestsSkipped": "Guests have no account, so this step skips them. To leave them out, add the rule “Has an account is true” to Get customers.",
             "callSelf": "This step calls its own workflow.",
             "callTargetGone": "The called workflow was deleted. This step will be skipped.",
             "callTargetOff": "The called workflow is off. This step will be skipped until it is turned on.",
@@ -7789,7 +8446,8 @@
             "queryField": "This data can’t filter the list. Choose other data.",
             "queryValue": "A filter compares with a fixed value.",
             "queryRules": "Use 10 rules or fewer, and groups one level deep.",
-            "queryList": "Choose between 1 and 50 values."
+            "queryList": "Choose between 1 and 50 values.",
+            "segmentLoop": "A segment can’t be in itself, even through another segment."
         },
         "proMissing": {
             "steps": [],

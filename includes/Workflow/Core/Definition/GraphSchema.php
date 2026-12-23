@@ -3,6 +3,7 @@ namespace YayMatik\Workflow\Core\Definition;
 
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\EndsRun;
+use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 
@@ -121,7 +122,9 @@ final class GraphSchema {
                 'data'     => [
                     'block'  => $step ? $step->id() : ( null === $kept ? null : (string) $step_id ),
                     'config' => $kept ?? ( $step ? $step->sanitize( $data['config'] ?? [] ) : [] ),
-                ] + ( $retries ? [ 'retries' => $retries ] : [] ),
+                ] + ( $retries ? [ 'retries' => $retries ] : [] )
+                    + ( Step::KIND_ACTION === $kind && Step::ON_ERROR_CONTINUE === ( $data['onError'] ?? null ) ? [ 'onError' => Step::ON_ERROR_CONTINUE ] : [] )
+                    + ( Step::KIND_ACTION === $kind && true === ( $data['allItems'] ?? null ) ? [ 'allItems' => true ] : [] ),
             ];
         }
 
@@ -277,6 +280,38 @@ final class GraphSchema {
             },
             $graph['nodes']
         );
+        return $graph;
+    }
+
+    /**
+     * The logic with each secret field sealed: what a version row stores.
+     *
+     * @param array $graph From `logic()`.
+     */
+    public static function sealed( array $graph ): array {
+        foreach ( $graph['nodes'] as &$node ) {
+            $step = StepRegistry::get( (string) ( $node['data']['block'] ?? '' ) );
+            if ( $step && is_array( $node['data']['config'] ?? null ) ) {
+                $node['data']['config'] = Field::seal_all( $step->fields(), $node['data']['config'] );
+            }
+        }
+        unset( $node );
+        return $graph;
+    }
+
+    /**
+     * The graph with each secret field as `Field::for_client()` gives it: the admin app never gets one in the clear.
+     *
+     * @param array $graph
+     */
+    public static function for_client( array $graph ): array {
+        foreach ( $graph['nodes'] as &$node ) {
+            $step = StepRegistry::get( (string) ( $node['data']['block'] ?? '' ) );
+            if ( $step && is_array( $node['data']['config'] ?? null ) ) {
+                $node['data']['config'] = Field::for_client_all( $step->fields(), $node['data']['config'] );
+            }
+        }
+        unset( $node );
         return $graph;
     }
 

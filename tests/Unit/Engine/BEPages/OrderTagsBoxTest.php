@@ -18,7 +18,7 @@ final class OrderTagsBoxTest extends TestCase {
         $this->db = new FakeWpdb();
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the store reads the global.
         $GLOBALS['wpdb']                  = $this->db;
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $GLOBALS['yaymatik_test_caps']    = [ 'edit_shop_order' ];
         FakeOrder::$found                 = [
             7 => new FakeOrder(

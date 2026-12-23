@@ -430,7 +430,7 @@ final class TestStartTest extends TestCase {
                 'order_created'            => 'order',
                 'order_paid'               => 'order',
                 'order_status_changed'     => 'order',
-            ],
+            ] + ( YAYMATIK_TEST_LITE ? [] : [ 'webhook_received' => '' ] ),
             $offered
         );
         $this->assertNull( ( new FakeTrigger() )->test_pick(), 'a trigger that says nothing offers none' );

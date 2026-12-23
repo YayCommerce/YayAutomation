@@ -32,6 +32,7 @@ final class YayMatik {
         \YayMatik\Engine\API\SearchRoutes::get_instance();
         \YayMatik\Engine\API\TagRoutes::get_instance();
         \YayMatik\Engine\API\QueryRoutes::get_instance();
+        \YayMatik\Engine\API\IntegrationRoutes::get_instance();
         if ( defined( 'WP_CLI' ) && WP_CLI ) {
             \WP_CLI::add_command( 'yaymatik extension check', \YayMatik\Workflow\Extension\Health\CheckCommand::class );
         }

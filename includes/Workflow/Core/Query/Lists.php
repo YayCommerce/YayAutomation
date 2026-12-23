@@ -108,7 +108,7 @@ final class Lists {
     }
 
     /**
-     * A row as a person reads it: an order's number and name, an account's name and email, a product's title, a coupon's code.
+     * A row as a person reads it: an order's number and name, a customer's name and email, a product's title, a coupon's code.
      *
      * @param string $key
      * @param int    $id
@@ -120,6 +120,12 @@ final class Lists {
                 $name  = $order ? trim( $order->get_formatted_billing_full_name() ) : '';
                 return $order ? trim( '#' . $order->get_order_number() . ( '' === $name ? '' : ' · ' . $name ) ) : '#' . $id;
             case 'customers':
+                if ( $id < 0 ) {
+                    $order = wc_get_order( CustomerEntity::first_order( $id ) );
+                    $name  = $order ? trim( $order->get_formatted_billing_full_name() ) : '';
+                    /* translators: shown for a customer without an account */
+                    return $order ? ( '' === $name ? __( 'Guest', 'yaymatik-automation-for-woocommerce' ) : $name ) . ' · ' . $order->get_billing_email() : '#' . $id;
+                }
                 $user = get_userdata( $id );
                 return $user ? $user->display_name . ' · ' . $user->user_email : '#' . $id;
         }

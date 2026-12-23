@@ -6,7 +6,7 @@ use YayMatik\Workflow\Core\Definition\GraphSchema;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 
-/** `data.retries` beside the config: kept for steps that can retry, 0 never written, and a 1.0 graph unchanged. */
+/** `data.retries` beside the config: kept for steps that can retry, 0 never written, and a 1.0 graph unchanged; `data.onError` only as `continue`, `data.allItems` only as true. */
 final class RetriesSchemaTest extends TestCase {
 
     /**
@@ -82,6 +82,22 @@ final class RetriesSchemaTest extends TestCase {
         $this->assertFalse( GraphSchema::same( $none, $two ) );
         $this->assertSame( 5, GraphSchema::prepare( self::graph( 'send_email', self::MAIL, 9 ) )['nodes'][1]['data']['retries'] );
         $this->assertArrayNotHasKey( 'retries', GraphSchema::prepare( self::graph( 'send_email', self::MAIL, -2 ) )['nodes'][1]['data'] );
+    }
+
+    public function test_an_action_set_to_go_on_after_a_failure_keeps_it_and_nothing_else(): void {
+        $graph                                = self::graph( 'send_email', self::MAIL, null );
+        $graph['nodes'][1]['data']['onError'] = 'continue';
+        $this->assertSame( 'continue', GraphSchema::prepare( $graph )['nodes'][1]['data']['onError'] );
+        $graph['nodes'][1]['data']['onError'] = 'retry';
+        $this->assertArrayNotHasKey( 'onError', GraphSchema::prepare( $graph )['nodes'][1]['data'] );
+    }
+
+    public function test_an_action_set_to_take_all_items_keeps_it_only_when_true(): void {
+        $graph                                 = self::graph( 'send_email', self::MAIL, null );
+        $graph['nodes'][1]['data']['allItems'] = true;
+        $this->assertTrue( GraphSchema::prepare( $graph )['nodes'][1]['data']['allItems'] );
+        $graph['nodes'][1]['data']['allItems'] = 'yes';
+        $this->assertArrayNotHasKey( 'allItems', GraphSchema::prepare( $graph )['nodes'][1]['data'] );
     }
 
     public function test_a_step_that_cant_retry_drops_it(): void {

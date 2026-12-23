@@ -1,5 +1,5 @@
 import { createContext, useContext } from 'react';
-import type { EmailPreview, EmailTestResult, WorkflowIssue } from '@yaymatik/types';
+import type { EmailPreview, EmailTestResult, WorkflowGraph, WorkflowIssue } from '@yaymatik/types';
 
 /**
  * Preview and Send test for the open email step, set by the editor: each posts the step's config
@@ -11,6 +11,8 @@ export interface EmailTools {
   config: Record<string, unknown>;
   preview: () => Promise<EmailPreview>;
   sendTest: () => Promise<EmailTestResult>;
+  /** What another step's server test posts: the step and the graph as they are now. */
+  input: () => { nodeId: string; config: Record<string, unknown>; graph: WorkflowGraph };
 }
 
 export const EmailToolsContext = createContext<EmailTools | null>(null);

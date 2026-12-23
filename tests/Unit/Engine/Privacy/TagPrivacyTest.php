@@ -17,7 +17,7 @@ final class TagPrivacyTest extends TestCase {
         $this->db = new FakeWpdb();
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the store reads the global.
         $GLOBALS['wpdb']                    = $this->db;
-        $GLOBALS['yaymatik_test_options']   = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options']   = [ 'yaymatik_db_version' => '18' ];
         $GLOBALS['yaymatik_test_users']     = [
             5 => (object) [
                 'ID'         => 5,
@@ -155,7 +155,7 @@ final class TagPrivacyTest extends TestCase {
     }
 
     public function test_before_the_tables_are_installed_export_is_empty_and_erase_retains(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '12' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '17' ];
         $this->assertSame( [], TagPrivacy::export( 'ann@x.test' ) );
         $result = TagPrivacy::erase( 'ann@x.test' );
         $this->assertTrue( $result['retained'] );

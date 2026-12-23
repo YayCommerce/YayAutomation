@@ -176,6 +176,7 @@ export function StepPanel({
       config: config ?? {},
       preview: () => previewEmail(workflowId, input()),
       sendTest: () => sendTestEmail(workflowId, input()),
+      input,
     };
   }, [config, form, nodeId, workflowId]);
   const editorTools = useMemo<EditorTools>(

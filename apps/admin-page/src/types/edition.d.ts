@@ -29,3 +29,18 @@ declare module '@edition/health' {
   /** Health check rows of the daily jobs the edition adds, by check id (`<name>_job`). */
   export const healthJobs: Record<string, { title: () => string; help: () => string; fixed: () => string }>;
 }
+
+declare module '@edition/segments' {
+  import type { ComponentType } from 'react';
+  import type { RouteObject } from 'react-router';
+
+  /** The Segments page's routes; none in the free edition. */
+  export const segmentRoutes: RouteObject[];
+  /** The header's Segments item; null in the free edition. */
+  export const SegmentsNavItem: ComponentType | null;
+}
+
+declare module '@edition/incoming' {
+  /** Integrations › Incoming webhooks: an empty table in the free edition. */
+  export function IncomingTab(): JSX.Element;
+}

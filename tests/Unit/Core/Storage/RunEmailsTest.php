@@ -75,6 +75,25 @@ final class RunEmailsTest extends TestCase {
         $this->assertSame( [], $this->indexed( [ '{"to":" bob@x.test"}', '{"note":"Hi bob@x.test"}', '{"k":"email:abc"}', 'not json' ] ) );
     }
 
+    public function test_a_steps_run_detail_is_read_and_scrubbed_as_text(): void {
+        $output = (string) wp_json_encode(
+            [
+                'status'     => 200,
+                'run-detail' => [
+                    'line'    => 'POST x → 200',
+                    'request' => "POST https://x.test\n\n{\"email\":\"Bob@x.test\",\"other\":\"bobby@x.test\"}",
+                ],
+            ]
+        );
+        $this->assertSame( [ 'bob@x.test', 'bobby@x.test' ], $this->indexed( [ $output ] ) );
+
+        $replace = new \ReflectionMethod( RunStore::class, 'replace_json' );
+        $replace->setAccessible( true );
+        $scrubbed = json_decode( $replace->invoke( null, $output, 'bob@x.test' ), true );
+        $this->assertSame( "POST https://x.test\n\n{\"email\":\"[deleted]\",\"other\":\"bobby@x.test\"}", $scrubbed['run-detail']['request'] );
+        $this->assertSame( 200, $scrubbed['status'] );
+    }
+
     public function test_text_finds_what_the_old_regexp_found(): void {
         $this->assertSame( [ 'bob@x.test' ], $this->indexed( [], [ 'Sent to bob@x.test.' ] ) );
         $this->assertSame( [ 'bob@x.test' ], $this->indexed( [], [ 'Sent to <BOB@X.TEST>, twice: bob@x.test..' ] ) );

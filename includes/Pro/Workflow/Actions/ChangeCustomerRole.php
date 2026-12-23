@@ -40,6 +40,10 @@ class ChangeCustomerRole extends Action {
         return [ CustomerData::ID ];
     }
 
+    public function needs_account(): bool {
+        return true;
+    }
+
     public function fields(): array {
         return [
             Field::select(
@@ -95,7 +99,7 @@ class ChangeCustomerRole extends Action {
     protected function precheck( Scope $scope, array $config ): ?StepResult {
         $user = self::user( $scope );
         if ( ! $user ) {
-            return StepResult::skipped( __( 'This customer has no account.', 'yaymatik-automation-for-woocommerce' ) );
+            return StepResult::skipped( __( 'Guest: this customer has no account.', 'yaymatik-automation-for-woocommerce' ) );
         }
         $allow_all = self::allow_all();
         // Write actions run as user 0, so these checks can't lean on the current user.

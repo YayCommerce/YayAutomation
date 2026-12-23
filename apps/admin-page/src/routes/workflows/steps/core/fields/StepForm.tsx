@@ -1,5 +1,5 @@
-import { useContext } from 'react';
-import { useForm, useStore } from '@tanstack/react-form';
+import { useContext, type ComponentType } from 'react';
+import { useForm, useStore, type AnyFieldApi } from '@tanstack/react-form';
 import type * as v from 'valibot';
 import { __ } from '@wordpress/i18n';
 
@@ -8,13 +8,15 @@ import { FieldGroup } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Config, StepFormProps } from '../types';
-import { isFieldVisible } from './catalogSchema';
+import { AccountSelect } from './AccountSelect';
+import { visibleFields } from './catalogSchema';
 import { ConfigField } from './ConfigField';
 import { FieldIssueContext, useMarkInvalid, useShowErrors } from './feedback';
 import { MultiSelect } from './MultiSelect';
+import { RemoteSelect } from './RemoteSelect';
 import { RichTextEditor } from './RichTextEditor';
 import { useValidateOnMount } from './useValidateOnMount';
-import { Notice, TextField, ToggleField } from './widgets';
+import { Notice, SecretField, TextField, ToggleField } from './widgets';
 
 /** What one widget gets from the form. */
 interface WidgetProps {
@@ -24,7 +26,28 @@ interface WidgetProps {
   onChange: (value: unknown) => void;
   onBlur: () => void;
   invalid: boolean;
+  /** For a `remote` select: the step's account field's app and its value. */
+  source: { app: string; account: number | null };
 }
+
+/** One field as a widget draws it: value, setter and its errors. */
+export interface DrawnField {
+  field: StepFieldMeta;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  invalid: boolean;
+  errors: ({ message?: string } | undefined)[];
+}
+
+/** A step's own widget for the field `key` that also sets the field `with`, which isn't drawn on its own. */
+export interface JoinedWidget {
+  key: string;
+  with: string;
+  Widget: ComponentType<DrawnField & { id: string; other: DrawnField }>;
+}
+
+/** A step's own widget for one field that `StepForm` can't draw, e.g. a list of tags stored as `inputs`. */
+export type OwnWidget = ComponentType<DrawnField & { id: string }>;
 
 /**
  * The form of a step without a custom one, drawn from its catalog `fields` in order. Checks come
@@ -36,7 +59,14 @@ export function StepForm({
   schema,
   config,
   onChange,
-}: StepFormProps<Config> & { fields: StepFieldMeta[]; schema: v.GenericSchema<Config> }) {
+  joined,
+  own = {},
+}: StepFormProps<Config> & {
+  fields: StepFieldMeta[];
+  schema: v.GenericSchema<Config>;
+  joined?: JoinedWidget;
+  own?: Record<string, OwnWidget>;
+}) {
   const form = useForm({
     defaultValues: config,
     validators: { onChange: schema },
@@ -48,29 +78,77 @@ export function StepForm({
   // A rule only the server checks (e.g. a percentage over 100), after the last save.
   const fieldIssue = useContext(FieldIssueContext);
   const values = useStore(form.store, (state) => state.values);
+  const source = {
+    app: fields.find((field) => field.type === 'account')?.app ?? '',
+    account: typeof values.account === 'number' ? values.account : null,
+  };
+  const listenersFor = (field: StepFieldMeta) =>
+    // Another account's service has other items, so its remote picks start blank.
+    field.type === 'account'
+      ? {
+          onChange: () =>
+            fields.filter((other) => other.remote).forEach((other) => form.setFieldValue(other.key, null)),
+        }
+      : undefined;
+  const drawn = (field: StepFieldMeta, api: AnyFieldApi): DrawnField => ({
+    field,
+    value: api.state.value,
+    onChange: api.handleChange,
+    invalid: markInvalid(api.state.meta) || (showErrors && fieldIssue?.field === field.key),
+    errors: [...api.state.meta.errors, fieldIssue?.field === field.key ? fieldIssue : undefined],
+  });
+  const joinedWith = fields.find((field) => field.key === joined?.with);
 
   return (
     <FieldGroup>
-      {fields
-        .filter((field) => isFieldVisible(field, values))
-        .map((field) => {
-          if (field.type === 'notice') return <Notice key={field.key} label={field.label} text={field.text ?? ''} />;
+      {visibleFields(fields, values).map((field) => {
+        if (field.type === 'notice') return <Notice key={field.key} label={field.label} text={field.text ?? ''} />;
+        if (field.key === joined?.with) return null;
+        if (joined && joinedWith && field.key === joined.key) {
           return (
             <form.Field key={field.key} name={field.key}>
               {(api) => (
+                <form.Field name={joinedWith.key} listeners={listenersFor(joinedWith)}>
+                  {(other) => (
+                    <joined.Widget
+                      id={`step-field-${field.key}`}
+                      {...drawn(field, api)}
+                      other={drawn(joinedWith, other)}
+                    />
+                  )}
+                </form.Field>
+              )}
+            </form.Field>
+          );
+        }
+        const Own = own[field.key];
+        if (Own) {
+          return (
+            <form.Field key={field.key} name={field.key}>
+              {(api) => <Own id={`step-field-${field.key}`} {...drawn(field, api)} />}
+            </form.Field>
+          );
+        }
+        return (
+          <form.Field key={field.key} name={field.key} listeners={listenersFor(field)}>
+            {(api) => {
+              const { invalid, errors } = drawn(field, api);
+              return (
                 <Widget
                   field={field}
                   id={`step-field-${field.key}`}
                   value={api.state.value}
                   onChange={api.handleChange}
                   onBlur={api.handleBlur}
-                  invalid={markInvalid(api.state.meta) || (showErrors && fieldIssue?.field === field.key)}
-                  errors={[...api.state.meta.errors, fieldIssue?.field === field.key ? fieldIssue : undefined]}
+                  invalid={invalid}
+                  source={source}
+                  errors={errors}
                 />
-              )}
-            </form.Field>
-          );
-        })}
+              );
+            }}
+          </form.Field>
+        );
+      })}
     </FieldGroup>
   );
 }
@@ -82,6 +160,21 @@ function Widget({ errors, ...props }: WidgetProps & { errors: ({ message?: strin
       {control}
     </ConfigField>
   );
+  if (field.type === 'text' && field.secret) {
+    return (
+      <SecretField
+        id={id}
+        label={field.label}
+        help={field.help}
+        placeholder={field.placeholder}
+        value={String(value ?? '')}
+        onChange={onChange}
+        onBlur={onBlur}
+        invalid={invalid}
+        errors={errors}
+      />
+    );
+  }
   switch (field.type) {
     case 'toggle':
       return <ToggleField id={id} label={field.label} help={field.help} checked={value === true} onChange={onChange} />;
@@ -119,6 +212,21 @@ function Widget({ errors, ...props }: WidgetProps & { errors: ({ message?: strin
         />
       );
     case 'select':
+      if (field.remote) {
+        return (
+          <RemoteSelect
+            key={props.source.account}
+            field={field}
+            id={id}
+            app={props.source.app}
+            account={props.source.account}
+            value={value}
+            onChange={onChange}
+            invalid={invalid}
+            errors={errors}
+          />
+        );
+      }
       return labelled(<SelectWidget {...props} />);
     case 'multiselect':
       return labelled(
@@ -133,6 +241,17 @@ function Widget({ errors, ...props }: WidgetProps & { errors: ({ message?: strin
       );
     case 'number':
       return labelled(<NumberInput {...props} />);
+    case 'account':
+      return labelled(
+        <AccountSelect
+          app={field.app ?? ''}
+          id={id}
+          value={value}
+          onChange={onChange}
+          optional={!field.required}
+          invalid={invalid}
+        />,
+      );
     default:
       return null;
   }

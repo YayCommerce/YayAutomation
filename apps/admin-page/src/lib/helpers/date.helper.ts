@@ -28,3 +28,10 @@ export function shortDayTime(date: string) {
     formatTime(date),
   );
 }
+
+/** The store's time zone as WordPress names it, else its UTC offset. */
+export function storeZone(): string {
+  const { timezoneString, gmtOffset } = window.yayMatikMeta.wp;
+  if (timezoneString) return timezoneString;
+  return `UTC${gmtOffset < 0 ? '−' : '+'}${Math.abs(gmtOffset)}`;
+}

@@ -68,7 +68,7 @@ final class ConsentRetryTest extends TestCase {
     private function install( bool $done ): void {
         $GLOBALS['yaymatik_test_options'] = [
             UnsubscribeLink::SECRET_OPTION => 'secret',
-            'yaymatik_db_version'          => $done ? '14' : '13',
+            'yaymatik_db_version'          => $done ? '19' : '18',
         ];
     }
 

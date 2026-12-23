@@ -152,6 +152,12 @@ if ( ! function_exists( 'remove_accents' ) ) {
     }
 }
 
+if ( ! function_exists( 'number_format_i18n' ) ) {
+    function number_format_i18n( $number, $decimals = 0 ) {
+        return number_format( $number, $decimals );
+    }
+}
+
 if ( ! function_exists( 'is_email' ) ) {
     function is_email( $email ) {
         return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
@@ -308,6 +314,13 @@ if ( ! function_exists( 'get_option' ) ) {
             return $options[ $name ];
         }
         return 'admin_email' === $name ? 'admin@shop.test' : $default_value;
+    }
+}
+
+if ( ! function_exists( 'wp_salt' ) ) {
+    // `$GLOBALS['yaymatik_test_salt']` stands in for the site's keys and salts.
+    function wp_salt( $scheme = 'auth' ) {
+        return ( $GLOBALS['yaymatik_test_salt'] ?? 'test-salt' ) . '|' . $scheme;
     }
 }
 
@@ -658,6 +671,11 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
 
         public function get_json_params() {
             return $this->body;
+        }
+
+        /** Only `id` counts as a URL param. */
+        public function get_url_params() {
+            return array_intersect_key( $this->body, [ 'id' => true ] );
         }
 
         /**

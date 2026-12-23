@@ -17,7 +17,7 @@ final class CartTriggerTest extends TestCase {
         $this->db = new FakeWpdb();
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $GLOBALS['wpdb']                  = $this->db;
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
     }
 
     protected function tearDown(): void {
@@ -118,7 +118,7 @@ final class CartTriggerTest extends TestCase {
         $this->assertFalse( $trigger->claim( [ 'cart_id' => 7 ] ) );
         $this->assertStringNotContainsString( 'series_at =', implode( "\n", array_column( $this->db->calls, 1 ) ), 'series_at stays empty' );
 
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->db->results                = [ $row ];
         $this->assertSame( 'Couldn’t check the shopper’s email consent.', $trigger->skip_reason( [ 'cart_id' => 7 ] ), 'another load is installing' );
     }
@@ -204,11 +204,11 @@ final class CartTriggerTest extends TestCase {
             'status' => 'abandoned',
             'items'  => '[{"product_id":1}]',
         ];
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->db->results                = [ $row ];
         $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
 
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
         $this->db->results                = [ $row, false ];
         $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
 

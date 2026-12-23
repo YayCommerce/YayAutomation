@@ -8,7 +8,7 @@ use YayMatik\Workflow\Core\Storage\Schema;
 /** The install records its DB version only when every table, the checked columns and the consent keys are there. */
 final class SchemaTest extends TestCase {
 
-    private const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails', 'tags', 'tag_links' ];
+    private const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails', 'accounts', 'segments', 'broadcasts', 'hooks', 'slack_threads', 'tags', 'tag_links' ];
 
     /** @var FakeWpdb */
     private $db;
@@ -35,10 +35,11 @@ final class SchemaTest extends TestCase {
      * @param string|null $mode
      * @param array       $consent The four consent columns, null for a missing one.
      * @param array|null  $keys    `email` before, ALTER result, `email_channel`, `email` after; null = the swap went through.
+     * @param string|null $hidden
      */
-    private function found( ?string $column, ?string $mode = 'mode', array $consent = [ 'channel', 'status', 'source', 'updated_at' ], ?array $keys = null ): void {
+    private function found( ?string $column, ?string $mode = 'mode', array $consent = [ 'channel', 'status', 'source', 'updated_at' ], ?array $keys = null, ?string $hidden = 'hidden' ): void {
         $keys              = $keys ?? [ 'email', 1, 'email_channel', null ];
-        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, self::TABLES ), [ $column, $mode ], $consent, [ null ], $keys );
+        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, self::TABLES ), [ $column, $hidden, $mode ], $consent, [ null ], $keys );
     }
 
     public function test_the_workflows_table_has_the_settings_column(): void {
@@ -57,15 +58,15 @@ final class SchemaTest extends TestCase {
         $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_workflows` LIKE 'settings'", $this->db->last_sql() );
     }
 
-    public function test_with_the_columns_and_keys_the_version_moves_to_14(): void {
+    public function test_with_the_columns_and_keys_the_version_moves_to_19(): void {
         $this->found( 'settings' );
         Schema::maybe_install();
 
-        $this->assertSame( '14', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '19', get_option( 'yaymatik_db_version' ) );
     }
 
     public function test_unsubscribes_swaps_its_email_key_for_email_channel(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->found( 'settings' );
         Schema::maybe_install();
 
@@ -79,44 +80,44 @@ final class SchemaTest extends TestCase {
         $sql = array_column( $this->db->calls, 1 );
         $this->assertContains( 'ALTER TABLE `wp_yaymatik_unsubscribes` DROP INDEX `email`', $sql );
         $this->assertSame( "SHOW INDEX FROM `wp_yaymatik_unsubscribes` WHERE Key_name = 'email'", $this->db->last_sql(), 'checked after the drop' );
-        $this->assertSame( '14', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '19', get_option( 'yaymatik_db_version' ) );
     }
 
-    public function test_the_old_email_key_left_keeps_13(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+    public function test_the_old_email_key_left_keeps_18(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         // The ALTER failed with no exception: the key is still there afterwards.
         $this->found( 'settings', 'mode', [ 'channel', 'status', 'source', 'updated_at' ], [ 'email', false, 'email_channel', 'email' ] );
         Schema::maybe_install();
 
-        $this->assertSame( '13', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '18', get_option( 'yaymatik_db_version' ) );
         $this->assertFalse( Schema::consent_ready() );
     }
 
-    public function test_no_email_channel_key_keeps_13(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+    public function test_no_email_channel_key_keeps_18(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->found( 'settings', 'mode', [ 'channel', 'status', 'source', 'updated_at' ], [ 'email', 1, null, null ] );
         Schema::maybe_install();
 
-        $this->assertSame( '13', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '18', get_option( 'yaymatik_db_version' ) );
     }
 
-    public function test_a_missing_consent_column_keeps_13(): void {
+    public function test_a_missing_consent_column_keeps_18(): void {
         foreach ( [ 'channel', 'status', 'source', 'updated_at' ] as $missing ) {
-            $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+            $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
             $this->db->calls                  = [];
             $this->found( 'settings', 'mode', array_map( fn( string $column ) => $column === $missing ? null : $column, [ 'channel', 'status', 'source', 'updated_at' ] ) );
             Schema::maybe_install();
 
-            $this->assertSame( '13', get_option( 'yaymatik_db_version' ), $missing );
+            $this->assertSame( '18', get_option( 'yaymatik_db_version' ), $missing );
             $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_unsubscribes` LIKE '{$missing}'", $this->db->last_sql() );
         }
     }
 
-    public function test_consent_is_ready_from_db_14_up(): void {
+    public function test_consent_is_ready_from_db_19_up(): void {
         foreach ( [
-            '14' => true,
-            '15' => true,
-            '13' => false,
+            '19' => true,
+            '20' => true,
+            '18' => false,
         ] as $version => $ready ) {
             $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => (string) $version ];
             $this->assertSame( $ready, Schema::consent_ready(), (string) $version );
@@ -144,11 +145,11 @@ final class SchemaTest extends TestCase {
         $this->assertStringContainsString( 'KEY email (object_type,email)', $sql );
     }
 
-    public function test_tags_are_ready_from_db_13_up(): void {
+    public function test_tags_are_ready_from_db_18_up(): void {
         $cases = [
-            '13' => true,
-            '14' => true,
-            '12' => false,
+            '18' => true,
+            '19' => true,
+            '17' => false,
         ];
         foreach ( $cases as $version => $ready ) {
             $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => (string) $version ];
@@ -164,6 +165,14 @@ final class SchemaTest extends TestCase {
 
         $this->assertSame( '10', get_option( 'yaymatik_db_version' ) );
         $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_runs` LIKE 'mode'", $this->db->last_sql() );
+    }
+
+    public function test_a_missing_hidden_column_keeps_the_old_version(): void {
+        $this->found( 'settings', 'mode', [ 'channel', 'status', 'source', 'updated_at' ], null, null );
+        Schema::maybe_install();
+
+        $this->assertSame( '10', get_option( 'yaymatik_db_version' ) );
+        $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_workflows` LIKE 'hidden'", $this->db->last_sql() );
     }
 
     public function test_runs_get_a_mode_column_that_reads_live_for_old_rows(): void {

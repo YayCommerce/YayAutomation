@@ -15,7 +15,7 @@ final class ConsentStoreTest extends TestCase {
     protected function setUp(): void {
         $this->db                         = new FakeWpdb();
         $GLOBALS['wpdb']                  = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
     }
 
     protected function tearDown(): void {
@@ -45,7 +45,7 @@ final class ConsentStoreTest extends TestCase {
     }
 
     public function test_a_read_while_another_load_installs_throws_and_queries_nothing(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         try {
             ConsentStore::status( 'ann@example.test' );
             $this->fail( 'no exception' );
@@ -93,7 +93,7 @@ final class ConsentStoreTest extends TestCase {
         $this->db->results = [ false ];
         $this->assertFalse( ConsentStore::unsubscribe( 'ann@example.test', 'link' ) );
 
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->db->calls                  = [];
         $this->assertFalse( ConsentStore::unsubscribe( 'ann@example.test', 'link' ) );
         $this->assertSame( [], $this->db->calls, 'no write on the old table' );
@@ -116,7 +116,7 @@ final class ConsentStoreTest extends TestCase {
         $this->assertFalse( ConsentStore::subscribe( 'nope', 'checkout', false ) );
         $this->db->results = [ false ];
         $this->assertFalse( ConsentStore::subscribe( 'ann@example.test', 'checkout', false ) );
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->db->calls                  = [];
         $this->assertFalse( ConsentStore::subscribe( 'ann@example.test', 'checkout', true ) );
         $this->assertSame( [], $this->db->calls );
@@ -129,7 +129,7 @@ final class ConsentStoreTest extends TestCase {
 
         $this->db->results = [ false ];
         $this->assertFalse( ConsentStore::delete_subscribed( 'bob@example.test' ), 'a failed delete' );
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->db->calls                  = [];
         $this->assertFalse( ConsentStore::delete_subscribed( 'bob@example.test' ), 'another load is installing' );
         $this->assertSame( [], $this->db->calls );
@@ -141,7 +141,7 @@ final class ConsentStoreTest extends TestCase {
         $this->assertSame( 3, ConsentStore::subscribed_count() );
         $this->db->results = [ false ];
         $this->assertNull( ConsentStore::subscribed_count() );
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->assertNull( ConsentStore::subscribed_count() );
     }
 }

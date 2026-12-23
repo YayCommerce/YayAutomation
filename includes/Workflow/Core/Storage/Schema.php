@@ -10,14 +10,14 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '14';
+    private const DB_VERSION        = '19';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** The DB version that added the tag tables; any later one has them too. */
-    private const TAGS_SINCE = 13;
+    private const TAGS_SINCE = 18;
 
     /** The DB version that keeps consent per channel in `unsubscribes`. */
-    private const CONSENT_SINCE = 14;
+    private const CONSENT_SINCE = 19;
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
     private const INSTALLING_OPTION = 'yaymatik_db_installing';
@@ -31,6 +31,11 @@ final class Schema {
     public const CARTS             = 'carts';
     public const TRIGGER_CLAIMS    = 'trigger_claims';
     public const RUN_EMAILS        = 'run_emails';
+    public const ACCOUNTS          = 'accounts';
+    public const SEGMENTS          = 'segments';
+    public const BROADCASTS        = 'broadcasts';
+    public const HOOKS             = 'hooks';
+    public const SLACK_THREADS     = 'slack_threads';
     public const TAGS              = 'tags';
     public const TAG_LINKS         = 'tag_links';
 
@@ -90,7 +95,7 @@ final class Schema {
         $charset = $wpdb->get_charset_collate();
         dbDelta( array_map( fn( string $columns ) => $columns . " {$charset};", self::tables() ) );
         // Without every table, keep the old version so the next load tries again.
-        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::TAGS, self::TAG_LINKS ] as $name ) {
+        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::ACCOUNTS, self::SEGMENTS, self::BROADCASTS, self::HOOKS, self::SLACK_THREADS, self::TAGS, self::TAG_LINKS ] as $name ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
             if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
@@ -99,7 +104,7 @@ final class Schema {
             }
         }
         // dbDelta() can leave an added column out without an error: the run limit would read as none, and every run insert would fail.
-        $columns = [ [ self::WORKFLOWS, 'settings' ], [ self::RUNS, 'mode' ], [ self::UNSUBSCRIBES, 'channel' ], [ self::UNSUBSCRIBES, 'status' ], [ self::UNSUBSCRIBES, 'source' ], [ self::UNSUBSCRIBES, 'updated_at' ] ];
+        $columns = [ [ self::WORKFLOWS, 'settings' ], [ self::WORKFLOWS, 'hidden' ], [ self::RUNS, 'mode' ], [ self::UNSUBSCRIBES, 'channel' ], [ self::UNSUBSCRIBES, 'status' ], [ self::UNSUBSCRIBES, 'source' ], [ self::UNSUBSCRIBES, 'updated_at' ] ];
         foreach ( $columns as list( $name, $column ) ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
@@ -157,11 +162,16 @@ final class Schema {
         $carts     = self::table( self::CARTS );
         $claims    = self::table( self::TRIGGER_CLAIMS );
         $emails    = self::table( self::RUN_EMAILS );
+        $accounts  = self::table( self::ACCOUNTS );
+        $segments  = self::table( self::SEGMENTS );
+        $broadcast = self::table( self::BROADCASTS );
+        $hooks     = self::table( self::HOOKS );
+        $threads   = self::table( self::SLACK_THREADS );
         $tags      = self::table( self::TAGS );
         $links     = self::table( self::TAG_LINKS );
         return [
             // `trigger_id` is the live graph's trigger. `settings` is JSON the graph doesn't hold (`runLimit`). A draft exists only once turned on (`activated_at`
-            // set); never turned on, edits go to the live row in place.
+            // set); never turned on, edits go to the live row in place. `hidden` 1: a broadcast's, run but never listed.
             "CREATE TABLE {$workflows} (
                 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
                 name text NOT NULL,
@@ -171,6 +181,7 @@ final class Schema {
                 draft_version_id bigint(20) unsigned NOT NULL DEFAULT 0,
                 activated_at datetime NULL,
                 settings text NULL,
+                hidden tinyint(1) unsigned NOT NULL DEFAULT 0,
                 created_at datetime NOT NULL,
                 updated_at datetime NOT NULL,
                 PRIMARY KEY  (id),
@@ -291,6 +302,74 @@ final class Schema {
                 email varchar(190) NOT NULL,
                 PRIMARY KEY  (run_id,email),
                 KEY email (email,run_id)
+            )",
+            // Sign-ins to outside apps. `secret` is sealed by `SecretBox`; `meta` is JSON of the app's other fields.
+            "CREATE TABLE {$accounts} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                app varchar(60) NOT NULL,
+                label varchar(190) NOT NULL,
+                secret text NOT NULL,
+                meta text NULL,
+                created_at datetime NOT NULL,
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (id),
+                KEY app (app)
+            )",
+            // YayMatik Pro's saved groups of customers: `rules` is JSON `{ match, rules }`, read when a segment is used, never its members.
+            "CREATE TABLE {$segments} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                name varchar(190) NOT NULL,
+                rules longtext NOT NULL,
+                template_id varchar(100) NOT NULL DEFAULT '',
+                created_at datetime NOT NULL,
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (id)
+            )",
+            // YayMatik Pro's one-time emails to a segment, each sent by its hidden workflow. `email` is JSON `{ subject, preheader, heading, message }`.
+            // `send_at` is set while scheduled; `run_id` once sending starts, which locks the broadcast.
+            "CREATE TABLE {$broadcast} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                workflow_id bigint(20) unsigned NOT NULL DEFAULT 0,
+                segment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+                email longtext NOT NULL,
+                send_at datetime NULL,
+                run_id bigint(20) unsigned NOT NULL DEFAULT 0,
+                created_at datetime NOT NULL,
+                updated_at datetime NOT NULL,
+                PRIMARY KEY  (id),
+                KEY segment_id (segment_id)
+            )",
+            // YayMatik Pro's incoming webhooks, one per workflow. `secret` is sealed by `SecretBox`; `sample` is JSON of the fields
+            // learned from the last test call; `calls_today` counts calls on the store date in `calls_day`.
+            "CREATE TABLE {$hooks} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                workflow_id bigint(20) unsigned NOT NULL,
+                token varchar(64) NOT NULL,
+                secret text NOT NULL,
+                listen_until datetime NULL,
+                sample longtext NULL,
+                sampled_at datetime NULL,
+                last_call_at datetime NULL,
+                last_status varchar(20) NOT NULL DEFAULT '',
+                calls_day date NULL,
+                calls_today int(10) unsigned NOT NULL DEFAULT 0,
+                created_at datetime NOT NULL,
+                PRIMARY KEY  (id),
+                UNIQUE KEY workflow_id (workflow_id),
+                UNIQUE KEY token (token)
+            )",
+            // YayMatik Pro's Slack threads: the first message a Slack account sent to `target` (a channel or person id) about an order.
+            // `channel` and `ts` are where Slack put it; later messages reply under it.
+            "CREATE TABLE {$threads} (
+                id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+                account_id bigint(20) unsigned NOT NULL,
+                target varchar(32) NOT NULL,
+                order_id bigint(20) unsigned NOT NULL,
+                channel varchar(32) NOT NULL,
+                ts varchar(32) NOT NULL,
+                created_at datetime NOT NULL,
+                PRIMARY KEY  (id),
+                UNIQUE KEY thread (account_id,target,order_id)
             )",
             // `tag_key` never changes (graphs store it); `name_key` is the key the current name makes, so a typed name finds its tag.
             "CREATE TABLE {$tags} (

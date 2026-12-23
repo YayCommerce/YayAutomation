@@ -79,8 +79,8 @@ final class PostEntity implements Entity {
         return new Ref( $this->type, $id );
     }
 
-    public function table(): string {
-        return $this->posts;
+    public function source(): array {
+        return [ '%i', [ $this->posts ] ];
     }
 
     public function id_column(): string {

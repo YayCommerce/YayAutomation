@@ -30,7 +30,7 @@ final class CustomerTagAddedTest extends TestCase {
     protected function setUp(): void {
         $this->filters                    = $GLOBALS['yaymatik_test_filters'] ?? [];
         $GLOBALS['yaymatik_test_filters'] = [];
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
     }
 
     protected function tearDown(): void {

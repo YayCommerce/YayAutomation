@@ -1,9 +1,18 @@
 <?php
 namespace YayMatik\Pro\Workflow\Modules;
 
+use YayMatik\Pro\Workflow\Actions\AddMailchimpContact;
+use YayMatik\Pro\Workflow\Actions\AddMailchimpTags;
+use YayMatik\Pro\Workflow\Actions\SendDiscordMessage;
+use YayMatik\Pro\Workflow\Actions\SendGoogleChatMessage;
+use YayMatik\Pro\Workflow\Actions\SendHttpRequest;
+use YayMatik\Pro\Workflow\Actions\SendSlackMessage;
+use YayMatik\Pro\Workflow\Actions\SendTelegramMessage;
+use YayMatik\Pro\Workflow\Actions\SendToZapierMake;
 use YayMatik\Pro\Workflow\Actions\WaitUntil;
 use YayMatik\Pro\Workflow\Conditions\AbSplit;
 use YayMatik\Pro\Workflow\Conditions\CriteriaPro;
+use YayMatik\Pro\Workflow\Triggers\WebhookReceived;
 use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\Modules\YayMatikModule;
 
@@ -12,11 +21,15 @@ defined( 'ABSPATH' ) || exit;
 /** YayMatik steps and data in YayMatik Pro: the free ones plus Pro's. */
 class YayMatikProModule extends YayMatikModule {
 
+    public function triggers(): array {
+        return array_merge( parent::triggers(), [ WebhookReceived::class ] );
+    }
+
     public function conditions(): array {
         return [ CriteriaPro::class, SwitchCases::class, AbSplit::class ];
     }
 
     public function actions(): array {
-        return array_merge( parent::actions(), [ WaitUntil::class ] );
+        return array_merge( parent::actions(), [ WaitUntil::class, SendHttpRequest::class, SendToZapierMake::class, SendSlackMessage::class, SendDiscordMessage::class, SendGoogleChatMessage::class, SendTelegramMessage::class, AddMailchimpContact::class, AddMailchimpTags::class ] );
     }
 }

@@ -31,7 +31,8 @@ export type FieldWidget =
   | 'rules'
   | 'paths'
   | 'inputs'
-  | 'input_values';
+  | 'input_values'
+  | 'account';
 
 /** PHP `Field::to_array()`: one setting of a step. Optional keys are sent only when set. */
 export interface StepFieldMeta {
@@ -43,6 +44,8 @@ export interface StepFieldMeta {
   requiredMessage?: string;
   /** Accepts merge tags. */
   variables?: true;
+  /** text: stored encrypted; once filled, shown as its last 4 characters until Change. */
+  secret?: true;
   placeholder?: string;
   /** text: suggestions the app loads; any other text can be typed. */
   suggest?: 'customer-meta-keys';
@@ -57,6 +60,10 @@ export interface StepFieldMeta {
   max?: number;
   /** notice: the text shown. */
   text?: string;
+  /** account: the app whose accounts it picks from. */
+  app?: string;
+  /** select: a list from the service of the step's `account` field; stored as `{ value, label }`. */
+  remote?: string;
 }
 
 /** One declared output: later steps read it at `steps.<id>.<key>`. */

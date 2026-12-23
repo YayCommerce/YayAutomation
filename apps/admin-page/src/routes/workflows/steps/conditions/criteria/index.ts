@@ -64,7 +64,11 @@ function comparedText(
       amount,
     );
   }
-  return valueType === 'variable' ? (lookup(compared, fields)?.label ?? '') : optionLabel(field, compared);
+  if (valueType === 'variable') return lookup(compared, fields)?.label ?? '';
+  if (field?.valueType === 'money' && compared !== '' && !Number.isNaN(Number(compared))) {
+    return `${window.yayMatikMeta.wc.currencySymbol}${compared}`;
+  }
+  return optionLabel(field, compared);
 }
 
 /** A field by key: at the step's place when known, else a data item's. */

@@ -69,8 +69,10 @@ describe('trigger facts', () => {
       block: false,
     });
     // Whether the trigger has the fact is the workflow's check: the next test.
-    expect(tagError(['You got {{ trigger.points }} points', '{{ trigger.nope }}'])).toBeNull();
-    expect(tagError(['{{ trigger.order.nope }}'])).not.toBeNull();
+    expect(
+      tagError(['You got {{ trigger.points }} points', '{{ trigger.nope }}', '{{ trigger.order.nope }}']),
+    ).toBeNull();
+    expect(tagError(['{{ order.nope }}'])).not.toBeNull();
     expect(fieldByKey('trigger.points', 'acme_points')).toMatchObject({ type: 'number', conditional: true });
     expect(fieldByKey('trigger.points', 'order_created')).toBeUndefined();
   });
@@ -93,6 +95,26 @@ describe('trigger facts', () => {
         (i) => i.nodeId === 'a',
       )?.code,
     ).toBe('invalid_config');
+    expect(
+      validateWorkflow({ name: 'A', graph: graphOn('order_created', '{{ trigger.order.nope }}') }).find(
+        (i) => i.nodeId === 'a',
+      )?.code,
+    ).toBe('invalid_config');
     expect(itemLabel('trigger')).toBe('Trigger');
   });
+
+  it.runIf('webhook_received' in meta.automation.steps)(
+    'of a learned nested body pass even where they start like a data item',
+    async () => {
+      const { validateWorkflow } = await load();
+      const learned = graphOn('webhook_received');
+      learned.nodes[0]!.data.config = { fields: [{ key: 'customer.phone_alt', type: 'text', sample: '1' }] };
+      learned.nodes[1]!.data = {
+        block: 'set_variable',
+        config: { name: 'phone', type: 'text', value: '{{ trigger.customer.phone_alt }}' },
+      };
+
+      expect(validateWorkflow({ name: 'A', graph: learned }).filter((i) => i.nodeId === 'a')).toEqual([]);
+    },
+  );
 });

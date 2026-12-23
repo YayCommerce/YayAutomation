@@ -81,7 +81,7 @@ describe('filters on a product or a coupon, which only a list reads', () => {
   it('name the field on the card', () => {
     const card = (step: typeof getProductsStep, rules: unknown[]) =>
       plainSummary(step.summary(step.normalize({ rules }), fieldSource(null)));
-    expect(card(getProductsStep, [price])).toBe('Product price is greater than 10');
+    expect(card(getProductsStep, [price])).toBe('Product price is greater than $10');
     expect(card(getCouponsStep, [amount])).toBe('Coupon amount is greater than 10');
     expect(card(getProductsStep, [])).toBe('All products');
   });

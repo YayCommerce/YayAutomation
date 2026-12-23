@@ -9,6 +9,17 @@ final class FieldTest extends TestCase {
 
     private const REQUIRED = 'This field is required.';
 
+    public function test_a_secret_reaches_the_admin_app_sealed_and_comes_back_whole(): void {
+        $field = Field::text( 'url', 'URL' )->secret();
+        $url   = 'https://hooks.zapier.com/hooks/catch/1/abc3xk9';
+        $out   = $field->for_client( $url );
+        $this->assertStringNotContainsString( 'catch', $out );
+        $this->assertStringEndsWith( '|hooks.zapier.com/•••• 3xk9', $out );
+        $this->assertSame( $url, $field->sanitize( $out ) );
+        $this->assertSame( $url, $field->sanitize( $field->seal( $url ) ) );
+        $this->assertSame( 'plain', Field::text( 'name', 'Name' )->for_client( 'plain' ) );
+    }
+
     /** Inputs no widget expects; sanitize must still return its stored shape. */
     private function junk(): array {
         return [ null, true, 12, 1.5, '', 'text', [], [ 'a' => [ 'b' ] ], new \stdClass() ];
@@ -93,6 +104,48 @@ final class FieldTest extends TestCase {
         $this->assertSame( 'Choose an option from the list.', $no_default->validate( 'other' ) );
         $this->assertSame( self::REQUIRED, $no_default->required()->validate( '' ) );
         $this->assertNull( $no_default->validate( 'private' ) );
+    }
+
+    public function test_a_remote_select_keeps_the_label_so_an_item_gone_from_the_service_still_shows(): void {
+        $field = Field::select( 'channel', 'Channel', [] )->remote( 'channels' )->required();
+
+        $this->assertSame(
+            [
+                'value' => 'C042',
+                'label' => '#orders',
+            ],
+            $field->sanitize(
+                [
+                    'value' => 'C042',
+                    'label' => '<b>#orders</b>',
+                    'extra' => 'x',
+                ]
+            )
+        );
+        $this->assertSame(
+            [
+                'value' => 'C042',
+                'label' => 'C042',
+            ],
+            $field->sanitize( [ 'value' => 'C042' ] ),
+            'no label reads as the id'
+        );
+        foreach ( $this->junk() as $raw ) {
+            $this->assertNull( $field->sanitize( $raw ) );
+        }
+        $this->assertNull(
+            $field->validate(
+                [
+                    'value' => 'C_DELETED',
+                    'label' => '#old',
+                ]
+            ),
+            'a saved item is valid whether or not the service still lists it'
+        );
+        $this->assertSame( self::REQUIRED, $field->validate( null ) );
+        $this->assertSame( 'channels', $field->to_array()['remote'] );
+        $this->assertNull( $field->to_array()['default'] );
+        $this->assertArrayNotHasKey( 'remote', Field::select( 'status', 'Status', [] )->to_array() );
     }
 
     public function test_select_options_can_be_lazy_and_an_empty_list_accepts_anything(): void {
