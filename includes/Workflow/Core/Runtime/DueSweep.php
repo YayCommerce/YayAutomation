@@ -224,8 +224,8 @@ final class DueSweep {
     }
 
     /**
-     * The due days the trigger's active workflows need on this run day, ascending: today's fire day, and yesterday's when
-     * yesterday's chain didn't finish (an `on` item of yesterday is no longer ahead, so it isn't read).
+     * The due days the trigger's active workflows need on this run day, ascending: its fire day, and the day before's when
+     * that chain didn't finish; a `before` or `on` day already past isn't read.
      *
      * @param ExtensionTrigger $trigger
      * @param string           $run_day
@@ -233,6 +233,7 @@ final class DueSweep {
      */
     public function due_days( ExtensionTrigger $trigger, string $run_day ): array {
         $fire_days = $this->catches_up( $trigger->id(), $run_day ) ? [ $run_day, DueTiming::shift( $run_day, -1 ) ] : [ $run_day ];
+        $today     = DueTiming::today( $this->clock->now() );
         $days      = [];
         foreach ( $this->dispatcher->listening( $trigger ) as $workflow ) {
             $timing = DueTiming::of_graph( $workflow['graph'] );
@@ -241,7 +242,7 @@ final class DueSweep {
             }
             foreach ( $fire_days as $fire ) {
                 $day = DueTiming::due_day( $timing, $fire );
-                if ( DueTiming::sweep_time( $fire ) > (int) strtotime( (string) ( $workflow['activatedAt'] ?? '' ) ) && ( DueList::AFTER === $timing['when'] || strcmp( $day, $run_day ) >= 0 ) ) {
+                if ( DueTiming::sweep_time( $fire ) > (int) strtotime( (string) ( $workflow['activatedAt'] ?? '' ) ) && ( DueList::AFTER === $timing['when'] || strcmp( $day, $today ) >= 0 ) ) {
                     $days[ $day ] = true;
                 }
             }

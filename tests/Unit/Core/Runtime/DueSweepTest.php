@@ -400,6 +400,16 @@ final class DueSweepTest extends TestCase {
         $this->assertCount( 2, $this->runs->claims );
     }
 
+    public function test_a_chain_past_midnight_starts_no_on_run_for_a_day_already_over(): void {
+        $this->workflow( 9, [ 'when' => 'on' ] );
+        $this->items( 1, '2027-03-06' );
+        $trigger = $this->triggers[ FakeDueItems::TRIGGER ];
+
+        $this->assertSame( [], $this->sweep->due_days( $trigger, '2027-03-06' ), 'yesterday\'s chain, read after midnight' );
+        $this->sweep->page( FakeDueItems::TRIGGER, '2027-03-06', '2027-03-06' );
+        $this->assertSame( [], $this->runs->runs );
+    }
+
     /** A second due-date trigger of the module, with an item due on 2027-03-07. */
     private static function other_trigger(): ExtensionTrigger {
         $module = Extensions::collect(

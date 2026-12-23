@@ -617,25 +617,27 @@ final class Dispatcher {
 
     /**
      * Starts the runs one page of a due-date trigger's items needs: for each listening workflow whose fire day for
-     * `$due_day` is today (or yesterday, `$catch_up`), was swept after it was activated, and whose item is still ahead.
+     * `$due_day` is the run day (or the day before, `$catch_up`), was swept after it was activated, and whose item is still ahead.
      * Each (workflow, item, due day) is claimed once, with an expiry; a start that is refused gives its claim back.
      *
      * @param ExtensionTrigger $trigger
      * @param array[]          $items    From `DueList::page()`, due on `$due_day`.
      * @param string           $due_day
-     * @param string           $today    Store date.
+     * @param string           $run_day  The store day the chain sweeps; its fire days are this day and, `$catch_up`, the day before.
      * @param bool             $catch_up Yesterday's list of this trigger didn't finish.
      * @param int              $now
      * @return int[] `started`, `refused`.
      */
-    public function due( ExtensionTrigger $trigger, array $items, string $due_day, string $today, bool $catch_up, int $now ): array {
+    public function due( ExtensionTrigger $trigger, array $items, string $due_day, string $run_day, bool $catch_up, int $now ): array {
         $counts = [
             'started' => 0,
             'refused' => 0,
         ];
         try {
-            $fire_days = $catch_up ? [ $today, DueTiming::shift( $today, -1 ) ] : [ $today ];
-            $takes     = [];
+            $fire_days = $catch_up ? [ $run_day, DueTiming::shift( $run_day, -1 ) ] : [ $run_day ];
+            // A chain that runs past midnight: "still ahead" is about now.
+            $today = DueTiming::today( $now );
+            $takes = [];
             foreach ( $this->listening( $trigger ) as $workflow ) {
                 $timing = DueTiming::of_graph( $workflow['graph'] );
                 $fire   = $timing ? DueTiming::fire_day( $timing, $due_day ) : '';

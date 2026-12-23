@@ -12,6 +12,7 @@ use YayMatik\Tests\Support\FakeWorkflows;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
+use YayMatik\Workflow\Core\Runtime\DueCheck;
 use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Core\Runtime\Replay;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
@@ -323,6 +324,32 @@ final class DueCheckTest extends TestCase {
 
         $this->assertSame( RunStore::STATUS_COMPLETED, $this->work( $id ) );
         $this->assertSame( [ 'a' ], array_column( $this->runs->steps( $id ), 'step_id' ) );
+    }
+
+    public function test_a_replays_marker_outlives_a_start_check_wait(): void {
+        $id     = $this->sweep_run();
+        $marker = [
+            'row'    => 7,
+            'replay' => true,
+        ];
+        $this->runs->save_run( $id, [ 'position' => [ 'retry' => $marker ] ] );
+        $this->plugin->find_throws = new \RuntimeException( 'API down' );
+        $this->work( $id );
+        $this->assertSame(
+            [
+                'check' => 1,
+                'retry' => $marker,
+            ],
+            $this->runs->find_run( $id )['position']
+        );
+
+        $this->plugin->find_throws = null;
+        $this->wake( $id );
+        $run   = $this->runs->find_run( $id );
+        $check = new DueCheck( $this->runs, $this->graphs, $this->queue, $this->clock, fn( string $step ) => $this->steps[ $step ] ?? null );
+        $this->assertNull( $check->start( $run ) );
+        $this->assertSame( [ 'retry' => $marker ], $this->runs->find_run( $id )['position'] );
+        $this->assertNull( $this->runs->find_run( $id )['error'] );
     }
 
     public function test_a_failed_move_keeps_the_old_claim_and_waits(): void {

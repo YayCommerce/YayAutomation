@@ -216,10 +216,15 @@ final class DueCheck {
      * @param array $run
      */
     private function cleared( array $run ): array {
-        return isset( $run['position']['check'] ) ? [
-            'position' => null,
+        if ( ! isset( $run['position']['check'] ) ) {
+            return [];
+        }
+        $position = $run['position'];
+        unset( $position['check'] );
+        return [
+            'position' => $position ? $position : null,
             'error'    => null,
-        ] : [];
+        ];
     }
 
     /**
@@ -249,7 +254,8 @@ final class DueCheck {
             [
                 'status'     => RunStore::STATUS_WAITING,
                 'wait_until' => gmdate( 'Y-m-d H:i:s', $until ),
-                'position'   => [ 'check' => $tries ],
+                // A replay's marker stays: the step it reopens comes after the check.
+                'position'   => [ 'check' => $tries ] + ( is_array( $run['position'] ?? null ) ? $run['position'] : [] ),
                 'error'      => $error,
             ]
         );

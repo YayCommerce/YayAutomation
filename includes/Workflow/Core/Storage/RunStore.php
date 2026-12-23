@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Core\Storage;
 
+use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Utils\Logger;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Triggers\CalledBy;
@@ -420,6 +421,31 @@ final class RunStore {
             self::index_emails( [], [ $reason ], 'SELECT id AS run_id FROM %i WHERE id IN (' . Schema::in( count( $ids ) ) . ') AND status = %s AND error = %s', array_merge( [ self::table() ], $ids, [ self::STATUS_CANCELLED, $reason ] ) );
         }
         return (int) $done;
+    }
+
+    /**
+     * The claims of due runs among `$ids` that `cancel_waiting()` ended with `$reason` before any step ran.
+     *
+     * @param int[]  $ids
+     * @param string $reason
+     * @return array[] `[ workflow_id, claim_key ]`.
+     */
+    public static function unstarted_due_claims( array $ids, string $reason ): array {
+        global $wpdb;
+        if ( ! $ids ) {
+            return [];
+        }
+        $ids = array_map( 'intval', array_values( $ids ) );
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %d per run.
+        $rows   = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT r.workflow_id, r.scope FROM %i r WHERE r.id IN (' . Schema::in( count( $ids ) ) . ') AND r.status = %s AND r.error = %s AND NOT EXISTS ( SELECT 1 FROM %i s WHERE s.run_id = r.id )', array_merge( [ self::table() ], $ids, [ self::STATUS_CANCELLED, $reason, RunStepStore::table() ] ) ), ARRAY_A );
+        $claims = [];
+        foreach ( $rows as $row ) {
+            $trigger = json_decode( (string) $row['scope'], true )['trigger'] ?? [];
+            if ( isset( $trigger[ DueTiming::ITEM ], $trigger[ DueTiming::CLAIM_KEY ] ) ) {
+                $claims[] = [ (int) $row['workflow_id'], (string) $trigger[ DueTiming::CLAIM_KEY ] ];
+            }
+        }
+        return $claims;
     }
 
     /**
