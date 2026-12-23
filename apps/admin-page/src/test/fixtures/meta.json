@@ -1328,6 +1328,137 @@
                 ],
                 "outputs": []
             },
+            "add_mailchimp_contact": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "customer",
+                "requires": [],
+                "label": "Add or update Mailchimp contact",
+                "description": "Add the customer to an audience, or update them.",
+                "icon": "user-plus",
+                "summary": "{{ config.email }} to {{ config.audience }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Account",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Mailchimp account.",
+                        "default": null,
+                        "app": "mailchimp"
+                    },
+                    {
+                        "key": "audience",
+                        "type": "select",
+                        "label": "Audience",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs an audience.",
+                        "remote": "audiences",
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "email",
+                        "type": "text",
+                        "label": "Email",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs an email.",
+                        "variables": true,
+                        "default": "{{ customer.email }}"
+                    },
+                    {
+                        "key": "first_name",
+                        "type": "text",
+                        "label": "First name (FNAME)",
+                        "variables": true,
+                        "default": "{{ customer.first_name }}"
+                    },
+                    {
+                        "key": "last_name",
+                        "type": "text",
+                        "label": "Last name (LNAME)",
+                        "variables": true,
+                        "default": "{{ customer.last_name }}"
+                    },
+                    {
+                        "key": "tags",
+                        "type": "inputs",
+                        "label": "Tags",
+                        "help": "Added to the contact; existing tags stay.",
+                        "default": []
+                    },
+                    {
+                        "key": "double_opt_in",
+                        "type": "toggle",
+                        "label": "Ask new contacts to confirm",
+                        "help": "Mailchimp sends its confirmation email (double opt-in).",
+                        "default": false
+                    }
+                ],
+                "outputs": []
+            },
+            "add_mailchimp_tags": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "customer",
+                "requires": [],
+                "label": "Add Mailchimp tags",
+                "description": "Tag a contact in an audience.",
+                "icon": "tag",
+                "summary": "Tag {{ config.email }} in {{ config.audience }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Account",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Mailchimp account.",
+                        "default": null,
+                        "app": "mailchimp"
+                    },
+                    {
+                        "key": "audience",
+                        "type": "select",
+                        "label": "Audience",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs an audience.",
+                        "remote": "audiences",
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "email",
+                        "type": "text",
+                        "label": "Email",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs an email.",
+                        "variables": true,
+                        "default": "{{ customer.email }}"
+                    },
+                    {
+                        "key": "tags",
+                        "type": "inputs",
+                        "label": "Tags",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a tag.",
+                        "help": "Existing tags stay.",
+                        "default": []
+                    }
+                ],
+                "outputs": []
+            },
             "order_created": {
                 "kind": "trigger",
                 "plugin": "woocommerce",

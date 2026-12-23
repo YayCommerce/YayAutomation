@@ -6,6 +6,7 @@ import {
   sendSlackMessageStep,
   sendTelegramMessageStep,
 } from './routes/workflows/steps/actions/chat-message';
+import { addMailchimpContactStep, addMailchimpTagsStep } from './routes/workflows/steps/actions/mailchimp';
 import { resendWcEmailStep } from './routes/workflows/steps/actions/resend-wc-email';
 import { sendHttpRequestStep } from './routes/workflows/steps/actions/send-http-request';
 import { sendToZapierMakeStep } from './routes/workflows/steps/actions/send-to-zapier-make';
@@ -39,6 +40,8 @@ export const steps: Step[] = window.yayMatikPro.licensed
       sendDiscordMessageStep(),
       sendGoogleChatMessageStep(),
       sendTelegramMessageStep(),
+      addMailchimpContactStep(),
+      addMailchimpTagsStep(),
       waitUntilStep(),
       abSplitStep(),
     ]

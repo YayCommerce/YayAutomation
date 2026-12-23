@@ -81,6 +81,8 @@ final class CatalogTest extends TestCase {
             'send_discord_message'     => true,
             'send_google_chat_message' => true,
             'send_telegram_message'    => true,
+            'add_mailchimp_contact'    => true,
+            'add_mailchimp_tags'       => true,
             'get_orders'               => false,
             'get_customers'            => false,
             'get_products'             => false,

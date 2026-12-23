@@ -222,6 +222,8 @@ final class StepContractTest extends TestCase {
             'send_discord_message'         => [ 'url' => '' ],
             'send_google_chat_message'     => [ 'url' => '' ],
             'send_telegram_message'        => [ 'account' => 0 ],
+            'add_mailchimp_contact'        => [ 'account' => 0 ],
+            'add_mailchimp_tags'           => [ 'account' => 0 ],
             'wait_until'                   => [ 'hour' => '9' ],
             'interval'                     => [],
             'set_variable'                 => [ 'name' => '' ],
