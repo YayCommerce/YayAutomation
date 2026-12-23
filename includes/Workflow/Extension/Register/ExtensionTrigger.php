@@ -37,6 +37,20 @@ final class ExtensionTrigger extends Trigger {
         $this->args   = $args;
     }
 
+    /** The module that declared it. */
+    public function module(): string {
+        return $this->module;
+    }
+
+    /**
+     * The `due` key of a due-date trigger (§5.3), or null.
+     *
+     * @return array|null [ label, type, list, find, when ].
+     */
+    public function due(): ?array {
+        return $this->args['due'] ?? null;
+    }
+
     public function provides(): array {
         return $this->args['provides'];
     }
@@ -166,8 +180,20 @@ final class ExtensionTrigger extends Trigger {
         );
     }
 
+    /** A due-date trigger claims per item and date itself, so `once_per` doesn't apply. */
     public function claims_per_workflow(): bool {
-        return 'subject' === ( $this->args['once_per'] ?? null );
+        return ! $this->due() && 'subject' === ( $this->args['once_per'] ?? null );
+    }
+
+    public function client_meta(): array {
+        $due = $this->due();
+        return parent::client_meta() + ( $due ? [
+            'due' => [
+                'label' => $due['label'],
+                'type'  => $due['type'],
+                'when'  => $due['when'],
+            ],
+        ] : [] );
     }
 
     /**

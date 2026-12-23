@@ -740,4 +740,15 @@ final class FireTest extends TestCase {
             )
         );
     }
+
+    public function test_a_due_date_trigger_is_never_started_by_yaymatik_fire(): void {
+        $due                          = ( new \YayMatik\Tests\Support\FakeDueItems() )->trigger();
+        $this->triggers[ $due->id() ] = $due;
+        $this->add_workflow( 6, $due->id() );
+
+        $this->fire( $due->id(), [ 'user_id' => 5 ] );
+
+        $this->assertSame( [], $this->runs->runs );
+        $this->assertContains( '"acme_reward_expires" is a due-date trigger; it starts from its list, not from yaymatik_fire. No run was started.', self::diagnostics() );
+    }
 }

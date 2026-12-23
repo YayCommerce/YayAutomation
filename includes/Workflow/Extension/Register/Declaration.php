@@ -9,6 +9,7 @@ use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepIcons;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Run\DueList;
 use YayMatik\Workflow\Extension\Run\Guard;
 use YayMatik\Workflow\Extension\Run\RefMap;
 
@@ -42,7 +43,9 @@ final class Declaration {
 
     private const STEP_KEYS = [ 'label', 'description', 'icon', 'category', 'settings', 'summary', 'validate', 'setup_issue' ];
 
-    private const TRIGGER_KEYS = [ 'provides', 'matches', 'once_per', 'facts', 'sample_facts' ];
+    private const TRIGGER_KEYS = [ 'provides', 'matches', 'once_per', 'facts', 'sample_facts', 'due' ];
+
+    private const DUE_KEYS = [ 'label', 'type', 'list', 'find', 'when' ];
 
     private const DATA_ITEM_KEYS = [ 'label', 'description', 'icon', 'load', 'fields', 'sample' ];
 
@@ -129,6 +132,9 @@ final class Declaration {
         if ( null === $error && isset( $args['once_per'] ) && 'subject' !== $args['once_per'] ) {
             $error = '"once_per" must be "subject".';
         }
+        if ( null === $error && isset( $args['due'] ) ) {
+            $error = self::due_error( $args['due'] ) ?? ( isset( $facts[ DueList::FACT ] ) ? '"' . DueList::FACT . '" is the due date YayMatik adds to a due-date trigger; use another fact key.' : null );
+        }
         $fields = null === $error ? self::settings( $module->id(), $args['settings'] ?? [] ) : null;
         if ( null !== $error || is_string( $fields ) ) {
             self::refuse( $module->id(), $what, $error ?? $fields );
@@ -136,11 +142,56 @@ final class Declaration {
         }
         self::unknown_keys( $module->id(), $what, $args, array_merge( self::STEP_KEYS, self::TRIGGER_KEYS ) );
         self::check_placeholders( $module->id(), $what, $args );
+        if ( isset( $args['due'] ) ) {
+            self::unknown_keys( $module->id(), "{$what} due", $args['due'], self::DUE_KEYS );
+            $args['due']            = [
+                'label' => $args['due']['label'],
+                'type'  => $args['due']['type'],
+                'list'  => $args['due']['list'],
+                'find'  => $args['due']['find'],
+                'when'  => array_values( array_intersect( DueList::WHEN, $args['due']['when'] ?? DueList::WHEN ) ),
+            ];
+            $facts[ DueList::FACT ] = FieldAdapter::fact(
+                $module->id(),
+                DueList::FACT,
+                [
+                    'label' => $args['due']['label'],
+                    'type'  => 'date',
+                ]
+            );
+        }
         return [
             'settings' => $fields,
             'facts'    => $facts,
             'items'    => fn() => array_keys( $module->data_items() ),
         ] + $args;
+    }
+
+    /**
+     * A due-date trigger's `due` key (§5.3).
+     *
+     * @param mixed $due
+     */
+    private static function due_error( $due ): ?string {
+        if ( ! is_array( $due ) ) {
+            return '"due" must be [ label, type, list, find ].';
+        }
+        if ( ! is_string( $due['label'] ?? null ) || '' === trim( $due['label'] ) ) {
+            return '"due" needs a "label".';
+        }
+        if ( ! in_array( $due['type'] ?? null, DueList::TYPES, true ) ) {
+            return '"due" "type" must be "date" or "datetime".';
+        }
+        foreach ( [ 'list', 'find' ] as $key ) {
+            if ( ! is_callable( $due[ $key ] ?? null ) ) {
+                return "\"due\" \"{$key}\" must be a callable.";
+            }
+        }
+        $when = $due['when'] ?? DueList::WHEN;
+        if ( ! is_array( $when ) || ! $when || array_values( $when ) !== $when || array_filter( $when, 'is_string' ) !== $when || array_diff( $when, DueList::WHEN ) || count( array_unique( $when ) ) !== count( $when ) ) {
+            return '"due" "when" must be a list of "before", "on" and "after".';
+        }
+        return null;
     }
 
     /**
