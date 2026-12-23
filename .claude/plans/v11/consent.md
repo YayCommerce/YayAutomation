@@ -252,6 +252,9 @@ Reviewed by Jack (Dec 22): 1–11 approved, 12 changed; 13–16 added from the r
 
 ## Reviews
 - Dec 22, Jack (plan): decisions 1–11 approved, 12 dropped; strict person keys (P1b), opt-in for the run's customer only (C3), consent failures always retry (C2), classic order meta + read-only order line (C3), over-erase in the person's own run documented (P4), browser steps setup / `.test` addresses / cleanup.
+- Dec 22, `/code-review high` on every Risk 3 CP (1, 3–10): findings fixed in new `fix:` commits (see the checkpoints and Deviations); three left for Jack (CP5 ×2, CP9).
+- Dec 23, Jack (branch): decision 14 changed (opt-in for every customer-audience recipient but an address typed in To with no variable, 030c707e); the cart claim kept, the dialog says so (4fbe0b28); the P4 waiting run linked by a step-value ref only kept; both documented in CN (e2f14ea8).
+- Dec 23, Jack (browser test): 27 steps on HPOS and posts, all OK.
 
 ## Meta
 - Target branch: feature/v11-consent
