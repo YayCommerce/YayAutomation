@@ -73,8 +73,8 @@ final class ProCatalog {
         $apps       = [
             [
                 'id'          => 'other_apis',
-                'label'       => __( 'Other APIs', 'yaymatik-automation-for-woocommerce' ),
-                'description' => __( 'API keys for outside services that have no app here.', 'yaymatik-automation-for-woocommerce' ),
+                'label'       => __( 'Custom API', 'yaymatik-automation-for-woocommerce' ),
+                'description' => __( 'Connect a service that has no app here, using its API key.', 'yaymatik-automation-for-woocommerce' ),
                 'icon'        => 'key-round',
                 'kind'        => 'api',
             ],

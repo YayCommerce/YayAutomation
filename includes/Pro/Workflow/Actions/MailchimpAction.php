@@ -49,9 +49,9 @@ abstract class MailchimpAction extends Action {
 
     public function fields(): array {
         return [
-            Field::account( __( 'Account', 'yaymatik-automation-for-woocommerce' ), Mailchimp::ID )
+            Field::account( __( 'Connection', 'yaymatik-automation-for-woocommerce' ), Mailchimp::ID )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
-                ->required( __( '{{ step }} needs a Mailchimp account.', 'yaymatik-automation-for-woocommerce' ) ),
+                ->required( __( '{{ step }} needs a Mailchimp connection.', 'yaymatik-automation-for-woocommerce' ) ),
             Field::select( 'audience', __( 'Audience', 'yaymatik-automation-for-woocommerce' ), [] )
                 ->remote( 'audiences' )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
@@ -162,13 +162,13 @@ abstract class MailchimpAction extends Action {
         }
         $account = AccountStore::find( (int) $config['account'] );
         if ( ! $account ) {
-            return StepResult::failed( __( 'This step’s Mailchimp account was removed. Choose another account in the step.', 'yaymatik-automation-for-woocommerce' ) );
+            return StepResult::failed( __( 'This step’s Mailchimp connection was deleted. Choose another one in the step.', 'yaymatik-automation-for-woocommerce' ) );
         }
         $sealed = (string) $account['secret'];
         $key    = (string) SecretBox::open( $sealed );
         if ( '' === Mailchimp::data_center( $key ) ) {
             /* translators: %s: account name, e.g. "main (us21)" */
-            return StepResult::failed( sprintf( __( 'The API key of “%s” can’t be used. Re-enter it in Integrations › Mailchimp.', 'yaymatik-automation-for-woocommerce' ), (string) $account['label'] ) );
+            return StepResult::failed( sprintf( __( 'Update the API key of “%s” in Integrations › Mailchimp.', 'yaymatik-automation-for-woocommerce' ), (string) $account['label'] ) );
         }
         $member  = 'lists/' . rawurlencode( (string) ( $config['audience']['value'] ?? '' ) ) . '/members/' . Mailchimp::subscriber_hash( $email );
         $details = [];
@@ -230,7 +230,7 @@ abstract class MailchimpAction extends Action {
      */
     protected function refusal( int $status, string $title, string $detail ): string {
         if ( 404 === $status ) {
-            return __( 'Mailchimp can’t find this audience. Refresh the list and pick it again.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Mailchimp can’t find this audience. Click Refresh and choose it again.', 'yaymatik-automation-for-woocommerce' );
         }
         return Mailchimp::error_message( $status, $title, $detail );
     }

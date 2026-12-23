@@ -9,19 +9,23 @@ export interface AppTypeMeta {
   /** A lucide name. */
   icon: string;
   kind: 'service' | 'api';
+  /** Which steps use its connections. */
+  usedIn: string;
   /** What the secret is called, e.g. "API key". */
   secretLabel: string;
-  /** The account name's example. */
+  /** What the secret is, for a help tip; '' for none. */
+  secretTip: string;
+  /** The connection name's example. */
   namePlaceholder: string;
-  /** Steps to get the secret, shown when adding an account. */
+  /** Steps to get the secret, shown when adding a connection. */
   setup: {
     title: string;
     body: string;
     link?: { label: string; url: string };
     copy?: { label: string; text: string };
   }[];
-  /** Plain fields an account keeps beside its secret. */
-  fields: { key: string; label: string; placeholder?: string; help?: string }[];
+  /** Plain fields a connection keeps beside its secret. */
+  fields: { key: string; label: string; placeholder?: string; default?: string; tip?: string }[];
   /** Steps that sign in with it. */
   steps: number;
   accounts: number;

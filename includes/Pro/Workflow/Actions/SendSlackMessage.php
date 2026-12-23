@@ -46,15 +46,15 @@ class SendSlackMessage extends SendChatMessage {
                 'post_with',
                 __( 'Post with', 'yaymatik-automation-for-woocommerce' ),
                 [
-                    self::POST_ACCOUNT => __( 'A Slack account', 'yaymatik-automation-for-woocommerce' ),
+                    self::POST_ACCOUNT => __( 'A Slack connection', 'yaymatik-automation-for-woocommerce' ),
                     self::POST_URL     => __( 'A webhook URL', 'yaymatik-automation-for-woocommerce' ),
                 ]
             )
                 ->default( self::POST_ACCOUNT )
-                ->help( __( 'A webhook URL posts to its one channel. For a channel picker or direct messages, add your Slack app as an account.', 'yaymatik-automation-for-woocommerce' ) ),
-            Field::account( __( 'Account', 'yaymatik-automation-for-woocommerce' ), Slack::ID )
+                ->help( __( 'A webhook URL posts to one fixed channel. To choose a channel or message a person, use a connection.', 'yaymatik-automation-for-woocommerce' ) ),
+            Field::account( __( 'Connection', 'yaymatik-automation-for-woocommerce' ), Slack::ID )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
-                ->required( __( '{{ step }} needs a Slack account.', 'yaymatik-automation-for-woocommerce' ) )
+                ->required( __( '{{ step }} needs a Slack connection.', 'yaymatik-automation-for-woocommerce' ) )
                 ->show_if( 'post_with', self::POST_ACCOUNT ),
             $url->show_if( 'post_with', self::POST_URL ),
             Field::select(
@@ -69,7 +69,7 @@ class SendSlackMessage extends SendChatMessage {
                 ->show_if( 'post_with', self::POST_ACCOUNT ),
             Field::select( 'channel', __( 'Channel', 'yaymatik-automation-for-woocommerce' ), [] )
                 ->remote( 'channels' )
-                ->help( __( 'Can’t see a private channel? Invite the app there with /invite @YayMatik, then Refresh.', 'yaymatik-automation-for-woocommerce' ) )
+                ->help( __( 'Not listed? For a private channel, invite the app there with /invite @YayMatik, then click Refresh.', 'yaymatik-automation-for-woocommerce' ) )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
                 ->required( __( '{{ step }} needs a channel.', 'yaymatik-automation-for-woocommerce' ) )
                 ->show_if( 'send_to', 'channel' ),
@@ -180,7 +180,7 @@ class SendSlackMessage extends SendChatMessage {
     }
 
     protected function url_help(): string {
-        return __( 'Slack › your app › Incoming Webhooks › Add New Webhook. Stored encrypted; hidden after you save.', 'yaymatik-automation-for-woocommerce' );
+        return __( 'Find it in Slack › your app › Incoming Webhooks › Add New Webhook. Stored encrypted.', 'yaymatik-automation-for-woocommerce' );
     }
 
     /**
@@ -214,11 +214,11 @@ class SendSlackMessage extends SendChatMessage {
         $token        = SecretBox::open( $this->sealed );
         if ( null === $token ) {
             /* translators: %s: account name, e.g. "Acme workspace" */
-            return sprintf( __( 'The bot token of “%s” can’t be used. Re-enter it in Integrations › Slack.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
+            return sprintf( __( 'Update the bot token of “%s” in Integrations › Slack.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
         }
         $message = $this->message( $values, $config );
         if ( '' === trim( $message ) ) {
-            return __( 'The message is empty once its variables are filled in.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'The message is empty once its variables are filled in. Add some fixed text.', 'yaymatik-automation-for-woocommerce' );
         }
         $body = [
             'channel' => $thread ? $thread['channel'] : self::target( $config ),

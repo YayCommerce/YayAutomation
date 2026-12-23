@@ -24,11 +24,11 @@ final class RemoteLists {
         $row  = AccountStore::find( $account_id );
         $type = AppTypes::get( $app );
         if ( ! $row || ! $type || $row['app'] !== $app ) {
-            return new \WP_Error( 'yaymatik_account_not_found', __( 'Choose an account first.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
+            return new \WP_Error( 'yaymatik_account_not_found', __( 'Choose a connection first.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 404 ] );
         }
         $secret = SecretBox::open( $row['secret'] );
         if ( null === $secret ) {
-            return new \WP_Error( 'yaymatik_account_reenter', __( 'Re-enter this account’s key in Integrations.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+            return new \WP_Error( 'yaymatik_account_reenter', __( 'Update this connection’s key in Integrations.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
         }
         $key    = self::CACHE . md5( $app . '|' . $list . '|' . $account_id );
         $cached = $refresh ? false : get_transient( $key );

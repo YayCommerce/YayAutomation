@@ -95,10 +95,17 @@ export function WebhookReceivedForm({ config, onChange }: StepFormProps<WebhookR
   return (
     <div className="flex flex-col gap-4">
       <ConfigField
-        label={__('Incoming webhook URL', 'yaymatik-automation-for-woocommerce')}
+        label={__('Webhook URL', 'yaymatik-automation-for-woocommerce')}
         htmlFor="wh-url"
         errors={[]}
-        description={__('POST JSON to it. Each workflow has its own URL.', 'yaymatik-automation-for-woocommerce')}
+        tip={__(
+          'A web address other apps call to send data to your store. They send it as JSON, by POST.',
+          'yaymatik-automation-for-woocommerce',
+        )}
+        description={__(
+          'Paste it into the other app. Each workflow has its own.',
+          'yaymatik-automation-for-woocommerce',
+        )}
       >
         <CopyInput id="wh-url" value={hook.url} />
       </ConfigField>
@@ -106,6 +113,10 @@ export function WebhookReceivedForm({ config, onChange }: StepFormProps<WebhookR
         label={__('Secret', 'yaymatik-automation-for-woocommerce')}
         htmlFor="wh-secret"
         errors={[]}
+        tip={__(
+          'Send it in the X-YayMatik-Secret header, or add ?secret= to the URL. Calls without it are refused.',
+          'yaymatik-automation-for-woocommerce',
+        )}
         action={
           <Button
             variant="link"
@@ -119,22 +130,17 @@ export function WebhookReceivedForm({ config, onChange }: StepFormProps<WebhookR
         description={
           hook.secret === ''
             ? __(
-                'The secret can’t be read since the site moved. Make a new one and give it to the other service.',
+                'This site moved to a new address, so the secret stopped working. Make a new one and add it in the other app.',
                 'yaymatik-automation-for-woocommerce',
               )
-            : __(
-                'Send it in the X-YayMatik-Secret header, or as ?secret= on the URL. Calls without it are refused.',
-                'yaymatik-automation-for-woocommerce',
-              )
+            : __('Add it in the other app, so only it can start this workflow.', 'yaymatik-automation-for-woocommerce')
         }
       >
         <CopyInput id="wh-secret" value={hook.secret} />
       </ConfigField>
       <div className="flex flex-col gap-3 rounded-lg border p-3">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium">
-            {__('Fields from a test call', 'yaymatik-automation-for-woocommerce')}
-          </span>
+          <span className="text-sm font-medium">{__('Sample data', 'yaymatik-automation-for-woocommerce')}</span>
           {state === 'waiting' ? (
             <Button size="sm" variant="outline" disabled={listen.isPending} onClick={() => toggleListen(false)}>
               {__('Stop', 'yaymatik-automation-for-woocommerce')}
@@ -142,21 +148,21 @@ export function WebhookReceivedForm({ config, onChange }: StepFormProps<WebhookR
           ) : (
             <Button size="sm" variant="outline" disabled={listen.isPending} onClick={() => toggleListen(true)}>
               {state === 'got'
-                ? __('Listen again', 'yaymatik-automation-for-woocommerce')
-                : __('Listen for a test call', 'yaymatik-automation-for-woocommerce')}
+                ? __('Wait for another test', 'yaymatik-automation-for-woocommerce')
+                : __('Wait for a test', 'yaymatik-automation-for-woocommerce')}
             </Button>
           )}
         </div>
         {state === 'waiting' && (
           <p className="text-muted-foreground m-0 flex items-center gap-2 text-[13px]">
             <LoaderCircle className="size-4 animate-spin" aria-hidden />{' '}
-            {__('Waiting for a test call… Send one from the other service now.', 'yaymatik-automation-for-woocommerce')}
+            {__('Waiting… Send a test from the other app now.', 'yaymatik-automation-for-woocommerce')}
           </p>
         )}
         {state === 'idle' && (
           <p className="text-muted-foreground m-0 text-[13px]">
             {__(
-              'Send one call so later steps know which fields arrive. A new test call replaces them.',
+              'Send a test from the other app, so later steps can use its data.',
               'yaymatik-automation-for-woocommerce',
             )}
           </p>
@@ -167,16 +173,16 @@ export function WebhookReceivedForm({ config, onChange }: StepFormProps<WebhookR
               {hook.sampledAt && hook.sample && sameFields(hook.sample, fields)
                 ? sprintf(
                     /* translators: %s: date and time of the test call */
-                    __('Received %s. Later steps can use these.', 'yaymatik-automation-for-woocommerce'),
+                    __('Received %s. Later steps can use this data.', 'yaymatik-automation-for-woocommerce'),
                     shortDayTime(hook.sampledAt),
                   )
-                : __('From an earlier test call. Later steps can use these.', 'yaymatik-automation-for-woocommerce')}
+                : __('From an earlier test. Later steps can use this data.', 'yaymatik-automation-for-woocommerce')}
             </p>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{__('Field', 'yaymatik-automation-for-woocommerce')}</TableHead>
-                  <TableHead>{__('Sample', 'yaymatik-automation-for-woocommerce')}</TableHead>
+                  <TableHead>{__('Name', 'yaymatik-automation-for-woocommerce')}</TableHead>
+                  <TableHead>{__('Example', 'yaymatik-automation-for-woocommerce')}</TableHead>
                   <TableHead>{__('Type', 'yaymatik-automation-for-woocommerce')}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -200,7 +206,7 @@ export function WebhookReceivedForm({ config, onChange }: StepFormProps<WebhookR
       <Notice
         label={__('Limits:', 'yaymatik-automation-for-woocommerce')}
         text={__(
-          ' 60 calls a minute. A repeated call with the same id field starts no second run.',
+          ' 60 calls a minute. A repeat call with the same id doesn’t start a second run.',
           'yaymatik-automation-for-woocommerce',
         )}
       />
@@ -210,7 +216,7 @@ export function WebhookReceivedForm({ config, onChange }: StepFormProps<WebhookR
             <AlertDialogTitle>{__('Make a new secret?', 'yaymatik-automation-for-woocommerce')}</AlertDialogTitle>
             <AlertDialogDescription>
               {__(
-                'Calls with the old secret are refused from now on. Give the new one to the other service.',
+                'The old secret stops working now. Add the new one in the other app.',
                 'yaymatik-automation-for-woocommerce',
               )}
             </AlertDialogDescription>

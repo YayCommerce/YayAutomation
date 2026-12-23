@@ -13,7 +13,7 @@ import { StepForm } from './StepForm';
 vi.mock('@/lib/api/api', () => ({ api: { get: vi.fn() } }));
 
 const fields: StepFieldMeta[] = [
-  { key: 'account', type: 'account', label: 'Account', app: 'list_app', required: true, default: null },
+  { key: 'account', type: 'account', label: 'Connection', app: 'list_app', required: true, default: null },
   { key: 'channel', type: 'select', label: 'Channel', remote: 'channels', options: [], required: true, default: null },
 ];
 
@@ -73,10 +73,10 @@ it('keeps an item gone from the service by its saved name, with a warning', asyn
   expect(container.textContent).toContain('#old-orders is no longer in the list. Choose another one.');
 });
 
-it('asks for an account first, and Refresh skips the cache', async () => {
+it('asks for a connection first, and Refresh skips the cache', async () => {
   await render({ account: null, channel: null });
   expect(trigger().disabled).toBe(true);
-  expect(trigger().textContent).toContain('Choose an account first');
+  expect(trigger().textContent).toContain('Choose a connection first');
   expect(listCalls()).toEqual([]);
 
   await render({ account: 7, channel: null });

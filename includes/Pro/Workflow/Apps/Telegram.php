@@ -38,6 +38,10 @@ final class Telegram extends AppType {
         return 'service';
     }
 
+    public function used_in(): string {
+        return __( 'Use it in the Send Telegram message step.', 'yaymatik-automation-for-woocommerce' );
+    }
+
     public function secret_label(): string {
         return __( 'Bot token', 'yaymatik-automation-for-woocommerce' );
     }
@@ -50,7 +54,7 @@ final class Telegram extends AppType {
         return [
             [
                 'title' => __( 'Create a bot with @BotFather', 'yaymatik-automation-for-woocommerce' ),
-                'body'  => __( 'In Telegram, send /newbot to @BotFather, then pick a name and a username for the bot.', 'yaymatik-automation-for-woocommerce' ),
+                'body'  => __( 'In Telegram, send /newbot to @BotFather, then choose a name and a username for the bot.', 'yaymatik-automation-for-woocommerce' ),
                 'link'  => [
                     'label' => __( 'Open @BotFather', 'yaymatik-automation-for-woocommerce' ),
                     'url'   => 'https://t.me/BotFather',
@@ -62,7 +66,7 @@ final class Telegram extends AppType {
             ],
             [
                 'title' => __( 'Say hi to your bot', 'yaymatik-automation-for-woocommerce' ),
-                'body'  => __( 'Send it any message, or add it to a group: the step’s Chat list shows the chats it has seen.', 'yaymatik-automation-for-woocommerce' ),
+                'body'  => __( 'Send it any message, or add it to a group. Those chats then appear in the step’s Chat list.', 'yaymatik-automation-for-woocommerce' ),
             ],
         ];
     }
@@ -139,7 +143,7 @@ final class Telegram extends AppType {
      */
     public static function error_message( int $code, string $description ): string {
         if ( in_array( $code, self::TOKEN_ERRORS, true ) ) {
-            return __( 'Telegram refused the bot token. Re-enter it in Integrations › Telegram.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Telegram rejected the bot token. Update it in Integrations › Telegram.', 'yaymatik-automation-for-woocommerce' );
         }
         if ( 409 === $code && false === stripos( $description, 'webhook' ) ) {
             return __( 'Another app is reading this bot’s messages right now. Refresh again later, or use a bot only for YayMatik.', 'yaymatik-automation-for-woocommerce' );
@@ -148,14 +152,14 @@ final class Telegram extends AppType {
             return __( 'This bot has a webhook set, so YayMatik can’t read the chats it’s in. Remove the webhook or use another bot, then Refresh.', 'yaymatik-automation-for-woocommerce' );
         }
         if ( 429 === $code ) {
-            return __( 'Telegram is busy: too many messages at once.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Telegram is busy: too many messages at once. Try again in a minute.', 'yaymatik-automation-for-woocommerce' );
         }
         $reasons = [
-            'chat not found'        => __( 'Telegram can’t find this chat. Send the bot a message there, Refresh and pick it again.', 'yaymatik-automation-for-woocommerce' ),
+            'chat not found'        => __( 'Telegram can’t find this chat. Send the bot a message there, click Refresh and choose it again.', 'yaymatik-automation-for-woocommerce' ),
             'blocked by the user'   => __( 'This person blocked the bot.', 'yaymatik-automation-for-woocommerce' ),
             'kicked'                => __( 'The bot was removed from this chat. Add it back, then try again.', 'yaymatik-automation-for-woocommerce' ),
             'not a member'          => __( 'The bot isn’t in this chat. Add it, then try again.', 'yaymatik-automation-for-woocommerce' ),
-            'upgraded to a supergroup' => __( 'This group was upgraded and has a new id. Say hi in it, Refresh and pick it again.', 'yaymatik-automation-for-woocommerce' ),
+            'upgraded to a supergroup' => __( 'This group was upgraded and has a new ID. Say hi in it, click Refresh and choose it again.', 'yaymatik-automation-for-woocommerce' ),
             'not enough rights'     => __( 'The bot can’t post in this chat. Let it send messages in the chat’s settings.', 'yaymatik-automation-for-woocommerce' ),
         ];
         foreach ( $reasons as $words => $message ) {

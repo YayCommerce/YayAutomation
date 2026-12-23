@@ -2,11 +2,12 @@ import type { ReactNode } from 'react';
 import { CircleAlert } from 'lucide-react';
 
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { HelpTip } from '@/components/ui/tooltip';
 import { useShowErrors } from './feedback';
 import { spotlightTarget } from './VariablePicker';
 
 /**
- * Label row (label, plus an `action` like "Insert variable" on the right), control, first error
+ * Label row (label with an optional `tip`, plus an `action` like "Insert variable" on the right), control, first error
  * with an icon, then help text. `errors` show only while the editor shows them (see `Feedback`);
  * `inlineError` (a broken merge tag) shows whenever it's set. Red outlines come from the control's
  * own `aria-invalid`.
@@ -15,6 +16,7 @@ export function ConfigField({
   label,
   htmlFor,
   description,
+  tip,
   action,
   errors,
   inlineError,
@@ -23,6 +25,7 @@ export function ConfigField({
   label: string;
   htmlFor: string;
   description?: ReactNode;
+  tip?: string;
   action?: ReactNode;
   errors: ({ message?: string } | undefined)[];
   inlineError?: string | null;
@@ -34,7 +37,10 @@ export function ConfigField({
   return (
     <Field data-invalid={!!error} data-spotlight className={spotlightTarget}>
       <div className="flex items-center justify-between gap-2">
-        <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
+        <div className="flex items-center gap-1.5">
+          <FieldLabel htmlFor={htmlFor}>{label}</FieldLabel>
+          {tip && <HelpTip content={tip} />}
+        </div>
         {action}
       </div>
       {children}

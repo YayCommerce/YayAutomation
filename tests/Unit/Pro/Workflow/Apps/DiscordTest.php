@@ -86,7 +86,7 @@ final class DiscordTest extends TestCase {
         );
         $check = ( new Discord() )->check( $this->token, [] );
         $this->assertFalse( $check['ok'] );
-        $this->assertSame( 'Discord refused the bot token. Re-enter it in Integrations › Discord.', $check['message'] );
+        $this->assertSame( 'Discord rejected the bot token. Update it in Integrations › Discord.', $check['message'] );
     }
 
     public function test_channels_are_the_text_ones_of_every_server_with_the_server_as_hint(): void {
@@ -197,7 +197,7 @@ final class DiscordTest extends TestCase {
         $error = ( new Discord() )->remote_list( 'channels', $this->token, [] );
         $this->assertInstanceOf( \WP_Error::class, $error );
         $this->assertSame( 400, $error->get_error_data()['status'] );
-        $this->assertStringContainsString( 'Re-enter it', $error->get_error_message() );
+        $this->assertStringContainsString( 'Update it', $error->get_error_message() );
     }
 
     public function test_channels_follow_their_category_and_a_refused_server_is_left_out(): void {
@@ -280,8 +280,8 @@ final class DiscordTest extends TestCase {
     public function test_errors_read_as_plain_words(): void {
         $this->assertSame( 'The bot can’t see this channel. Give it View Channel there, or invite it to the server again.', Discord::error_message( 403, 50001, 'Missing Access' ) );
         $this->assertSame( 'The bot can’t post in this channel. Give it Send Messages there.', Discord::error_message( 403, 50013, 'Missing Permissions' ) );
-        $this->assertSame( 'Discord can’t find this channel: it was deleted. Refresh and pick another.', Discord::error_message( 404, 10003, 'Unknown Channel' ) );
-        $this->assertSame( 'Discord is busy: too many messages at once.', Discord::error_message( 429, 0, 'You are being rate limited.' ) );
+        $this->assertSame( 'Discord can’t find this channel: it was deleted. Click Refresh and choose another.', Discord::error_message( 404, 10003, 'Unknown Channel' ) );
+        $this->assertSame( 'Discord is busy: too many messages at once. Try again in a minute.', Discord::error_message( 429, 0, 'You are being rate limited.' ) );
         $this->assertSame( 'Discord answered 503. Try again later.', Discord::error_message( 503, 0, '' ) );
         $this->assertSame( 'Discord refused it: Cannot send an empty message', Discord::error_message( 400, 50006, 'Cannot send an empty message' ) );
         $this->assertSame( 'Discord answered 400 with no reason.', Discord::error_message( 400, 0, '' ) );

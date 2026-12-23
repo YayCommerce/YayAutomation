@@ -44,20 +44,20 @@ class SendDiscordMessage extends SendChatMessage {
                 'post_with',
                 __( 'Post with', 'yaymatik-automation-for-woocommerce' ),
                 [
-                    self::POST_ACCOUNT => __( 'A Discord account', 'yaymatik-automation-for-woocommerce' ),
+                    self::POST_ACCOUNT => __( 'A Discord connection', 'yaymatik-automation-for-woocommerce' ),
                     self::POST_URL     => __( 'A webhook URL', 'yaymatik-automation-for-woocommerce' ),
                 ]
             )
                 ->default( self::POST_ACCOUNT )
-                ->help( __( 'A webhook URL posts to its one channel. For a channel picker, add your Discord bot as an account.', 'yaymatik-automation-for-woocommerce' ) ),
-            Field::account( __( 'Account', 'yaymatik-automation-for-woocommerce' ), Discord::ID )
+                ->help( __( 'A webhook URL posts to one fixed channel. To choose a channel, use a connection.', 'yaymatik-automation-for-woocommerce' ) ),
+            Field::account( __( 'Connection', 'yaymatik-automation-for-woocommerce' ), Discord::ID )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
-                ->required( __( '{{ step }} needs a Discord account.', 'yaymatik-automation-for-woocommerce' ) )
+                ->required( __( '{{ step }} needs a Discord connection.', 'yaymatik-automation-for-woocommerce' ) )
                 ->show_if( 'post_with', self::POST_ACCOUNT ),
             $url->show_if( 'post_with', self::POST_URL ),
             Field::select( 'channel', __( 'Channel', 'yaymatik-automation-for-woocommerce' ), [] )
                 ->remote( 'channels' )
-                ->help( __( 'Every text channel of the servers your bot is in. For a private one, add the bot to it. Not listed? Invite the bot to that server, then Refresh.', 'yaymatik-automation-for-woocommerce' ) )
+                ->help( __( 'Not listed? Invite the bot to that server, or add it to the private channel, then click Refresh.', 'yaymatik-automation-for-woocommerce' ) )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
                 ->required( __( '{{ step }} needs a channel.', 'yaymatik-automation-for-woocommerce' ) )
                 ->show_if( 'post_with', self::POST_ACCOUNT ),
@@ -93,11 +93,11 @@ class SendDiscordMessage extends SendChatMessage {
         $token        = SecretBox::open( $this->sealed );
         if ( null === $token ) {
             /* translators: %s: account name, e.g. "Store alerts bot" */
-            return sprintf( __( 'The bot token of “%s” can’t be used. Re-enter it in Integrations › Discord.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
+            return sprintf( __( 'Update the bot token of “%s” in Integrations › Discord.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
         }
         $message = $this->message( $values, $config );
         if ( '' === trim( $message ) ) {
-            return __( 'The message is empty once its variables are filled in.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'The message is empty once its variables are filled in. Add some fixed text.', 'yaymatik-automation-for-woocommerce' );
         }
         return [
             'POST',
@@ -139,7 +139,7 @@ class SendDiscordMessage extends SendChatMessage {
     }
 
     protected function url_help(): string {
-        return __( 'Discord › Channel settings › Integrations › Webhooks › New webhook. Stored encrypted; hidden after you save.', 'yaymatik-automation-for-woocommerce' );
+        return __( 'Find it in Discord › Channel settings › Integrations › Webhooks › New webhook. Stored encrypted.', 'yaymatik-automation-for-woocommerce' );
     }
 
     /**

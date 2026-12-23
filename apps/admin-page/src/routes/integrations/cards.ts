@@ -35,13 +35,8 @@ export function appCards({ apps, plugins }: AppsResponse): AppCard[] {
           ...base,
           state: 'warn',
           line: sprintf(
-            /* translators: %d: number of accounts */
-            _n(
-              '%d account needs its key again',
-              '%d accounts need their key again',
-              app.reenter,
-              'yaymatik-automation-for-woocommerce',
-            ),
+            /* translators: %d: number of connections */
+            _n('%d key needs updating', '%d keys need updating', app.reenter, 'yaymatik-automation-for-woocommerce'),
             app.reenter,
           ),
           action: 'manage',
@@ -51,8 +46,8 @@ export function appCards({ apps, plugins }: AppsResponse): AppCard[] {
           ...base,
           state: 'on',
           line: sprintf(
-            /* translators: %d: number of accounts */
-            _n('%d account', '%d accounts', app.accounts, 'yaymatik-automation-for-woocommerce'),
+            /* translators: %d: number of connections */
+            _n('%d connection', '%d connections', app.accounts, 'yaymatik-automation-for-woocommerce'),
             app.accounts,
           ),
           action: 'manage',

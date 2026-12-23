@@ -191,7 +191,7 @@ final class MailchimpActionsTest extends TestCase {
         $result = ( new AddMailchimpContact() )->run( new Scope( [] ), self::contact() );
 
         $this->assertSame( 'failed', $result->status() );
-        $this->assertStringContainsString( 'Re-enter it', $result->message() );
+        $this->assertStringContainsString( 'Update it', $result->message() );
         $update = array_values( array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
         $this->assertSame( '', $update[0][2]['secret'] ?? null );
     }
@@ -220,7 +220,7 @@ final class MailchimpActionsTest extends TestCase {
         $this->db->results[] = null;
         $result              = ( new AddMailchimpContact() )->run( new Scope( [] ), self::contact( [ 'email' => ' ann@example.com ' ] ) );
 
-        $this->assertStringContainsString( 'account was removed', $result->message() );
+        $this->assertStringContainsString( 'connection was deleted', $result->message() );
         $this->assertSame( [], $this->sent );
     }
 

@@ -103,7 +103,7 @@ final class Segments {
     public static function check( $criteria, int $saving = 0 ) {
         $step = StepRegistry::get( GetCustomers::ID );
         if ( ! $step instanceof GetData ) {
-            return new \WP_Error( 'yaymatik_no_query', __( 'Customers can’t be read now.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+            return new \WP_Error( 'yaymatik_no_query', __( 'Customers can’t be loaded right now. Reload the page.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
         }
         $config = $step->sanitize( is_array( $criteria ) ? $criteria : [] );
         $valid  = self::guarded( $saving, fn() => $step->validate( $config ) );

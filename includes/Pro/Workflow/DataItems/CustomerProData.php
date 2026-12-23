@@ -107,7 +107,7 @@ final class CustomerProData extends CustomerData {
             ],
             'segments'              => [
                 'label'     => __( 'Segments', 'yaymatik-automation-for-woocommerce' ),
-                'help'      => __( 'Worked out from the segment’s rules when the step runs.', 'yaymatik-automation-for-woocommerce' ),
+                'help'      => __( 'Checked against the segment’s rules each time the step runs.', 'yaymatik-automation-for-woocommerce' ),
                 'type'      => self::TYPE_LIST,
                 'query'     => [ 'has' => [ Segments::class, 'has' ] ],
                 'value'     => [ Segments::class, 'of' ],

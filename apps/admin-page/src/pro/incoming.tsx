@@ -21,7 +21,7 @@ const licensed = !!window.yayMatikPro.licensed;
 
 const statuses: Record<IncomingHookRow['status'], { label: string; className: string }> = {
   receiving: { label: __('Receiving', 'yaymatik-automation-for-woocommerce'), className: okBadge },
-  limited: { label: __('Rate-limited', 'yaymatik-automation-for-woocommerce'), className: warnBadge },
+  limited: { label: __('Too many calls', 'yaymatik-automation-for-woocommerce'), className: warnBadge },
   off: { label: __('Paused: workflow off', 'yaymatik-automation-for-woocommerce'), className: mutedBadge },
 };
 
@@ -50,7 +50,7 @@ export function IncomingTab() {
           {error
             ? errorMessage(error)
             : __(
-                'No incoming webhooks yet. A workflow that starts with Webhook received gets one.',
+                'No incoming webhooks yet. Start a workflow with Webhook received to get one.',
                 'yaymatik-automation-for-woocommerce',
               )}
         </TableCell>
@@ -89,7 +89,7 @@ export function IncomingTab() {
             <Button
               variant="ghost"
               size="icon-sm"
-              aria-label={__('Rotate secret', 'yaymatik-automation-for-woocommerce')}
+              aria-label={__('Make a new secret', 'yaymatik-automation-for-woocommerce')}
               onClick={() => setRotating(row.workflowId)}
             >
               <RotateCw />
@@ -131,7 +131,7 @@ export function IncomingTab() {
         pending={rotate.isPending}
         title={__('Make a new secret?', 'yaymatik-automation-for-woocommerce')}
         description={__(
-          'Calls with the old secret are refused from now on. Give the new one to the other service.',
+          'The old secret stops working now. Add the new one in the other app.',
           'yaymatik-automation-for-woocommerce',
         )}
         confirmLabel={__('Make a new one', 'yaymatik-automation-for-woocommerce')}

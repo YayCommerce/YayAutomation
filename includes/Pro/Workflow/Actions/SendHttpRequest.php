@@ -19,7 +19,7 @@ use YayMatik\Workflow\Core\Storage\AccountStore;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Calls an outside API, signed in with an Other APIs key; later steps read the status and the response's top-level fields learned by Send test. */
+/** Calls an outside API, signed in with a Custom API key; later steps read the status and the response's top-level fields learned by Send test. */
 class SendHttpRequest extends Action {
 
     public const ID = 'send_http_request';
@@ -48,7 +48,7 @@ class SendHttpRequest extends Action {
     }
 
     public function description(): string {
-        return __( 'Call an outside API and use its answer.', 'yaymatik-automation-for-woocommerce' );
+        return __( 'Send data to another service, or get data back from it.', 'yaymatik-automation-for-woocommerce' );
     }
 
     public function icon(): string {
@@ -75,13 +75,13 @@ class SendHttpRequest extends Action {
                 ->placeholder( 'https://api.example.com/leads' )
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
                 ->required( __( '{{ step }} needs a URL.', 'yaymatik-automation-for-woocommerce' ) ),
-            Field::account( __( 'Sign in with', 'yaymatik-automation-for-woocommerce' ), OtherApis::ID )
-                ->help( __( 'Adds its key to the request. API keys live in Integrations › Other APIs.', 'yaymatik-automation-for-woocommerce' ) ),
+            Field::account( __( 'Connection', 'yaymatik-automation-for-woocommerce' ), OtherApis::ID )
+                ->help( __( 'Optional. Sends the API key of a Custom API connection.', 'yaymatik-automation-for-woocommerce' ) ),
             Field::select(
                 'body',
                 __( 'Body', 'yaymatik-automation-for-woocommerce' ),
                 [
-                    self::BODY_ALL    => __( 'All trigger data, as JSON', 'yaymatik-automation-for-woocommerce' ),
+                    self::BODY_ALL    => __( 'All data from the trigger, as JSON', 'yaymatik-automation-for-woocommerce' ),
                     self::BODY_CUSTOM => __( 'Custom JSON', 'yaymatik-automation-for-woocommerce' ),
                     self::BODY_NONE   => __( 'No body', 'yaymatik-automation-for-woocommerce' ),
                 ]
@@ -93,7 +93,7 @@ class SendHttpRequest extends Action {
                 ->required( __( '{{ step }} needs its JSON.', 'yaymatik-automation-for-woocommerce' ) )
                 ->show_if( 'body', self::BODY_CUSTOM ),
             Field::inputs( 'headers', __( 'Headers', 'yaymatik-automation-for-woocommerce' ) ),
-            Field::inputs( 'fields', __( 'Fields from a test response', 'yaymatik-automation-for-woocommerce' ) ),
+            Field::inputs( 'fields', __( 'Data from a test', 'yaymatik-automation-for-woocommerce' ) ),
         ];
     }
 
@@ -142,14 +142,14 @@ class SendHttpRequest extends Action {
             return $error;
         }
         if ( ! preg_match( self::TYPED_HOST, $config['url'] ) ) {
-            return $this->invalid( __( 'Start the URL with https:// and the server’s address, typed, not a variable.', 'yaymatik-automation-for-woocommerce' ), 'url' );
+            return $this->invalid( __( 'Enter a URL that starts with https://. Type the address itself, not a variable.', 'yaymatik-automation-for-woocommerce' ), 'url' );
         }
         if ( self::BODY_CUSTOM === self::body_kind( $config ) && null === json_decode( (string) preg_replace( '/\{\{.*?\}\}/s', '0', $config['json'] ) ) ) {
             return $this->invalid( __( 'This isn’t valid JSON. Check the quotes, commas and brackets.', 'yaymatik-automation-for-woocommerce' ), 'json' );
         }
         foreach ( $config['headers'] as $header ) {
             if ( ! preg_match( self::HEADER_NAME, $header['name'] ) ) {
-                return $this->invalid( __( 'Enter each header’s name with no spaces, e.g. X-Source.', 'yaymatik-automation-for-woocommerce' ), 'headers' );
+                return $this->invalid( __( 'Enter header names with no spaces, for example X-Source.', 'yaymatik-automation-for-woocommerce' ), 'headers' );
             }
         }
         return true;
@@ -234,7 +234,7 @@ class SendHttpRequest extends Action {
             $key     = SecretBox::open( (string) ( $account['secret'] ?? '' ) );
             if ( null === $key ) {
                 /* translators: %s: account name, e.g. "ERP API" */
-                return sprintf( __( 'The key of “%s” can’t be read since the site moved. Re-enter the key in Integrations › Other APIs.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
+                return sprintf( __( 'The key of “%s” stopped working because this site moved. Update it in Integrations › Custom API.', 'yaymatik-automation-for-woocommerce' ), (string) ( $account['label'] ?? '' ) );
             }
             $name             = (string) ( $account['meta']['header'] ?? '' );
             $headers          = array_filter( $headers, fn( $typed ) => 0 !== strcasecmp( (string) $typed, $name ), ARRAY_FILTER_USE_KEY );

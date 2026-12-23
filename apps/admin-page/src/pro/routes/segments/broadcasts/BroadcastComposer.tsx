@@ -153,9 +153,9 @@ export function BroadcastComposer({ start }: { start: Broadcast }) {
     : !email.subject.trim()
       ? __('Give the email a subject.', 'yaymatik-automation-for-woocommerce')
       : !email.message.trim()
-        ? __('Design the email: it has no message yet.', 'yaymatik-automation-for-woocommerce')
+        ? __('Add a message: click Design email.', 'yaymatik-automation-for-woocommerce')
         : when === 'later' && !sendAt
-          ? __('Pick a date and time.', 'yaymatik-automation-for-woocommerce')
+          ? __('Choose a date and time.', 'yaymatik-automation-for-woocommerce')
           : null;
 
   const confirmSend = async () => {
@@ -314,8 +314,8 @@ export function BroadcastComposer({ start }: { start: Broadcast }) {
                     {sprintf(
                       /* translators: %s: how many unsubscribed */
                       _n(
-                        '%s unsubscribed and won’t get it. Worked out again when it sends.',
-                        '%s unsubscribed and won’t get it. Worked out again when it sends.',
+                        '%s unsubscribed and won’t get it. Checked again when it sends.',
+                        '%s unsubscribed and won’t get it. Checked again when it sends.',
                         audience.data.unsubscribed,
                         'yaymatik-automation-for-woocommerce',
                       ),
@@ -423,7 +423,7 @@ export function BroadcastComposer({ start }: { start: Broadcast }) {
                   className="w-48"
                   value={day}
                   onValueChange={setDay}
-                  placeholder={__('Pick a date', 'yaymatik-automation-for-woocommerce')}
+                  placeholder={__('Choose a date', 'yaymatik-automation-for-woocommerce')}
                 />
                 <TimeInput
                   aria-label={__('Time', 'yaymatik-automation-for-woocommerce')}

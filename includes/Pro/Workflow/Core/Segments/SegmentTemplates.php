@@ -87,7 +87,7 @@ final class SegmentTemplates {
             ],
             'first_time' => [
                 'label'       => __( 'First-time buyers', 'yaymatik-automation-for-woocommerce' ),
-                'description' => __( 'Customers whose one paid order is recent.', 'yaymatik-automation-for-woocommerce' ),
+                'description' => __( 'Customers whose first and only order is recent.', 'yaymatik-automation-for-woocommerce' ),
                 'match'       => 'all',
                 'rules'       => [
                     self::rule( 'customer.paid_order_count', 'equal', '1' ),

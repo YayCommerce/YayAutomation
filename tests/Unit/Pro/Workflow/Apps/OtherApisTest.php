@@ -6,7 +6,7 @@ use YayMatik\Pro\Workflow\Apps\OtherApis;
 use YayMatik\Workflow\Core\Apps\AppTypes;
 use YayMatik\Workflow\Core\Definition\ProCatalog;
 
-/** Other APIs: registered by YayMatik Pro, so not shown locked; its check reads only the header name. */
+/** Custom API: registered by YayMatik Pro, so not shown locked; its check reads only the key header. */
 final class OtherApisTest extends TestCase {
 
     public function test_yaymatik_pro_registers_it(): void {

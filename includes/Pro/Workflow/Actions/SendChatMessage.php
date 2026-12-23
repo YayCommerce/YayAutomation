@@ -101,7 +101,7 @@ abstract class SendChatMessage extends SendHttpRequest {
     public function request( Values $values, ?Trigger $trigger, array $config ) {
         $message = $this->message( $values, $config );
         if ( '' === trim( $message ) ) {
-            return __( 'The message is empty once its variables are filled in.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'The message is empty once its variables are filled in. Add some fixed text.', 'yaymatik-automation-for-woocommerce' );
         }
         $body = (string) wp_json_encode( $this->payload( $message ), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE );
         return [ 'POST', $config['url'], [ 'Content-Type' => 'application/json' ], $body, [], true ];

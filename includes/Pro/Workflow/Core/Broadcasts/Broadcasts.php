@@ -240,7 +240,7 @@ final class Broadcasts {
                     return is_wp_error( $started ) ? $started : BroadcastStore::find( $broadcast['id'] ) ?? self::not_found();
                 }
                 if ( $at <= time() ) {
-                    return new \WP_Error( 'yaymatik_broadcast_past', __( 'Pick a time in the future.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+                    return new \WP_Error( 'yaymatik_broadcast_past', __( 'Choose a time in the future.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
                 }
                 if ( ! ( new ActionSchedulerQueue() )->available() ) {
                     return new \WP_Error( 'yaymatik_no_queue', __( 'Scheduling needs Action Scheduler, which comes with WooCommerce.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 409 ] );
@@ -389,7 +389,7 @@ final class Broadcasts {
         $email   = self::compose( $input );
         $subject = EmailPreview::TEST_PREFIX . $email['subject'];
         if ( ! EmailDelivery::send( $to, [ 'subject' => $subject ] + $email, DeliveryStatus::TEST ) ) {
-            return new \WP_Error( 'yaymatik_mail_failed', __( 'Couldn’t send the test email.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 500 ] );
+            return new \WP_Error( 'yaymatik_mail_failed', __( 'Couldn’t send the test email. Check your site’s email settings, then try again.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 500 ] );
         }
         return [
             'sentTo'         => $to,
@@ -529,7 +529,7 @@ final class Broadcasts {
                 $run_id,
                 [
                     'status' => RunStore::STATUS_CANCELLED,
-                    'error'  => __( 'The broadcast couldn’t record its run, so it didn’t send.', 'yaymatik-automation-for-woocommerce' ),
+                    'error'  => __( 'The broadcast couldn’t start its run, so it didn’t send. Try again.', 'yaymatik-automation-for-woocommerce' ),
                 ]
             );
             WorkflowStore::deactivate( $id );
@@ -580,7 +580,7 @@ final class Broadcasts {
                     return self::not_found();
                 }
                 if ( $broadcast['runId'] ) {
-                    return new \WP_Error( 'yaymatik_broadcast_locked', __( 'It has started sending, so it can’t change.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 409 ] );
+                    return new \WP_Error( 'yaymatik_broadcast_locked', __( 'It has started sending, so it can’t be changed.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 409 ] );
                 }
                 return $work( $broadcast );
             }

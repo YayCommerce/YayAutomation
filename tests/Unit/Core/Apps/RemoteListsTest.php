@@ -164,6 +164,10 @@ final class ListApp extends AppType {
         return 'service';
     }
 
+    public function used_in(): string {
+        return '';
+    }
+
     public function secret_label(): string {
         return 'Bot token';
     }

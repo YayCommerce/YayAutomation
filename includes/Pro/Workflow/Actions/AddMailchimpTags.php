@@ -56,7 +56,7 @@ class AddMailchimpTags extends MailchimpAction {
      */
     protected function refusal( int $status, string $title, string $detail ): string {
         if ( 404 === $status ) {
-            return __( 'Mailchimp can’t find this email in the audience, or the audience is gone. Add the contact with Add or update Mailchimp contact first, or Refresh the list and pick the audience again.', 'yaymatik-automation-for-woocommerce' );
+            return __( 'Mailchimp can’t find this email in the audience, or the audience is gone. Add the contact with Add or update Mailchimp contact first, or click Refresh and choose the audience again.', 'yaymatik-automation-for-woocommerce' );
         }
         return parent::refusal( $status, $title, $detail );
     }

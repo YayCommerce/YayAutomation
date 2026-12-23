@@ -94,7 +94,7 @@ final class TelegramTest extends TestCase {
         );
         $check = ( new Telegram() )->check( self::TOKEN, [] );
         $this->assertFalse( $check['ok'] );
-        $this->assertStringContainsString( 'Re-enter it in Integrations › Telegram', $check['message'] );
+        $this->assertStringContainsString( 'Update it in Integrations › Telegram', $check['message'] );
     }
 
     public function test_chats_from_updates_are_listed_by_name_with_their_kind(): void {

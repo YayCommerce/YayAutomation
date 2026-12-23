@@ -96,7 +96,7 @@ final class BroadcastRoutes {
         }
         $time = is_string( $at ) ? \DateTimeImmutable::createFromFormat( '!Y-m-d H:i', $at, wp_timezone() ) : false;
         if ( ! $time ) {
-            return new \WP_Error( 'yaymatik_broadcast_time', __( 'Pick a date and time.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+            return new \WP_Error( 'yaymatik_broadcast_time', __( 'Choose a date and time.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
         }
         return self::respond( Broadcasts::send( (int) $request['id'], $time->getTimestamp() ) );
     }
@@ -124,7 +124,7 @@ final class BroadcastRoutes {
     public static function audience( \WP_REST_Request $request ) {
         $audience = Broadcasts::audience( (int) $request->get_param( 'segment' ) );
         return null === $audience
-            ? new \WP_Error( 'yaymatik_segment_unreadable', __( 'This segment can’t be read now. Open it to check its rules.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] )
+            ? new \WP_Error( 'yaymatik_segment_unreadable', __( 'This segment can’t be loaded. Open it to check its rules.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] )
             : rest_ensure_response( $audience );
     }
 

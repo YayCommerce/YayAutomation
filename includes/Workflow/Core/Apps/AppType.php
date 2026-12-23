@@ -21,20 +21,28 @@ abstract class AppType {
     /** `service` or KIND_API: the filter on the Integrations page. */
     abstract public function kind(): string;
 
+    /** Which steps use its connections, e.g. "Use it in the Send HTTP request step." */
+    abstract public function used_in(): string;
+
     /** What the secret is called, e.g. "API key". */
     abstract public function secret_label(): string;
 
-    /** The account name's example. */
+    /** What the secret is, for a help tip beside its label; '' for none. */
+    public function secret_tip(): string {
+        return '';
+    }
+
+    /** The connection name's example. */
     public function name_placeholder(): string {
         return __( 'e.g. Shipping API', 'yaymatik-automation-for-woocommerce' );
     }
 
-    /** @return array[] Steps to get the secret, shown when adding an account: `title`, `body`, optional `link` and `copy` (`label`, `url` or `text`). */
+    /** @return array[] Steps to get the secret, shown when adding a connection: `title`, `body`, optional `link` and `copy` (`label`, `url` or `text`). */
     public function setup(): array {
         return [];
     }
 
-    /** @return array[] Plain fields by key: `label`, `placeholder`, `help`. */
+    /** @return array[] Plain fields by key: `label`, `placeholder`, `default`, `tip`. */
     public function fields(): array {
         return [];
     }
@@ -72,7 +80,9 @@ abstract class AppType {
             'description'     => $this->description(),
             'icon'            => $this->icon(),
             'kind'            => $this->kind(),
+            'usedIn'          => $this->used_in(),
             'secretLabel'     => $this->secret_label(),
+            'secretTip'       => $this->secret_tip(),
             'namePlaceholder' => $this->name_placeholder(),
             'setup'           => $this->setup(),
             'fields'          => $fields,

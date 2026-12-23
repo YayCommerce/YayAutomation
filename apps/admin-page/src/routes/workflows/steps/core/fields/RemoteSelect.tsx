@@ -45,7 +45,7 @@ export function RemoteSelect({
   const failure = (refresh.error ?? (refresh.isSuccess ? null : query.error))?.message;
 
   let placeholder = field.placeholder ?? __('Choose an option', 'yaymatik-automation-for-woocommerce');
-  if (account === null) placeholder = __('Choose an account first', 'yaymatik-automation-for-woocommerce');
+  if (account === null) placeholder = __('Choose a connection first', 'yaymatik-automation-for-woocommerce');
   else if (query.isLoading) placeholder = __('Loading…', 'yaymatik-automation-for-woocommerce');
 
   return (

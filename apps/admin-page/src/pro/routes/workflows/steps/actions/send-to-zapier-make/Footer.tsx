@@ -56,7 +56,7 @@ export function ZapierFooter({ config }: { config: Config }) {
       <p className="bg-muted m-0 min-w-0 truncate rounded-lg px-3 py-2.5 text-[13px]">
         <span className="text-muted-foreground">{__('Sends', 'yaymatik-automation-for-woocommerce')}</span>
         {'  '}
-        {__('All trigger data, as JSON', 'yaymatik-automation-for-woocommerce')}
+        {__('All data from the trigger, as JSON', 'yaymatik-automation-for-woocommerce')}
       </p>
       <div className="flex gap-3 text-[13px]">
         <a href={ZAPIER_HELP} target="_blank" rel="noreferrer" className="text-link hover:underline">
