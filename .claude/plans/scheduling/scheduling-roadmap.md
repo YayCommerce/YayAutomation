@@ -6,17 +6,17 @@ Jack builds; Mike writes the requirements. Status: `draft | todo | doing | done`
 
 | Row | What | Depends on | Status |
 |---|---|---|---|
-| SC1 | Due-date lists from extensions: "what is due between A and B", one indexed range query per list | — | todo |
-| SC2 | N before a date; N after a date if nothing happened | SC1 | todo |
-| SC3 | Yearly and computed dates (birthday, anniversary, expiry) | SC2 | todo |
-| SC4 | Daily sweep for day-based triggers, batches of 200, catch up at most 24 hours, activating never fires for the past, claims deleted a day after their due date | SC1 | todo |
+| SC1 | Due-date lists from extensions: "what is due between A and B", one indexed range query per list. Plan: [due-dates](due-dates.md) | — | todo |
+| SC2 | N before a date; N after a date if nothing happened. Plan: [due-dates](due-dates.md) | SC1 | todo |
+| SC3 | Yearly and computed dates (birthday, anniversary, expiry). Plan: [due-dates](due-dates.md) | SC2 | todo |
+| SC4 | Daily sweep for day-based triggers, batches of 200, catch up at most 24 hours, activating never fires for the past, claims deleted a day after their due date. Plan: [due-dates](due-dates.md) | SC1 | todo |
 | SC5 | Stop when the goal happens: a waiting run ends once the customer does what the workflow asks for | — | draft |
 | SC6 | Replenishment: a reorder interval per product; remind before the customer runs out | SC2 | draft |
 | SC7 | Wait for an event, at most a set time: two branches, it happened or time ran out | — | draft |
 | SC8 | Wait until a date found in the run's data, with an offset | — | draft |
 | SC9 | No activity in N days, for any event, not only orders | SC4 | draft |
 | SC10 | Send window: messages wait for allowed hours, days and store days off | — | draft |
-| SC11 | A due date that moves or goes away moves or cancels what is waiting on it | SC1, SC2 | draft |
+| SC11 | A due date that moves or goes away moves or cancels what is waiting on it. Plan: [due-dates](due-dates.md) | SC1, SC2 | todo |
 
 ## Requirements: SC5 and later
 
