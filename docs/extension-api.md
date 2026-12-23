@@ -208,7 +208,7 @@ $m->trigger( 'acme_rewards_reward_expires', [
     'label'       => __( 'Reward expires', 'acme-rewards' ),
     'description' => __( 'Starts a set number of days before, on or after a reward expires.', 'acme-rewards' ),
     'category'    => 'customer',
-    'provides'    => [ 'customer' ],
+    'provides'    => [ 'customer', 'acme_rewards_reward' ],
     'facts'       => [ 'points' => [ 'label' => __( 'Points', 'acme-rewards' ), 'type' => 'number' ] ],
     'due'         => [
         'label' => __( 'Reward expiry', 'acme-rewards' ),   // "3 days before Reward expiry"; also the label of {{ trigger.due_date }}
@@ -228,7 +228,9 @@ $m->trigger( 'acme_rewards_reward_expires', [
 - **Errors and time.** A throw in `list` stops that trigger's list for the day; the next day's run catches up on the missed day. A throw in `find` never loses the run: it waits 2, 5 and 15 minutes, then ends Failed with "Couldn't check <label>: <message>", and can be replayed. A page of `list` over 10 s or a `find` over 2 s writes a "slow" diagnostic.
 - **What YayMatik does.** The owner picks *N days before*, *on the day* or *N days after* (N 1–365), stored beside the config as `data.due = { when, days }` (a template step takes `'due' => [ 'when' => 'before', 'days' => 3 ]`). Every day at 08:00 store time YayMatik lists the items whose fire day is today (and yesterday's when that list didn't finish), skips items no longer ahead (a date already past for *before* and *on*), and starts one run per workflow, item and due date. A workflow activated after 08:00 starts from the next day: activating never fires for the past. Every run holds the core fact `trigger.due_date` (a date, labelled with `due.label`); a due-date trigger can't declare a fact `due_date`. The run's subject is the payload's, as for `yaymatik_fire`.
 - **Date moved or gone.** When a run starts, a `null` from `find` ends it ("<label> is no longer due."); a later date ends it, and the new date starts its own run on its fire day (or the run goes on with the new date when that day is today or past); an earlier date still ahead goes on with it. Before an action with effects, a gone or moved item ends the run.
-- `yaymatik_fire` on a due-date trigger starts nothing and writes a diagnostic. `is_trigger_active()` works as for any trigger. A test run takes the first item `list` gives in the next year and claims nothing.
+- `yaymatik_fire` on a due-date trigger starts nothing and writes a diagnostic. `is_trigger_active()` works as for any trigger. A test run takes the first item `list` gives from today to a year ahead and claims nothing; with none it is refused, "Nothing is due in the next year."
+- `{{ trigger.due_date }}` prints `Y-m-d`, as every date fact; `{{ trigger.due_date | date }}` prints it in the store's date format.
+- **Example and tests.** `dev/example-extension/acme-rewards.php` declares this trigger over its own table `acme_reward_expiry` (`KEY expires_on (expires_on, reward_id)`: one indexed range query per page), with the template "Reward expires in 3 days" and `wp acme-rewards expire <login> <Y-m-d>`, `use <id>`, `extend <id> <Y-m-d>`. `tests/Contract/DueListContract.php` checks a `list` and `find` against these rules with no YayMatik class: copy it into your plugin's PHPUnit, extend it, and fill in `due()`, `make_items()`, `settle()` and `move()` over your real storage.
 
 ### 5.4 Action
 

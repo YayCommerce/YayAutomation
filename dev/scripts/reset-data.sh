@@ -32,8 +32,11 @@ foreach ( [ "workflows", "versions", "workflow_versions", "runs", "run_steps", "
 foreach ( [ "yaymatik_db_version", "yaymatik_settings", "yaymatik_cart_secret", "yaymatik_cleanup_checked_at", "yaymatik_active_triggers" ] as $option ) {
     echo delete_option( $option ) ? "Deleted option {$option}\n" : "";
 }
+$swept = $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( "yaymatik_due_swept_" ) . "%" ) );
+echo $swept ? "Deleted {$swept} due-date sweep markers\n" : "";
+wp_cache_flush();
 if ( function_exists( "as_unschedule_all_actions" ) ) {
-    foreach ( [ "yaymatik_run", "yaymatik_recover_run", "yaymatik_cleanup", "yaymatik_cart_sweep", "yaymatik_inactive_sweep", "yaymatik_inactive_sweep_batch" ] as $hook ) {
+    foreach ( [ "yaymatik_run", "yaymatik_recover_run", "yaymatik_cleanup", "yaymatik_cart_sweep", "yaymatik_inactive_sweep", "yaymatik_inactive_sweep_batch", "yaymatik_due_sweep", "yaymatik_due_page" ] as $hook ) {
         $pending = count( as_get_scheduled_actions( [ "hook" => $hook, "status" => "pending", "per_page" => -1 ], "ids" ) );
         as_unschedule_all_actions( $hook );
         echo $pending ? "Unscheduled {$pending} {$hook} actions\n" : "";
