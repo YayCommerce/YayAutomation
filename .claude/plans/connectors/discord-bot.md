@@ -15,6 +15,12 @@ A store owner who wants more than alerts posts from their Discord bot to any cha
 
 ## Decisions
 - 15 from [connectors-brainstorm.md](connectors-brainstorm.md).
+- Post with defaults to "A Discord account", as Slack's; a step saved before stores no `post_with` and opens as account (dev data, not migrated). confirmed (auto)
+- Channel list: text and announcement channels of the bot's servers (up to 200), `#name` with the server as hint, by server name, then category and position; a server Discord refuses is left out. No per-channel permission math: the help says private channels need the bot added, and a channel it can't post in fails with a plain message (Missing Access, Missing Permissions). confirmed (auto, review): permission math from roles and overwrites is a lot of code to get right without a real bot; it can be added later.
+- A 401 on a post empties the saved token (the "Re-enter the key" state), as Slack, Telegram and Mailchimp; a 401 with code 40001 (a bot never online) keeps it and says so. confirmed (auto, review): Discord's docs ask a bot to connect to the Gateway once before posting; YayMatik has no Gateway client, unchecked with a real new bot.
+- Variables stay escaped on the bot path as on the webhook path (no `@everyone`, no masked links); no `allowed_mentions`, so typed mentions still ping. confirmed (auto)
+- Calls send a `DiscordBot (url, version)` user agent, as Discord asks of bots. confirmed (auto)
+- The Slack form became one `postWithForm(id)` shared by Slack and Discord; `POST_ACCOUNT` / `POST_URL` moved to `SendChatMessage`. confirmed (auto)
 
 ## Meta
 - Target branch: feature/connectors-discord-bot

@@ -345,7 +345,10 @@
             "kind": "action",
             "category": "flow",
             "config": [
+                "post_with",
+                "account",
                 "url",
+                "channel",
                 "message"
             ],
             "outputs": [],

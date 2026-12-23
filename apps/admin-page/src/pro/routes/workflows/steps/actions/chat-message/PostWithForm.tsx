@@ -5,11 +5,11 @@ import { AccountSelect } from '@/routes/workflows/steps/core/fields/AccountSelec
 import { ConfigField } from '@/routes/workflows/steps/core/fields/ConfigField';
 import { StepForm, type DrawnField } from '@/routes/workflows/steps/core/fields/StepForm';
 import type { Config, StepFormProps } from '@/routes/workflows/steps/core/types';
-import { schema } from './schema';
+import { schema, type ChatStepId } from './schema';
 
 const URL = 'url';
 
-/** "Post with": the Slack accounts, then "A webhook URL", in one select that sets `post_with` and `account`. */
+/** "Post with": the app's accounts, then "A webhook URL", in one select that sets `post_with` and `account`. */
 function PostWith({
   field,
   id,
@@ -49,15 +49,16 @@ function PostWith({
 }
 
 /** Drawn from the catalog, with the account picked in "Post with". */
-export function SlackForm({ config, onChange }: StepFormProps<Config>) {
-  const [checks] = useState(() => schema('send_slack_message') as v.GenericSchema<Config>);
-  return (
-    <StepForm
-      fields={window.yayMatikMeta.automation.steps.send_slack_message!.fields}
-      schema={checks}
-      config={config}
-      onChange={onChange}
-      joined={{ key: 'post_with', with: 'account', Widget: PostWith }}
-    />
-  );
-}
+export const postWithForm = (id: ChatStepId) =>
+  function PostWithForm({ config, onChange }: StepFormProps<Config>) {
+    const [checks] = useState(() => schema(id) as v.GenericSchema<Config>);
+    return (
+      <StepForm
+        fields={window.yayMatikMeta.automation.steps[id]!.fields}
+        schema={checks}
+        config={config}
+        onChange={onChange}
+        joined={{ key: 'post_with', with: 'account', Widget: PostWith }}
+      />
+    );
+  };

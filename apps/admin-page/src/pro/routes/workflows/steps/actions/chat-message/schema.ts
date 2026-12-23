@@ -15,7 +15,7 @@ export const schema = (id: ChatStepId) => {
     v.rawCheck(({ dataset, addIssue }) => {
       if (!dataset.typed || dataset.issues) return;
       const config = dataset.value as Config;
-      // Slack's "Post with" an account hides it.
+      // "Post with" an account hides it.
       if (!visibleFields(catalog.fields, config).some((field) => field.key === 'url')) return;
       const url = String(config.url ?? '');
       if (!/^https?:\/\/[^/?#{}\s]+(?:[/?#]|$)/i.test(url) || url.includes('{{')) {

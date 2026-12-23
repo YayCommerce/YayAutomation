@@ -1,4 +1,4 @@
-import { CircleCheck, CircleX, Hash, KeyRound, Mail, Send, type LucideIcon } from 'lucide-react';
+import { CircleCheck, CircleX, Hash, KeyRound, Mail, MessageCircle, Send, type LucideIcon } from 'lucide-react';
 
 import { cn } from '@/lib/utils';
 import { appBadge } from '@/routes/workflows/shared/ui/WorkflowStatusBadge';
@@ -8,7 +8,13 @@ export const okBadge = cn(appBadge, 'bg-success/15 text-success-soft-foreground'
 export const mutedBadge = cn(appBadge, 'bg-muted text-muted-foreground-600');
 
 /** PHP `AppType::icon()` names. */
-const appIcons: Record<string, LucideIcon> = { 'key-round': KeyRound, hash: Hash, send: Send, mail: Mail };
+const appIcons: Record<string, LucideIcon> = {
+  'key-round': KeyRound,
+  hash: Hash,
+  'message-circle': MessageCircle,
+  send: Send,
+  mail: Mail,
+};
 
 /** An app's tile as `PluginIcon` draws another plugin's (neutral), with its lucide icon. */
 export function AppTile({ icon }: { icon: string }) {
