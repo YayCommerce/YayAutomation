@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '14';
+    private const DB_VERSION        = '15';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** The DB version that added the tag tables; any later one has them too. */
@@ -18,6 +18,9 @@ final class Schema {
 
     /** The DB version that keeps consent per channel in `unsubscribes`. */
     private const CONSENT_SINCE = 14;
+
+    /** The DB version that gives `trigger_claims` its `expires_on` column. */
+    private const DUE_SINCE = 15;
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
     private const INSTALLING_OPTION = 'yaymatik_db_installing';
@@ -63,6 +66,11 @@ final class Schema {
         return (int) get_option( self::DB_VERSION_OPTION ) >= self::CONSENT_SINCE;
     }
 
+    /** Whether `trigger_claims` has `expires_on` and its key. */
+    public static function due_ready(): bool {
+        return (int) get_option( self::DB_VERSION_OPTION ) >= self::DUE_SINCE;
+    }
+
     /** Creates or upgrades the tables; runs on every load, so plugin updates are covered. */
     public static function maybe_install(): void {
         if ( self::DB_VERSION === get_option( self::DB_VERSION_OPTION ) ) {
@@ -99,7 +107,7 @@ final class Schema {
             }
         }
         // dbDelta() can leave an added column out without an error: the run limit would read as none, and every run insert would fail.
-        $columns = [ [ self::WORKFLOWS, 'settings' ], [ self::RUNS, 'mode' ], [ self::UNSUBSCRIBES, 'channel' ], [ self::UNSUBSCRIBES, 'status' ], [ self::UNSUBSCRIBES, 'source' ], [ self::UNSUBSCRIBES, 'updated_at' ] ];
+        $columns = [ [ self::WORKFLOWS, 'settings' ], [ self::RUNS, 'mode' ], [ self::UNSUBSCRIBES, 'channel' ], [ self::UNSUBSCRIBES, 'status' ], [ self::UNSUBSCRIBES, 'source' ], [ self::UNSUBSCRIBES, 'updated_at' ], [ self::TRIGGER_CLAIMS, 'expires_on' ] ];
         foreach ( $columns as list( $name, $column ) ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
@@ -275,14 +283,17 @@ final class Schema {
                 KEY status (status,last_activity_at),
                 KEY order_id (order_id)
             )",
-            // One per workflow and subject (`order:12`), for triggers that start once per subject.
+            // One per workflow and subject (`order:12`), for triggers that start once per subject. `expires_on` is a store date
+            // after which the daily cleanup deletes the claim; NULL = kept as long as the workflow.
             "CREATE TABLE {$claims} (
                 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
                 workflow_id bigint(20) unsigned NOT NULL,
                 subject varchar(100) NOT NULL,
                 claimed_at datetime NOT NULL,
+                expires_on date NULL,
                 PRIMARY KEY  (id),
-                UNIQUE KEY workflow_subject (workflow_id,subject)
+                UNIQUE KEY workflow_subject (workflow_id,subject),
+                KEY expires_on (expires_on)
             )",
             // The emails and guest claim keys a run's scope, error or steps hold, lowercased and cut to 190 chars,
             // so a privacy request finds its runs without reading every row.

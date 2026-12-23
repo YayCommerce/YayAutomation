@@ -50,6 +50,9 @@ final class FakeWpdb {
     /** @var int|false What update() returns. */
     public $updated = 1;
 
+    /** @var int|false What delete() returns. */
+    public $deleted = 1;
+
     public function prepare( $query, ...$args ) {
         $args = isset( $args[0] ) && is_array( $args[0] ) ? $args[0] : $args;
         $i    = 0;
@@ -86,7 +89,7 @@ final class FakeWpdb {
 
     public function delete( $table, $where, $where_format = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as wpdb.
         $this->calls[] = [ 'delete', $table, $where ];
-        return 1;
+        return $this->deleted;
     }
 
     public function query( $sql ) {

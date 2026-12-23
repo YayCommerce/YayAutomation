@@ -66,6 +66,8 @@ $expected = [
     $wpdb->prefix . 'yaymatik_workflows',
     // DB 14 adds the consent columns and swaps `email` for `email_channel`; the rows are checked below.
     $wpdb->prefix . 'yaymatik_unsubscribes',
+    // DB 15 adds `trigger_claims.expires_on` and its key; the rows are checked below.
+    $wpdb->prefix . 'yaymatik_trigger_claims',
 ];
 
 $fails = 0;
@@ -840,6 +842,24 @@ switch ( $phase ) {
             $ok( 1 === count( $waiting ), 'Seed: one run waits on its Wait step' );
             $claims = Schema::table( Schema::TRIGGER_CLAIMS );
             $ok( 1 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$claims} WHERE workflow_id = %d", $flows['review'] ) ), 'Seed: the review claim is held' );
+            // A Customer inactive claim (a user, claimed long ago, with its cooldown) and a milestone claim (a hashed guest), as Pro writes them.
+            $held = [
+                'user:1' => '2026-01-05 08:00:00',
+                'email:' . hash( 'sha256', 'milestone@upgrade.test' ) => '2026-02-10 09:30:00',
+            ];
+            foreach ( $held as $subject => $at ) {
+                $ok(
+                    1 === $wpdb->insert(
+                        $claims,
+                        [
+                            'workflow_id' => $flows['inactive'],
+                            'subject'     => $subject,
+                            'claimed_at'  => $at,
+                        ]
+                    ),
+                    "Seed: claim {$subject} held"
+                );
+            }
         }
         break;
 
@@ -848,6 +868,7 @@ switch ( $phase ) {
         $source_db = (int) get_option( 'yaymatik_db_version' );
         $paid_run  = $source_db >= 10 ? ( $runs_of( (int) ( get_option( 'yaymatik_upgrade_check' )['paid'] ?? 0 ) )[0] ?? 0 ) : 0;
         $counts    = [
+            'claim_rows'  => $wpdb->get_results( 'SELECT workflow_id, subject, claimed_at FROM ' . Schema::table( Schema::TRIGGER_CLAIMS ) . ' ORDER BY id', ARRAY_A ),
             'drafts'      => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$workflows} WHERE draft_version_id <> 0" ),
             'versions'    => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( Schema::WORKFLOW_VERSIONS ) ),
             // The DB version the site was on: a DB 8 source holds 1.0 rows, a DB 10 one holds what develop wrote.
@@ -874,11 +895,18 @@ switch ( $phase ) {
         $unexpected = array_values( array_filter( $changed, fn( string $key ) => ! in_array( substr( $key, strpos( $key, ':' ) + 1 ), $expected, true ) ) );
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
-        $ok( '14' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 14 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $ok( '15' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 15 (' . get_option( 'yaymatik_db_version' ) . ')' );
         foreach ( [ Schema::TAGS, Schema::TAG_LINKS ] as $name ) {
             $table = Schema::table( $name );
             $ok( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) && 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ), "{$table}: made, empty" );
         }
+        $claims = Schema::table( Schema::TRIGGER_CLAIMS );
+        $ok( null !== $wpdb->get_row( "SHOW COLUMNS FROM {$claims} LIKE 'expires_on'" ) && 1 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$claims} WHERE Key_name = 'expires_on'" ) ), 'trigger_claims: the expires_on column and its key' );
+        $claim_rows = $wpdb->get_results( "SELECT workflow_id, subject, claimed_at FROM {$claims} ORDER BY id", ARRAY_A );
+        $ok( count( $before['claim_rows'] ) >= 3 && $before['claim_rows'] === $claim_rows, 'trigger_claims: the review, Customer inactive and milestone claims are unchanged (' . count( $claim_rows ) . ')' );
+        $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$claims} WHERE expires_on IS NOT NULL" ), 'trigger_claims: every earlier claim has no expiry' );
+        \YayMatik\Workflow\Core\Storage\TriggerClaimStore::delete_expired( '2099-01-01', 500 );
+        $ok( $claim_rows === $wpdb->get_results( "SELECT workflow_id, subject, claimed_at FROM {$claims} ORDER BY id", ARRAY_A ), 'trigger_claims: the expiry cleanup leaves claims without an expiry' );
         $unsubs = Schema::table( Schema::UNSUBSCRIBES );
         $ok( $before['tables'][ $unsubs ]['count'] === $after['tables'][ $unsubs ]['count'], 'unsubscribes: no row added or lost' );
         $ok( 2 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$unsubs} WHERE Key_name = 'email_channel'" ) ) && ! $wpdb->get_results( "SHOW INDEX FROM {$unsubs} WHERE Key_name = 'email'" ), 'unsubscribes: unique key on email and channel; the old `email` key is gone' );
@@ -1730,7 +1758,7 @@ switch ( $phase ) {
         $kid = $child ? RunStore::find( $child[0] ) : null;
         $ok( 1 === count( $child ) && $kid && 0 === strpos( (string) $kid['subject'], 'call:' ) && ( $caller[0] ?? 0 ) === (int) $kid['parent_run_id'], 'Call: one child run, on a call: subject, with the caller as parent' );
         $ok( $kid && RunStore::STATUS_COMPLETED === $kid['status'] && 42.5 === (float) ( $kid['scope']['trigger']['qty'] ?? 0 ), 'Call: the child completes with the typed input (' . wp_json_encode( $kid['scope']['trigger'] ?? null ) . ')' );
-        $ok( '14' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 14' );
+        $ok( '15' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 15' );
         foreach ( [ (int) $call['caller'], (int) $call['child'] ] as $flow_id ) {
             WorkflowStore::deactivate( $flow_id );
             WorkflowStore::delete( $flow_id );

@@ -35,10 +35,11 @@ final class SchemaTest extends TestCase {
      * @param string|null $mode
      * @param array       $consent The four consent columns, null for a missing one.
      * @param array|null  $keys    `email` before, ALTER result, `email_channel`, `email` after; null = the swap went through.
+     * @param string|null $expires
      */
-    private function found( ?string $column, ?string $mode = 'mode', array $consent = [ 'channel', 'status', 'source', 'updated_at' ], ?array $keys = null ): void {
+    private function found( ?string $column, ?string $mode = 'mode', array $consent = [ 'channel', 'status', 'source', 'updated_at' ], ?array $keys = null, ?string $expires = 'expires_on' ): void {
         $keys              = $keys ?? [ 'email', 1, 'email_channel', null ];
-        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, self::TABLES ), [ $column, $mode ], $consent, [ null ], $keys );
+        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, self::TABLES ), [ $column, $mode ], $consent, [ $expires, null ], $keys );
     }
 
     public function test_the_workflows_table_has_the_settings_column(): void {
@@ -57,11 +58,44 @@ final class SchemaTest extends TestCase {
         $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_workflows` LIKE 'settings'", $this->db->last_sql() );
     }
 
-    public function test_with_the_columns_and_keys_the_version_moves_to_14(): void {
+    public function test_with_the_columns_and_keys_the_version_moves_to_15(): void {
         $this->found( 'settings' );
         Schema::maybe_install();
 
+        $this->assertSame( '15', get_option( 'yaymatik_db_version' ) );
+    }
+
+    public function test_claims_get_a_nullable_expiry_with_its_key(): void {
+        $this->found( 'settings' );
+        Schema::maybe_install();
+
+        $claims = implode( "\n", array_filter( $GLOBALS['yaymatik_test_dbdelta'][0], fn( string $sql ) => false !== strpos( $sql, 'wp_yaymatik_trigger_claims (' ) ) );
+        $this->assertStringContainsString( 'expires_on date NULL,', $claims, 'earlier claims read as never expiring' );
+        $this->assertStringContainsString( 'KEY expires_on (expires_on)', $claims );
+        $this->assertStringContainsString( 'UNIQUE KEY workflow_subject (workflow_id,subject)', $claims );
+    }
+
+    public function test_a_missing_expires_on_column_keeps_14(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        $this->found( 'settings', 'mode', [ 'channel', 'status', 'source', 'updated_at' ], null, null );
+        Schema::maybe_install();
+
         $this->assertSame( '14', get_option( 'yaymatik_db_version' ) );
+        $this->assertFalse( Schema::due_ready() );
+        $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_trigger_claims` LIKE 'expires_on'", $this->db->last_sql() );
+    }
+
+    public function test_due_dates_are_ready_from_db_15_up(): void {
+        foreach ( [
+            '15' => true,
+            '16' => true,
+            '14' => false,
+        ] as $version => $ready ) {
+            $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => (string) $version ];
+            $this->assertSame( $ready, Schema::due_ready(), (string) $version );
+        }
+        $GLOBALS['yaymatik_test_options'] = [];
+        $this->assertFalse( Schema::due_ready(), 'no option' );
     }
 
     public function test_unsubscribes_swaps_its_email_key_for_email_channel(): void {
@@ -79,7 +113,7 @@ final class SchemaTest extends TestCase {
         $sql = array_column( $this->db->calls, 1 );
         $this->assertContains( 'ALTER TABLE `wp_yaymatik_unsubscribes` DROP INDEX `email`', $sql );
         $this->assertSame( "SHOW INDEX FROM `wp_yaymatik_unsubscribes` WHERE Key_name = 'email'", $this->db->last_sql(), 'checked after the drop' );
-        $this->assertSame( '14', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '15', get_option( 'yaymatik_db_version' ) );
     }
 
     public function test_the_old_email_key_left_keeps_13(): void {
