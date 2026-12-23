@@ -14,7 +14,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Segmented, SegmentedItem } from '@/components/ui/segmented';
-import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/sonner';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { PageCard, PageTitle } from '@/components/widget/PageWidget';
@@ -22,7 +21,8 @@ import { errorMessage } from '@/routes/workflows/api/workflow.api';
 import { WorkflowsEmptyIllustration } from '@/routes/workflows/pages/list/WorkflowIllustrations';
 import { ConfirmDialog } from '@/routes/workflows/shared/actions/WorkflowActions';
 import { tabBarClass, tabClass } from '@/routes/workflows/shared/ui/tabs';
-import { BroadcastsTable } from './broadcasts/BroadcastsTable';
+import { useBroadcastsQuery } from './broadcasts/broadcasts.query';
+import { BroadcastsTable, RowsSkeleton } from './broadcasts/BroadcastsTable';
 import { SegmentRules } from './SegmentRules';
 import { useDeleteSegmentMutation, useSegmentsQuery, type SegmentRow } from './segments.query';
 
@@ -31,6 +31,8 @@ const n = (value: number) => new Intl.NumberFormat().format(value);
 /** Saved groups of customers and guests, and the broadcasts sent to them; `?tab=broadcasts` opens the second tab. */
 export default function SegmentsPage() {
   const { data: segments, error } = useSegmentsQuery();
+  // Loads the Broadcasts tab with the page, so switching to it shows no loading step.
+  useBroadcastsQuery();
   const [params, setParams] = useSearchParams();
   const tab = params.get('tab') === 'broadcasts' ? 'broadcasts' : 'segments';
   const setTab = (next: typeof tab) => setParams(next === 'broadcasts' ? { tab: next } : {}, { replace: true });
@@ -110,13 +112,13 @@ export default function SegmentsPage() {
               {__('Broadcasts', 'yaymatik-automation-for-woocommerce')}
             </SegmentedItem>
           </Segmented>
-          <div className="min-h-80 overflow-x-auto">
+          <div className="overflow-x-auto">
             {tab === 'broadcasts' ? (
               <BroadcastsTable />
             ) : segments ? (
               <SegmentsTable segments={segments} />
             ) : (
-              <Skeleton className="h-40 w-full" />
+              <RowsSkeleton columns={5} />
             )}
           </div>
         </div>

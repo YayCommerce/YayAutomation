@@ -26,13 +26,17 @@ export function AppTile({ icon }: { icon: string }) {
   );
 }
 
-/** A plugin's wordpress.org icon, else its one-colour logo on a neutral tile. */
-export function PluginLogo({ icon, logo }: { icon: string; logo: string }) {
+/** A plugin's wordpress.org icon, else its one-colour logo or its initial on a neutral tile. */
+export function PluginLogo({ icon, logo, name }: { icon: string; logo: string; name: string }) {
   if (icon) return <img src={icon} alt="" className="size-7.5 shrink-0 rounded-lg" />;
   const mask = `url("${logo}") center / contain no-repeat`;
   return (
-    <span className="bg-muted text-foreground flex size-7 shrink-0 items-center justify-center rounded-md">
-      {logo && <span aria-hidden className="size-4 bg-current" style={{ mask, WebkitMask: mask }} />}
+    <span className="bg-muted text-foreground flex size-7 shrink-0 items-center justify-center rounded-md text-sm font-semibold">
+      {logo ? (
+        <span aria-hidden className="size-4 bg-current" style={{ mask, WebkitMask: mask }} />
+      ) : (
+        <span aria-hidden>{name.replace(/^Yay/, '').charAt(0)}</span>
+      )}
     </span>
   );
 }

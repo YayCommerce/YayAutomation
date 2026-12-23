@@ -21,6 +21,16 @@ class IntegrationRoutes {
     /** Core's own modules: part of YayMatik, not something it connects to. */
     private const CORE_MODULES = [ 'yaymatik', 'woocommerce' ];
 
+    /** Yay plugins that add steps, shown before they are installed: module id => plugin folder prefix, wordpress.org slug ('' when not there). */
+    private const KNOWN_PLUGINS = [
+        'yaymail'      => [ 'yaymail', 'yaymail' ],
+        'yaymagic'     => [ 'yaymagic', '' ],
+        'yaysmtp'      => [ 'yaysmtp', 'yaysmtp' ],
+        'yaywholesale' => [ 'yay-wholesale-b2b', 'yay-wholesale-b2b' ],
+        'yayloyalty'   => [ 'yayloyalty', '' ],
+        'yaypricing'   => [ 'yaypricing', 'yaypricing' ],
+    ];
+
     protected function __construct() {
         add_action( 'rest_api_init', [ $this, 'register_routes' ] );
     }
@@ -200,7 +210,7 @@ class IntegrationRoutes {
     /**
      * Other plugins with steps: active ones, then ones seen before and off now. A Yay plugin gets its wordpress.org icon.
      *
-     * @return array[] `id`, `label`, `description`, `logo`, `icon` (URL or ''), `active`, `steps`.
+     * @return array[] `id`, `label`, `description`, `logo`, `icon` (URL or ''), `active`, `steps`; known Yay plugins not run yet add `installed` and `slug`.
      */
     private static function plugins(): array {
         $steps = array_count_values( ModuleRegistry::plugins( ModuleRegistry::modules() ) );
@@ -220,11 +230,67 @@ class IntegrationRoutes {
                 'steps'       => count( array_filter( StepIndex::all(), fn( array $step ) => ( $step['module'] ?? '' ) === (string) $id ) ),
             ];
         }
+        $list  = array_merge( $list, self::known_plugins( array_column( $list, 'id' ) ) );
         $icons = self::wporg_icons( array_column( $list, 'id' ) );
         foreach ( $list as $i => $plugin ) {
             $list[ $i ]['icon'] = $icons[ $plugin['id'] ] ?? '';
         }
         return $list;
+    }
+
+    /**
+     * The known Yay plugins not listed yet: installed but never run (off), or not installed.
+     *
+     * @param string[] $listed Module ids already listed.
+     * @return array[] As `plugins()`, plus `installed` and `slug`.
+     */
+    private static function known_plugins( array $listed ): array {
+        if ( ! function_exists( 'get_plugins' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/plugin.php';
+        }
+        $folders = array_map( fn( string $file ) => strtok( $file, '/' ), array_keys( get_plugins() ) );
+        $list    = [];
+        foreach ( self::KNOWN_PLUGINS as $id => [ $folder, $slug ] ) {
+            if ( in_array( $id, $listed, true ) ) {
+                continue;
+            }
+            $installed = (bool) array_filter( $folders, fn( string $name ) => 0 === strpos( $name, $folder ) );
+            $about     = self::known_plugin_about( $id );
+            $list[]    = [
+                'id'          => $id,
+                'label'       => $about[0],
+                'description' => $about[1],
+                'active'      => false,
+                'installed'   => $installed,
+                'slug'        => $slug,
+                'logo'        => '',
+                'steps'       => 0,
+            ];
+        }
+        return $list;
+    }
+
+    /**
+     * Name and what it adds to workflows.
+     *
+     * @param string $id
+     * @return string[]
+     */
+    private static function known_plugin_about( string $id ): array {
+        switch ( $id ) {
+            case 'yaymail':
+                return [ 'YayMail', __( 'Send emails you design in YayMail from any workflow.', 'yaymatik-automation-for-woocommerce' ) ];
+            case 'yaymagic':
+                return [ 'YayMagic', __( 'Send YayMagic emails from any workflow, with a live preview.', 'yaymatik-automation-for-woocommerce' ) ];
+            case 'yaysmtp':
+                return [ 'YaySMTP', __( 'Delivers your store’s emails reliably, and can start a workflow when one fails.', 'yaymatik-automation-for-woocommerce' ) ];
+            case 'yaywholesale':
+                return [ 'YayWholesale', __( 'Start workflows on wholesale requests and set wholesale roles.', 'yaymatik-automation-for-woocommerce' ) ];
+            case 'yayloyalty':
+                return [ 'YayLoyalty', __( 'Start workflows on points, tiers and expiring points, and award points.', 'yaymatik-automation-for-woocommerce' ) ];
+            default:
+                return [ 'YayPricing', __( 'Check which pricing rules and discounts an order got.', 'yaymatik-automation-for-woocommerce' ) ];
+        }
     }
 
     /**

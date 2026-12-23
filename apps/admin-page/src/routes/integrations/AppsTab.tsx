@@ -26,20 +26,27 @@ function AppCardView({ card }: { card: AppCard }) {
   const cardClass =
     'bg-card text-card-foreground hover:border-primary flex flex-col gap-3 rounded-xl border p-4 transition-[border-color,box-shadow] hover:shadow-[0_6px_18px_-10px_color-mix(in_srgb,var(--primary)_60%,transparent)]';
   const action =
-    card.action === 'activate'
-      ? __('Activate', 'yaymatik-automation-for-woocommerce')
-      : card.action === 'manage'
-        ? __('Manage', 'yaymatik-automation-for-woocommerce')
-        : card.action === 'connect'
-          ? __('Connect', 'yaymatik-automation-for-woocommerce')
-          : null;
+    card.action === 'install'
+      ? __('Install', 'yaymatik-automation-for-woocommerce')
+      : card.action === 'activate'
+        ? __('Activate', 'yaymatik-automation-for-woocommerce')
+        : card.action === 'manage'
+          ? __('Manage', 'yaymatik-automation-for-woocommerce')
+          : card.action === 'connect'
+            ? __('Connect', 'yaymatik-automation-for-woocommerce')
+            : null;
   const body = (
     <>
       <div className="flex items-start gap-3">
-        {card.appIcon ? <AppTile icon={card.appIcon} /> : <PluginLogo icon={card.icon ?? ''} logo={card.logo ?? ''} />}
+        {card.appIcon ? (
+          <AppTile icon={card.appIcon} />
+        ) : (
+          <PluginLogo icon={card.icon ?? ''} logo={card.logo ?? ''} name={card.name} />
+        )}
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{card.name}</div>
-          {card.steps > 0 && (
+          {card.about && <div className="text-muted-foreground mt-0.5 text-xs">{card.about}</div>}
+          {!card.about && card.steps > 0 && (
             <div className="text-muted-foreground text-xs">
               {sprintf(
                 /* translators: %d: number of steps */
@@ -64,6 +71,15 @@ function AppCardView({ card }: { card: AppCard }) {
       </div>
     </>
   );
+  if (card.action === 'install')
+    return (
+      <a
+        href={`plugin-install.php?s=${encodeURIComponent(card.slug ?? '')}&tab=search&type=term`}
+        className={cardClass}
+      >
+        {body}
+      </a>
+    );
   if (card.action === 'activate')
     return (
       <a href="plugins.php" className={cardClass}>
@@ -121,9 +137,9 @@ export function AppsTab() {
         {error ? (
           <p className="text-destructive text-[13px]">{errorMessage(error)}</p>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] content-start gap-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
             {isPending
-              ? Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)
+              ? Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)
               : shown.map((card) => <AppCardView key={`${card.kind}:${card.id}`} card={card} />)}
           </div>
         )}

@@ -45,6 +45,10 @@ export interface IntegrationPlugin {
   /** wordpress.org icon of a Yay plugin; ''. */
   icon: string;
   steps: number;
+  /** Set on a known Yay plugin that hasn't run here: false when not installed. */
+  installed?: boolean;
+  /** Its wordpress.org slug; '' when it isn't there. */
+  slug?: string;
 }
 
 export interface AppsResponse {

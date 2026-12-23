@@ -44,7 +44,7 @@ export default function IntegrationsPage({ tab }: { tab: 'apps' | 'incoming' }) 
             />
           </SegmentedItem>
         </Segmented>
-        <div className="min-h-96">{tab === 'apps' ? <AppsTab /> : <IncomingTab />}</div>
+        {tab === 'apps' ? <AppsTab /> : <IncomingTab />}
       </div>
     </PageCard>
   );

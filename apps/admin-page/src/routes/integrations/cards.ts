@@ -17,11 +17,16 @@ export interface AppCard {
   appIcon?: string;
   logo?: string;
   icon?: string;
-  action?: 'manage' | 'connect' | 'activate';
+  action?: 'manage' | 'connect' | 'activate' | 'install';
+  /** What a plugin adds, shown while it isn't installed. */
+  about?: string;
+  /** wordpress.org slug, for Install. */
+  slug?: string;
 }
 
-/** Needing attention, in use, not set up, then off (a plugin not active). */
-const rank = (card: AppCard) => (card.action === 'activate' ? 3 : { warn: 0, on: 1, off: 2 }[card.state]);
+/** Needing attention, in use, not set up, then off (a plugin not active), then not installed. */
+const rank = (card: AppCard) =>
+  card.about !== undefined ? 4 : card.action === 'activate' ? 3 : { warn: 0, on: 1, off: 2 }[card.state];
 
 /** Every card in `rank` order, by name within each. */
 export function appCards({ apps, plugins }: AppsResponse): AppCard[] {
@@ -59,9 +64,21 @@ export function appCards({ apps, plugins }: AppsResponse): AppCard[] {
       steps: plugin.steps,
       logo: plugin.logo,
       icon: plugin.icon,
-      ...(plugin.active
-        ? { state: 'on', line: __('Active', 'yaymatik-automation-for-woocommerce') }
-        : { state: 'off', line: __('Not active', 'yaymatik-automation-for-woocommerce'), action: 'activate' }),
+      ...(plugin.installed === false
+        ? {
+            state: 'off',
+            line: __('Not installed', 'yaymatik-automation-for-woocommerce'),
+            about: plugin.description,
+            ...(plugin.slug ? { action: 'install', slug: plugin.slug } : {}),
+          }
+        : plugin.active
+          ? { state: 'on', line: __('Active', 'yaymatik-automation-for-woocommerce') }
+          : {
+              state: 'off',
+              line: __('Not active', 'yaymatik-automation-for-woocommerce'),
+              action: 'activate',
+              ...(plugin.installed ? { about: plugin.description } : {}),
+            }),
     })),
   ];
   return cards.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name));

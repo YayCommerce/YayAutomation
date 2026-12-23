@@ -30,6 +30,34 @@ const none = <span className="text-muted-foreground">—</span>;
 const count = (value: number | null | undefined) => (value === null || value === undefined ? none : n(value));
 
 /** The Broadcasts tab: every broadcast with its status and, once it sends, its numbers. */
+/** A table's header and three rows in grey, about the height of a short list, while it loads. */
+export function RowsSkeleton({ columns }: { columns: number }) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {Array.from({ length: columns }, (_, i) => (
+            <TableHead key={i}>
+              <Skeleton className="h-4 w-16" />
+            </TableHead>
+          ))}
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {Array.from({ length: 3 }, (_, i) => (
+          <TableRow key={i}>
+            {Array.from({ length: columns }, (_, j) => (
+              <TableCell key={j}>
+                <Skeleton className="h-5" />
+              </TableCell>
+            ))}
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
 export function BroadcastsTable() {
   const { data: broadcasts, error } = useBroadcastsQuery();
   const navigate = useNavigate();
@@ -44,7 +72,7 @@ export function BroadcastsTable() {
     });
 
   if (error) return <p className="text-destructive px-2 py-10 text-center text-sm">{error.message}</p>;
-  if (!broadcasts) return <Skeleton className="h-40 w-full" />;
+  if (!broadcasts) return <RowsSkeleton columns={8} />;
   if (!broadcasts.length) {
     return (
       <p className="text-muted-foreground px-2 py-10 text-center text-sm">
