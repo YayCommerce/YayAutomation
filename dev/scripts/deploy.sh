@@ -36,7 +36,14 @@ rc=$(unzip -p "$zip" yaymatik-pro/yaymatik-pro.php | sed -n "s/.*'YAYMATIK_VERSI
 
 ssh "${ssh_port[@]}" "$host" mkdir -p "$remote_dir"
 scp -q "${scp_port[@]}" "$zip" "$host:$remote_dir/"
+# A free copy, or a build from before Pro had its own folder, would load first and keep Pro from loading. Deactivate only:
+# deleting runs uninstall, which wipes YayMatik's data.
+for other in $(wpr plugin list --status=active --field=file | grep -E '(^|/)yaymatik(-automation-for-woocommerce)?\.php$' || true); do
+  echo "Deactivating $other"
+  wpr plugin deactivate "${other%%/*}"
+done
 wpr plugin install "$remote_dir/yaymatik-pro.zip" --force --activate
 
 [[ $(installed) == "$rc" ]] || { echo "Install failed: staging reports '$(installed)', expected $rc."; exit 1; }
+wpr plugin is-active yaymatik-pro || { echo "Installed $rc, but YayMatik Pro isn't active: check Plugins on staging."; exit 1; }
 echo "Deployed $rc ($(git rev-parse --short HEAD)) to $home"

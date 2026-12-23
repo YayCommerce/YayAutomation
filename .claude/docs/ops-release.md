@@ -31,7 +31,7 @@ On the release commit, clean working tree, in this order; stop at the first fail
 
 `https://staging-yay.ninjateam.org`, shared by the Yay plugins. Runs Pro: each plugin's latest release, plus the rc about to ship.
 
-- Access: your own SSH key, one per device; send devops the `.pub` only. Host `yay-staging` in `~/.ssh/config`, then `STAGING_SSH` and `STAGING_URL` in `dev/.env.local`. Check: `wp --ssh=<STAGING_SSH> option get home`.
+- Access: your own SSH key, one per device; send devops the `.pub` only. Host `yay-staging` in `~/.ssh/config` (HostName, User, IdentityFile from devops), wp-cli on your device (`brew install wp-cli`), then `STAGING_SSH` and `STAGING_URL` in `dev/.env.local`. Check: `wp --ssh=<STAGING_SSH> option get home`.
 - Deploy: commit, then `./run.sh deploy`. Fallback: `./run.sh release pro --rc` and upload in wp-admin.
 - Mail never leaves: the must-use `dev/wp/mu-plugins/yay-mail-log.php` stores it under Tools › Mail log, and deploy refuses without it. A new site gets it first, then WooCommerce, deploy, `./run.sh seed --staging`.
 - No system cron, on purpose: workflows run on page visits, as on a client site without one. Load a page to push a waiting run.
