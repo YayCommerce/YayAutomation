@@ -18,18 +18,16 @@ export interface AppCard {
   logo?: string;
   icon?: string;
   action?: 'manage' | 'connect' | 'activate';
-  pro?: boolean;
 }
 
-/** Needing attention, in use, not set up, then off (a plugin not active, or locked). */
-const rank = (card: AppCard) => (card.pro || card.action === 'activate' ? 3 : { warn: 0, on: 1, off: 2 }[card.state]);
+/** Needing attention, in use, not set up, then off (a plugin not active). */
+const rank = (card: AppCard) => (card.action === 'activate' ? 3 : { warn: 0, on: 1, off: 2 }[card.state]);
 
 /** Every card in `rank` order, by name within each. */
 export function appCards({ apps, plugins }: AppsResponse): AppCard[] {
   const cards: AppCard[] = [
     ...apps.map((app): AppCard => {
       const base = { id: app.id, name: app.label, kind: app.kind, steps: app.steps, appIcon: app.icon };
-      if (app.pro) return { ...base, state: 'off', line: app.description, pro: true };
       if (app.reenter)
         return {
           ...base,

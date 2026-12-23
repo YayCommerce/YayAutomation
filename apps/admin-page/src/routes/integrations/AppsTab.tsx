@@ -4,7 +4,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { errorMessage } from '@/routes/workflows/api/workflow.api';
 import { SearchInput } from '@/routes/workflows/pages/list/library/SearchInput';
@@ -21,17 +21,24 @@ const kinds = (): { value: Kind | null; label: string }[] => [
 
 const stateBadge: Record<CardState, string> = { on: okBadge, off: mutedBadge, warn: warnBadge };
 
-/** One app as a card, in the Template Library's card style. */
+/** One app as a card, in the Template Library's card style; the whole card opens it. */
 function AppCardView({ card }: { card: AppCard }) {
-  return (
-    <div className="bg-card text-card-foreground hover:border-primary flex flex-col gap-3 rounded-xl border p-4 transition-[border-color,box-shadow] hover:shadow-[0_6px_18px_-10px_color-mix(in_srgb,var(--primary)_60%,transparent)]">
+  const cardClass =
+    'bg-card text-card-foreground hover:border-primary flex flex-col gap-3 rounded-xl border p-4 transition-[border-color,box-shadow] hover:shadow-[0_6px_18px_-10px_color-mix(in_srgb,var(--primary)_60%,transparent)]';
+  const action =
+    card.action === 'activate'
+      ? __('Activate', 'yaymatik-automation-for-woocommerce')
+      : card.action === 'manage'
+        ? __('Manage', 'yaymatik-automation-for-woocommerce')
+        : card.action === 'connect'
+          ? __('Connect', 'yaymatik-automation-for-woocommerce')
+          : null;
+  const body = (
+    <>
       <div className="flex items-start gap-3">
         {card.appIcon ? <AppTile icon={card.appIcon} /> : <PluginLogo icon={card.icon ?? ''} logo={card.logo ?? ''} />}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 font-semibold">
-            {card.name}
-            {card.pro && <Badge variant="dimmed">{__('Pro', 'yaymatik-automation-for-woocommerce')}</Badge>}
-          </div>
+          <div className="font-semibold">{card.name}</div>
           {card.steps > 0 && (
             <div className="text-muted-foreground text-xs">
               {sprintf(
@@ -44,30 +51,32 @@ function AppCardView({ card }: { card: AppCard }) {
         </div>
       </div>
       <div className="mt-auto flex items-center justify-between gap-2">
-        {card.pro ? (
-          <span className="text-muted-foreground text-[13px]">{card.line}</span>
-        ) : (
-          <Badge variant="secondary" className={cn(stateBadge[card.state], 'max-w-44 truncate')}>
-            {card.line}
-          </Badge>
-        )}
-        {card.action === 'activate' && (
-          <Button size="sm" variant="primary-soft" asChild>
-            <a href="plugins.php">{__('Activate', 'yaymatik-automation-for-woocommerce')}</a>
-          </Button>
-        )}
-        {(card.action === 'manage' || card.action === 'connect') && (
-          <Button size="sm" variant={card.action === 'manage' ? 'outline' : 'primary-soft'} asChild>
-            <Link to={`/integrations/apps/${card.id}${card.action === 'connect' ? '?add=1' : ''}`}>
-              {card.action === 'manage'
-                ? __('Manage', 'yaymatik-automation-for-woocommerce')
-                : __('Connect', 'yaymatik-automation-for-woocommerce')}
-            </Link>
-          </Button>
+        <Badge variant="secondary" className={cn(stateBadge[card.state], 'max-w-44 truncate')}>
+          {card.line}
+        </Badge>
+        {action && (
+          <span
+            className={buttonVariants({ size: 'sm', variant: card.action === 'manage' ? 'outline' : 'primary-soft' })}
+          >
+            {action}
+          </span>
         )}
       </div>
-    </div>
+    </>
   );
+  if (card.action === 'activate')
+    return (
+      <a href="plugins.php" className={cardClass}>
+        {body}
+      </a>
+    );
+  if (card.action)
+    return (
+      <Link to={`/integrations/apps/${card.id}${card.action === 'connect' ? '?add=1' : ''}`} className={cardClass}>
+        {body}
+      </Link>
+    );
+  return <div className={cardClass}>{body}</div>;
 }
 
 /** Kind filters beside the grid and a search, as the Template Library lays them out. */
@@ -112,7 +121,7 @@ export function AppsTab() {
         {error ? (
           <p className="text-destructive text-[13px]">{errorMessage(error)}</p>
         ) : (
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] content-start gap-3">
             {isPending
               ? Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-28 rounded-xl" />)
               : shown.map((card) => <AppCardView key={`${card.kind}:${card.id}`} card={card} />)}

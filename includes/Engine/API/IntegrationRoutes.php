@@ -5,7 +5,6 @@ use YayMatik\Utils\SingletonTrait;
 use YayMatik\Workflow\Core\Apps\Accounts;
 use YayMatik\Workflow\Core\Apps\AppTypes;
 use YayMatik\Workflow\Core\Apps\RemoteLists;
-use YayMatik\Workflow\Core\Definition\ProCatalog;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Extension\Health\StepIndex;
@@ -114,7 +113,7 @@ class IntegrationRoutes {
         );
     }
 
-    /** The Integrations page's cards: app types (YayMatik Pro's locked ones too) and other plugins. */
+    /** The Integrations page's cards: app types and other plugins. */
     public function apps() {
         $counts = Accounts::counts();
         $steps  = [];
@@ -132,16 +131,6 @@ class IntegrationRoutes {
                 'steps'    => $steps[ $id ] ?? 0,
                 'accounts' => $counts[ $id ]['accounts'] ?? 0,
                 'reenter'  => $counts[ $id ]['reenter'] ?? 0,
-            ];
-        }
-        foreach ( ProCatalog::apps() as $app ) {
-            $apps[] = $app + [
-                'secretLabel' => '',
-                'fields'      => [],
-                'steps'       => 0,
-                'accounts'    => 0,
-                'reenter'     => 0,
-                'pro'         => true,
             ];
         }
         return rest_ensure_response(

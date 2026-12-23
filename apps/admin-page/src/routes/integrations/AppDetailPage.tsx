@@ -299,7 +299,7 @@ function Accounts({ app }: { app: AppTypeMeta }) {
 export default function AppDetailPage() {
   const { appId = '' } = useParams();
   const { data, error, isPending } = useAppsQuery();
-  const app = data?.apps.find((entry) => entry.id === appId && !entry.pro);
+  const app = data?.apps.find((entry) => entry.id === appId);
 
   return (
     <PageCard>

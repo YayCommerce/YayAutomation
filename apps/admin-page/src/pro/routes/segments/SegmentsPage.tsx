@@ -110,7 +110,7 @@ export default function SegmentsPage() {
               {__('Broadcasts', 'yaymatik-automation-for-woocommerce')}
             </SegmentedItem>
           </Segmented>
-          <div className="overflow-x-auto">
+          <div className="min-h-80 overflow-x-auto">
             {tab === 'broadcasts' ? (
               <BroadcastsTable />
             ) : segments ? (

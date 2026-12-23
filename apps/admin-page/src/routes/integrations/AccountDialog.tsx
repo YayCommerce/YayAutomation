@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Copy, ExternalLink } from 'lucide-react';
+import { Copy, ExternalLink, Eye, EyeOff } from 'lucide-react';
 import { __, sprintf } from '@wordpress/i18n';
 
 import { Button, LoadingButton } from '@/components/ui/button';
@@ -12,6 +12,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/components/ui/input-group';
 import { Label } from '@/components/ui/label';
 import { HelpTip } from '@/components/ui/tooltip';
 import { AccountError, type Account, type AccountInput, type AppTypeMeta } from './api/integrations.api';
@@ -40,21 +41,49 @@ function DialogField({
   error?: string;
   secret?: boolean;
 }) {
+  const [shown, setShown] = useState(false);
   return (
     <div className="grid gap-2">
       <div className="flex items-center gap-1.5">
         <Label htmlFor={id}>{label}</Label>
         {tip && <HelpTip content={tip} />}
       </div>
-      <Input
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
-        type={secret ? 'password' : 'text'}
-        autoComplete={secret ? 'new-password' : 'off'}
-        aria-invalid={!!error}
-      />
+      {secret ? (
+        <InputGroup>
+          <InputGroupInput
+            id={id}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+            placeholder={placeholder}
+            type={shown ? 'text' : 'password'}
+            autoComplete="new-password"
+            aria-invalid={!!error}
+          />
+          <InputGroupAddon align="inline-end">
+            <InputGroupButton
+              size="icon-md"
+              aria-label={
+                shown
+                  ? __('Hide', 'yaymatik-automation-for-woocommerce')
+                  : __('Show', 'yaymatik-automation-for-woocommerce')
+              }
+              aria-pressed={shown}
+              onClick={() => setShown(!shown)}
+            >
+              {shown ? <EyeOff /> : <Eye />}
+            </InputGroupButton>
+          </InputGroupAddon>
+        </InputGroup>
+      ) : (
+        <Input
+          id={id}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          placeholder={placeholder}
+          autoComplete="off"
+          aria-invalid={!!error}
+        />
+      )}
       {error ? (
         <p className="text-destructive text-[13px]">{error}</p>
       ) : (

@@ -32,7 +32,6 @@ export interface AppTypeMeta {
   /** Accounts whose secret can't be read since the site moved. */
   reenter: number;
   /** Needs YayMatik Pro: shown locked. */
-  pro?: true;
 }
 
 /** A plugin with steps, other than YayMatik and WooCommerce. */

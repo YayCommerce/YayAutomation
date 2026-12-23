@@ -32,18 +32,13 @@ const plugin = (id: string, active: boolean): IntegrationPlugin => ({
 });
 
 describe('appCards', () => {
-  it('puts what needs attention first, then what is in use, then the rest, then what is off or locked', () => {
+  it('puts what needs attention first, then what is in use, then the rest, then what is off', () => {
     const cards = appCards({
-      apps: [
-        app('locked', { pro: true }),
-        app('fresh'),
-        app('used', { accounts: 2 }),
-        app('moved', { accounts: 1, reenter: 1 }),
-      ],
+      apps: [app('fresh'), app('used', { accounts: 2 }), app('moved', { accounts: 1, reenter: 1 })],
       plugins: [plugin('off', false), plugin('on', true)],
     });
 
-    expect(cards.map((card) => card.id)).toEqual(['moved', 'on', 'used', 'fresh', 'locked', 'off']);
-    expect(cards.map((card) => card.action)).toEqual(['manage', undefined, 'manage', 'connect', undefined, 'activate']);
+    expect(cards.map((card) => card.id)).toEqual(['moved', 'on', 'used', 'fresh', 'off']);
+    expect(cards.map((card) => card.action)).toEqual(['manage', undefined, 'manage', 'connect', 'activate']);
   });
 });
