@@ -2,9 +2,11 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Workflow\Core\Data\Scope;
+use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
+use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Run\DueList;
 use YayMatik\Workflow\Extension\Run\DueUnavailable;
@@ -16,6 +18,9 @@ defined( 'ABSPATH' ) || exit;
  * the new date. Whether a step has run is read from the run's step rows; only a run with none gives its claim back.
  */
 final class DueCheck {
+
+    /** Run key the start check sets once it read the item: the slice it starts asks no more. */
+    public const READ = 'due_read';
 
     /** @var RunRepository */
     private $runs;
@@ -122,7 +127,53 @@ final class DueCheck {
             /* translators: %s: what is due, e.g. "Reward expiry" */
             return $this->end( $run, false, sprintf( __( '%s moved to a date this workflow already handled.', 'yaymatik-automation-for-woocommerce' ), $label ) );
         }
-        $run['scope'] = $saved;
+        $run['scope']      = $saved;
+        $run[ self::READ ] = true;
+        return null;
+    }
+
+    /**
+     * The check before an action with effects in a due run, on the action's row: null to run the action, with the scope's
+     * due date and facts refreshed; else `cancel` (a reason: the row and the run end) or `result` (the row's result).
+     *
+     * @param array $run
+     * @param Scope $scope
+     */
+    public function before_action( array $run, Scope $scope ): ?array {
+        $data = $scope->trigger_data();
+        if ( ! isset( $data[ DueTiming::ITEM ] ) || $scope->is_test() ) {
+            return null;
+        }
+        $trigger = ( $this->steps )( (string) $run['trigger_id'] );
+        if ( ! $trigger instanceof ExtensionTrigger || ! $trigger->due() ) {
+            $entry = StepIndex::get( (string) $run['trigger_id'] );
+            return [
+                'result' => StepResult::skipped(
+                    sprintf(
+                        /* translators: 1: what is due, e.g. "Reward expiry", 2: plugin name */
+                        __( 'Can’t check %1$s: %2$s isn’t active.', 'yaymatik-automation-for-woocommerce' ),
+                        (string) ( $entry['facts'][ DueList::FACT ] ?? __( 'the due date', 'yaymatik-automation-for-woocommerce' ) ),
+                        (string) ( $entry['plugin'] ?? $run['trigger_id'] )
+                    )
+                ),
+            ];
+        }
+        $label = (string) $trigger->due()['label'];
+        try {
+            $item = ( new DueList( $this->clock ) )->find( $trigger, (string) $data[ DueTiming::ITEM ] );
+        } catch ( DueUnavailable $e ) {
+            /* translators: 1: what is due, e.g. "Reward expiry", 2: why it couldn't be checked */
+            return [ 'result' => StepResult::unavailable( sprintf( __( 'Couldn’t check %1$s: %2$s', 'yaymatik-automation-for-woocommerce' ), $label, $e->getMessage() ) ) ];
+        }
+        if ( null === $item ) {
+            /* translators: %s: what is due, e.g. "Reward expiry" */
+            return [ 'cancel' => sprintf( __( '%s is no longer due.', 'yaymatik-automation-for-woocommerce' ), $label ) ];
+        }
+        if ( (string) ( $data[ DueList::FACT ] ?? '' ) !== $item['day'] ) {
+            /* translators: 1: what is due, e.g. "Reward expiry", 2: its new date, Y-m-d */
+            return [ 'cancel' => sprintf( __( '%1$s moved to %2$s.', 'yaymatik-automation-for-woocommerce' ), $label, $item['day'] ) ];
+        }
+        $scope->set_trigger_data( self::scope( $trigger, $item, ( new Scope( [ 'trigger' => $data ], null, [] ) )->to_array()['trigger'] ) );
         return null;
     }
 
@@ -154,7 +205,8 @@ final class DueCheck {
         $saved            = $run['scope'];
         $saved['trigger'] = [ DueTiming::CLAIM_KEY => $key ] + $trigger_scope;
         $this->runs->save_run( (int) $run['id'], [ 'scope' => $saved ] + $this->cleared( $run ) );
-        $run['scope'] = $saved;
+        $run['scope']      = $saved;
+        $run[ self::READ ] = true;
         return null;
     }
 

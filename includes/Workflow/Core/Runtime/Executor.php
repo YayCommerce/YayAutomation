@@ -47,6 +47,9 @@ final class Executor {
     /** Outcome of a step that failed for a passing reason and is tried again later. */
     private const RETRY = 'retry';
 
+    /** Outcome of an action whose due item is gone or moved: the run ends with its row. */
+    private const END = 'end';
+
     /** Seconds before each next try: 1 minute, 5 minutes, 15 minutes, 1 hour, 3 hours. */
     private const BACKOFF = [ 60, 300, 900, 3600, 10800 ];
 
@@ -84,6 +87,9 @@ final class Executor {
 
     /** @var bool A container just read a new batch of items: the slice ends before its pass. */
     private $batch_read = false;
+
+    /** @var bool The due item was read in this slice: its later actions reuse the answer. */
+    private $due_checked = false;
 
     /**
      * @param RunRepository $runs
@@ -193,8 +199,9 @@ final class Executor {
     }
 
     private function slice( array $run ): string {
-        $id    = (int) $run['id'];
-        $graph = $this->graphs->graph( (int) $run['version_id'] );
+        $this->due_checked = ! empty( $run[ DueCheck::READ ] );
+        $id                = (int) $run['id'];
+        $graph             = $this->graphs->graph( (int) $run['version_id'] );
         if ( ! $graph || ! is_array( $graph['nodes'] ?? null ) ) {
             return $this->fail( $id, null, null, __( 'The workflow version this run started on no longer exists.', 'yaymatik-automation-for-woocommerce' ) );
         }
@@ -284,6 +291,9 @@ final class Executor {
 
                 if ( self::RETRY === $outcome['status'] ) {
                     return $this->retry_wait( $run, $position, $scope, $outcome );
+                }
+                if ( self::END === $outcome['status'] ) {
+                    return $this->cancel( $id, $position, $scope, (string) $outcome['error'] );
                 }
                 if ( RunStepStore::STATUS_WAITING === $outcome['status'] ) {
                     return $this->wait( $run, $position, $scope, $outcome );
@@ -688,6 +698,16 @@ final class Executor {
         } : null;
         // A test run asks an action with effects for its test instead, after the same setting checks.
         $gated = $scope->is_test() && $step instanceof Action && $step->has_effects();
+        if ( ! $broken && ! $this->due_checked && $step instanceof Action && $step->has_effects() ) {
+            $due = ( new DueCheck( $this->runs, $this->graphs, $this->queue, $this->clock, $this->steps ) )->before_action( $run, $scope );
+            if ( isset( $due['cancel'] ) ) {
+                $outcome        = self::result( self::END, [], $due['cancel'] );
+                $outcome['row'] = $row_id;
+                return $outcome;
+            }
+            $broken            = $due['result'] ?? null;
+            $this->due_checked = null === $broken;
+        }
         DeliveryStatus::start( $key );
         $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ), $enter, $gated );
         $delivery = DeliveryStatus::finish( $key );

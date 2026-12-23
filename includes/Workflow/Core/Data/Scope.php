@@ -178,6 +178,15 @@ final class Scope implements Values {
     }
 
     /**
+     * Replaces the `trigger` section with one read again, in its stored form.
+     *
+     * @param array $stored
+     */
+    public function set_trigger_data( array $stored ): void {
+        $this->data['trigger'] = self::decode( $stored );
+    }
+
+    /**
      * What rules may compare at the step running now.
      *
      * @param FieldSource $fields
