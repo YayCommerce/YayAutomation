@@ -43,7 +43,6 @@ use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\Core\Storage\ConsentStore;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 global $wpdb;
@@ -836,7 +835,15 @@ switch ( $phase ) {
                     'last_activity_at' => current_time( 'mysql', true ),
                 ]
             );
-            UnsubscribeStore::add( 'gone@upgrade.test' );
+            // A plain insert, as 1.0's UnsubscribeStore::add() wrote it: that class is gone from a DB 14 build, and a DB 14 table
+            // fills in the channel, status and source a 1.0 row reads as.
+            $wpdb->insert(
+                Schema::table( Schema::UNSUBSCRIBES ),
+                [
+                    'email'      => 'gone@upgrade.test',
+                    'created_at' => current_time( 'mysql', true ),
+                ]
+            );
             $flows   = get_option( 'yaymatik_upgrade_check' );
             $waiting = array_filter( array_map( [ RunStore::class, 'find' ], $runs_of( (int) $flows['paid'] ) ), fn( $run ) => RunStore::STATUS_WAITING === $run['status'] );
             $ok( 1 === count( $waiting ), 'Seed: one run waits on its Wait step' );
