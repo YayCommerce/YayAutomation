@@ -125,6 +125,7 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
         zoomActivationKeyCode={['Meta', 'Control']}
         fitView
         fitViewOptions={fitViewOptions}
+        proOptions={{ hideAttribution: true }}
       >
         <Background />
         <EdgeArrowDefs />
