@@ -10,11 +10,14 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '18';
+    private const DB_VERSION        = '19';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** The DB version that added the tag tables; any later one has them too. */
     private const TAGS_SINCE = 18;
+
+    /** The DB version that keeps consent per channel in `unsubscribes`. */
+    private const CONSENT_SINCE = 19;
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
     private const INSTALLING_OPTION = 'yaymatik_db_installing';
@@ -60,6 +63,11 @@ final class Schema {
         return (int) get_option( self::DB_VERSION_OPTION ) >= self::TAGS_SINCE;
     }
 
+    /** Whether `unsubscribes` has its channel and status columns and the `email_channel` key. */
+    public static function consent_ready(): bool {
+        return (int) get_option( self::DB_VERSION_OPTION ) >= self::CONSENT_SINCE;
+    }
+
     /** Creates or upgrades the tables; runs on every load, so plugin updates are covered. */
     public static function maybe_install(): void {
         if ( self::DB_VERSION === get_option( self::DB_VERSION_OPTION ) ) {
@@ -96,7 +104,8 @@ final class Schema {
             }
         }
         // dbDelta() can leave an added column out without an error: the run limit would read as none, and every run insert would fail.
-        foreach ( [ [ self::WORKFLOWS, 'settings' ], [ self::WORKFLOWS, 'hidden' ], [ self::RUNS, 'mode' ] ] as list( $name, $column ) ) {
+        $columns = [ [ self::WORKFLOWS, 'settings' ], [ self::WORKFLOWS, 'hidden' ], [ self::RUNS, 'mode' ], [ self::UNSUBSCRIBES, 'channel' ], [ self::UNSUBSCRIBES, 'status' ], [ self::UNSUBSCRIBES, 'source' ], [ self::UNSUBSCRIBES, 'updated_at' ] ];
+        foreach ( $columns as list( $name, $column ) ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
             if ( ! $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column ) ) ) {
@@ -105,6 +114,13 @@ final class Schema {
             }
         }
         self::drop_index( self::RUN_STEPS, 'run_id' );
+        self::drop_index( self::UNSUBSCRIBES, 'email' );
+        // A leftover `email` key would make a second channel's row for an address a duplicate, refused with no error a reader sees.
+        $unsubs = self::table( self::UNSUBSCRIBES );
+        if ( ! self::has_index( $unsubs, 'email_channel' ) || self::has_index( $unsubs, 'email' ) ) {
+            Logger::error( 'Install left the unsubscribes keys unchanged: ' . $wpdb->last_error, [ 'table' => $unsubs ] );
+            return;
+        }
         update_option( self::DB_VERSION_OPTION, self::DB_VERSION );
     }
 
@@ -117,11 +133,20 @@ final class Schema {
     private static function drop_index( string $name, string $index ): void {
         global $wpdb;
         $table = self::table( $name );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install step, runs once per DB version.
-        if ( $wpdb->get_var( $wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $table, $index ) ) ) {
+        if ( self::has_index( $table, $index ) ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- install step, runs once per DB version.
             $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i DROP INDEX %i', $table, $index ) );
         }
+    }
+
+    /**
+     * @param string $table Full name.
+     * @param string $index
+     */
+    private static function has_index( string $table, string $index ): bool {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install step, runs once per DB version.
+        return (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $table, $index ) );
     }
 
     /**
@@ -219,13 +244,18 @@ final class Schema {
                 KEY step (run_id,step_id,iteration),
                 KEY item (run_id,path)
             )",
-            // Addresses that get no customer emails, lowercased. 190 chars keeps the key within utf8mb4 index limits.
+            // Consent per address and channel, lowercased: `unsubscribed` or `subscribed`. The defaults are what a 1.0 row (an unsubscribe
+            // from the link) means. `source` '' = before 1.1. 190 chars keeps the key within utf8mb4 index limits.
             "CREATE TABLE {$unsubs} (
                 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
                 email varchar(190) NOT NULL,
+                channel varchar(20) NOT NULL DEFAULT 'email',
+                status varchar(20) NOT NULL DEFAULT 'unsubscribed',
+                source varchar(20) NOT NULL DEFAULT '',
                 created_at datetime NOT NULL,
+                updated_at datetime NULL,
                 PRIMARY KEY  (id),
-                UNIQUE KEY email (email)
+                UNIQUE KEY email_channel (email,channel)
             )",
             // One per WooCommerce session (`session_key` = WC customer id: a user id, or `t_…` for a guest).
             // `items` is a JSON list of lines; `total` and line prices as the cart showed them.

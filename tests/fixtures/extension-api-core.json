@@ -536,6 +536,15 @@
             "outputs": [],
             "tier": "lite"
         },
+        "unsubscribe_customer": {
+            "kind": "action",
+            "category": "customer",
+            "config": [],
+            "outputs": [
+                "changed"
+            ],
+            "tier": "lite"
+        },
         "update_customer_meta": {
             "kind": "action",
             "category": "customer",
@@ -694,6 +703,7 @@
             "customer.purchased_product_ids": "pro",
             "customer.meta": "pro",
             "customer.unsubscribed": "lite",
+            "customer.subscribed": "lite",
             "customer.tags": "lite"
         },
         "order": {

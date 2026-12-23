@@ -606,7 +606,7 @@ final class Broadcasts {
             ]
         );
         $values                     = $ref ? $scope : new SampleValues( $scope, array_intersect_key( DataRegistry::items(), array_flip( array_merge( DataRegistry::ALWAYS, [ CustomerData::ID ] ) ) ) );
-        $built                      = $step->compose_email( $config, $values, null, true );
+        $built                      = $step->compose_email( $config, $values, SendEmail::MODE_PREVIEW, '#' );
         $built['to']                = $step->email_recipient( $config, $values );
         $built['sample']            = ! $ref;
         $built['customer']          = $ref ? $built['to'] : null;

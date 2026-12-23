@@ -30,14 +30,15 @@ final class MailchimpActionsTest extends TestCase {
     private $sealed;
 
     protected function setUp(): void {
-        $this->db        = new FakeWpdb();
-        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
-        $this->sealed    = SecretBox::seal( self::KEY );
+        $this->db                         = new FakeWpdb();
+        $GLOBALS['wpdb']                  = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        $this->sealed                     = SecretBox::seal( self::KEY );
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
     }
 
     protected function tearDown(): void {
         $GLOBALS['wpdb'] = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the bootstrap's empty one.
-        unset( $GLOBALS['yaymatik_http'] );
+        unset( $GLOBALS['yaymatik_http'], $GLOBALS['yaymatik_test_options'] );
     }
 
     /**
@@ -65,7 +66,7 @@ final class MailchimpActionsTest extends TestCase {
      * @param bool $unsubscribed
      */
     private function store( bool $unsubscribed = false ): void {
-        $this->db->results[] = $unsubscribed ? '3' : null;
+        $this->db->results[] = $unsubscribed ? [ [ 'status' => 'unsubscribed' ] ] : [];
         $this->account();
     }
 

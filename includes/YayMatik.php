@@ -18,6 +18,7 @@ final class YayMatik {
         \YayMatik\Workflow\Core\Storage\Schema::maybe_install();
         \YayMatik\Workflow\Core\Runtime\Runtime::boot();
         \YayMatik\Workflow\Core\Cart\CartTracker::boot();
+        \YayMatik\Workflow\Core\Consent\OptIn::boot();
         // Not in CartTracker::boot(): links in emails already sent work while tracking is off.
         \YayMatik\Engine\FEPages\RestoreCart::get_instance();
         // Not behind cart tracking either: carts saved before it was turned off still expire and can be erased.

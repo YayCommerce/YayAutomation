@@ -36,6 +36,8 @@ final class SettingsTest extends TestCase {
                 'run_retention_days'  => 90,
                 'loop_item_limit'     => 500,
                 'unsubscribe_text'    => '',
+                'marketing_opt_in'    => false,
+                'opt_in_label'        => '',
             ],
             Settings::all()
         );

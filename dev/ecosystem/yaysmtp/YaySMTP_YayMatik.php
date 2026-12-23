@@ -107,7 +107,7 @@ final class YaySMTP_YayMatik {
             ]
         );
 
-        // The bounce needs payload `email` and the tag steps (API 1.1); the module stays 1.0 so a 1.0 site keeps the alert.
+        // The bounce needs payload `email`, the tag steps and Unsubscribe customer (API 1.1); the module stays 1.0 so a 1.0 site keeps the alert.
         if ( version_compare( $registrar->api_version(), '1.1', '>=' ) ) {
             $this->register_bounce( $module );
         }
@@ -143,10 +143,10 @@ final class YaySMTP_YayMatik {
             'yaysmtp_bounced_tag',
             [
                 'label'            => __( 'Email bounced → tag the customer', 'yaysmtp' ),
-                'description'      => __( 'Tag a customer whose email hard-bounced, so your marketing workflows can leave them out.', 'yaysmtp' ),
+                'description'      => __( 'Tag a customer whose email hard-bounced and unsubscribe the address, so workflow emails stop going to it.', 'yaysmtp' ),
                 'library_category' => 'customer_lifecycle',
                 'created'          => '2026-12-21',
-                'before'           => [ __( 'In your marketing workflows, add a condition “Customer tags matches none of Email bounced”.', 'yaysmtp' ) ],
+                'before'           => [ __( 'The bounced address gets no more marketing emails from your workflows; only transactional-only workflows still email it.', 'yaysmtp' ) ],
                 'steps'            => [
                     [
                         'id'   => 'trigger',
@@ -173,6 +173,10 @@ final class YaySMTP_YayMatik {
                                     'tag'  => 'email-bounced',
                                     'name' => __( 'Email bounced', 'yaysmtp' ),
                                 ],
+                            ],
+                            [
+                                'id'   => 'unsubscribe',
+                                'step' => 'unsubscribe_customer',
                             ],
                         ],
                     ],

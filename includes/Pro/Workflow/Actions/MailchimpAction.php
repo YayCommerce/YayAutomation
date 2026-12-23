@@ -9,7 +9,7 @@ use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\AccountStore;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -140,7 +140,7 @@ abstract class MailchimpAction extends Action {
         if ( '' === $email ) {
             return StepResult::skipped( __( 'No email to send to Mailchimp.', 'yaymatik-automation-for-woocommerce' ) );
         }
-        if ( UnsubscribeStore::has( $email ) ) {
+        if ( ConsentStore::UNSUBSCRIBED === ConsentStore::status( $email ) ) {
             return StepResult::skipped( __( 'The customer unsubscribed from your store’s emails, so Mailchimp isn’t told about them.', 'yaymatik-automation-for-woocommerce' ) );
         }
         return null;

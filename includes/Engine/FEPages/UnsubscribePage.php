@@ -3,10 +3,10 @@ namespace YayMatik\Engine\FEPages;
 
 use YayMatik\Utils\SingletonTrait;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
-use YayMatik\Workflow\Core\Runtime\Cancellation;
-use YayMatik\Workflow\Core\Storage\CartStore;
+use YayMatik\Workflow\Core\Consent\Consent;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\Core\Storage\Settings;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -20,8 +20,17 @@ class UnsubscribePage {
     private const STATE_INVALID = 'invalid';
     private const STATE_ERROR   = 'error';
 
+    private const STATE_SUBSCRIBED = 'subscribed';
+
+    private const STATE_SUBSCRIBE_ERROR = 'subscribe_error';
+
     /** What `request()` returns for a POST that may unsubscribe. */
     public const UNSUBSCRIBE = 'unsubscribe';
+
+    /** What `request()` returns for the done state's Subscribe again. */
+    public const SUBSCRIBE = 'subscribe';
+
+    private const SUBSCRIBE_FIELD = 'yaymatik_subscribe';
 
     protected function __construct() {
         add_action( 'template_redirect', [ $this, 'maybe_handle' ], 1 );
@@ -37,7 +46,7 @@ class UnsubscribePage {
         $token   = isset( $_GET[ UnsubscribeLink::ARG_TOKEN ] ) ? sanitize_text_field( wp_unslash( $_GET[ UnsubscribeLink::ARG_TOKEN ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- an email link.
         $post    = isset( $_SERVER['REQUEST_METHOD'] ) && 'POST' === strtoupper( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) );
         $body    = [];
-        foreach ( [ 'List-Unsubscribe', '_wpnonce' ] as $field ) {
+        foreach ( [ 'List-Unsubscribe', '_wpnonce', self::SUBSCRIBE_FIELD ] as $field ) {
             // Checked in request(): the nonce, or the one-click body with the token.
             $body[ $field ] = isset( $_POST[ $field ] ) ? sanitize_text_field( wp_unslash( $_POST[ $field ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
         }
@@ -47,14 +56,18 @@ class UnsubscribePage {
         if ( self::STATE_INVALID === $request ) {
             $state = self::STATE_INVALID;
         } elseif ( self::UNSUBSCRIBE === $request ) {
-            $state = self::unsubscribe( $email ) ? self::STATE_DONE : self::STATE_ERROR;
+            $state = Consent::unsubscribe( $email, 'link' ) ? self::STATE_DONE : self::STATE_ERROR;
+        } elseif ( self::SUBSCRIBE === $request ) {
+            // The signed link proves the address: it lifts the unsubscribe.
+            $state = ConsentStore::subscribe( $email, 'link', true ) ? self::STATE_SUBSCRIBED : self::STATE_SUBSCRIBE_ERROR;
         } else {
-            $state = UnsubscribeStore::has( $email ) ? self::STATE_DONE : self::STATE_CONFIRM;
+            $state = self::state( $email );
         }
 
         $codes = [
-            self::STATE_INVALID => 400,
-            self::STATE_ERROR   => 500,
+            self::STATE_INVALID         => 400,
+            self::STATE_ERROR           => 500,
+            self::STATE_SUBSCRIBE_ERROR => 500,
         ];
         status_header( $codes[ $state ] ?? 200 );
         nocache_headers();
@@ -67,7 +80,7 @@ class UnsubscribePage {
     }
 
     /**
-     * What the request may do: `STATE_INVALID`, `UNSUBSCRIBE` or `STATE_CONFIRM` (show the button).
+     * What the request may do: `STATE_INVALID`, `UNSUBSCRIBE`, `SUBSCRIBE` or `STATE_CONFIRM` (show the button).
      *
      * @param string|null $email Null when the link's token fails.
      * @param bool        $post
@@ -81,7 +94,14 @@ class UnsubscribePage {
         if ( ! $post ) {
             return self::STATE_CONFIRM;
         }
-        if ( 'One-Click' === ( $body['List-Unsubscribe'] ?? '' ) || wp_verify_nonce( $body['_wpnonce'] ?? '', self::nonce_action( $email ) ) ) {
+        // A mail app's one-click only ever unsubscribes.
+        if ( 'One-Click' === ( $body['List-Unsubscribe'] ?? '' ) ) {
+            return self::UNSUBSCRIBE;
+        }
+        if ( '' !== ( $body[ self::SUBSCRIBE_FIELD ] ?? '' ) ) {
+            return wp_verify_nonce( $body['_wpnonce'] ?? '', self::nonce_action( $email, self::SUBSCRIBE ) ) ? self::SUBSCRIBE : self::STATE_CONFIRM;
+        }
+        if ( wp_verify_nonce( $body['_wpnonce'] ?? '', self::nonce_action( $email, self::UNSUBSCRIBE ) ) ) {
             return self::UNSUBSCRIBE;
         }
         return self::STATE_CONFIRM;
@@ -89,23 +109,23 @@ class UnsubscribePage {
 
     /**
      * @param string $email
+     * @param string $action UNSUBSCRIBE or SUBSCRIBE.
      */
-    private static function nonce_action( string $email ): string {
-        return 'yaymatik_unsubscribe_' . md5( $email );
+    private static function nonce_action( string $email, string $action ): string {
+        return 'yaymatik_' . $action . '_' . md5( $email );
     }
 
     /**
-     * Records the address and stops its carts' waiting runs, so none later makes a coupon nobody gets.
+     * What a GET shows: done only for a stored unsubscribe; a failed read shows the button, which does no harm.
      *
      * @param string $email
      */
-    public static function unsubscribe( string $email ): bool {
-        if ( ! UnsubscribeStore::add( $email ) ) {
-            return false;
+    public static function state( string $email ): string {
+        try {
+            return ConsentStore::UNSUBSCRIBED === ConsentStore::status( $email ) ? self::STATE_DONE : self::STATE_CONFIRM;
+        } catch ( ConsentUnavailable $e ) {
+            return self::STATE_CONFIRM;
         }
-        $carts = CartStore::for_email( UnsubscribeLink::normalize( $email ) );
-        Cancellation::carts( array_map( 'intval', array_column( $carts, 'id' ) ), Cancellation::unsubscribed() );
-        return true;
     }
 
     /**
@@ -145,8 +165,14 @@ class UnsubscribePage {
     <p><?php echo nl2br( esc_html( $texts['body'] ) ); ?></p>
         <?php if ( self::STATE_CONFIRM === $state ) : ?>
     <form method="post">
-            <?php wp_nonce_field( self::nonce_action( $email ) ); ?>
+            <?php wp_nonce_field( self::nonce_action( $email, self::UNSUBSCRIBE ) ); ?>
         <button type="submit"><?php esc_html_e( 'Unsubscribe', 'yaymatik-automation-for-woocommerce' ); ?></button>
+    </form>
+        <?php elseif ( self::STATE_DONE === $state ) : ?>
+    <form method="post">
+            <?php wp_nonce_field( self::nonce_action( $email, self::SUBSCRIBE ) ); ?>
+        <input type="hidden" name="<?php echo esc_attr( self::SUBSCRIBE_FIELD ); ?>" value="1">
+        <button type="submit"><?php esc_html_e( 'Subscribe again', 'yaymatik-automation-for-woocommerce' ); ?></button>
     </form>
         <?php else : ?>
     <a href="<?php echo esc_url( home_url( '/' ) ); ?>">
@@ -181,23 +207,32 @@ class UnsubscribePage {
     private static function texts( string $store ): array {
         $done = (string) Settings::get( 'unsubscribe_text' );
         return [
-            self::STATE_CONFIRM => [
+            self::STATE_CONFIRM         => [
                 'heading' => __( 'Unsubscribe from these emails?', 'yaymatik-automation-for-woocommerce' ),
                 /* translators: %s: store name */
                 'body'    => sprintf( __( 'You’ll stop getting emails like this one from %s. Emails about your orders, like receipts and shipping updates, still arrive.', 'yaymatik-automation-for-woocommerce' ), $store ),
             ],
-            self::STATE_DONE    => [
+            self::STATE_DONE            => [
                 'heading' => __( 'You’re unsubscribed', 'yaymatik-automation-for-woocommerce' ),
                 'body'    => '' !== $done ? $done : self::default_done_body(),
             ],
-            self::STATE_INVALID => [
+            self::STATE_INVALID         => [
                 'heading' => __( 'This link is no longer valid', 'yaymatik-automation-for-woocommerce' ),
                 /* translators: %s: store name */
                 'body'    => sprintf( __( 'Use the unsubscribe link in the latest email you got from %s.', 'yaymatik-automation-for-woocommerce' ), $store ),
             ],
-            self::STATE_ERROR   => [
+            self::STATE_ERROR           => [
                 'heading' => __( 'Something went wrong', 'yaymatik-automation-for-woocommerce' ),
                 'body'    => __( 'We couldn’t unsubscribe you just now. Please try again in a moment.', 'yaymatik-automation-for-woocommerce' ),
+            ],
+            self::STATE_SUBSCRIBED      => [
+                'heading' => __( 'You’re subscribed again', 'yaymatik-automation-for-woocommerce' ),
+                /* translators: %s: store name */
+                'body'    => sprintf( __( 'You’ll get emails like this one from %s again.', 'yaymatik-automation-for-woocommerce' ), $store ),
+            ],
+            self::STATE_SUBSCRIBE_ERROR => [
+                'heading' => __( 'Something went wrong', 'yaymatik-automation-for-woocommerce' ),
+                'body'    => __( 'We couldn’t subscribe you again just now. Please try again in a moment.', 'yaymatik-automation-for-woocommerce' ),
             ],
         ];
     }

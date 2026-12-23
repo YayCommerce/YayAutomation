@@ -22,7 +22,7 @@ final class SendEmailTest extends TestCase {
     }
 
     private function step(): SendEmail {
-        return new SendEmail( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) );
+        return new SendEmail( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) ? 'unsubscribed' : null );
     }
 
     private function scope( string $email = 'Ann@X.com' ): Scope {
@@ -83,12 +83,19 @@ final class SendEmailTest extends TestCase {
     }
 
     public function test_a_preview_link_goes_nowhere_and_has_no_unsubscribe_headers(): void {
-        $email = $this->step()->compose_email( $this->config(), $this->scope(), null );
+        $email = $this->step()->compose_email( $this->config(), $this->scope(), 'preview', '#' );
 
         $this->assertStringEndsWith( '<a href="#">Unsubscribe</a></p>', $email['body'], 'same look, no token' );
         $this->assertStringNotContainsString( 'yaymatik_token', $email['body'] );
         $this->assertSame( "Content-Type: text/html\r\n", $email['headers'] );
         $this->assertSame( 'ann@x.com', $this->step()->email_recipient( $this->config(), $this->scope() ) );
+    }
+
+    public function test_no_link_means_no_footer_and_no_unsubscribe_headers_even_on_a_send(): void {
+        $email = $this->step()->compose_email( $this->config(), $this->scope(), 'send', '' );
+
+        $this->assertStringNotContainsString( 'Unsubscribe', $email['body'] );
+        $this->assertSame( "Content-Type: text/html\r\n", $email['headers'] );
     }
 
     public function test_heading_is_plain_text_with_variables(): void {

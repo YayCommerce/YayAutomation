@@ -344,14 +344,19 @@ if ( ! function_exists( 'get_userdata' ) ) {
 }
 
 if ( ! function_exists( 'get_users' ) ) {
-    // Test users filtered by role, newest registered first (then the higher ID, when `orderby` names it), cut to the number asked for.
+    // Test users filtered by role and by one meta value, newest registered first (then the higher ID, when `orderby` names
+    // it), cut to the number asked for; `fields` `ID` gives ids.
     function get_users( $args = [] ) {
         $users = array_values(
             array_filter(
                 $GLOBALS['yaymatik_test_users'] ?? [],
-                fn( $user ) => ! isset( $args['role'] ) || in_array( $args['role'], (array) ( $user->roles ?? [] ), true )
+                fn( $user ) => ( ! isset( $args['role'] ) || in_array( $args['role'], (array) ( $user->roles ?? [] ), true ) )
+                    && ( ! isset( $args['meta_key'] ) || ( $user->meta[ $args['meta_key'] ] ?? null ) === $args['meta_value'] )
             )
         );
+        if ( 'ID' === ( $args['fields'] ?? '' ) ) {
+            return array_map( fn( $user ) => $user->ID, $users );
+        }
         $by_id = isset( $args['orderby']['ID'] );
         usort(
             $users,
@@ -747,5 +752,12 @@ if ( ! function_exists( 'get_user_by' ) ) {
             }
         }
         return false;
+    }
+}
+
+if ( ! function_exists( 'get_date_from_gmt' ) ) {
+    // UTC as the site's time.
+    function get_date_from_gmt( $date_string, $format = 'Y-m-d H:i:s' ) {
+        return gmdate( $format, (int) strtotime( $date_string . ' UTC' ) );
     }
 }

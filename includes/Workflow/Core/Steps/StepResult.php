@@ -34,6 +34,9 @@ final class StepResult {
     /** @var array What run history shows of the step's work, ok or failed; later steps can't read it. */
     private $detail = [];
 
+    /** @var bool A failure to read email consent: tried again on its own delays, whatever the step's Retries. */
+    private $unavailable = false;
+
     private function __construct( string $status ) {
         $this->status = $status;
     }
@@ -63,6 +66,18 @@ final class StepResult {
         $result          = new self( self::FAILED );
         $result->message = $message;
         $result->retry   = $retry;
+        return $result;
+    }
+
+    /**
+     * A failed consent read: never read as "no record", so the step fails and the Executor tries it again.
+     *
+     * @param string $message
+     */
+    public static function unavailable( string $message ): self {
+        $result              = new self( self::FAILED );
+        $result->message     = $message;
+        $result->unavailable = true;
         return $result;
     }
 
@@ -119,6 +134,11 @@ final class StepResult {
     /** Whether a failure may pass. */
     public function retry(): bool {
         return $this->retry;
+    }
+
+    /** Whether the failure is a consent read that failed. */
+    public function is_unavailable(): bool {
+        return $this->unavailable;
     }
 
     /** The chosen handle; null unless ok on a step with handles. */

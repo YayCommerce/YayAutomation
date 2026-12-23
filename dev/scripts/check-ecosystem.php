@@ -302,7 +302,7 @@ switch ( $phase ) {
         break;
 
     case 'bounce':
-        // Template 8 on API 1.1: a hard bounce tags the address, a soft one doesn't. The scaffold's own adapter is a local
+        // Template 8 on API 1.1: a hard bounce tags and unsubscribes the address, a soft one does neither. The scaffold's own adapter is a local
         // of its loader, so a new one fires here once the trigger is registered.
         $bounced  = 'check-eco-bounce-hard@example.test';
         $softened = 'check-eco-bounce-soft@example.test';
@@ -335,11 +335,14 @@ switch ( $phase ) {
         $ok( 2 === count( $runs ), 'bounce: one run per bounce (' . count( $runs ) . ')' );
         $ok( [ 'email-bounced' ] === $tags( $bounced ), 'bounce: a hard bounce tags the address Email bounced' );
         $ok( [] === $tags( $softened ), 'bounce: a soft bounce tags nothing' );
-        $tag = YayMatik\Workflow\Core\Tags\TagStore::find( 'email-bounced' );
+        $consent = fn( string $email ) => YayMatik\Workflow\Core\Storage\ConsentStore::status( $email );
+        $ok( 'unsubscribed' === $consent( $bounced ) && null === $consent( $softened ), 'bounce: a hard bounce unsubscribes the address, a soft one doesn’t' );
+        $tag     = YayMatik\Workflow\Core\Tags\TagStore::find( 'email-bounced' );
         $ok( $tag && 'Email bounced' === $tag['name'], 'bounce: the tag is made with its name' );
         yaymatik_check_remove_runs( $since, [ $id ] );
         yaymatik_check_remove_workflows( CHECK_ECO_PREFIX );
         $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE object_type = %s AND email IN (%s, %s)', YayMatik\Workflow\Core\Storage\Schema::table( YayMatik\Workflow\Core\Storage\Schema::TAG_LINKS ), 'customer', $bounced, $softened ) );
+        $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE email IN (%s, %s)', YayMatik\Workflow\Core\Storage\Schema::table( YayMatik\Workflow\Core\Storage\Schema::UNSUBSCRIBES ), $bounced, $softened ) );
         break;
 
     case 'value-setup':

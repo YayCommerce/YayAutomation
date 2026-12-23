@@ -3,6 +3,7 @@ namespace YayMatik\Tests\Unit\Core\Email;
 
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeMailer;
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Values;
 use YayMatik\Workflow\Core\Email\EmailDelivery;
@@ -26,17 +27,18 @@ final class EmailDeliveryTest extends TestCase {
     }
 
     private function delivery(): EmailDelivery {
-        return new EmailDelivery( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) );
+        return new EmailDelivery( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) ? 'unsubscribed' : null );
     }
 
     /**
      * @param string $audience
-     * @param string $to
+     * @param string $to      The rendered recipient.
      * @param bool   $raw
+     * @param string $setting To as the step stores it.
      */
-    private function step( string $audience, string $to, bool $raw = false ): EmailStep {
+    private function step( string $audience, string $to, bool $raw = false, string $setting = '{{ customer.email }}' ): EmailStep {
         $test = $this;
-        return new class( $audience, $to, $raw, $test ) implements EmailStep {
+        return new class( $audience, $to, $raw, $test, $setting ) implements EmailStep {
             /** @var string */
             private $audience;
             /** @var string */
@@ -45,18 +47,22 @@ final class EmailDeliveryTest extends TestCase {
             private $raw;
             /** @var EmailDeliveryTest */
             private $test;
+            /** @var string */
+            private $setting;
 
             /**
              * @param string            $audience
              * @param string            $to
              * @param bool              $raw
              * @param EmailDeliveryTest $test
+             * @param string            $setting
              */
-            public function __construct( string $audience, string $to, bool $raw, EmailDeliveryTest $test ) {
+            public function __construct( string $audience, string $to, bool $raw, EmailDeliveryTest $test, string $setting ) {
                 $this->audience = $audience;
                 $this->to       = $to;
                 $this->raw      = $raw;
                 $this->test     = $test;
+                $this->setting  = $setting;
             }
 
             public function email_audience(): string {
@@ -64,13 +70,13 @@ final class EmailDeliveryTest extends TestCase {
             }
 
             /**
-             * @param array       $config
-             * @param Values      $values
-             * @param string|null $unsubscribe
-             * @param bool        $test
+             * @param array  $config
+             * @param Values $values
+             * @param string $mode
+             * @param string $unsubscribe
              */
-            public function compose_email( array $config, Values $values, ?string $unsubscribe, bool $test = false ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- EmailStep's signature.
-                $this->test->composed( $unsubscribe, $test );
+            public function compose_email( array $config, Values $values, string $mode, string $unsubscribe ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- EmailStep's signature.
+                $this->test->composed( $unsubscribe, $mode );
                 return [
                     'subject' => 'Hi',
                     'heading' => 'Hi',
@@ -87,15 +93,22 @@ final class EmailDeliveryTest extends TestCase {
             public function email_recipient( array $config, Values $values ): string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- EmailStep's signature.
                 return $this->to;
             }
+
+            /**
+             * @param array $config
+             */
+            public function email_recipient_typed( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- EmailStep's signature.
+                return false === strpos( $this->setting, '{{' );
+            }
         };
     }
 
     /**
-     * @param string|null $unsubscribe
-     * @param bool        $test
+     * @param string $unsubscribe
+     * @param string $mode
      */
-    public function composed( ?string $unsubscribe, bool $test ): void {
-        $this->composed = [ $unsubscribe, $test ];
+    public function composed( string $unsubscribe, string $mode ): void {
+        $this->composed = [ $unsubscribe, $mode ];
     }
 
     public function test_a_customer_email_gets_its_unsubscribe_link_and_outputs_to(): void {
@@ -103,7 +116,7 @@ final class EmailDeliveryTest extends TestCase {
 
         $this->assertTrue( $result->is_ok() );
         $this->assertSame( [ 'to' => 'ann@example.test' ], $result->outputs() );
-        $this->assertSame( [ ( new UnsubscribeLink( 'secret' ) )->url( 'ann@example.test' ), false ], $this->composed );
+        $this->assertSame( [ ( new UnsubscribeLink( 'secret' ) )->url( 'ann@example.test' ), 'send' ], $this->composed );
         $this->assertSame( [ 'ann@example.test', 'Hi', '<p>Body</p>' ], FakeMailer::$current->sent[0] );
     }
 
@@ -111,7 +124,27 @@ final class EmailDeliveryTest extends TestCase {
         $result = $this->delivery()->deliver( $this->step( 'staff', 'gone@example.test' ), [], new Scope() );
 
         $this->assertTrue( $result->is_ok() );
-        $this->assertSame( [ '', false ], $this->composed, 'a real send without a link, not a preview' );
+        $this->assertSame( [ '', 'send' ], $this->composed, 'a real send without a link, not a preview' );
+    }
+
+    public function test_a_transactional_workflow_emails_an_unsubscribed_customer_with_no_link_and_reads_no_consent(): void {
+        $scope = new Scope();
+        $scope->set_transactional( true );
+        $read     = 0;
+        $delivery = new EmailDelivery(
+            new UnsubscribeLink( 'secret' ),
+            function () use ( &$read ) {
+                ++$read;
+                return 'unsubscribed';
+            }
+        );
+
+        $result = $delivery->deliver( $this->step( 'customer', 'gone@example.test' ), [], $scope );
+
+        $this->assertTrue( $result->is_ok() );
+        $this->assertSame( [ '', 'send' ], $this->composed );
+        $this->assertSame( 0, $read, 'no consent read: a failed one can’t hold it up' );
+        $this->assertSame( 'gone@example.test', FakeMailer::$current->sent[0][0] );
     }
 
     public function test_an_unsubscribed_customer_is_skipped_and_nothing_is_built(): void {
@@ -121,6 +154,51 @@ final class EmailDeliveryTest extends TestCase {
         $this->assertSame( 'The customer unsubscribed from these emails.', $result->message() );
         $this->assertNull( $this->composed );
         $this->assertSame( [], FakeMailer::$current->sent );
+    }
+
+    /**
+     * @dataProvider opt_in_table
+     * @param string      $to            The rendered recipient.
+     * @param string      $setting       To as the step stores it.
+     * @param string|null $status        The recipient's stored status.
+     * @param bool        $opt_in
+     * @param bool        $transactional
+     * @param string|null $skipped       The Skipped reason, or null = sent.
+     */
+    public function test_opt_in_holds_back_every_recipient_but_a_typed_address_and_unsubscribe_every_one( string $to, string $setting, ?string $status, bool $opt_in, bool $transactional, ?string $skipped ): void {
+        $scope = new Scope( [ 'trigger' => [ 'email' => 'Someone@Example.test' ] ] );
+        $scope->set_transactional( $transactional );
+        $delivery = new EmailDelivery( new UnsubscribeLink( 'secret' ), fn() => $status, fn() => $opt_in );
+
+        $result = $delivery->deliver( $this->step( 'customer', $to, false, $setting ), [], $scope );
+
+        $this->assertSame( $skipped, $result->is_skipped() ? $result->message() : null );
+        $this->assertCount( null === $skipped ? 1 : 0, FakeMailer::$current->sent );
+    }
+
+    public function opt_in_table(): array {
+        $no_opt_in = 'The customer hasn’t opted in to marketing emails.';
+        $unsub     = 'The customer unsubscribed from these emails.';
+        $customer  = '{{ customer.email }}';
+        return [
+            'the customer, not opted in'                  => [ 'customer@example.test', $customer, null, true, false, $no_opt_in ],
+            'the customer, opted in'                      => [ 'customer@example.test', $customer, 'subscribed', true, false, null ],
+            'the customer, mode off'                      => [ 'customer@example.test', $customer, null, false, false, null ],
+            'the customer, unsubscribed, mode off'        => [ 'customer@example.test', $customer, 'unsubscribed', false, false, $unsub ],
+            'the customer, transactional'                 => [ 'customer@example.test', $customer, 'unsubscribed', true, true, null ],
+            'no customer in the run: {{ trigger.email }}' => [ 'someone@example.test', '{{ trigger.email }}', null, true, false, $no_opt_in ],
+            'a variable inside other text'                => [ 'someone@example.test', 'x{{ trigger.email }}', null, true, false, $no_opt_in ],
+            'a typed partner address'                     => [ 'partner@example.test', 'partner@example.test', null, true, false, null ],
+            'a typed partner address that unsubscribed'   => [ 'partner@example.test', 'partner@example.test', 'unsubscribed', true, false, $unsub ],
+            'a typed address equal to the customer’s'     => [ 'customer@example.test', 'Customer@Example.test', null, true, false, null ],
+            'a typed address equal to the customer’s, unsub' => [ 'customer@example.test', 'Customer@Example.test', 'unsubscribed', true, false, $unsub ],
+        ];
+    }
+
+    public function test_a_staff_email_ignores_opt_in(): void {
+        $delivery = new EmailDelivery( new UnsubscribeLink( 'secret' ), fn() => null, fn() => true );
+
+        $this->assertTrue( $delivery->deliver( $this->step( 'staff', 'customer@example.test' ), [], new Scope() )->is_ok() );
     }
 
     public function test_no_address_or_a_failed_send_fails(): void {

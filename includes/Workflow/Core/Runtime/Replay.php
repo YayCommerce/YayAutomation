@@ -50,6 +50,9 @@ final class Replay {
         if ( RunStore::STATUS_FAILED !== $run['status'] ) {
             return __( 'Only a failed run can be run again.', 'yaymatik-automation-for-woocommerce' );
         }
+        if ( ! empty( $run['scope'][ RunStore::ERASED ] ) ) {
+            return __( 'A customer’s personal data was erased from this run, so it can’t run again.', 'yaymatik-automation-for-woocommerce' );
+        }
         $workflow_id = (int) $run['workflow_id'];
         if ( ! $this->workflows->find( $workflow_id ) ) {
             return __( 'The workflow was deleted.', 'yaymatik-automation-for-woocommerce' );

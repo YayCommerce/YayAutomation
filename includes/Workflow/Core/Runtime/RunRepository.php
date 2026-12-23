@@ -94,6 +94,14 @@ interface RunRepository {
     public function has_unfinished( int $workflow_id ): bool;
 
     /**
+     * The index keys of the people a run is about (`order:12`, `user:7`), for the runs it calls.
+     *
+     * @param int $run_id
+     * @return string[]
+     */
+    public function person_keys( int $run_id ): array;
+
+    /**
      * @param int    $run_id
      * @param string $step_id
      * @param int    $iteration

@@ -89,6 +89,8 @@ export interface WorkflowSettings {
   runLimit: RunLimit;
   /** Plugin features this workflow sends in the plugin's place. */
   replaces: string[];
+  /** Emails every customer, unsubscribed or not, with no unsubscribe link. Never with a cart trigger. */
+  transactional: boolean;
 }
 
 /** A plugin's own automation this workflow sends too, or was handed. */
@@ -229,7 +231,8 @@ export type WorkflowIssueCode =
   | 'cart_tracking_off'
   | 'setup_issue'
   | 'missing_plugin'
-  | 'needs_pro';
+  | 'needs_pro'
+  | 'transactional_cart';
 
 /** Something that blocks Activate or Update. `nodeId` is set when the issue belongs to one step. */
 export interface WorkflowIssue {

@@ -24,6 +24,7 @@ final class Messages {
             'missingPlugin'      => __( 'This workflow uses %1$s, which isn’t active. Activate %1$s to turn the workflow on.', 'yaymatik-automation-for-woocommerce' ),
             'deleteActive'       => __( 'Deactivate this workflow before you delete it.', 'yaymatik-automation-for-woocommerce' ),
             'needsPro'           => __( 'Needs YayMatik Pro. Activate YayMatik Pro to turn the workflow on.', 'yaymatik-automation-for-woocommerce' ),
+            'transactionalCart'  => __( 'Cart reminders are marketing emails. Turn off “Transactional emails only” or choose another trigger.', 'yaymatik-automation-for-woocommerce' ),
             /* translators: %s: data item or step, e.g. "Order" */
             'missingData'        => __( '%s data isn’t available at this step.', 'yaymatik-automation-for-woocommerce' ),
             /* translators: 1: data item, e.g. "Order"; 2: Get data steps, e.g. "Get orders" */

@@ -168,7 +168,7 @@ try {
     $ok( false !== strpos( (string) $out, '12|' ) && false !== stripos( (string) $out, 'ann@example.test' ), 'typed inputs reached the called run: ' . $out );
     $indexed = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE run_id = %d AND email = %s', Schema::table( Schema::RUN_EMAILS ), $kid, 'ann@example.test' ) );
     $ok( 1 === $indexed, 'an email input is in run_emails for the called run' );
-    RunStore::anonymize( [ $kid ], 'ann@example.test' );
+    RunStore::anonymize( [ $kid ], 'ann@example.test', [] );
     $trigger_after = RunStore::find( $kid )['scope']['trigger'] ?? [];
     $ok( '[deleted]' === ( $trigger_after['who'] ?? '' ), 'erasing the email blanks the email input of the called run (text a step made from it is the Set variable gap)' );
 

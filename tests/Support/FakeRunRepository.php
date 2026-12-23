@@ -64,6 +64,7 @@ class FakeRunRepository implements RunRepository {
             'mode'          => RunStore::MODE_TEST === ( $run['mode'] ?? '' ) ? RunStore::MODE_TEST : RunStore::MODE_LIVE,
             'started_at'    => '2026-10-12 10:00:00',
             'finished_at'   => $skipped ? '2026-10-12 10:00:00' : null,
+            'about'         => array_values( (array) ( $run['about'] ?? [] ) ),
         ];
         return $id;
     }
@@ -168,6 +169,10 @@ class FakeRunRepository implements RunRepository {
             }
         }
         return 0;
+    }
+
+    public function person_keys( int $run_id ): array {
+        return $this->runs[ $run_id ]['about'] ?? [];
     }
 
     public function has_unfinished( int $workflow_id ): bool {

@@ -23,7 +23,7 @@ $emails = $wpdb->prefix . "yaymatik_run_emails";
 if ( $wpdb->get_var( $wpdb->prepare( "SHOW TABLES LIKE %s", $wpdb->esc_like( $emails ) ) ) === $emails ) {
     $probe = "probe-" . wp_generate_password( 8, false ) . "@x.test";
     $ok( [] === \YayMatik\Workflow\Core\Storage\RunStore::for_export( $probe, [ "cart:0" ], 50, 50 ) && "" === $wpdb->last_error, "for_export: UNION of the index and subjects, page 2" );
-    $ok( [] === \YayMatik\Workflow\Core\Storage\RunStore::ids_mentioning( $probe, [ "cart:0" ], 50 ) && "" === $wpdb->last_error, "ids_mentioning" );
+    $ok( [] === \YayMatik\Workflow\Core\Storage\RunStore::ids_mentioning( $probe, [ "cart:0" ], [ "cart:0" ], 50 ) && "" === $wpdb->last_error, "ids_mentioning" );
     $ok( false === \YayMatik\Workflow\Core\Storage\RunStore::in_progress_mentioning( $probe, [] ) && "" === $wpdb->last_error, "in_progress_mentioning" );
 } else {
     echo "INFO no {$emails} yet (site before DB 8): lookups not probed\n";

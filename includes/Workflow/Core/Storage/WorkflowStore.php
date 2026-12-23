@@ -286,6 +286,17 @@ final class WorkflowStore {
     }
 
     /**
+     * Sets Transactional emails only; every other settings key is kept.
+     *
+     * @param int  $id
+     * @param bool $transactional
+     * @return true|\WP_Error
+     */
+    public static function save_transactional( int $id, bool $transactional ) {
+        return self::transaction( fn() => self::write( $id, [ 'settings' => WorkflowSettings::with_transactional( self::row( $id )['settings'] ?? null, $transactional ) ] ) );
+    }
+
+    /**
      * Sets the plugin features this workflow sends in their place; every other settings key is kept.
      *
      * @param int      $id

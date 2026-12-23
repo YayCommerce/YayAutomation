@@ -87,6 +87,7 @@ final class CatalogTest extends TestCase {
             'remove_order_tag'         => true,
             'add_customer_tag'         => true,
             'remove_customer_tag'      => true,
+            'unsubscribe_customer'     => true,
             'get_orders'               => false,
             'get_customers'            => false,
             'get_products'             => false,
