@@ -9,6 +9,18 @@
             "outputs": [],
             "tier": "pro"
         },
+        "add_customer_tag": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [
+                "changed"
+            ],
+            "tier": "lite"
+        },
         "add_mailchimp_contact": {
             "kind": "action",
             "category": "customer",
@@ -45,6 +57,18 @@
             ],
             "outputs": [
                 "type"
+            ],
+            "tier": "lite"
+        },
+        "add_order_tag": {
+            "kind": "action",
+            "category": "order",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [
+                "changed"
             ],
             "tier": "lite"
         },
@@ -154,6 +178,16 @@
             ],
             "outputs": [],
             "tier": "pro"
+        },
+        "customer_tag_added": {
+            "kind": "trigger",
+            "category": "customer",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [],
+            "tier": "lite"
         },
         "customer_total_spend_reaches": {
             "kind": "trigger",
@@ -314,6 +348,30 @@
                 "only_checkout"
             ],
             "outputs": [],
+            "tier": "lite"
+        },
+        "remove_customer_tag": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [
+                "changed"
+            ],
+            "tier": "lite"
+        },
+        "remove_order_tag": {
+            "kind": "action",
+            "category": "order",
+            "config": [
+                "tag",
+                "name"
+            ],
+            "outputs": [
+                "changed"
+            ],
             "tier": "lite"
         },
         "resend_wc_email": {
@@ -635,7 +693,8 @@
             "customer.segments": "pro",
             "customer.purchased_product_ids": "pro",
             "customer.meta": "pro",
-            "customer.unsubscribed": "lite"
+            "customer.unsubscribed": "lite",
+            "customer.tags": "lite"
         },
         "order": {
             "order.number": "lite",
@@ -651,6 +710,7 @@
             "order.product_ids": "lite",
             "order.category_ids": "lite",
             "order.coupon_codes": "lite",
+            "order.tags": "lite",
             "order.billing_country": "lite",
             "order.shipping_country": "lite",
             "order.created_via": "pro",

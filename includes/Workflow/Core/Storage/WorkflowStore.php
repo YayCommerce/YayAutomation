@@ -507,20 +507,9 @@ final class WorkflowStore {
      * @return true|\WP_Error
      */
     private static function transaction( callable $writes ) {
-        global $wpdb;
-        try {
-            if ( false !== $wpdb->query( 'START TRANSACTION' ) && $writes() && false !== $wpdb->query( 'COMMIT' ) ) {
-                return true;
-            }
-        } catch ( \Throwable $e ) {
-            // Left open, the transaction would swallow every later write in this request.
-            $wpdb->query( 'ROLLBACK' );
-            throw $e;
-        }
-        $error = $wpdb->last_error;
-        $wpdb->query( 'ROLLBACK' );
-        Logger::error( 'Could not save a workflow: ' . $error );
-        return new \WP_Error( 'yaymatik_save_failed', __( 'Couldn’t save the workflow. Try again.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 500 ] );
+        return Transaction::run( $writes, 'save a workflow' )
+            ? true
+            : new \WP_Error( 'yaymatik_save_failed', __( 'Couldn’t save the workflow. Try again.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 500 ] );
     }
 
     /**

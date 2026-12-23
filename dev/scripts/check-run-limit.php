@@ -111,7 +111,7 @@ $dispatch = function ( array $order_ids ) {
 
 try {
     $ok( 'settings' === $wpdb->get_row( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $wpdb->prefix . 'yaymatik_workflows', 'settings' ), ARRAY_A )['Field'], 'the workflows table has the settings column' );
-    $ok( '12' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 12 (' . get_option( 'yaymatik_db_version' ) . ')' );
+    $ok( '18' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 18 (' . get_option( 'yaymatik_db_version' ) . ')' );
 
     echo "--- PATCH through REST\n";
     $id = $flow( 'rest', [ 'order_created' ] );
@@ -123,6 +123,7 @@ try {
                 'perHour' => null,
                 'perDay'  => null,
             ],
+            'replaces' => [],
         ] === $before['settings'],
         'a new workflow reads settings with no limit, typed'
     );
@@ -169,6 +170,7 @@ try {
                 'perHour' => null,
                 'perDay'  => null,
             ],
+            'replaces' => [],
         ] === $broken['settings'],
         'broken JSON reads as no limit'
     );

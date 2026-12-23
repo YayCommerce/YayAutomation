@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 final class CustomerProData extends CustomerData {
 
     /** Field order in the pickers: Pro's sit beside the free fields they belong with. */
-    private const ORDER = [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'paid_order_count', 'total_spent', 'last_order_date', 'last_added_to_cart', 'cart_item_count', 'registered_date', 'role', 'is_guest', 'has_account', 'segments', 'purchased_product_ids', 'meta', 'unsubscribed' ];
+    private const ORDER = [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'paid_order_count', 'total_spent', 'last_order_date', 'last_added_to_cart', 'cart_item_count', 'registered_date', 'role', 'is_guest', 'has_account', 'segments', 'purchased_product_ids', 'meta', 'unsubscribed', 'tags' ];
 
 
     /** @var callable fn( int $user_id, string $email ): array, as `CustomerStats::totals()`. */

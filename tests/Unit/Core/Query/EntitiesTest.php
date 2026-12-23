@@ -26,8 +26,16 @@ final class EntitiesTest extends TestCase {
         'usermeta'    => 'wp_usermeta',
     ];
 
+    protected function setUp(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
+    }
+
+    protected function tearDown(): void {
+        $GLOBALS['yaymatik_test_options'] = [];
+    }
+
     private function customers( bool $hpos = true ): CustomerEntity {
-        return new CustomerEntity( $hpos, self::ORDER_TABLES, 'wp_2_capabilities', [ 'wc-pending', 'wc-processing', 'wc-completed' ], [ 'wc-processing', 'wc-completed' ] );
+        return new CustomerEntity( $hpos, self::ORDER_TABLES, 'wp_2_capabilities', [ 'wc-pending', 'wc-processing', 'wc-completed' ], [ 'wc-processing', 'wc-completed' ], fn() => 'utf8mb4_unicode_520_ci' );
     }
 
     private function products(): PostEntity {
@@ -85,13 +93,14 @@ final class EntitiesTest extends TestCase {
                 DataItem::TYPE_NUMBER  => [ 'equal', 'greater_than', 'less_or_equal' ],
                 DataItem::TYPE_DATE    => [ 'before', 'after', 'in_last', 'is_set' ],
                 DataItem::TYPE_BOOLEAN => [ 'is_true', 'is_false' ],
+                DataItem::TYPE_LIST    => [ 'matches_any', 'matches_all', 'matches_none' ],
             ][ $field['type'] ];
             foreach ( $operators as $operator ) {
                 $value                = DataItem::TYPE_NUMBER === $field['type'] ? '5' : ( DataItem::TYPE_DATE === $field['type'] ? ( 'in_last' === $operator ? '2' : '2026-01-02' ) : 'v' );
                 $rule                 = [
                     'field'     => "{$item->id()}.{$key}",
                     'operator'  => $operator,
-                    'value'     => 'is_any_of' === $operator ? [ 'v' ] : $value,
+                    'value'     => 'is_any_of' === $operator || DataItem::TYPE_LIST === $field['type'] ? [ 'v' ] : $value,
                     'valueType' => 'value',
                     'unit'      => 'days',
                 ];
@@ -139,7 +148,7 @@ final class EntitiesTest extends TestCase {
     public function test_customers_are_accounts_with_the_customer_role_and_guests_by_lowercased_email(): void {
         list( $sql, $params ) = $this->compiler( $this->customers(), new CustomerData() )->count( [] );
         $this->assertStringContainsString( 'INNER JOIN %i ac ON ac.user_id = a.ID AND ac.meta_key = %s AND ac.meta_value LIKE %s', $sql );
-        $this->assertStringContainsString( "(SELECT MAX(ae.meta_value) FROM %i ae WHERE ae.user_id = a.ID AND ae.meta_key = 'billing_email'), ''), a.user_email)) AS email", $sql );
+        $this->assertStringContainsString( "CONVERT( (SELECT MAX(ae.meta_value) FROM %i ae WHERE ae.user_id = a.ID AND ae.meta_key = 'billing_email') USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci, ''), CONVERT( a.user_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci)) AS email", $sql );
         $this->assertStringContainsString( 'g.customer_id = 0', $sql );
         $this->assertStringContainsString( 'GROUP BY LOWER(g.billing_email)', $sql );
         $this->assertContains( 'wp_2_capabilities', $params );
@@ -152,8 +161,8 @@ final class EntitiesTest extends TestCase {
         foreach ( [ true, false ] as $hpos ) {
             list( $sql ) = $this->compiler( $this->customers( $hpos ), new CustomerData() )->count( [] );
             // Guest orders whose email is an account's, from the account or its billing address, are left to the account.
-            $this->assertStringContainsString( 'SELECT x.user_email AS email', $sql );
-            $this->assertStringContainsString( "UNION SELECT xe.meta_value FROM %i xe INNER JOIN %i xb ON xb.user_id = xe.user_id AND xb.meta_key = %s AND xb.meta_value LIKE %s WHERE xe.meta_key = 'billing_email'", $sql );
+            $this->assertStringContainsString( 'SELECT CONVERT( x.user_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci AS email', $sql );
+            $this->assertStringContainsString( "UNION SELECT CONVERT( xe.meta_value USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci FROM %i xe INNER JOIN %i xb ON xb.user_id = xe.user_id AND xb.meta_key = %s AND xb.meta_value LIKE %s WHERE xe.meta_key = 'billing_email'", $sql );
             $this->assertStringContainsString( 'ke.email IS NULL', $sql );
             $this->assertStringContainsString( $hpos ? 'ON ke.email = g.billing_email' : 'ON ke.email = ge.meta_value', $sql );
         }
@@ -247,7 +256,7 @@ final class EntitiesTest extends TestCase {
         $fields = ( new CustomerData() )->fields();
         $this->assertArrayNotHasKey( 'meta', $fields );
         $this->assertArrayNotHasKey( 'registered_date', $fields );
-        $this->assertSame( [ 'email', 'first_name', 'last_name', 'phone', 'billing_country', 'has_account' ], array_keys( array_filter( $fields, fn( array $field ) => ! empty( $field['query'] ) ) ) );
+        $this->assertSame( [ 'email', 'first_name', 'last_name', 'phone', 'billing_country', 'has_account', 'tags' ], array_keys( array_filter( $fields, fn( array $field ) => ! empty( $field['query'] ) ) ) );
     }
 
     public function test_rows_are_referred_to_as_the_run_loads_them(): void {

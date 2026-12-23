@@ -11,6 +11,15 @@ use YayMatik\Workflow\DataItems\OrderData;
 /** The filters of Get data become SQL with placeholders only, from the entity's own columns. */
 final class CompilerTest extends TestCase {
 
+    protected function setUp(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
+    }
+
+    protected function tearDown(): void {
+        $GLOBALS['yaymatik_test_options'] = [];
+    }
+
+
     private const TABLES = [
         'orders'      => 'wp_wc_orders',
         'addresses'   => 'wp_wc_order_addresses',
@@ -64,6 +73,7 @@ final class CompilerTest extends TestCase {
                 DataItem::TYPE_NUMBER  => [ 'equal', 'not_equal', 'greater_than', 'greater_or_equal', 'less_than', 'less_or_equal' ],
                 DataItem::TYPE_DATE    => [ 'before', 'after', 'in_last', 'not_in_last', 'is_set', 'is_not_set' ],
                 DataItem::TYPE_BOOLEAN => [ 'is_true', 'is_false' ],
+                DataItem::TYPE_LIST    => [ 'matches_any', 'matches_all', 'matches_none' ],
             ][ $field['type'] ];
             foreach ( $operators as $operator ) {
                 $value = 'zz9sentinel';
@@ -71,7 +81,7 @@ final class CompilerTest extends TestCase {
                     $value = '123.5';
                 } elseif ( DataItem::TYPE_DATE === $field['type'] ) {
                     $value = in_array( $operator, [ 'in_last', 'not_in_last' ], true ) ? '3' : '2026-03-04';
-                } elseif ( 'is_any_of' === $operator ) {
+                } elseif ( 'is_any_of' === $operator || DataItem::TYPE_LIST === $field['type'] ) {
                     $value = [ 'zz9sentinel' ];
                 }
                 $rule                 = $this->rule( "order.{$key}", $operator, $value, [ 'unit' => 'days' ] );

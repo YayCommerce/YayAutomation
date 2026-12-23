@@ -15,6 +15,12 @@ fail() { echo "FAIL $1"; fails=$((fails + 1)); }
 # PASS / FAIL lines a phase printed count too.
 report() { grep -E '^(PASS|FAIL) ' <<<"$1"; fails=$((fails + $(grep -c '^FAIL ' <<<"$1"))); }
 
+# The example extension emails its own "points earned" when a new user gets points: the cases count every email to the address.
+acme_was_active=""
+"${WP[@]}" plugin is-active acme-rewards >/dev/null 2>&1 && acme_was_active=1 && "${WP[@]}" plugin deactivate acme-rewards >/dev/null 2>&1
+acme_back() { [[ -n $acme_was_active ]] && "${WP[@]}" plugin activate acme-rewards >/dev/null 2>&1; }
+trap acme_back EXIT
+
 report "$(phase claims)"
 
 home=$("${WP[@]}" option get home 2>/dev/null | tail -1 | tr -d '\r')
@@ -28,6 +34,7 @@ cleanup() {
   [[ -n $installed ]] && "${WP[@]}" plugin uninstall --deactivate $installed >/dev/null 2>&1
   phase cleanup "$STATE" "$extra_orders" >/dev/null
   rm -rf "$jars"
+  acme_back
 }
 trap cleanup EXIT
 

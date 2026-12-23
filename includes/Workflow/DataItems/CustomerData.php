@@ -4,6 +4,7 @@ namespace YayMatik\Workflow\DataItems;
 use YayMatik\Workflow\Core\Cart\CartCustomer;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Tags\TagStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -118,6 +119,14 @@ class CustomerData extends DataItem {
                 'type'  => self::TYPE_BOOLEAN,
                 'value' => fn( $customer ) => (bool) ( $this->unsubscribed )( (string) $customer->get_billing_email() ),
             ],
+            'tags'            => [
+                'label'   => __( 'Customer tags', 'yaymatik-automation-for-woocommerce' ),
+                'type'    => self::TYPE_LIST,
+                'search'  => 'tag',
+                'query'   => [ 'tags' => TagStore::CUSTOMER ],
+                'value'   => fn( $customer ) => array_keys( self::tags( $customer ) ),
+                'display' => fn( $customer, bool $html ) => self::text( implode( ', ', self::tags( $customer ) ), $html ),
+            ],
         ];
     }
 
@@ -137,7 +146,21 @@ class CustomerData extends DataItem {
             'is_guest'        => false,
             'has_account'     => true,
             'unsubscribed'    => false,
+            'tags'            => [
+                'value' => [ 'vip' ],
+                'text'  => 'VIP',
+            ],
         ];
+    }
+
+    /**
+     * Key => name; throws while the tag tables are being installed, as "no tags" would match "has none of".
+     *
+     * @param \WC_Order|\WC_Customer|CartCustomer|\YayMatik\Workflow\Core\Data\EmailCustomer $customer
+     */
+    private static function tags( $customer ): array {
+        $owner = TagStore::owner( $customer );
+        return $owner ? TagStore::customer_tags( $owner ) : [];
     }
 
     /**

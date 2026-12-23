@@ -7,6 +7,8 @@
 
 defined( 'ABSPATH' ) || exit;
 
+// phpcs:disable WordPress.WP.I18n.TextDomainMismatch -- another plugin: its own text domain.
+
 /** Stands in for YaySMTP until its real adapter is written. */
 final class YaySMTP_YayMatik_Fake_Adapter {
 
@@ -21,6 +23,45 @@ final class YaySMTP_YayMatik_Fake_Adapter {
 
     /** Its log of sent emails, oldest first: `to`, `subject`, `mark`. */
     public const SENT_LOG = 'yaysmtp_fake_sent_log';
+
+    /** @var bool Whether YayMatik registered Email bounced (API 1.1). */
+    private $bounces = false;
+
+    /** Called when the trigger is registered; a YayMatik 1.0 site never gets a bounce. */
+    public function fires_bounces(): void {
+        $this->bounces = true;
+    }
+
+    /**
+     * What YaySMTP does when its provider reports a bounce: one event per recipient and log row, the address only.
+     *
+     * @param string $email
+     * @param string $type
+     * @param string $log_id
+     */
+    public function bounce( string $email, string $type, string $log_id ): bool {
+        if ( ! $this->bounces ) {
+            return false;
+        }
+        do_action(
+            'yaymatik_fire',
+            'yaysmtp_email_bounced',
+            [
+                'email'    => $email,
+                'type'     => $type,
+                'event_id' => 'yaysmtp_bounce_' . $log_id,
+            ]
+        );
+        return true;
+    }
+
+    /** Bounce type => label. */
+    public function bounce_types(): array {
+        return [
+            'hard' => __( 'Hard bounce', 'yaysmtp' ),
+            'soft' => __( 'Soft bounce', 'yaysmtp' ),
+        ];
+    }
 
     /** YaySMTP's own behavior: it logs every email it sends, and tells YayMatik about the ones YayMatik marked. */
     public function hook_mail(): void {

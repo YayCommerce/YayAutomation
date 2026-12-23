@@ -14,7 +14,7 @@ use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
 
 defined( 'ABSPATH' ) || exit;
 
-/** WordPress's personal data exporter and eraser for carts, the unsubscribe record and runs, and the policy text. */
+/** WordPress's personal data exporter and eraser for carts, the unsubscribe record, runs and tags, and the policy text. */
 class PersonalData {
 
     use SingletonTrait;
@@ -55,7 +55,7 @@ class PersonalData {
     }
 
     /**
-     * Carts and the unsubscribe record on page 1; runs 50 per page.
+     * Carts, the unsubscribe record and tags on page 1; runs 50 per page.
      *
      * @param string $email
      * @param int    $page 1-based.
@@ -98,6 +98,7 @@ class PersonalData {
                     ],
                 ];
             }
+            $data = array_merge( $data, TagPrivacy::export( $email ) );
         }
         $runs = RunStore::for_export( $email, PersonSubjects::for_email( $email ), self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE );
         foreach ( $runs as $run ) {
@@ -169,7 +170,11 @@ class PersonalData {
             $result['items_retained'] = true;
             $result['messages'][]     = __( 'Some customer milestone records could not be erased. See WooCommerce → Status → Logs (yaymatik).', 'yaymatik-automation-for-woocommerce' );
         }
-        $result['items_removed'] = $claims > 0 || $result['items_removed'];
+        $result['items_removed']  = $claims > 0 || $result['items_removed'];
+        $tags                     = TagPrivacy::erase( $email );
+        $result['items_removed']  = $tags['removed'] || $result['items_removed'];
+        $result['items_retained'] = $tags['retained'] || $result['items_retained'];
+        $result['messages']       = array_merge( $result['messages'], $tags['messages'] );
         return $result;
     }
 
@@ -189,6 +194,7 @@ class PersonalData {
             __( 'These records may also hold other details about you that a workflow step saved, such as your name, until they are deleted.', 'yaymatik-automation-for-woocommerce' ),
             __( 'Some automated emails are sent once per customer, for example when your orders reach a number. To remember that one was sent to a guest, we keep a one-way hash of your email address, never the address itself.', 'yaymatik-automation-for-woocommerce' ),
             __( 'When you ask us to erase your personal data, your carts and those hashes are deleted, and your email address is removed from those records; the records stay without it. Automated emails still scheduled for you are cancelled. If you unsubscribed from our emails, that record is kept so you get no more emails from us.', 'yaymatik-automation-for-woocommerce' ),
+            __( 'Workflows may tag you with a label, such as “VIP”. Tags are stored with your account or your email address, and removed when you ask us to erase your personal data; tags on your orders stay with the orders.', 'yaymatik-automation-for-woocommerce' ),
         ];
         $html       = implode( '', array_map( fn( string $text ) => '<p>' . esc_html( $text ) . '</p>', $paragraphs ) );
         wp_add_privacy_policy_content( 'YayMatik', wp_kses_post( $html ) );

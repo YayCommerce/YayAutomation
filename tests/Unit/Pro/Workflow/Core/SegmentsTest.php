@@ -23,11 +23,13 @@ final class SegmentsTest extends TestCase {
         $GLOBALS['wpdb']    = $this->wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $this->wpdb->result = [];
         ( new \ReflectionProperty( SegmentStore::class, 'all' ) )->setValue( null, null );
+        ( new \ReflectionProperty( CustomerEntity::class, 'collations' ) )->setValue( null, [ 'wp_wc_orders.billing_email' => 'utf8mb4_unicode_520_ci' ] );
     }
 
     protected function tearDown(): void {
         ( new \ReflectionProperty( SegmentStore::class, 'all' ) )->setValue( null, null );
         $GLOBALS['wpdb'] = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        ( new \ReflectionProperty( CustomerEntity::class, 'collations' ) )->setValue( null, [] );
     }
 
     /**
@@ -69,7 +71,7 @@ final class SegmentsTest extends TestCase {
             'users'    => 'wp_users',
             'usermeta' => 'wp_usermeta',
         ];
-        return new CustomerEntity( true, $tables, 'wp_capabilities', [ 'wc-processing' ], [ 'wc-processing' ] );
+        return new CustomerEntity( true, $tables, 'wp_capabilities', [ 'wc-processing' ], [ 'wc-processing' ], fn() => 'utf8mb4_unicode_520_ci' );
     }
 
     public function test_a_segment_is_its_rules_as_a_subquery_and_a_gone_one_matches_no_one(): void {

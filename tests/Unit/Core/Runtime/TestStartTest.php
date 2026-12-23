@@ -424,6 +424,7 @@ final class TestStartTest extends TestCase {
             [
                 'called_by'                => '',
                 'customer_account_created' => 'customer',
+                'customer_tag_added'       => 'customer',
                 'interval'                 => '',
                 'manual'                   => '',
                 'order_created'            => 'order',

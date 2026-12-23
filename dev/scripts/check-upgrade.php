@@ -871,7 +871,11 @@ switch ( $phase ) {
         $unexpected = array_values( array_filter( $changed, fn( string $key ) => ! in_array( substr( $key, strpos( $key, ':' ) + 1 ), $expected, true ) ) );
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
-        $ok( '12' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 12 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $ok( '18' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 18 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        foreach ( [ Schema::TAGS, Schema::TAG_LINKS ] as $name ) {
+            $table = Schema::table( $name );
+            $ok( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) && 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ), "{$table}: made, empty" );
+        }
         $runs_table  = RunStore::table();
         $mode_column = $wpdb->get_row( "SHOW COLUMNS FROM {$runs_table} LIKE 'mode'", ARRAY_A );
         $ok( $mode_column && RunStore::MODE_LIVE === $mode_column['Default'], 'runs: the mode column exists, default live' );
@@ -889,9 +893,10 @@ switch ( $phase ) {
                     'perHour' => null,
                     'perDay'  => null,
                 ],
+                'replaces' => [],
             ] !== $flow['settings']
         );
-        $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit' );
+        $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit and replaces no feature' );
         // A Lite→Pro update turns the Pro steps the Lite catalog listed as inactive or missing into live ones.
         $lost_paths = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/#', $path ) ) );
         $ok( ! $lost_paths, 'Catalog: the new build only adds to the 1.0 catalog' . ( $lost_paths ? ' (changed: ' . implode( ', ', array_slice( $lost_paths, 0, 8 ) ) . ')' : '' ) );
@@ -1691,7 +1696,7 @@ switch ( $phase ) {
         $kid = $child ? RunStore::find( $child[0] ) : null;
         $ok( 1 === count( $child ) && $kid && 0 === strpos( (string) $kid['subject'], 'call:' ) && ( $caller[0] ?? 0 ) === (int) $kid['parent_run_id'], 'Call: one child run, on a call: subject, with the caller as parent' );
         $ok( $kid && RunStore::STATUS_COMPLETED === $kid['status'] && 42.5 === (float) ( $kid['scope']['trigger']['qty'] ?? 0 ), 'Call: the child completes with the typed input (' . wp_json_encode( $kid['scope']['trigger'] ?? null ) . ')' );
-        $ok( '12' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 12' );
+        $ok( '18' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 18' );
         foreach ( [ (int) $call['caller'], (int) $call['child'] ] as $flow_id ) {
             WorkflowStore::deactivate( $flow_id );
             WorkflowStore::delete( $flow_id );

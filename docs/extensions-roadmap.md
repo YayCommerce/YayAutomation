@@ -92,7 +92,7 @@ Six extensions and 21 templates, all planned and scaffolded once. Each product r
 | 5 | YayMagic | Customer inactive → win-back | |
 | 6 | YayMagic | Nth order → milestone thank-you | |
 | 7 | YaySMTP | Email delivery failed → alert the store team | |
-| 8 | YaySMTP | Customer email bounced → tag the customer, stop marketing | Tags (D16) |
+| 8 | YaySMTP | Customer email bounced → tag the customer (API 1.1); other workflows exclude the tag with a condition, the Unsubscribe step joins with consent | Tags (D16) |
 | 9 | YayWholesale | Wholesale request submitted → alert the store team | |
 | 10 | YayWholesale | Approved → welcome with wholesale terms | |
 | 11 | YayWholesale | Rejected → polite reply | |

@@ -25,7 +25,7 @@ final class QueryFieldsProTest extends TestCase {
             'usermeta'    => 'wp_usermeta',
         ];
         return new Compiler(
-            new CustomerEntity( $hpos, $tables, 'wp_capabilities', [ 'wc-processing', 'wc-completed' ], [ 'wc-processing', 'wc-completed' ] ),
+            new CustomerEntity( $hpos, $tables, 'wp_capabilities', [ 'wc-processing', 'wc-completed' ], [ 'wc-processing', 'wc-completed' ], fn() => 'utf8mb4_unicode_520_ci' ),
             fn( string $key ) => $fields[ substr( $key, 9 ) ] ?? null,
             new \DateTimeZone( 'UTC' )
         );

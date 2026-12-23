@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 final class OrderProData extends OrderData {
 
     /** Field order in the pickers: Pro's sit beside the free fields they belong with. */
-    private const ORDER = [ 'number', 'total', 'subtotal', 'status', 'payment_method', 'shipping_method', 'item_count', 'created_date', 'paid_date', 'completed_date', 'product_ids', 'category_ids', 'coupon_codes', 'billing_country', 'shipping_country', 'created_via', 'currency', 'customer_note', 'discount_total', 'shipping_total', 'refunded_total', 'is_guest', 'meta', 'customer', 'admin_url', 'items', 'has_cross_sells', 'has_upsells', 'cross_sell_products', 'upsell_products', 'has_products_not_reviewed', 'review_products' ];
+    private const ORDER = [ 'number', 'total', 'subtotal', 'status', 'payment_method', 'shipping_method', 'item_count', 'created_date', 'paid_date', 'completed_date', 'product_ids', 'category_ids', 'coupon_codes', 'tags', 'billing_country', 'shipping_country', 'created_via', 'currency', 'customer_note', 'discount_total', 'shipping_total', 'refunded_total', 'is_guest', 'meta', 'customer', 'admin_url', 'items', 'has_cross_sells', 'has_upsells', 'cross_sell_products', 'upsell_products', 'has_products_not_reviewed', 'review_products' ];
 
     protected function define(): array {
         $fields = parent::define() + [

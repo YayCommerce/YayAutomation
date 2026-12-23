@@ -41,6 +41,7 @@ final class SegmentTemplatesTest extends TestCase {
         $this->wpdb                       = $GLOBALS['wpdb'] ?? null;
         $GLOBALS['wpdb']                  = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $GLOBALS['wpdb']->result          = [];
+        ( new \ReflectionProperty( CustomerEntity::class, 'collations' ) )->setValue( null, [ 'wp_wc_orders.billing_email' => 'utf8mb4_unicode_520_ci' ] );
         foreach ( $this->saved as $class => $names ) {
             $this->saved[ $class ] = [];
             foreach ( $names as $name ) {
@@ -61,6 +62,7 @@ final class SegmentTemplatesTest extends TestCase {
     }
 
     protected function tearDown(): void {
+        ( new \ReflectionProperty( CustomerEntity::class, 'collations' ) )->setValue( null, [] );
         foreach ( $this->saved as $class => $values ) {
             foreach ( $values as $name => $value ) {
                 self::set( $class, $name, $value );
@@ -161,7 +163,7 @@ final class SegmentTemplatesTest extends TestCase {
 
     public function test_a_field_with_user_meta_filters_on_that_custom_field_of_the_account(): void {
         $compiler             = new Compiler(
-            new CustomerEntity( true, array_fill_keys( [ 'orders', 'addresses', 'operational', 'meta', 'posts', 'postmeta', 'users', 'usermeta' ], 'x' ), 'wp_capabilities', [], [] ),
+            new CustomerEntity( true, array_fill_keys( [ 'orders', 'addresses', 'operational', 'meta', 'posts', 'postmeta', 'users', 'usermeta' ], 'x' ), 'wp_capabilities', [], [], fn() => 'utf8mb4_unicode_520_ci' ),
             [ FieldSource::entity( 'customer' ), 'field' ],
             new \DateTimeZone( 'UTC' )
         );

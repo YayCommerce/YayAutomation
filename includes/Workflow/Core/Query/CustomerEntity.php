@@ -3,6 +3,8 @@ namespace YayMatik\Workflow\Core\Query;
 
 use YayMatik\Workflow\Core\Data\MetaKeys;
 use YayMatik\Workflow\Core\Data\Ref;
+use YayMatik\Workflow\Core\Storage\Schema;
+use YayMatik\Workflow\Core\Tags\TagStore;
 use YayMatik\Workflow\DataItems\CustomerData;
 
 defined( 'ABSPATH' ) || exit;
@@ -28,6 +30,12 @@ final class CustomerEntity implements Entity {
     /** @var string[] Paid statuses, with their `wc-` prefix. */
     private $paid;
 
+    /** @var callable fn( string $table, string $column ): string A column's collation, read only when a query needs it. */
+    private $collation;
+
+    /** @var string[] `table.column` => collation. */
+    private static $collations = [];
+
     /** @var array{0: int, 1: string}|null One person only: a user id (0 for a guest) and an email. */
     private $person;
 
@@ -37,14 +45,16 @@ final class CustomerEntity implements Entity {
      * @param string     $capabilities
      * @param string[]   $placed
      * @param string[]   $paid
+     * @param callable   $collation fn( string $table, string $column ): string.
      * @param array|null $person [ int $user_id, string $email ] or null for everyone.
      */
-    public function __construct( bool $hpos, array $tables, string $capabilities, array $placed, array $paid, ?array $person = null ) {
+    public function __construct( bool $hpos, array $tables, string $capabilities, array $placed, array $paid, callable $collation, ?array $person = null ) {
         $this->hpos         = $hpos;
         $this->tables       = $tables;
         $this->capabilities = $capabilities;
         $this->placed       = $placed;
         $this->paid         = $paid;
+        $this->collation    = $collation;
         $this->person       = $person;
     }
 
@@ -59,8 +69,30 @@ final class CustomerEntity implements Entity {
             ],
             $wpdb->get_blog_prefix() . 'capabilities',
             array_values( array_diff( array_keys( wc_get_order_statuses() ), [ 'wc-checkout-draft' ] ) ),
-            array_map( fn( string $status ) => 'wc-' . $status, wc_get_is_paid_statuses() )
+            array_map( fn( string $status ) => 'wc-' . $status, wc_get_is_paid_statuses() ),
+            [ self::class, 'collation' ]
         );
+    }
+
+    /**
+     * A column's collation, once per request.
+     *
+     * @param string $table
+     * @param string $column
+     * @throws \RuntimeException When it can't be read.
+     */
+    public static function collation( string $table, string $column ): string {
+        $key = $table . '.' . $column;
+        if ( ! isset( self::$collations[ $key ] ) ) {
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the column's collation, once per request.
+            $row = $wpdb->get_row( $wpdb->prepare( 'SHOW FULL COLUMNS FROM %i LIKE %s', $table, $column ), ARRAY_A );
+            if ( empty( $row['Collation'] ) ) {
+                throw new \RuntimeException( "Could not read the collation of {$key}: " . $wpdb->last_error );
+            }
+            self::$collations[ $key ] = (string) $row['Collation'];
+        }
+        return self::$collations[ $key ];
     }
 
     /**
@@ -70,7 +102,7 @@ final class CustomerEntity implements Entity {
      * @param string $email
      */
     public function only( int $user_id, string $email ): self {
-        return new self( $this->hpos, $this->tables, $this->capabilities, $this->placed, $this->paid, [ $user_id, strtolower( trim( $email ) ) ] );
+        return new self( $this->hpos, $this->tables, $this->capabilities, $this->placed, $this->paid, $this->collation, [ $user_id, strtolower( trim( $email ) ) ] );
     }
 
     /**
@@ -178,8 +210,9 @@ final class CustomerEntity implements Entity {
      */
     private function people(): array {
         list( $emails, $email_params ) = $this->account_emails();
-        // Rows: `id` (a guest's is negative, from its first order), `user_id` (0 for a guest), `email`, `order_id`. A subquery, as an account may hold two billing_email rows.
-        $accounts = "SELECT CAST(a.ID AS SIGNED) AS id, a.ID AS user_id, LOWER(COALESCE(NULLIF((SELECT MAX(ae.meta_value) FROM %i ae WHERE ae.user_id = a.ID AND ae.meta_key = 'billing_email'), ''), a.user_email)) AS email, 0 AS order_id FROM %i a"
+        $user_email                    = $this->as_guest_email( 'a.user_email' );
+        // Rows: `id` (a guest's is negative, from its first order), `user_id` (0 for a guest), `email`, `order_id`, `tag_email` (the account email; a guest's `email`). A subquery, as an account may hold two billing_email rows.
+        $accounts = 'SELECT CAST(a.ID AS SIGNED) AS id, a.ID AS user_id, LOWER(COALESCE(NULLIF(' . $this->as_guest_email( "(SELECT MAX(ae.meta_value) FROM %i ae WHERE ae.user_id = a.ID AND ae.meta_key = 'billing_email')" ) . ", ''), {$user_email})) AS email, 0 AS order_id, LOWER({$user_email}) AS tag_email FROM %i a"
             . ' INNER JOIN %i ac ON ac.user_id = a.ID AND ac.meta_key = %s AND ac.meta_value LIKE %s';
         $params   = [ $this->tables['usermeta'], $this->tables['users'], $this->tables['usermeta'], $this->capabilities, '%"customer";b:1;%' ];
         if ( $this->person ) {
@@ -188,13 +221,13 @@ final class CustomerEntity implements Entity {
         }
         $in = implode( ',', array_fill( 0, count( $this->placed ), '%s' ) );
         if ( $this->hpos ) {
-            $guests = 'SELECT CAST(MIN(g.id) AS SIGNED) - %d AS id, 0 AS user_id, LOWER(g.billing_email) AS email, MIN(g.id) AS order_id FROM %i g'
+            $guests = 'SELECT CAST(MIN(g.id) AS SIGNED) - %d AS id, 0 AS user_id, LOWER(g.billing_email) AS email, MIN(g.id) AS order_id, LOWER(g.billing_email) AS tag_email FROM %i g'
                 . " LEFT JOIN ({$emails}) ke ON ke.email = g.billing_email"
                 . " WHERE g.type = 'shop_order' AND g.status IN ({$in}) AND g.customer_id = 0 AND g.billing_email <> '' AND ke.email IS NULL";
             $email  = 'g.billing_email';
             $more   = array_merge( [ self::GUEST_OFFSET, $this->tables['orders'] ], $email_params, $this->placed );
         } else {
-            $guests = 'SELECT CAST(MIN(g.ID) AS SIGNED) - %d AS id, 0 AS user_id, LOWER(ge.meta_value) AS email, MIN(g.ID) AS order_id FROM %i g'
+            $guests = 'SELECT CAST(MIN(g.ID) AS SIGNED) - %d AS id, 0 AS user_id, LOWER(ge.meta_value) AS email, MIN(g.ID) AS order_id, LOWER(ge.meta_value) AS tag_email FROM %i g'
                 . " INNER JOIN %i ge ON ge.post_id = g.ID AND ge.meta_key = '_billing_email'"
                 . " LEFT JOIN %i gu ON gu.post_id = g.ID AND gu.meta_key = '_customer_user'"
                 . " LEFT JOIN ({$emails}) ke ON ke.email = ge.meta_value"
@@ -218,10 +251,35 @@ final class CustomerEntity implements Entity {
     private function account_emails(): array {
         $role = '%"customer";b:1;%';
         return [
-            'SELECT x.user_email AS email FROM %i x INNER JOIN %i xc ON xc.user_id = x.ID AND xc.meta_key = %s AND xc.meta_value LIKE %s'
-            . " UNION SELECT xe.meta_value FROM %i xe INNER JOIN %i xb ON xb.user_id = xe.user_id AND xb.meta_key = %s AND xb.meta_value LIKE %s WHERE xe.meta_key = 'billing_email' AND xe.meta_value <> ''",
+            'SELECT ' . $this->as_guest_email( 'x.user_email' ) . ' AS email FROM %i x INNER JOIN %i xc ON xc.user_id = x.ID AND xc.meta_key = %s AND xc.meta_value LIKE %s'
+            . ' UNION SELECT ' . $this->as_guest_email( 'xe.meta_value' ) . " FROM %i xe INNER JOIN %i xb ON xb.user_id = xe.user_id AND xb.meta_key = %s AND xb.meta_value LIKE %s WHERE xe.meta_key = 'billing_email' AND xe.meta_value <> ''",
             [ $this->tables['users'], $this->tables['usermeta'], $this->capabilities, $role, $this->tables['usermeta'], $this->tables['usermeta'], $this->capabilities, $role ],
         ];
+    }
+
+    /**
+     * An account-side text in the collation of the guests' email column: `wp_users` may be older than the order tables (another
+     * collation or charset), and a UNION or a join of the two as they are fails with "Illegal mix of collations".
+     *
+     * @param string $expr
+     * @throws \RuntimeException When the collation isn't a plain name.
+     */
+    private function as_guest_email( string $expr ): string {
+        $collation = $this->hpos ? ( $this->collation )( $this->tables['orders'], 'billing_email' ) : ( $this->collation )( $this->tables['postmeta'], 'meta_value' );
+        return self::convert( $expr, (string) $collation );
+    }
+
+    /**
+     * @param string $expr
+     * @param string $collation
+     * @throws \RuntimeException When the collation isn't a plain name.
+     */
+    private static function convert( string $expr, string $collation ): string {
+        if ( ! preg_match( '/^[a-z0-9]+_[a-z0-9_]+$/', $collation ) ) {
+            throw new \RuntimeException( 'Unexpected collation: ' . $collation );
+        }
+        // The charset is the name's first part; SHOW COLLATION gives none for some MariaDB collations (uca1400).
+        return "CONVERT( {$expr} USING " . strstr( $collation, '_', true ) . " ) COLLATE {$collation}";
     }
 
     /**
@@ -310,6 +368,21 @@ final class CustomerEntity implements Entity {
             'expr' => $expr,
             'kind' => $kind,
             'map'  => null,
+        ];
+    }
+
+    /**
+     * An account's links are its user id's and its account email's (`tag_email`), a guest's its billing email's, as the run reads them.
+     *
+     * @throws \RuntimeException When the collation isn't a plain name.
+     */
+    public function tags(): ?array {
+        // The plugin's tables may be newer than the store's (another collation or charset): the customer side is converted, so the
+        // links' `email` index is still used.
+        return [
+            'type'  => TagStore::CUSTOMER,
+            'id'    => 'b.user_id',
+            'email' => self::convert( 'b.tag_email', (string) ( $this->collation )( Schema::table( Schema::TAG_LINKS ), 'email' ) ),
         ];
     }
 }
