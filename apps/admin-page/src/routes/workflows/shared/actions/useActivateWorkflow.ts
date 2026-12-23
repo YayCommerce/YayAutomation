@@ -22,8 +22,10 @@ const takenOverText = (taken: WorkflowHandover[]) =>
     .join(' ');
 
 export interface ActivateOptions {
-  /** Plugin features it sends in the plugin's place, chosen in the Activate dialog. */
+  /** The overlapping plugin features it sends in the plugin's place, as the Activate dialog left them checked. */
   handOver?: string[];
+  /** The ones it holds that the dialog left unchecked: the plugin sends them again. */
+  giveBack?: string[];
   /** Runs first; false stops (e.g. the editor's save failed and it said so). */
   before?: () => Promise<boolean>;
   onSuccess?: () => void;
@@ -50,12 +52,13 @@ export function useActivateWorkflow(workflow: Workflow) {
       },
     });
 
-  const activate = async ({ handOver = [], before, onSuccess, onIssues }: ActivateOptions = {}) => {
+  const activate = async ({ handOver, giveBack, before, onSuccess, onIssues }: ActivateOptions = {}) => {
     if (before && !(await before())) return;
     try {
-      const activated = await activateMutation.mutateAsync({ id: workflow.id, handOver });
+      const activated = await activateMutation.mutateAsync({ id: workflow.id, handOver, giveBack });
+      const held = workflow.handovers.filter((handover) => handover.handedOver).map((handover) => handover.feature);
       const taken = activated.handovers.filter(
-        (handover) => handover.handedOver && handOver.includes(handover.feature),
+        (handover) => handover.handedOver && !!handOver?.includes(handover.feature) && !held.includes(handover.feature),
       );
       toast.success(__('Workflow activated', 'yaymatik-automation-for-woocommerce'), {
         description: taken.length ? takenOverText(taken) : undefined,

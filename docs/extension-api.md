@@ -405,7 +405,7 @@ $m->feature( 'acme_points_expiring', [
 - The id starts with the module id + `_`. `label` and `triggers` are required.
 - **Overlap**: a workflow whose trigger is one of the feature's and that has a step emailing the customer (email capability, audience `customer`, §5.5), from any template or none.
 - **Upgrade**: link "Use a YayMatik workflow" to `YayMatik::upgrade_url( $feature_id )` (empty without `draft`). YayMatik calls `draft`, creates an inactive workflow and opens it in the editor, with a banner of the feature's `ideas` and Learn more → `docs_url`.
-- **Handing over is the owner's choice**: Activate asks for each feature the workflow overlaps ("Send it from this workflow only"); the workflow's Overview can give it back. Nothing is handed over by itself.
+- **Handing over is the owner's choice**: Activate asks for each feature the workflow overlaps ("Send it from this workflow only"), the ones it already holds checked; unchecking one gives it back. The workflow's Overview can give it back too. Nothing is handed over by itself.
 - **`YayMatik::is_replaced( $feature_id )`** is true only while a workflow holding it is active, still overlaps, has every step registered, and has its YayMatik Pro steps available. Otherwise, an error included, it is false. A run limit doesn't count: it is the owner's own cap. The call reads one autoloaded option.
 - **`YayMatik::handover( $feature_id )`**: `replaced` and the `workflows` holding it (`id`, `name`, `active`, `url`), to show in the plugin's setting who sends it.
 
