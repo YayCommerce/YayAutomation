@@ -39,6 +39,15 @@ export type StepId =
   | 'resend_wc_email'
   | (string & {});
 
+/** A due-date trigger's timing: whole days before or after the date, or on the day. */
+export type DueWhen = 'before' | 'on' | 'after';
+
+export interface DueSetting {
+  when: DueWhen;
+  /** 1–365; absent for `on`. */
+  days?: number;
+}
+
 /** `type` (not `interface`) so it satisfies ReactFlow's `Record<string, unknown>` data constraint. */
 export type WorkflowNodeData = {
   /** Null on a trigger or action whose step isn't chosen yet. */
@@ -47,6 +56,8 @@ export type WorkflowNodeData = {
   config: Record<string, unknown>;
   /** Tries again after a failure that may pass (1–5); absent = none. */
   retries?: number;
+  /** A due-date trigger's timing; absent until chosen. */
+  due?: DueSetting;
 };
 
 export interface WorkflowNode {

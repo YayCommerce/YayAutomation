@@ -134,6 +134,7 @@ export function defineStep<TConfig extends Config>({
     ends: catalog.ends,
     category: catalog.category,
     email: catalog.email,
+    due: catalog.due,
     defaults,
     normalize,
     firstIssue,

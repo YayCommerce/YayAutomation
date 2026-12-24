@@ -1,6 +1,8 @@
 <?php
 namespace YayMatik\Workflow\Core\Definition;
 
+use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
+use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Actions\CallWorkflow;
 use YayMatik\Workflow\Actions\ForEachItem;
 use YayMatik\Workflow\Actions\GetCustomers;
@@ -812,6 +814,13 @@ final class Validator {
             ] : null;
         }
 
+        if ( $step instanceof ExtensionTrigger && $step->due() ) {
+            // A plugin update may drop a choice a stored graph still holds.
+            $timing = DueTiming::of( $node );
+            if ( ! $timing || ! in_array( $timing['when'], (array) $step->due()['when'], true ) ) {
+                return self::issue( 'invalid_config', Messages::get( 'dueRequired' ), 'due' );
+            }
+        }
         $config = $node['data']['config'];
         $valid  = $step->validate( $config );
         if ( is_wp_error( $valid ) ) {

@@ -160,12 +160,25 @@ interface RunRepository {
     public function steps( int $run_id ): array;
 
     /**
-     * @param int    $workflow_id
-     * @param string $subject
-     * @param int    $cooldown Seconds after which the subject may be claimed again; 0 = never.
+     * @param int         $workflow_id
+     * @param string      $subject
+     * @param int         $cooldown   Seconds after which the subject may be claimed again; 0 = never.
+     * @param string|null $expires_on Store date after which the claim is deleted; null = never.
      * @return bool True for the first claim, or one past its cooldown.
      */
-    public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool;
+    public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0, ?string $expires_on = null ): bool;
+
+    /**
+     * Moves a claim to a new key and runs `$save` (the run's scope), all or nothing.
+     *
+     * @param int      $workflow_id
+     * @param string   $old_key
+     * @param string   $new_key
+     * @param string   $expires_on
+     * @param callable $save fn(): bool.
+     * @return string `TriggerClaimStore::MOVED`, `TAKEN` or `FAILED`.
+     */
+    public function rekey_subject( int $workflow_id, string $old_key, string $new_key, string $expires_on, callable $save ): string;
 
     /**
      * @param int    $workflow_id

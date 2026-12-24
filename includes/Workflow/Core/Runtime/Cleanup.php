@@ -4,13 +4,14 @@ namespace YayMatik\Workflow\Core\Runtime;
 use YayMatik\Workflow\Core\Cart\CartSweep;
 use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Daily job deleting finished runs and carts older than their retention settings, and deleted workflows' claims. */
+/** Daily job deleting finished runs and carts older than their retention settings, deleted workflows' claims and expired claims. */
 final class Cleanup {
 
     public const HOOK = 'yaymatik_cleanup';
@@ -103,6 +104,13 @@ final class Cleanup {
         do {
             $deleted = TriggerClaimStore::delete_orphans( self::BATCH );
         } while ( self::BATCH === $deleted && microtime( true ) < $deadline );
+
+        if ( Schema::due_ready() ) {
+            $today = wp_date( 'Y-m-d' );
+            do {
+                $deleted = TriggerClaimStore::delete_expired( $today, self::BATCH );
+            } while ( self::BATCH === $deleted && microtime( true ) < $deadline );
+        }
 
         $runs = gmdate( 'Y-m-d H:i:s', time() - (int) Settings::get( 'run_retention_days' ) * DAY_IN_SECONDS );
         while ( microtime( true ) < $deadline ) {

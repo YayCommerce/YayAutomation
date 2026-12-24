@@ -48,11 +48,14 @@ final class Executor {
     /** Outcome of a step that failed for a passing reason and is tried again later. */
     private const RETRY = 'retry';
 
+    /** Outcome of an action whose due item is gone or moved: the run ends with its row. */
+    private const END = 'end';
+
     /** Seconds before each next try: 1 minute, 5 minutes, 15 minutes, 1 hour, 3 hours. */
     private const BACKOFF = [ 60, 300, 900, 3600, 10800 ];
 
-    /** Seconds before each try again of a step whose consent read failed (2, 5, 15 minutes), whatever its Retries. */
-    private const CONSENT_BACKOFF = [ 120, 300, 900 ];
+    /** Seconds before each try again of a check core couldn't read (2, 5, 15 minutes), whatever the step's Retries: consent, a due date. */
+    public const UNAVAILABLE_BACKOFF = [ 120, 300, 900 ];
 
     /** Step result → `run_steps` status. */
     private const STATUS_OF = [
@@ -85,6 +88,9 @@ final class Executor {
 
     /** @var bool A container just read a new batch of items: the slice ends before its pass. */
     private $batch_read = false;
+
+    /** @var bool The due item was read in this slice: its later actions reuse the answer. */
+    private $due_checked = false;
 
     /**
      * @param RunRepository $runs
@@ -194,8 +200,9 @@ final class Executor {
     }
 
     private function slice( array $run ): string {
-        $id    = (int) $run['id'];
-        $graph = $this->graphs->graph( (int) $run['version_id'] );
+        $this->due_checked = ! empty( $run[ DueCheck::READ ] );
+        $id                = (int) $run['id'];
+        $graph             = $this->graphs->graph( (int) $run['version_id'] );
         if ( ! $graph || ! is_array( $graph['nodes'] ?? null ) ) {
             return $this->fail( $id, null, null, __( 'The workflow version this run started on no longer exists.', 'yaymatik-automation-for-woocommerce' ) );
         }
@@ -285,6 +292,9 @@ final class Executor {
 
                 if ( self::RETRY === $outcome['status'] ) {
                     return $this->retry_wait( $run, $position, $scope, $outcome );
+                }
+                if ( self::END === $outcome['status'] ) {
+                    return $this->cancel( $id, $position, $scope, (string) $outcome['error'] );
                 }
                 if ( RunStepStore::STATUS_WAITING === $outcome['status'] ) {
                     return $this->wait( $run, $position, $scope, $outcome );
@@ -705,6 +715,16 @@ final class Executor {
         } : null;
         // A test run asks an action with effects for its test instead, after the same setting checks.
         $gated = $scope->is_test() && $step instanceof Action && $step->has_effects();
+        if ( ! $broken && ! $this->due_checked && $step instanceof Action && $step->has_effects() ) {
+            $due = ( new DueCheck( $this->runs, $this->graphs, $this->queue, $this->clock, $this->steps ) )->before_action( $run, $scope );
+            if ( isset( $due['cancel'] ) ) {
+                $outcome        = self::result( self::END, [], $due['cancel'] );
+                $outcome['row'] = $row_id;
+                return $outcome;
+            }
+            $broken            = $due['result'] ?? null;
+            $this->due_checked = null === $broken;
+        }
         DeliveryStatus::start( $key );
         $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ), $enter, $gated );
         $delivery = DeliveryStatus::finish( $key );
@@ -715,10 +735,10 @@ final class Executor {
         }
         $tries   = $reopened ? (int) $reopened['attempt'] : 1;
         $retries = (int) ( $node['data']['retries'] ?? 0 );
-        // Past its own tries, a consent failure still has what is left of the step's Retries, as any passing failure.
-        $consent = $result->is_failed() && $result->is_unavailable() && ! $scope->is_test() && ( $tries <= count( self::CONSENT_BACKOFF ) || $tries <= $retries ) && $this->queue->available();
-        if ( $consent || ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= $retries && $this->queue->available() ) ) {
-            $delay          = $consent && $tries <= count( self::CONSENT_BACKOFF ) ? self::CONSENT_BACKOFF[ $tries - 1 ] : self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ];
+        // Past its own tries, a check that couldn't be read still has what is left of the step's Retries, as any passing failure.
+        $unavailable = $result->is_failed() && $result->is_unavailable() && ! $scope->is_test() && ( $tries <= count( self::UNAVAILABLE_BACKOFF ) || $tries <= $retries ) && $this->queue->available();
+        if ( $unavailable || ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= $retries && $this->queue->available() ) ) {
+            $delay          = $unavailable && $tries <= count( self::UNAVAILABLE_BACKOFF ) ? self::UNAVAILABLE_BACKOFF[ $tries - 1 ] : self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ];
             $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + $delay );
             $outcome['row'] = $row_id;
             return $outcome;

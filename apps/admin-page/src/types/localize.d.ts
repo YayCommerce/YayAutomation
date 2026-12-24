@@ -1,4 +1,4 @@
-import type { StepId, TestPick, WorkflowNodeKind, WorkflowPlugin, WorkflowTemplate } from '@yaymatik/types';
+import type { DueWhen, StepId, TestPick, WorkflowNodeKind, WorkflowPlugin, WorkflowTemplate } from '@yaymatik/types';
 
 /** PHP `Workflow\ModuleRegistry::to_client()`. */
 export interface PluginMeta {
@@ -128,6 +128,8 @@ export interface CatalogStepMeta extends StepMeta {
   effects?: boolean;
   /** Triggers: what a test run starts on; null when the trigger offers none. */
   testPick?: TestPick | null;
+  /** A due-date trigger: what is due, its type, and the timings it offers, in order. */
+  due?: { label: string; type: 'date' | 'datetime'; when: DueWhen[] };
   /** In form order. */
   fields: StepFieldMeta[];
   outputs: StepOutputMeta[];

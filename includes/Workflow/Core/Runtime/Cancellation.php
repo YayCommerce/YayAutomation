@@ -3,6 +3,7 @@ namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -68,6 +69,10 @@ final class Cancellation {
         $count = RunStore::cancel_waiting( $ids, $reason );
         if ( $count ) {
             RunStepStore::cancel_waiting( $ids, $reason );
+            // A due run still at its start check did nothing: the sweep may start its item again.
+            foreach ( RunStore::unstarted_due_claims( $ids, $reason ) as list( $workflow_id, $key ) ) {
+                TriggerClaimStore::release( $workflow_id, $key );
+            }
         }
         return $count;
     }

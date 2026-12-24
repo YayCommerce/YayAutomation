@@ -1,0 +1,79 @@
+<?php
+/**
+ * For due-reset.sh, in wp-cli: deletes the workflows on the example's "Reward expires" trigger with their runs and jobs, the
+ * coupons those runs made, the example's rewards and expiry rows, every due-date claim, the trigger's pending sweep pages, the
+ * sweep's day markers and the list's diagnostics.
+ *
+ * @package YayMatik
+ */
+
+// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.GlobalVariablesOverride.Prohibited -- a dev script, in global scope.
+
+require_once __DIR__ . '/lib/due-dev.php';
+
+use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
+use YayMatik\Workflow\Core\Runtime\DueSweep;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
+use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\Schema;
+use YayMatik\Workflow\Core\Storage\WorkflowStore;
+
+yaymatik_due_dev_only();
+global $wpdb;
+
+$workflows = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE trigger_id = %s', Schema::table( Schema::WORKFLOWS ), YAYMATIK_DUE_TRIGGER ) ) );
+$runs      = $workflows ? array_map( 'intval', $wpdb->get_col( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id IN (' . implode( ',', $workflows ) . ')' ) ) : [];
+$coupons   = 0;
+if ( $runs ) {
+    foreach ( $wpdb->get_col( 'SELECT output FROM ' . RunStepStore::table() . ' WHERE run_id IN (' . implode( ',', $runs ) . ") AND output LIKE '%\"code\"%'" ) as $output ) {
+        $code = (string) ( json_decode( (string) $output, true )['code'] ?? '' );
+        $id   = '' === $code ? 0 : wc_get_coupon_id_by_code( $code );
+        if ( $id && wp_delete_post( $id, true ) ) {
+            ++$coupons;
+        }
+    }
+}
+foreach ( $workflows as $id ) {
+    WorkflowStore::deactivate( $id );
+    WorkflowStore::delete( $id );
+}
+foreach ( $runs as $id ) {
+    as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $id ], ActionSchedulerQueue::GROUP );
+    as_unschedule_all_actions( ActionSchedulerQueue::RECOVER_HOOK, [ $id ], ActionSchedulerQueue::GROUP );
+}
+RunStore::delete_with_steps( $runs );
+// A real 08:00 sweep's chain would go on starting runs after the reset.
+foreach ( as_get_scheduled_actions(
+    [
+        'hook'     => DueSweep::PAGE_HOOK,
+        'status'   => 'pending',
+        'per_page' => -1,
+    ]
+) as $action ) {
+    if ( YAYMATIK_DUE_TRIGGER === ( $action->get_args()[0] ?? '' ) ) {
+        as_unschedule_action( DueSweep::PAGE_HOOK, $action->get_args(), $action->get_group() );
+    }
+}
+
+$table   = Acme_Rewards::expiry_table();
+$rewards = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) ? array_map( 'intval', $wpdb->get_col( "SELECT reward_id FROM {$table}" ) ) : [];
+foreach ( $rewards as $id ) {
+    wp_delete_post( $id, true );
+}
+if ( $rewards ) {
+    $wpdb->query( "DELETE FROM {$table}" );
+}
+$claims  = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE subject LIKE %s', Schema::table( Schema::TRIGGER_CLAIMS ), 'due:%' ) );
+$options = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'yaymatik_due_swept_' ) . '%' ) );
+wp_cache_flush();
+delete_option( Acme_Rewards::FIND_FAILS );
+// The diagnostics of the reward list and find (FIND_FAILS makes find throw), so Health check › Extensions is clean again. Keyed
+// by module and callback: Diagnostics::record() finds an entry by its key.
+$ours   = [ 'list ' . YAYMATIK_DUE_TRIGGER, 'find ' . YAYMATIK_DUE_TRIGGER, 'list ' . YAYMATIK_DUE_TRIGGER . ' slow', 'find ' . YAYMATIK_DUE_TRIGGER . ' slow' ];
+$errors = (array) get_option( Diagnostics::OPTION, [] );
+$kept   = array_filter( $errors, fn( $entry ) => ! in_array( $entry['callback'] ?? '', $ours, true ) );
+$noted  = count( $errors ) - count( $kept );
+update_option( Diagnostics::OPTION, $kept );
+
+printf( "Deleted %d workflow(s), %d run(s), %d coupon(s), %d reward(s), %d due-date claim(s), %d sweep marker(s), %d diagnostic(s).\n", count( $workflows ), count( $runs ), $coupons, count( $rewards ), $claims, $options, $noted );

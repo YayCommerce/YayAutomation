@@ -1,4 +1,5 @@
 import type {
+  DueSetting,
   StepHandle,
   StepId,
   WorkflowGraph,
@@ -242,6 +243,15 @@ export function updateNodeRetries(graph: WorkflowGraph, nodeId: string, retries:
     const next = { ...data };
     delete next.retries;
     return retries > 0 ? { ...next, retries } : next;
+  });
+}
+
+/** Sets a due-date trigger's timing; undefined removes it. */
+export function updateNodeDue(graph: WorkflowGraph, nodeId: string, due: DueSetting | undefined): WorkflowGraph {
+  return updateNodeData(graph, nodeId, (data) => {
+    const next = { ...data };
+    delete next.due;
+    return due ? { ...next, due } : next;
   });
 }
 

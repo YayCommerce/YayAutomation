@@ -213,7 +213,7 @@ try {
                 update_option( 'yaymatik_db_version', '13' );
                 delete_option( 'yaymatik_db_installing' );
                 Schema::maybe_install();
-                $ok( '19' === get_option( 'yaymatik_db_version' ), 'a 1.0-shaped table installs to 19' );
+                $ok( '20' === get_option( 'yaymatik_db_version' ), 'a 1.0-shaped table installs to 20' );
                 $rows = $wpdb->get_results( "SELECT email, channel, status, source, created_at, updated_at FROM {$temp} ORDER BY id", ARRAY_A );
                 $ok( 2 === count( $rows ) && [ 'email' ] === array_unique( array_column( $rows, 'channel' ) ) && [ 'unsubscribed' ] === array_unique( array_column( $rows, 'status' ) ), '1.0 rows read email / unsubscribed' );
                 $ok( '2025-06-01 10:00:00' === ( $rows[0]['created_at'] ?? '' ) && null === $rows[0]['updated_at'] && '' === $rows[0]['source'], 'their date kept, no source, no update date' );
@@ -227,7 +227,7 @@ try {
                 $wpdb->suppress_errors( false );
                 $ok( false === $twice, 'a second email row for the address is refused by email_channel' );
                 Schema::maybe_install();
-                $ok( '19' === get_option( 'yaymatik_db_version' ) && 3 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$temp}" ), 'installing again changes nothing' );
+                $ok( '20' === get_option( 'yaymatik_db_version' ) && 3 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$temp}" ), 'installing again changes nothing' );
             } finally {
                 $drop_temp();
                 $wpdb->prefix = $real;

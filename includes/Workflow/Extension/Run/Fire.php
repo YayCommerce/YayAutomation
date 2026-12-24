@@ -5,6 +5,7 @@ use YayMatik\Utils\Logger;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\Core\Runtime\Workflows;
 use YayMatik\Workflow\Core\Steps\Step;
+use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 
 defined( 'ABSPATH' ) || exit;
@@ -64,6 +65,10 @@ final class Fire {
             }
             $trigger = ( $this->step )( $trigger_id );
             if ( ! $trigger instanceof ExtensionTrigger ) {
+                return;
+            }
+            if ( $trigger->due() ) {
+                Diagnostics::record( $trigger->module(), "fire {$trigger_id}", sprintf( '"%s" is a due-date trigger; it starts from its list, not from yaymatik_fire. No run was started.', $trigger_id ) );
                 return;
             }
             $args = $trigger->args( $payload );

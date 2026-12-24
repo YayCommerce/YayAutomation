@@ -4,7 +4,7 @@ import { useStore } from '@tanstack/react-form';
 import type { Workflow, WorkflowGraph, WorkflowIssue } from '@yaymatik/types';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { addNode, updateNodeConfig, updateNodeRetries } from '../../model/graph';
 import { sameIssues, validateWorkflow, withServerIssues } from '../../model/validation';
@@ -13,6 +13,30 @@ import highValueOrderAlert from '../../templates/high-value-order-alert';
 import { StepPanel } from './StepPanel';
 import { useStepPanel } from './useStepPanel';
 import { useWorkflowForm, WorkflowFormContext, type WorkflowForm } from './useWorkflowForm';
+
+// Another plugin's due-date trigger in the catalog, before the step registry reads it.
+vi.hoisted(() => {
+  const automation = window.yayMatikMeta.automation;
+  automation.plugins = [
+    ...automation.plugins,
+    { id: 'acme', label: 'Acme Rewards', description: '', active: true, logo: '' },
+  ];
+  automation.steps = {
+    ...automation.steps,
+    acme_reward_expires: {
+      ...automation.steps.order_created!,
+      plugin: 'acme',
+      label: 'Reward expires',
+      description: 'Starts before, on or after a reward expires.',
+      icon: '',
+      summary: '',
+      provides: ['customer'],
+      fields: [],
+      testPick: '',
+      due: { label: 'Reward expiry', type: 'date', when: ['before', 'on', 'after'] },
+    },
+  };
+});
 
 // Pro features of the form, the schema and the pickers: groups, comparing with another field, custom field rules.
 const pro = criteriaFeatures.groups;
@@ -141,6 +165,70 @@ describe('Retries', () => {
     const node = () => editor.form.state.values.graph.nodes.find((each) => each.id === 'email')!;
     act(() => editor.form.setFieldValue('graph', (graph) => updateNodeRetries(graph, 'email', 0)));
     expect(node().data).not.toHaveProperty('retries');
+  });
+});
+
+describe('a due-date trigger’s timing', () => {
+  /** The template on the due-date trigger, with `due` as saved. */
+  const onDue = (due?: { when: 'before' | 'on' | 'after'; days?: number }): WorkflowGraph => {
+    const graph = live();
+    graph.nodes[0]!.data = { block: 'acme_reward_expires', config: {}, ...(due ? { due } : {}) };
+    return graph;
+  };
+  const days = () => container.querySelector<HTMLInputElement>('#step-due-days');
+  const choice = () => container.querySelector<HTMLElement>('[aria-label="Before, on or after"]');
+  const trigger = (editor: Editor) => editor.form.state.values.graph.nodes[0]!.data;
+  const type = (text: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(days(), text);
+      days()!.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+  it('shows the saved days and choice, worded for the number', () => {
+    mount(onDue({ when: 'before', days: 3 }), 'trigger');
+    expect(container.textContent).toContain('When');
+    expect(days()!.value).toBe('3');
+    expect(choice()!.textContent).toBe('days before');
+    expect(container.textContent).toContain('Counted in whole days from Reward expiry. Runs start at 8:00 store time.');
+  });
+
+  it('writes typed days into the node, singular for one', () => {
+    const editor = mount(onDue({ when: 'after', days: 3 }), 'trigger') as Editor;
+    type('1');
+    expect(trigger(editor).due).toEqual({ when: 'after', days: 1 });
+    expect(choice()!.textContent).toBe('day after');
+    type('');
+    expect(trigger(editor).due).toEqual({ when: 'after' });
+  });
+
+  it('has no days box on the day', () => {
+    mount(onDue({ when: 'on' }), 'trigger');
+    expect(days()).toBeNull();
+    expect(choice()!.textContent).toBe('On the day');
+  });
+
+  it('labels the control that is there: the days box, or the choice on the day', () => {
+    const labelled = () =>
+      container.querySelector(`#${container.querySelector('label[for^="step-due-"]')!.getAttribute('for')}`);
+    mount(onDue({ when: 'before', days: 3 }), 'trigger');
+    expect(labelled()).toBe(days());
+    act(() => root.unmount());
+    root = createRoot(container);
+    mount(onDue({ when: 'on' }), 'trigger');
+    expect(labelled()).toBe(choice());
+  });
+
+  it('says what is missing under the row, not at the top', () => {
+    mount(onDue(), 'trigger', 'review');
+    expect(container.textContent).toContain(
+      'Choose when the workflow starts: how many days before or after the date, or on the day.',
+    );
+    expect(notice()).toBeNull();
+  });
+
+  it('isn’t drawn for another trigger', () => {
+    mount(live(), 'trigger');
+    expect(choice()).toBeNull();
   });
 });
 

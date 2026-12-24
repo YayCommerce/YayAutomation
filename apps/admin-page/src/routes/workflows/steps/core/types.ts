@@ -85,6 +85,8 @@ export interface Step {
   category?: StepMeta['category'];
   /** Sends an email (PHP `EmailStep`): `customer` has an unsubscribe link, `staff` none. */
   email?: CatalogStepMeta['email'];
+  /** A due-date trigger: what is due and the timings it offers. */
+  due?: CatalogStepMeta['due'];
   defaults: () => Config;
   normalize: (config: Config) => Config;
   /** With the fields at the step (`fieldsAt()`), also the checks that need them. */

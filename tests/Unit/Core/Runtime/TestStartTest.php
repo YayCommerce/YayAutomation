@@ -66,9 +66,9 @@ final class TestStartTest extends TestCase {
             /** @var bool */
             public $strict = true;
 
-            public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {
+            public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0, ?string $expires_on = null ): bool {
                 $this->refuse( 'claim_subject' );
-                return parent::claim_subject( $workflow_id, $subject, $cooldown );
+                return parent::claim_subject( $workflow_id, $subject, $cooldown, $expires_on );
             }
 
             public function release_subject( int $workflow_id, string $subject ): void {

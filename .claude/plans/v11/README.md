@@ -4,12 +4,12 @@ Core and product work for v1.1, as `docs/ROADMAP-dev.md` § v1.1 lists it (desig
 
 Extensions are not here: they stay in `../ecosystem/` with lane A (`.claude/lanes/a.md`): activation-missing-plugin, yaymagic-live-preview, copy-scaffolds, then each product's real adapter in its own repo.
 
-Scope check (Dec 8, Jack): every v1.1 item in `docs/ROADMAP-dev.md` (V11.1–V11.10 and the whole Backlog line, not only picks), `docs/ROADMAP-v1.0.md` § Out of scope, `docs/extensions-roadmap.md` (D7, D10, D16, D22, D27–D30, D33) and `docs/workflow-core-design.md` §10 is in a plan below. Where the repo and the leader disagree, the leader's latest word wins. The [v1.1 release board](../versions/v1.1/v1.1-release-board.md) (D1, D2, Dec 21) replaces the Dec 7 note that put connectors and segments in v1.2: v1.1 also takes scheduling SC1–SC4 and SC11 (Jack, [scheduling-roadmap.md](../scheduling/scheduling-roadmap.md)) and connectors CN1–CN4 (Mike, [connectors-roadmap.md](../connectors/connectors-roadmap.md)). CN5 and later, and segments, ship in the first release they are ready for and never hold one. Their status lives in those roadmaps, not in the table below.
+Scope check (Dec 8, Jack): every v1.1 item in `docs/ROADMAP-dev.md` (V11.1–V11.10 and the whole Backlog line, not only picks), `docs/ROADMAP-v1.0.md` § Out of scope, `docs/extensions-roadmap.md` (D7, D10, D16, D22, D27–D30, D33) and `docs/workflow-core-design.md` §10 is in a plan below. Where the repo and the leader disagree, the leader's latest word wins. The [v1.1 release board](../versions/v1.1/v1.1-release-board.md) (D1, D2, Dec 21) replaces the Dec 7 note that put connectors and segments in v1.2: v1.1 also takes scheduling SC1–SC4 and SC11 (Jack, [scheduling-roadmap.md](../scheduling/scheduling-roadmap.md)) and connectors CN1, CN3, CN4, CN14 and CN5 Slack, with CN2 for Slack's channel list (Mike, [connectors-roadmap.md](../connectors/connectors-roadmap.md); board D3, D4, Dec 22). The other connectors, and segments, ship in the first release they are ready for and never hold one. Their status lives in those roadmaps, not in the table below.
 
 ## Rules for every v11 plan
 
 - **1.0 has shipped.** Pro 1.0.0 sites hold live data in the same tables. Every schema change bumps `yaymatik_db_version` and upgrades with dbDelta; workflows, graphs, waiting runs and unsubscribes saved by 1.0 keep working. Each plan proves it with an upgrade test.
-- **v1.2 must not rewrite core.** v1.2 ([release board](../versions/v1.2/v1.2-release-board.md)) is Mati (AI), template library TL1–TL2, subscribers SB1 and scheduling SC6; connectors CN5 and later and segments land in the first release they are ready for, under the same rule. If getting a v11 piece wrong would force v1.2 to rewrite `Executor`, `GraphSchema`, `Validator`, `Scope` or migrate data, the v11 plan gets it right now. Anything v1.2 can add as new classes, tables or MINOR API keys stays out ("no code for later" still holds: each seam below has a v1.1 user).
+- **v1.2 must not rewrite core.** v1.2 ([release board](../versions/v1.2/v1.2-release-board.md)) is Mati (AI), template library TL1–TL2, subscribers SB1 and scheduling SC6; connectors past v1.1's (CN1–CN5, CN14) and segments land in the first release they are ready for, under the same rule. If getting a v11 piece wrong would force v1.2 to rewrite `Executor`, `GraphSchema`, `Validator`, `Scope` or migrate data, the v11 plan gets it right now. Anything v1.2 can add as new classes, tables or MINOR API keys stays out ("no code for later" still holds: each seam below has a v1.1 user).
 - **Editions.** The runtime is Free (design §8): For each, Get data, Interval, Call workflow, retries, replay, manual runs, Switch, Set variable, Stop, tags. Pro: A/B split and templates that combine products (D7).
 - **WordPress.org.** Lite 1.0.0 is in review. Fixes for it go on `release/1.0` (tag `v1.0.0-wporg-r2`, plan 044), then merge into `develop`. `develop` stays at 1.0.0 until `release-1.1.0`. Lite 1.1 calls no external service.
 - **Declarative steps.** Every new step has `description`, typed settings and outputs, and its `handles`: the AI catalog in v1.2 reads them as they are.
@@ -130,7 +130,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Wait inside For each: allowed.
 - Call workflow: async in 1.1; waiting for a result and a Return step come later with "wait for event" (D14), as new files.
 - Consent per channel, opt-in mode and transactional-only workflows come right after tags, as plan 9b.
-- Slack message is connector CN5 (D30), shipped when ready (release board D1, Dec 21). Retries stay in 1.1: Send email and extensions use them now, HTTP request (CN4) in 1.1 too.
+- Slack message is connector CN5 (D30), in v1.1 by bot token (release board D4, Dec 22). Retries stay in 1.1: Send email and extensions use them now, HTTP request (CN4) in 1.1 too.
 - Order tags stay in 1.1, on the tags table.
 - Waiting runs on Update (design §10 P3): still cancelled in 1.1.
 - Get customers: accounts only; guests come through tags and segments.
@@ -139,4 +139,4 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 
 ## Out of scope for 1.1
 
-D11 search pickers and repeater, D12 promoting the API, D14 event timeline and waiting for events, D18 broadcasts, AI (v1.2), the extensions-roadmap "Deferred" lines. When ready, never holding 1.1: Slack message and the other connectors from CN5, segments.
+D11 search pickers and repeater, D12 promoting the API, D14 event timeline and waiting for events, D18 broadcasts, AI (v1.2), the extensions-roadmap "Deferred" lines. When ready, never holding 1.1: the connectors past CN5 and CN14 (Telegram, Discord and the rest), segments.

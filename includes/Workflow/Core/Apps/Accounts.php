@@ -181,7 +181,7 @@ final class Accounts {
         foreach ( (array) ( $graph['nodes'] ?? [] ) as $node ) {
             $config = (array) ( $node['data']['config'] ?? [] );
             $step   = StepRegistry::get( (string) ( $node['data']['block'] ?? '' ) );
-            // A step that isn't registered now (its plugin or license is off) still holds its account, under the one key an account field has.
+            // A step that isn't registered now (its plugin is off) still holds its account, under the one key an account field has.
             $keys = [ Field::ACCOUNT ];
             if ( $step ) {
                 $keys   = [];

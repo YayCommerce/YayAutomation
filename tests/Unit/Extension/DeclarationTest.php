@@ -376,4 +376,99 @@ final class DeclarationTest extends TestCase {
         $this->assertStringContainsString( 'Fact key "email" is a payload id key, "email" or a data item id.', $messages );
         $this->assertStringNotContainsString( 'amount', $messages );
     }
+
+    /**
+     * The trigger `acme_due` with this `due` key (and these extra args), or null when refused.
+     *
+     * @param mixed $due
+     * @param array $args
+     */
+    private static function due_trigger( $due, array $args = [] ): ?\YayMatik\Workflow\Extension\Register\ExtensionTrigger {
+        $module = Extensions::collect(
+            [],
+            function ( $registrar ) use ( $due, $args ) {
+                $registrar->module(
+                    [
+                        'id'    => 'acme',
+                        'label' => 'Acme',
+                    ]
+                )->trigger(
+                    'acme_due',
+                    $args + [
+                        'label'       => 'Reward expires',
+                        'description' => 'Starts before a reward expires.',
+                        'provides'    => [ 'customer' ],
+                        'due'         => $due,
+                    ]
+                );
+            }
+        )[0];
+        return $module->triggers()[0] ?? null;
+    }
+
+    /** What the last declaration in this request was refused for. */
+    private static function last_refusal(): string {
+        $recorded = Diagnostics::recorded();
+        return (string) ( end( $recorded )['message'] ?? '' );
+    }
+
+    /** @return array A valid `due` key. */
+    private static function due(): array {
+        return [
+            'label' => 'Reward expiry',
+            'type'  => 'date',
+            'list'  => fn( array $range ) => [],
+            'find'  => fn( string $id ) => null,
+        ];
+    }
+
+    public function test_a_due_key_makes_a_due_date_trigger_with_a_core_due_date_fact(): void {
+        $trigger = self::due_trigger( self::due() + [ 'when' => [ 'on', 'before' ] ], [ 'once_per' => 'subject' ] );
+
+        $this->assertSame( [ 'before', 'on' ], $trigger->due()['when'], 'in the order core offers them' );
+        $this->assertSame( 'date', $trigger->facts()['due_date']['type'] );
+        $this->assertSame( 'Reward expiry', $trigger->facts()['due_date']['label'] );
+        $this->assertFalse( $trigger->claims_per_workflow(), 'once_per is ignored: core claims per item and date' );
+        $this->assertSame(
+            [
+                'label' => 'Reward expiry',
+                'type'  => 'date',
+                'when'  => [ 'before', 'on' ],
+            ],
+            $trigger->client_meta()['due']
+        );
+        $this->assertContains( 'trigger.due_date', array_column( $trigger->client_meta()['facts'], 'key' ) );
+        $this->assertSame( [ 'before', 'on', 'after' ], self::due_trigger( self::due() )->due()['when'], 'all three by default' );
+        $this->assertNull( self::due_trigger( null )->due(), 'no due key: a plain trigger' );
+    }
+
+    public function test_a_bad_due_key_refuses_the_trigger(): void {
+        $cases = [
+            '"due" must be [ label, type, list, find ].' => 'soon',
+            '"due" needs a "label".'                     => [ 'label' => ' ' ] + self::due(),
+            '"due" "type" must be "date" or "datetime".' => [ 'type' => 'time' ] + self::due(),
+            '"due" "list" must be a callable.'           => [ 'list' => 'nope' ] + self::due(),
+            '"due" "find" must be a callable.'           => array_diff_key( self::due(), [ 'find' => 1 ] ),
+            '"due" "when" must be a list of "before", "on" and "after".' => [ 'when' => [ 'during' ] ] + self::due(),
+        ];
+        foreach ( $cases as $message => $due ) {
+            $this->assertNull( self::due_trigger( $due ), $message );
+            $this->assertSame( $message, self::last_refusal() );
+        }
+        foreach ( [ [], [ 'on', 'on' ], [ 'x' => 'on' ], [ [ 'on' ] ] ] as $when ) {
+            $this->assertNull( self::due_trigger( [ 'when' => $when ] + self::due() ), wp_json_encode( $when ) );
+        }
+    }
+
+    public function test_a_due_date_trigger_cant_declare_a_due_date_fact(): void {
+        $facts = [
+            'due_date' => [
+                'label' => 'Due',
+                'type'  => 'date',
+            ],
+        ];
+
+        $this->assertNull( self::due_trigger( self::due(), [ 'facts' => $facts ] ) );
+        $this->assertStringStartsWith( '"due_date" is the due date YayMatik adds', self::last_refusal() );
+    }
 }

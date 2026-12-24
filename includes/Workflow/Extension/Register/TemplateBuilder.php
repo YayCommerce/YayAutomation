@@ -26,7 +26,7 @@ final class TemplateBuilder {
     /**
      * The graph, or why the chain can't be one.
      *
-     * @param array $steps `[ [ id, step, config?, then?, otherwise? ], … ]`, the trigger first.
+     * @param array $steps `[ [ id, step, config?, due?, then?, otherwise? ], … ]`, the trigger first.
      * @return array|string
      */
     public static function graph( array $steps ) {
@@ -59,6 +59,9 @@ final class TemplateBuilder {
                 return "Step \"{$id}\": \"config\" must be an array.";
             }
             $step = '' === $block ? null : StepRegistry::get( $block );
+            if ( isset( $item['due'] ) && ( ! is_array( $item['due'] ) || ! $step instanceof ExtensionTrigger || ! $step->due() ) ) {
+                return "Step \"{$id}\": \"due\" is a due-date trigger's [ when, days ].";
+            }
             $kind = $step ? $step->kind() : null;
             if ( null === $kind ) {
                 return "Step \"{$id}\": unknown step \"{$block}\".";
@@ -93,7 +96,7 @@ final class TemplateBuilder {
                 'data'     => [
                     'block'  => $block,
                     'config' => $item['config'] ?? [],
-                ],
+                ] + ( isset( $item['due'] ) ? [ 'due' => $item['due'] ] : [] ),
             ];
             if ( null !== $above ) {
                 $graph['edges'][] = [

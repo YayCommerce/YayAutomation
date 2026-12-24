@@ -40,6 +40,7 @@ Each note: **Decision** · **Why** · **Rejected** · **Cost** · **For devs** (
 | [LA](#la-loop-actions) | Loop actions | Owner |
 | [IT](#it-interval-trigger) | Interval trigger | Owner |
 | [EX](#ex-extension-api-v1) | Extension API v1 | Owner |
+| [DD](#dd-due-dates) | Due-date triggers | Owner |
 | [VS](#vs-v11-scope) | v1.1 scope | Owner |
 
 "High" = recommended and accepted as-is. "Owner" = debated and decided by the product owner.
@@ -840,6 +841,43 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Opt-in mode quietly stops marketing to everyone who hasn't ticked yet; the dialog lists the workflows and the count. A cart workflow that only emails staff stops too for shoppers who didn't opt in.
 - A waiting run linked to the person only by a ref in a step value, with no loop rows, counts as hers and is cancelled.
 - Over-erase in the person's own run loses some history about others.
+
+## DD. Due dates
+
+**Decision.** Confirmed (Dec 22). Plan: `.claude/plans/scheduling/due-dates.md`. This part (PR a) covers the API, the sweep, claims and the checks; moving a run with its date (`yaymatik_due_changed`, `due_runs`) and yearly dates come later.
+
+- **D1 API shape.** A `due` key on an extension trigger (`label`, `type`, `list`, `find`, optional `when`), not a separate list plus a generic "Date reached" trigger. Picker, `provides`, facts, `matches`, templates and `feature( triggers )` work unchanged: one trigger id per date. Both callbacks are required: `find` is what makes the checks right.
+- **D2 Before / on / after.** Whole days only. "If nothing happened" is the plugin's job: the list returns open items only, `find` returns null once settled. The timing is `data.due = { when, days }` beside `config`, never inside it: `config` keys belong to the plugin.
+- **D3 Sweep.** Store calendar days, one pending `yaymatik_due_sweep` at the next 08:00 store time (`WallClock::at()`), always kept scheduled through `DailyJobs`. The run day is the last store day whose 08:00 has passed: a job Action Scheduler runs at 00:30 sweeps the day before. One chain per trigger, a due day at a time, pages of 200 by cursor, 2 minutes apart; a full page with no next cursor (or one on or before its own) starts its good items, then ends the chain unfinished. Yesterday's fire days are caught up when yesterday's chain didn't finish (`yaymatik_due_swept_<trigger>`, moved forward only), only for items still ahead.
+- **D4 Activation never fires for the past.** A fire day counts only when its 08:00 is after `activated_at`. Update keeps `activated_at`; Deactivate → Activate sets it again.
+- **D5 Claims (DB 20).** `due:` + sha256( trigger | item | due day ), per workflow; `trigger_claims.expires_on` 2 days after the later of the due day and fire day, deleted by Cleanup; every other claim keeps `NULL` and never expires. A moved date that goes on re-keys in one transaction with the scope save (`INSERT IGNORE` the new key: free, old one expired, or taken); a failed query rolls back and waits, never reads as "taken".
+- **D9 Edition.** Free: engine, due triggers and checks. Customer inactive stays Pro.
+- **D10 Split.** PR a ships alone: a gone or moved date never reaches an action with effects; a run that already ran steps ends, and the sweep starts the new date on its fire day.
+- **D11 First users.** The example plugin's reward expiry; YayLoyalty's points expiry and YayPricing's rule end are their teams' work after PR a.
+- **D12 Also.** One wait for "can't read it now": `StepResult::unavailable()` and `Executor::UNAVAILABLE_BACKOFF` (2, 5, 15 minutes) shared by consent and `find`. The start check has no row, so it saves `position.check`. A test run takes the first item due within a year and never claims. Due claims hold no personal data and aren't exported or erased. Health id `due_sweep_job`. A plugin turned off between sweep and action: its actions are Skipped.
+- **Checks (review, Dec 24).** "Still ahead" limits the sweep and the start check of a run with no step rows (the same date, no longer ahead: "<label> is already past.", claim released), not a later action: an owner may put a Wait past the date, and `find` decides. A condition after a Wait reads the facts as the last action check refreshed them; refreshed facts aren't asked of `matches` again. `{{ trigger.due_date }}` prints `Y-m-d`, as every date fact; `| date` gives the store format.
+- **D6–D8** (yearly dates, moving runs, `due_runs`) are decided in the plan and built later.
+
+**Why.**
+- Plugins know their dates; core knows time, claims and runs. A list and a find let core own "once per item and date" and "never act on a stale date" without an event from the plugin.
+- Days on the store calendar match what owners mean by "3 days before", across DST.
+- Hashed keys have one shape, fit the column and never hold an email; an expiry keeps the table from growing with every date.
+
+**Rejected.**
+- A generic "Date reached" trigger naming a list (a second id that `feature()` and privacy must know).
+- Settings inside `config` (would collide with a released plugin's keys).
+- A rolling 24 h window; a per-workflow sweep hour (later); hours or minutes before a date.
+- An `UPDATE` re-key (can't tell a held key from a failed query; reads an expired key as taken).
+- Searching `runs.scope` to find an item's runs (PR b adds `due_runs`).
+
+**Cost.**
+- 20,000 items due on one day take 100 pages, about 3 h 20 min: the last start near 11:20.
+- An Update that raises N loses items whose new fire day is already past; items already claimed for a due date get nothing again.
+- One `find` per slice of every due run that reaches an action with effects.
+- In PR a a moved item whose run already ran steps ends, and the new date's run may repeat a coupon or an email.
+
+**For devs.**
+- A due trigger never fires: `yaymatik_fire` on it starts nothing. Try one with `dev/example-extension` and `./run.sh due-sweep`, `wake-run`, `due-reset`; `./run.sh check-due-dates` checks it at scale. `tests/Contract/DueListContract.php` is what another plugin's tests extend.
 
 ## VS. v1.1 scope
 
