@@ -75,10 +75,10 @@ When `start_from()` copies a design, it replaces YayMail's customer and site sho
 ### 6. Activate asks about the hand-over (D)
 - In the editor, Activate saves first (as it does now), then **re-fetches the workflow**, and only then opens `ActivateDialog`. The overlaps then come from the graph being activated.
 - A hand-over held from before is shown in the dialog as checked (`handedOver && overlaps`), so the owner sees it every time and can uncheck it.
-- `POST /workflows/{id}/activate` `handOver` becomes the full list of overlapping features the workflow holds after Activate: checked ones are added, unchecked ones given back, in the same write. A held feature that no longer overlaps is left as it is (the Overview shows it).
+- `POST /workflows/{id}/activate` takes `handOver` (checked: added) and `giveBack` (held ones the owner unchecked: given back), in the same write. A held feature the dialog didn't show keeps its state (the Overview shows it).
 
 ## Checkpoints
-1. **YayMatik core** — Risk: 2 — `group` in `init`; `open_on` editor key (`Declaration`, catalog, step panel); `variables` in the editor `context`; `customer.username`, `customer.display_name`, `site.reset_password_button`; the Activate dialog (re-fetch, held hand-overs shown) and `handOver` as the full list; spec §5.6 and §7.1, one 1.1.0 changelog entry, stubs, surface snapshot, `./run.sh meta-fixture`. Tests: Vitest for groups and numbering, `open_on` and the dialog; PHPUnit for the new fields and for `handOver` (add, give back, both in one write, a non-overlapping held feature kept).
+1. **YayMatik core** — Risk: 2 — `group` in `init`; `open_on` editor key (`Declaration`, catalog, step panel); `variables` in the editor `context`; `customer.username`, `customer.display_name`, `site.reset_password_button`; the Activate dialog (re-fetch, held hand-overs shown), `handOver` + `giveBack`; spec §5.6 and §7.1, one 1.1.0 changelog entry, stubs, surface snapshot, `./run.sh meta-fixture`. Tests: Vitest for groups and numbering, `open_on` and the dialog; PHPUnit for the new fields and for `handOver` (add, give back, both in one write, a non-overlapping held feature kept).
 2. **YayMail** — Risk: 2 — `use_design` toggle and field order; `open_on`; confirm before Start from replaces a design; `build_email()` and `validate()` honour the toggle; grouped variable menu; cursor fix; shortcode → merge tag on copy (only available variables; plain tags in attributes); sync to YayMagic. Tests: customizer Vitest for the menu and the insert position; PHP for the copy transform. Browser: `/wcheck` on the full flow (toggle → Start from → editor opens with chips → insert variables mid-line → change Start from asks first → Activate shows the hand-over → one email).
 
 ## Out of Scope
@@ -99,9 +99,10 @@ When `start_from()` copies a design, it replaces YayMail's customer and site sho
 - 18: changing Start from over an existing design asks before it replaces it.
 - 19: a shortcode becomes a merge tag only when that variable exists at the step (core sends `variables` in the editor context); plain tags inside attributes.
 - 20: `open_on`, `init.group` and `context.variables` go in one Extension API 1.1.0 changelog entry.
-- 21: Activate's `handOver` is the full list of held overlapping features.
+- 21: Activate's `handOver` is the full list of held overlapping features. Revised after review: an explicit `giveBack`, so a stale dialog never gives back a feature it didn't show.
 - 22: no fallback for pre-`use_design` workflows: YayMail shipped the step in 4.4.9, but YayMatik hasn't shipped, so no such workflow exists outside dev sites.
 - 23: `customer.order_count` and `customer.total_spent` are later work.
+- 24: `customer.username` and `customer.display_name` are free (`CustomerData`), revised from Pro by the user. Pro already has `paid_order_count` and `total_spent`.
 
 ## Meta
 - Target branch: `feature/ecosystem-yaymail-editor-fixes` (YayMatik)
