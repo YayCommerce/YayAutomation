@@ -312,4 +312,27 @@ final class DueSchemaTest extends TestCase {
         );
         $this->assertNull( $issue( [ 'when' => 'on' ] ) );
     }
+
+    public function test_a_stored_timing_the_trigger_no_longer_offers_blocks_activate(): void {
+        // Saved while the plugin still offered "after", as a stored graph reaches Activate unprepared.
+        $graph = self::graph(
+            [
+                'when' => 'after',
+                'days' => 3,
+            ]
+        );
+        $issue = null;
+        foreach ( Validator::errors(
+            [
+                'name'  => 'Due',
+                'graph' => $graph,
+            ]
+        ) as $error ) {
+            if ( 't' === ( $error['nodeId'] ?? '' ) ) {
+                $issue = $error;
+            }
+        }
+
+        $this->assertSame( 'due', $issue['field'] ?? null );
+    }
 }

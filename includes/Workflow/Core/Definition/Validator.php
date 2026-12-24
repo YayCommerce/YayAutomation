@@ -814,8 +814,12 @@ final class Validator {
             ] : null;
         }
 
-        if ( $step instanceof ExtensionTrigger && $step->due() && ! DueTiming::of( $node ) ) {
-            return self::issue( 'invalid_config', Messages::get( 'dueRequired' ), 'due' );
+        if ( $step instanceof ExtensionTrigger && $step->due() ) {
+            // A plugin update may drop a choice a stored graph still holds.
+            $timing = DueTiming::of( $node );
+            if ( ! $timing || ! in_array( $timing['when'], (array) $step->due()['when'], true ) ) {
+                return self::issue( 'invalid_config', Messages::get( 'dueRequired' ), 'due' );
+            }
         }
         $config = $node['data']['config'];
         $valid  = $step->validate( $config );
