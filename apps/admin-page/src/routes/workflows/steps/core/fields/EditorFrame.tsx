@@ -1,7 +1,7 @@
-import { useContext, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { EmailPreview, StepId } from '@yaymatik/types';
-import { Info, Paintbrush, X } from 'lucide-react';
-import { __ } from '@wordpress/i18n';
+import { Copy, Info, Paintbrush, X } from 'lucide-react';
+import { __, sprintf } from '@wordpress/i18n';
 
 import {
   AlertDialog,
@@ -17,7 +17,9 @@ import { Button, LoadingButton } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/sonner';
 import type { Config } from '../types';
+import { visibleFields } from './catalogSchema';
 import { useEditorTools, type EditorDesign } from './editorTools';
+import { editorVariableGroups } from './editorVariables';
 import { useEditorChannel, type EditorSend } from './useEditorChannel';
 import { VariableScopeContext } from './variableScope';
 
@@ -42,22 +44,62 @@ const remember = (stepId: string, field: string, value: string | number, label?:
   else meta.options.push({ value: String(value), label: label ?? String(value) });
 };
 
+/** Whether the setting may be put back to this value: blank, or one of its options. */
+const accepts = (stepId: string, field: string, value: string) => {
+  const meta = window.yayMatikMeta.automation.steps[stepId as StepId]?.fields.find((f) => f.key === field);
+  return value === '' || (meta?.options?.some((option) => option.value === value) ?? false);
+};
+
+/** Whether the step shows the setting the editor fills: a hidden one isn't used, so there's nothing to design. */
+const showsField = (stepId: string, field: string, config: Config) => {
+  const fields = window.yayMatikMeta.automation.steps[stepId as StepId]?.fields ?? [];
+  const meta = fields.find((f) => f.key === field);
+  return !meta || visibleFields(fields, config).includes(meta);
+};
+
 interface Opened {
   url: string;
   channel: string;
   sample: { orderId: number | null; userId: number | null };
 }
 
-/** Under another plugin's step form: its editor button and the note that designs aren't versioned (§5.6). */
-export function editorFooter(stepId: string, editor: { field: string; button: string }, title: string) {
-  return function EditorFooter({ config }: { config: Config }) {
+/**
+ * Under another plugin's step form: its editor button and the note that designs aren't versioned (§5.6). `openOn`:
+ * the setting whose change to a value opens the editor by itself, what a new design is copied from. The form shows it
+ * while there's no design, or while `copying`. Not drawn while the editor's own setting is hidden.
+ */
+export function editorFooter(
+  stepId: string,
+  editor: { field: string; button: string; openOn?: string },
+  title: string,
+) {
+  return function EditorFooter({
+    config,
+    copying = false,
+    onCopying,
+  }: {
+    config: Config;
+    copying?: boolean;
+    onCopying?: (copying: boolean) => void;
+  }) {
     const tools = useEditorTools();
-    const { variables } = useContext(VariableScopeContext);
+    const scope = useContext(VariableScopeContext);
+    const { variables } = scope;
     const [opened, setOpened] = useState<Opened | null>(null);
     const [opening, setOpening] = useState(false);
-    if (!tools) return null;
+    // The latest open(), for the effect: it's redefined each render.
+    const openLatest = useRef<() => void>(() => undefined);
+    const watched = editor.openOn ? config[editor.openOn] : undefined;
+    const lastWatched = useRef(watched);
+    useEffect(() => {
+      const changed = watched !== lastWatched.current;
+      lastWatched.current = watched;
+      if (changed && watched !== undefined && watched !== null && watched !== '') openLatest.current();
+    }, [watched]);
+    if (!tools || !showsField(stepId, editor.field, config)) return null;
 
     const open = async () => {
+      if (opening || opened) return;
       setOpening(true);
       try {
         const target = await tools.open();
@@ -69,13 +111,46 @@ export function editorFooter(stepId: string, editor: { field: string; button: st
       }
     };
 
+    openLatest.current = () => void open();
+    const groups = editorVariableGroups(variables, scope);
+    const value = config[editor.field] ?? '';
+    const source = editor.openOn ? String(config[editor.openOn] ?? '') : '';
+    const isBlankStart = !!editor.openOn && value === '' && source === '';
+    const copiedFrom =
+      value !== '' && !copying && source !== ''
+        ? window.yayMatikMeta.automation.steps[stepId as StepId]?.fields
+            .find((f) => f.key === editor.openOn)
+            ?.options?.find((option) => option.value === source)?.label
+        : undefined;
+
     return (
-      <div className="flex flex-col gap-2">
-        <LoadingButton variant="outline" size="sm" className="self-start" loading={opening} onClick={open}>
-          <Paintbrush />
-          {editor.button}
-        </LoadingButton>
-        <p className="text-muted-foreground flex items-center gap-1.5 text-[12.5px]">
+      // With the form's own gap-2 above any footer: gap-4 under the last setting.
+      <div className="mt-2 flex flex-col gap-2">
+        {copiedFrom && (
+          <p className="text-muted-foreground text-xs/normal">
+            {/* translators: %s: what the design was copied from, e.g. an email's name */}
+            {sprintf(__('Copied from: %s', 'yaymatik-automation-for-woocommerce'), copiedFrom)}
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          {copying ? (
+            <Button variant="outline" size="sm" onClick={() => onCopying?.(false)}>
+              {__('Keep the current design', 'yaymatik-automation-for-woocommerce')}
+            </Button>
+          ) : (
+            <LoadingButton variant="outline" size="sm" loading={opening} onClick={open}>
+              <Paintbrush />
+              {isBlankStart ? __('Start with a blank design', 'yaymatik-automation-for-woocommerce') : editor.button}
+            </LoadingButton>
+          )}
+          {editor.openOn && value !== '' && !copying && (
+            <Button variant="outline" size="sm" onClick={() => onCopying?.(true)}>
+              <Copy />
+              {__('Copy from another email', 'yaymatik-automation-for-woocommerce')}
+            </Button>
+          )}
+        </div>
+        <p className="text-muted-foreground flex items-center gap-1.5 text-xs/normal">
           <Info className="size-3.5 shrink-0" aria-hidden />
           {__('Design changes apply to live emails at once.', 'yaymatik-automation-for-woocommerce')}
         </p>
@@ -84,7 +159,7 @@ export function editorFooter(stepId: string, editor: { field: string; button: st
             title={title}
             opened={opened}
             init={{
-              value: config[editor.field] ?? '',
+              value,
               config,
               sample: opened.sample,
               locale: document.documentElement.lang || 'en-US',
@@ -92,6 +167,7 @@ export function editorFooter(stepId: string, editor: { field: string; button: st
                 path: variable.key,
                 label: variable.label,
                 type: variable.type,
+                group: groups.get(variable.key) ?? '',
               })),
             }}
             onSave={(value, saved) => {
@@ -100,7 +176,16 @@ export function editorFooter(stepId: string, editor: { field: string; button: st
               tools.save(editor.field, value);
             }}
             onPreview={tools.preview}
-            onClose={() => setOpened(null)}
+            onRestore={(value) => {
+              if (!editor.openOn || !accepts(stepId, editor.openOn, value)) return;
+              // Not a choice of the owner's: it mustn't open the editor again.
+              lastWatched.current = value;
+              tools.save(editor.openOn, value);
+            }}
+            onClose={() => {
+              setOpened(null);
+              onCopying?.(false);
+            }}
           />
         )}
       </div>
@@ -115,6 +200,7 @@ export function EditorFrame({
   init,
   onSave,
   onPreview,
+  onRestore,
   onClose,
 }: {
   title: string;
@@ -122,6 +208,8 @@ export function EditorFrame({
   init: Record<string, unknown>;
   onSave: (value: string | number, label?: string) => void;
   onPreview: (design: EditorDesign) => Promise<EmailPreview>;
+  /** Puts the `open_on` setting back as it was before the owner's last choice. */
+  onRestore?: (value: string) => void;
   onClose: () => void;
 }) {
   const frame = useRef<HTMLIFrameElement>(null);
@@ -129,7 +217,13 @@ export function EditorFrame({
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState(false);
-  const close = () => (dirty ? setConfirming(true) : onClose());
+  // The `open_on` value to put back when it closes now: the editor is still asking about the new one.
+  const restore = useRef<string | undefined>(undefined);
+  const close = () => {
+    if (dirty) return setConfirming(true);
+    if (restore.current !== undefined) onRestore?.(restore.current);
+    onClose();
+  };
 
   // Only the latest request's reply is sent: an earlier one may come back after it.
   const preview = async (design: EditorDesign, send: EditorSend) => {
@@ -149,10 +243,16 @@ export function EditorFrame({
   useEditorChannel(frame, opened.channel, init, (message, send) => {
     if (message.type === 'change') {
       setDirty(message.dirty);
+      restore.current = message.openOnValue;
       setError('');
     } else if (message.type === 'save') onSave(message.value, message.label);
-    else if (message.type === 'cancel') close();
-    else if (message.type === 'preview') void preview(message, send);
+    else if (message.type === 'cancel') {
+      if (message.openOnValue !== undefined) {
+        restore.current = undefined;
+        onRestore?.(message.openOnValue);
+      }
+      close();
+    } else if (message.type === 'preview') void preview(message, send);
     else setError(message.message);
   });
 

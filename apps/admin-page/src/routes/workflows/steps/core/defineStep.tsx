@@ -100,6 +100,10 @@ export function defineStep<TConfig extends Config>({
     const [initial] = useState(() => normalize(config));
     // The latest values, for the footer.
     const [current, setCurrent] = useState(initial);
+    // An editor with `openOn` shows one setting at a time: what a new design is copied from, then the design.
+    const [copying, setCopying] = useState(false);
+    const { field: editorField = '', openOn } = catalog?.editor ?? {};
+    const hasDesign = !['', null, undefined].includes(current[editorField] as string | null | undefined);
     const change = (next: Config) => {
       setCurrent(next as TConfig);
       onChange(next);
@@ -107,13 +111,19 @@ export function defineStep<TConfig extends Config>({
     const form = Form ? (
       <Form config={initial} onChange={change as (config: TConfig) => void} />
     ) : (
-      <StepForm fields={fields} schema={schema as v.GenericSchema<Config>} config={initial} onChange={change} />
+      <StepForm
+        fields={fields}
+        schema={schema as v.GenericSchema<Config>}
+        config={initial}
+        onChange={change}
+        oneOf={openOn ? { shown: hasDesign && !copying ? editorField : openOn, editorField, openOn } : undefined}
+      />
     );
     if (!Footer) return form;
     return (
       <div className="flex flex-col gap-2">
         {form}
-        <Footer config={current} />
+        <Footer config={current} copying={copying} onCopying={setCopying} />
       </div>
     );
   }

@@ -141,9 +141,10 @@ export interface CatalogStepMeta extends StepMeta {
   result?: string;
   /**
    * Another plugin's iframe editor: the config field its `save` fills, and the button's label. `deleteNote`: what
-   * the plugin deletes with a workflow whose step has that field filled, shown when deleting it.
+   * the plugin deletes with a workflow whose step has that field filled, shown when deleting it. `openOn`: the
+   * setting whose change to a value opens the editor.
    */
-  editor?: { field: string; button: string; deleteNote?: string };
+  editor?: { field: string; button: string; deleteNote?: string; openOn?: string };
 }
 
 export type DataFieldType = 'number' | 'string' | 'enum' | 'date' | 'boolean' | 'list' | 'meta';

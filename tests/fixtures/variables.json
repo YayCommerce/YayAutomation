@@ -47,6 +47,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products"
             ]
         },
@@ -177,6 +178,8 @@
                 "order.customer.first_name",
                 "order.customer.last_name",
                 "order.customer.full_name",
+                "order.customer.username",
+                "order.customer.display_name",
                 "order.customer.phone",
                 "order.customer.billing_country",
                 "order.customer.is_first_order",
@@ -196,6 +199,8 @@
                 "customer.first_name",
                 "customer.last_name",
                 "customer.full_name",
+                "customer.username",
+                "customer.display_name",
                 "customer.phone",
                 "customer.billing_country",
                 "customer.is_first_order",
@@ -218,6 +223,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products"
             ]
         },
@@ -348,6 +354,8 @@
                 "order.customer.first_name",
                 "order.customer.last_name",
                 "order.customer.full_name",
+                "order.customer.username",
+                "order.customer.display_name",
                 "order.customer.phone",
                 "order.customer.billing_country",
                 "order.customer.is_first_order",
@@ -367,6 +375,8 @@
                 "customer.first_name",
                 "customer.last_name",
                 "customer.full_name",
+                "customer.username",
+                "customer.display_name",
                 "customer.phone",
                 "customer.billing_country",
                 "customer.is_first_order",
@@ -389,6 +399,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products",
                 "steps.c.result",
                 "steps.note.type"
@@ -521,6 +532,8 @@
                 "order.customer.first_name",
                 "order.customer.last_name",
                 "order.customer.full_name",
+                "order.customer.username",
+                "order.customer.display_name",
                 "order.customer.phone",
                 "order.customer.billing_country",
                 "order.customer.is_first_order",
@@ -540,6 +553,8 @@
                 "customer.first_name",
                 "customer.last_name",
                 "customer.full_name",
+                "customer.username",
+                "customer.display_name",
                 "customer.phone",
                 "customer.billing_country",
                 "customer.is_first_order",
@@ -562,6 +577,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products",
                 "steps.c.result"
             ]
@@ -652,6 +668,8 @@
                 "order.customer.first_name",
                 "order.customer.last_name",
                 "order.customer.full_name",
+                "order.customer.username",
+                "order.customer.display_name",
                 "order.customer.phone",
                 "order.customer.billing_country",
                 "order.customer.is_first_order",
@@ -671,6 +689,8 @@
                 "customer.first_name",
                 "customer.last_name",
                 "customer.full_name",
+                "customer.username",
+                "customer.display_name",
                 "customer.phone",
                 "customer.billing_country",
                 "customer.is_first_order",
@@ -693,6 +713,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products"
             ]
         },
@@ -793,6 +814,8 @@
                 "order.customer.first_name",
                 "order.customer.last_name",
                 "order.customer.full_name",
+                "order.customer.username",
+                "order.customer.display_name",
                 "order.customer.phone",
                 "order.customer.billing_country",
                 "order.customer.is_first_order",
@@ -812,6 +835,8 @@
                 "customer.first_name",
                 "customer.last_name",
                 "customer.full_name",
+                "customer.username",
+                "customer.display_name",
                 "customer.phone",
                 "customer.billing_country",
                 "customer.is_first_order",
@@ -834,6 +859,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products",
                 "steps.sv.value"
             ]
@@ -981,6 +1007,8 @@
                 "order.customer.first_name",
                 "order.customer.last_name",
                 "order.customer.full_name",
+                "order.customer.username",
+                "order.customer.display_name",
                 "order.customer.phone",
                 "order.customer.billing_country",
                 "order.customer.is_first_order",
@@ -1000,6 +1028,8 @@
                 "customer.first_name",
                 "customer.last_name",
                 "customer.full_name",
+                "customer.username",
+                "customer.display_name",
                 "customer.phone",
                 "customer.billing_country",
                 "customer.is_first_order",
@@ -1022,6 +1052,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products",
                 "steps.sv.value"
             ]
@@ -1165,6 +1196,8 @@
                 "order.customer.first_name",
                 "order.customer.last_name",
                 "order.customer.full_name",
+                "order.customer.username",
+                "order.customer.display_name",
                 "order.customer.phone",
                 "order.customer.billing_country",
                 "order.customer.is_first_order",
@@ -1184,6 +1217,8 @@
                 "customer.first_name",
                 "customer.last_name",
                 "customer.full_name",
+                "customer.username",
+                "customer.display_name",
                 "customer.phone",
                 "customer.billing_country",
                 "customer.is_first_order",
@@ -1206,6 +1241,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products",
                 "steps.fe.count",
                 "steps.sv.value",
@@ -1351,6 +1387,8 @@
                 "order.customer.first_name",
                 "order.customer.last_name",
                 "order.customer.full_name",
+                "order.customer.username",
+                "order.customer.display_name",
                 "order.customer.phone",
                 "order.customer.billing_country",
                 "order.customer.is_first_order",
@@ -1370,6 +1408,8 @@
                 "customer.first_name",
                 "customer.last_name",
                 "customer.full_name",
+                "customer.username",
+                "customer.display_name",
                 "customer.phone",
                 "customer.billing_country",
                 "customer.is_first_order",
@@ -1392,6 +1432,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products"
             ]
         },
@@ -1447,6 +1488,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products"
             ]
         },
@@ -1515,6 +1557,7 @@
                 "site.welcome_links",
                 "site.shop_button",
                 "site.account_button",
+                "site.reset_password_button",
                 "site.new_products"
             ]
         }

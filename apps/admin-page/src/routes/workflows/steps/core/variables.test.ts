@@ -106,6 +106,7 @@ describe('availableVariables', () => {
         'site.welcome_links',
         'site.shop_button',
         'site.account_button',
+        'site.reset_password_button',
         'site.new_products',
         'steps.c.box',
       ]),

@@ -687,6 +687,8 @@
             "customer.first_name": "lite",
             "customer.last_name": "lite",
             "customer.full_name": "lite",
+            "customer.username": "lite",
+            "customer.display_name": "lite",
             "customer.phone": "lite",
             "customer.billing_country": "lite",
             "customer.is_first_order": "lite",
@@ -760,6 +762,7 @@
             "site.welcome_links": "lite",
             "site.shop_button": "lite",
             "site.account_button": "lite",
+            "site.reset_password_button": "lite",
             "site.new_products": "lite"
         }
     },

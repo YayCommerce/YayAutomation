@@ -10,9 +10,9 @@ export const MAX_VALUE_LENGTH = 191;
 /** What an editor page may send; any other `type` is ignored. */
 export type EditorMessage =
   | { type: 'ready' }
-  | { type: 'change'; value: unknown; dirty: boolean }
+  | { type: 'change'; value: unknown; dirty: boolean; openOnValue?: string }
   | { type: 'save'; value: string | number; label?: string }
-  | { type: 'cancel' }
+  | { type: 'cancel'; openOnValue?: string }
   | { type: 'error'; message: string }
   | { type: 'preview'; subject?: string; html: string };
 
@@ -35,12 +35,14 @@ export function readEditorMessage(
   ) {
     return null;
   }
+  const openOnValue = typeof data.open_on_value === 'string' ? { openOnValue: data.open_on_value } : {};
   switch (data.type) {
     case 'ready':
+      return { type: 'ready' };
     case 'cancel':
-      return { type: data.type };
+      return { type: 'cancel', ...openOnValue };
     case 'change':
-      return { type: 'change', value: data.value, dirty: data.dirty === true };
+      return { type: 'change', value: data.value, dirty: data.dirty === true, ...openOnValue };
     case 'save': {
       const { value } = data;
       const fits =

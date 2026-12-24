@@ -217,9 +217,9 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
       <ActivateDialog
         open={activateOpen}
         onOpenChange={setActivateOpen}
-        onConfirm={(handOver) =>
+        onConfirm={(choice) =>
           void activate({
-            handOver,
+            ...choice,
             onSuccess: () => setRefused(null),
             onIssues: (refusedIssues) => setRefused({ workflow, issues: refusedIssues }),
           }).finally(() => setActivateOpen(false))

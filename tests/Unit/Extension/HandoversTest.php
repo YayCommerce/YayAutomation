@@ -320,4 +320,12 @@ final class HandoversTest extends TestCase {
         $property->setAccessible( true );
         $property->setValue( null, $value );
     }
+
+    public function test_activate_hands_over_the_checked_and_gives_back_only_the_unchecked(): void {
+        // Checked: added if it overlaps. Unchecked: given back. Not shown: kept as it was. Nothing new: no write.
+        $this->assertSame( [ 'b' ], Handovers::held_after( [], [ 'a', 'b' ], [ 'b', 'stale' ], [] ) );
+        $this->assertSame( [ 'old', 'b' ], Handovers::held_after( [ 'a', 'old' ], [ 'a', 'b' ], [ 'b' ], [ 'a' ] ) );
+        $this->assertNull( Handovers::held_after( [ 'a' ], [ 'a', 'b' ], [], [] ), 'held but not shown' );
+        $this->assertNull( Handovers::held_after( [ 'b', 'a' ], [ 'a', 'b' ], [ 'a', 'b' ], [] ) );
+    }
 }

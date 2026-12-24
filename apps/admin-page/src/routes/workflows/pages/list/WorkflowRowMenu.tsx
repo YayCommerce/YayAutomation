@@ -128,7 +128,7 @@ function RowDialogs({
       <ActivateDialog
         open={action === 'activate'}
         onOpenChange={closeOnDismiss}
-        onConfirm={(handOver) => void activate({ handOver }).finally(onClose)}
+        onConfirm={(choice) => void activate(choice).finally(onClose)}
         pending={pending}
         name={workflow.name}
         handovers={workflow.handovers}

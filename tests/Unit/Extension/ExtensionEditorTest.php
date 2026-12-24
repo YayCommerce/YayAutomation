@@ -36,6 +36,11 @@ final class ExtensionEditorTest extends TestCase {
                         'type'  => 'textarea',
                         'label' => 'Note',
                     ],
+                    'start'     => [
+                        'type'    => 'select',
+                        'label'   => 'Start from',
+                        'options' => [ 'a' => 'A' ],
+                    ],
                 ],
                 'handle'      => fn( array $config, $step ) => $step->done(),
                 'editor'      => $editor + [
@@ -62,6 +67,15 @@ final class ExtensionEditorTest extends TestCase {
         $this->assertSame( 'Its designs are deleted too.', self::action( [ 'delete_note' => 'Its designs are deleted too.' ] )->client_meta()['editor']['deleteNote'] );
         $this->assertNull( self::action( [ 'delete_note' => ' ' ] ) );
         $this->assertNull( self::action( [ 'delete_note' => true ] ) );
+    }
+
+    public function test_open_on_goes_to_the_catalog_and_must_be_another_setting(): void {
+        $this->assertSame( 'start', self::action( [ 'open_on' => 'start' ] )->client_meta()['editor']['openOn'] );
+        $this->assertNull( self::action( [ 'open_on' => 'note' ] ), 'not a select' );
+        $this->assertArrayNotHasKey( 'openOn', self::action( [] )->client_meta()['editor'] );
+        $this->assertNull( self::action( [ 'open_on' => 'design_id' ] ), 'the editor field itself' );
+        $this->assertNull( self::action( [ 'open_on' => 'nope' ] ) );
+        $this->assertNull( self::action( [ 'open_on' => 3 ] ) );
     }
 
     public function test_the_field_must_be_a_declared_text_or_select_field(): void {

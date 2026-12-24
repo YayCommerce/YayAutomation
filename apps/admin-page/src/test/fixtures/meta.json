@@ -3408,6 +3408,14 @@
                         "block": true
                     },
                     {
+                        "key": "site.reset_password_button",
+                        "label": "Reset password button",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": false,
+                        "block": true
+                    },
+                    {
                         "key": "site.new_products",
                         "label": "Newest products",
                         "type": "string",
@@ -6530,6 +6538,20 @@
                     {
                         "key": "customer.full_name",
                         "label": "Customer full name",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "customer.username",
+                        "label": "Customer username",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "customer.display_name",
+                        "label": "Customer display name",
                         "type": "string",
                         "valueType": "string",
                         "conditional": true

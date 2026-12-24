@@ -167,4 +167,76 @@ describe('EditorFrame', () => {
     expect(document.querySelector('iframe')).toBeNull();
     delete steps.acme_mail;
   });
+
+  it('puts the open_on setting back on a cancel that asks for it, without opening the editor again', async () => {
+    const steps = window.yayMatikMeta.automation.steps as Record<string, unknown>;
+    steps.acme_mail = {
+      ...meta.automation.steps.send_email,
+      fields: [{ key: 'start_from', type: 'select', label: 'Start from', options: [{ value: 'a' }, { value: 'b' }] }],
+    };
+    const save = vi.fn();
+    const open = vi.fn(async () => ({ url: 'about:blank', sample: { orderId: null, userId: null } }));
+    const Footer = editorFooter(
+      'acme_mail',
+      { field: 'design_id', button: 'Customize design', openOn: 'start_from' },
+      'Send rewards email',
+    );
+    container = document.body.appendChild(document.createElement('div'));
+    root = createRoot(container);
+    const tools = { open, save, preview: vi.fn() };
+    const render = (start_from: string) =>
+      act(async () =>
+        root.render(
+          <EditorToolsContext.Provider value={tools}>
+            <Footer config={{ design_id: '7', start_from }} />
+          </EditorToolsContext.Provider>,
+        ),
+      );
+    await render('a');
+    await render('b');
+    expect(open).toHaveBeenCalledTimes(1);
+
+    send(document.querySelector('iframe')!, { type: 'cancel', open_on_value: 'a' });
+    expect(save).toHaveBeenCalledWith('start_from', 'a');
+    expect(document.querySelector('iframe')).toBeNull();
+    await render('a');
+    expect(open).toHaveBeenCalledTimes(1);
+
+    await render('b');
+    expect(open).toHaveBeenCalledTimes(2);
+    send(document.querySelector('iframe')!, { type: 'cancel', open_on_value: 'unknown' });
+    expect(save).toHaveBeenCalledTimes(1);
+    delete steps.acme_mail;
+  });
+
+  it('hides the button and its note while the editor’s setting is hidden', async () => {
+    const steps = window.yayMatikMeta.automation.steps as Record<string, unknown>;
+    steps.acme_mail = {
+      ...meta.automation.steps.send_email,
+      fields: [
+        { key: 'use_design', type: 'toggle', label: 'Use a design' },
+        { key: 'design_id', type: 'select', label: 'Design', showIf: { field: 'use_design', value: true } },
+      ],
+    };
+    const Footer = editorFooter('acme_mail', { field: 'design_id', button: 'Customize design' }, 'Send rewards email');
+    container = document.body.appendChild(document.createElement('div'));
+    root = createRoot(container);
+    const tools = { open: vi.fn(), save: vi.fn(), preview: vi.fn() };
+    const render = (use_design: boolean) =>
+      act(async () =>
+        root.render(
+          <EditorToolsContext.Provider value={tools}>
+            <Footer config={{ design_id: '7', use_design }} />
+          </EditorToolsContext.Provider>,
+        ),
+      );
+    await render(false);
+    expect(container.textContent).toBe('');
+    await render(true);
+    expect(button('Customize design')).toBeDefined();
+    expect(container.textContent).toContain('Design changes apply to live emails at once.');
+    await render(false);
+    expect(container.textContent).toBe('');
+    delete steps.acme_mail;
+  });
 });

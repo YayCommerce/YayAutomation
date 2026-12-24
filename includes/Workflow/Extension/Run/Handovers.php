@@ -203,6 +203,23 @@ final class Handovers {
     }
 
     /**
+     * The features a workflow holds after Activate, or null when they don't change. Only a feature the dialog showed
+     * and the owner unchecked is given back: one it didn't show (stale data, another tab) keeps its state.
+     *
+     * @param string[] $held
+     * @param string[] $overlaps
+     * @param string[] $hand_over
+     * @param string[] $give_back
+     */
+    public static function held_after( array $held, array $overlaps, array $hand_over, array $give_back ): ?array {
+        $after  = array_values( array_unique( array_merge( array_diff( $held, $give_back ), array_intersect( $hand_over, $overlaps ) ) ) );
+        $sorted = $after;
+        sort( $sorted );
+        sort( $held );
+        return $sorted === $held ? null : $after;
+    }
+
+    /**
      * The features a graph also sends: its trigger is one of theirs and a step emails the customer.
      *
      * @param array $graph
