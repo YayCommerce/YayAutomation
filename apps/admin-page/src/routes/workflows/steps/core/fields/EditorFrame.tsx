@@ -1,4 +1,4 @@
-import { useContext, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import type { EmailPreview, StepId } from '@yaymatik/types';
 import { Info, Paintbrush, X } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
@@ -49,17 +49,34 @@ interface Opened {
   sample: { orderId: number | null; userId: number | null };
 }
 
-/** Under another plugin's step form: its editor button and the note that designs aren't versioned (§5.6). */
-export function editorFooter(stepId: string, editor: { field: string; button: string }, title: string) {
+/**
+ * Under another plugin's step form: its editor button and the note that designs aren't versioned (§5.6). `openOn`:
+ * the setting whose change to a value opens the editor by itself.
+ */
+export function editorFooter(
+  stepId: string,
+  editor: { field: string; button: string; openOn?: string },
+  title: string,
+) {
   return function EditorFooter({ config }: { config: Config }) {
     const tools = useEditorTools();
     const scope = useContext(VariableScopeContext);
     const { variables } = scope;
     const [opened, setOpened] = useState<Opened | null>(null);
     const [opening, setOpening] = useState(false);
+    // The latest open(), for the effect: it's redefined each render.
+    const openLatest = useRef<() => void>(() => undefined);
+    const watched = editor.openOn ? config[editor.openOn] : undefined;
+    const lastWatched = useRef(watched);
+    useEffect(() => {
+      const changed = watched !== lastWatched.current;
+      lastWatched.current = watched;
+      if (changed && watched !== undefined && watched !== null && watched !== '') openLatest.current();
+    }, [watched]);
     if (!tools) return null;
 
     const open = async () => {
+      if (opening || opened) return;
       setOpening(true);
       try {
         const target = await tools.open();
@@ -71,6 +88,7 @@ export function editorFooter(stepId: string, editor: { field: string; button: st
       }
     };
 
+    openLatest.current = () => void open();
     const groups = editorVariableGroups(variables, scope);
 
     return (

@@ -291,6 +291,7 @@ Rules:
     'button' => __( 'Customize design', 'yaymail' ),
     'url'    => fn( array $ctx ): string => admin_url( 'admin.php?page=yaymail&embed=yaymatik&template=' . rawurlencode( $ctx['value'] ) ),
     'delete_note' => __( 'Its email designs in YayMail are deleted too.', 'yaymail' ), // optional
+    'open_on'     => 'start_from',               // optional: another select setting; choosing a value in it opens the editor
 ],
 ```
 
@@ -316,6 +317,7 @@ Rules:
 - Deleting a step does not delete the plugin's template: old versions may still point at it. `\YayMatik\Extension\YayMatik::references( step_id, field ): array` lists every value still used by any version or draft.
 - Deleting a workflow deletes its versions, and its waiting runs can't go on without them. After the delete, core fires `do_action( 'yaymatik_workflow_deleted', int $id, array $graphs )`, `$graphs` being every version's and draft's graph the workflow had. The plugin deletes what it made for the workflow that `references()` no longer lists: a workflow duplicated from it may share a value. A throw is logged and the workflow stays deleted, but the plugins after it on the hook don't run: catch your own errors. (Q8, revised)
 - `delete_note` (optional): plain text the delete dialog adds, once per plugin, when a step of the workflow has `field` filled. Declare it only if the plugin deletes something on `yaymatik_workflow_deleted`.
+- `open_on` (optional): another `select` setting of the action. When the owner sets it to a non-empty value, core opens the editor, as if the button was clicked. Not `field` itself.
 
 ## 6. Data items and data fields (conditions + merge tags)
 

@@ -124,7 +124,8 @@
             "field",
             "button",
             "url",
-            "delete_note"
+            "delete_note",
+            "open_on"
         ],
         "template_keys": [
             "label",
