@@ -13,7 +13,7 @@ Keep working the customer list out on each read (`includes/Workflow/Core/Query/C
 
 ## Checkpoints
 1. ✅ Faster customer list and stats — Risk: 2 — the rewrite, unit tests on the new SQL, the benchmark on both stores, check-all `--wp-env`.
-2. ✅ Slow posts-storage stores — Risk: 2 — past 20,000 orders kept as posts, segments say they're slow and how to make them fast (HPOS); nothing is switched off. The Segments page loads each count on its own. "Count now" for very large stores waits for a design go.
+2. ✅ Slow posts-storage stores — Risk: 2 — past 20,000 orders kept as posts, a note says counts can take a moment and how to make them faster (HPOS); nothing is switched off. The Segments page loads each count on its own. "Count now" for very large stores waits for a design go.
 
 ## Out of Scope
 - "Bought a product" rules: still read through the per-customer list.
@@ -24,7 +24,7 @@ Keep working the customer list out on each read (`includes/Workflow/Core/Query/C
 - 58: segment speed blocks v1.1 for HPOS stores at 50,000 orders: confirmed.
 - 59: no more speed work for stores past 50,000 orders until real demand shows: confirmed.
 - 60: segments off on posts storage past 20,000 orders: replaced by 61.
-- 61: a: nothing switched off; a "slow" note past 20,000 orders kept as posts, counts load one by one; workflows and broadcasts run as on HPOS: confirmed.
+- 61: a: nothing switched off; a note past 20,000 orders kept as posts, counts load one by one; workflows and broadcasts run as on HPOS: confirmed.
 
 ## Results
 Dec 24, wp-env (MariaDB 12.3), 50,000 orders (median; before → after). Members match before on every segment; paid order count and total spent match `CustomerStats` for 200 sampled customers on both stores.

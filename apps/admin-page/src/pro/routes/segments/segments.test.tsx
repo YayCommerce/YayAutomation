@@ -106,10 +106,10 @@ describe('Segments page', () => {
     data.segments = [
       { ...vip, id: 3, name: 'Big spenders', templateId: 'vip', count: null, workflows: 0, broadcasts: 0 },
     ];
-    window.yayMatikPro.segmentsSlow = 'Segments are slow on stores that keep more than 20,000 orders as posts.';
+    window.yayMatikPro.segmentsSlow = 'Your store has a lot of orders, so segment counts can take a moment to show.';
     try {
       await renderAt('/segments');
-      expect(container.querySelector('[role="alert"]')?.textContent).toContain('more than 20,000 orders');
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('a lot of orders');
       await act(async () => {});
       expect(container.querySelector('tbody tr')!.textContent).toContain(new Intl.NumberFormat().format(4321));
     } finally {

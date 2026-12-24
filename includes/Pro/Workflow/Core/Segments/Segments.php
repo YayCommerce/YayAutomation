@@ -47,11 +47,7 @@ final class Segments {
         if ( (int) $orders <= self::POSTS_LIMIT ) {
             return null;
         }
-        return sprintf(
-            /* translators: %s: a number of orders, e.g. 20,000 */
-            __( 'Segments are slow on stores that keep more than %s orders as posts: counts and previews can take a while. Switch to HPOS (WooCommerce › Settings › Advanced › Features) to make them fast.', 'yaymatik-automation-for-woocommerce' ),
-            number_format_i18n( self::POSTS_LIMIT )
-        );
+        return __( 'Your store has a lot of orders, so segment counts can take a moment to show. For faster counts, turn on High-performance order storage in WooCommerce › Settings › Advanced › Features.', 'yaymatik-automation-for-woocommerce' );
     }
 
     /**
