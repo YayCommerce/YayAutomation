@@ -53,8 +53,20 @@ abstract class DueListContract extends TestCase {
      * @param string     $day
      * @return string[]
      */
-    private static function on( array $items, string $day ): array {
-        return array_column( array_filter( $items, fn( $item ) => 0 === strpos( $item[1], $day ) ), 0 );
+    private function on( array $items, string $day ): array {
+        return array_column( array_filter( $items, fn( $item ) => $this->day_of( $item[1] ) === $day ), 0 );
+    }
+
+    /**
+     * The store day of a due value: core counts a `datetime` (UTC) on the store's calendar.
+     *
+     * @param string $due
+     */
+    private function day_of( string $due ): string {
+        if ( 'date' === $this->due()['type'] ) {
+            return $due;
+        }
+        return ( new \DateTimeImmutable( $due, new \DateTimeZone( 'UTC' ) ) )->setTimezone( wp_timezone() )->format( 'Y-m-d' );
     }
 
     /**
@@ -66,13 +78,16 @@ abstract class DueListContract extends TestCase {
     private function read_day( string $day, int $limit ): array {
         $all   = [];
         $after = null;
+        // The store day's midnight to the next, in UTC.
+        $start = new \DateTimeImmutable( "{$day} 00:00:00", wp_timezone() );
+        $utc   = new \DateTimeZone( 'UTC' );
         do {
             $page = ( $this->due()['list'] )(
                 [
                     'from'     => $day,
                     'to'       => $day,
-                    'from_utc' => "{$day} 00:00:00",
-                    'to_utc'   => gmdate( 'Y-m-d 00:00:00', strtotime( "{$day} +1 day" ) ),
+                    'from_utc' => $start->setTimezone( $utc )->format( 'Y-m-d H:i:s' ),
+                    'to_utc'   => $start->modify( '+1 day' )->setTimezone( $utc )->format( 'Y-m-d H:i:s' ),
                     'after'    => $after,
                     'limit'    => $limit,
                 ]
@@ -106,14 +121,18 @@ abstract class DueListContract extends TestCase {
 
     public function test_a_day_lists_only_its_items_once_each_across_pages_in_due_then_id_order(): void {
         $items = $this->items();
-        $first = self::on( $items, '2031-05-01' );
+        $first = $this->on( $items, '2031-05-01' );
         foreach ( [ 200, 1, 2 ] as $limit ) {
             $read = $this->read_day( '2031-05-01', $limit );
             $this->assertEqualsCanonicalizing( $first, array_column( $read, 'id' ), "limit {$limit}: each item of the day once" );
             $order = array_map( fn( $item ) => $item['due'] . '|' . $item['id'], $read );
             $this->assertSame( array_values( array_unique( $order ) ), $order, "limit {$limit}: no item twice" );
+            $sorted = $read;
+            // By due, then id; a numeric id as a number ("10" after "9").
+            usort( $sorted, fn( $a, $b ) => [ $a['due'], $a['id'] ] === [ $b['due'], $b['id'] ] ? 0 : ( $a['due'] === $b['due'] ? strnatcmp( $a['id'], $b['id'] ) : strcmp( $a['due'], $b['due'] ) ) );
+            $this->assertSame( array_column( $sorted, 'id' ), array_column( $read, 'id' ), "limit {$limit}: in due, then id order" );
         }
-        $this->assertSame( self::on( $items, '2031-05-02' ), array_column( $this->read_day( '2031-05-02', 200 ), 'id' ), 'another day: its own items only' );
+        $this->assertSame( $this->on( $items, '2031-05-02' ), array_column( $this->read_day( '2031-05-02', 200 ), 'id' ), 'another day: its own items only' );
     }
 
     public function test_find_gives_the_listed_item_and_null_once_settled(): void {
@@ -139,6 +158,6 @@ abstract class DueListContract extends TestCase {
         $this->move( $ids[1], $new );
         $this->assertSame( $new, ( $this->due()['find'] )( $ids[1] )['due'] ?? null );
         $this->assertNotContains( $ids[1], array_column( $this->read_day( '2031-05-01', 200 ), 'id' ) );
-        $this->assertContains( $ids[1], array_column( $this->read_day( '2031-05-09', 200 ), 'id' ) );
+        $this->assertContains( $ids[1], array_column( $this->read_day( $this->day_of( $new ), 200 ), 'id' ) );
     }
 }

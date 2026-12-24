@@ -1,7 +1,8 @@
 <?php
 /**
- * For due-reset.sh, in wp-cli: deletes the workflows on the example's "Reward expires" trigger with their runs, the coupons those
- * runs made, the example's rewards and expiry rows, every due-date claim, the sweep's day markers and the list's diagnostics.
+ * For due-reset.sh, in wp-cli: deletes the workflows on the example's "Reward expires" trigger with their runs and jobs, the
+ * coupons those runs made, the example's rewards and expiry rows, every due-date claim, the trigger's pending sweep pages, the
+ * sweep's day markers and the list's diagnostics.
  *
  * @package YayMatik
  */
@@ -10,6 +11,8 @@
 
 require_once __DIR__ . '/lib/due-dev.php';
 
+use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
+use YayMatik\Workflow\Core\Runtime\DueSweep;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
@@ -35,9 +38,22 @@ foreach ( $workflows as $id ) {
     WorkflowStore::deactivate( $id );
     WorkflowStore::delete( $id );
 }
-if ( $runs ) {
-    $wpdb->query( 'DELETE FROM ' . RunStepStore::table() . ' WHERE run_id IN (' . implode( ',', $runs ) . ')' );
-    $wpdb->query( 'DELETE FROM ' . RunStore::table() . ' WHERE id IN (' . implode( ',', $runs ) . ')' );
+foreach ( $runs as $id ) {
+    as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $id ], ActionSchedulerQueue::GROUP );
+    as_unschedule_all_actions( ActionSchedulerQueue::RECOVER_HOOK, [ $id ], ActionSchedulerQueue::GROUP );
+}
+RunStore::delete_with_steps( $runs );
+// A real 08:00 sweep's chain would go on starting runs after the reset.
+foreach ( as_get_scheduled_actions(
+    [
+        'hook'     => DueSweep::PAGE_HOOK,
+        'status'   => 'pending',
+        'per_page' => -1,
+    ]
+) as $action ) {
+    if ( YAYMATIK_DUE_TRIGGER === ( $action->get_args()[0] ?? '' ) ) {
+        as_unschedule_action( DueSweep::PAGE_HOOK, $action->get_args(), $action->get_group() );
+    }
 }
 
 $table   = Acme_Rewards::expiry_table();
@@ -52,9 +68,11 @@ $claims  = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE subject LIK
 $options = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'yaymatik_due_swept_' ) . '%' ) );
 wp_cache_flush();
 delete_option( Acme_Rewards::FIND_FAILS );
-// The diagnostics of the reward list and find (step 14 makes find throw), so Health check › Extensions is clean again.
+// The diagnostics of the reward list and find (FIND_FAILS makes find throw), so Health check › Extensions is clean again. Keyed
+// by module and callback: Diagnostics::record() finds an entry by its key.
+$ours   = [ 'list ' . YAYMATIK_DUE_TRIGGER, 'find ' . YAYMATIK_DUE_TRIGGER, 'list ' . YAYMATIK_DUE_TRIGGER . ' slow', 'find ' . YAYMATIK_DUE_TRIGGER . ' slow' ];
 $errors = (array) get_option( Diagnostics::OPTION, [] );
-$kept   = array_values( array_filter( $errors, fn( $entry ) => ! in_array( $entry['callback'] ?? '', [ 'list ' . YAYMATIK_DUE_TRIGGER, 'find ' . YAYMATIK_DUE_TRIGGER ], true ) ) );
+$kept   = array_filter( $errors, fn( $entry ) => ! in_array( $entry['callback'] ?? '', $ours, true ) );
 $noted  = count( $errors ) - count( $kept );
 update_option( Diagnostics::OPTION, $kept );
 

@@ -24,7 +24,7 @@ Nothing is released between a and b, so b adds its table with its own bump; neit
 ```php
 $m->trigger( 'acme_rewards_reward_expires', [
     'label'       => __( 'Reward expires', 'acme-rewards' ),
-    'description' => __( 'Starts a set number of days before, on or after a reward expires.', 'acme-rewards' ),
+    'description' => __( 'Starts a set number of days before a reward expires, or on the day.', 'acme-rewards' ),
     'category'    => 'customer',
     'provides'    => [ 'customer', 'acme_rewards_reward' ],
     'facts'       => [ 'points' => [ 'label' => __( 'Points', 'acme-rewards' ), 'type' => 'number' ] ],
