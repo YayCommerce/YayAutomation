@@ -10,8 +10,9 @@ final class InvalidQuery extends \RuntimeException {
 
     /**
      * @param string $message_key A key of `Messages::all()`.
+     * @param mixed  ...$args      Its placeholders.
      */
-    public function __construct( string $message_key ) {
-        parent::__construct( esc_html( Messages::get( $message_key ) ) );
+    public function __construct( string $message_key, ...$args ) {
+        parent::__construct( esc_html( Messages::get( $message_key, ...$args ) ) );
     }
 }

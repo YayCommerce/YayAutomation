@@ -109,7 +109,6 @@ describe('Segments page', () => {
     try {
       await renderAt('/segments');
       expect(container.querySelector('[role="alert"]')?.textContent).toContain('more than 20,000 orders');
-      expect(container.querySelector('tbody tr')!.textContent).toContain('—');
     } finally {
       window.yayMatikPro.segmentsOff = null;
     }

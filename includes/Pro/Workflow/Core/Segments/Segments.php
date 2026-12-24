@@ -4,6 +4,7 @@ namespace YayMatik\Pro\Workflow\Core\Segments;
 use YayMatik\Workflow\Actions\GetCustomers;
 use YayMatik\Workflow\Actions\GetData;
 use YayMatik\Workflow\Core\Data\CustomerStats;
+use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\RefResolver;
@@ -41,17 +42,13 @@ final class Segments {
         if ( false === $orders ) {
             global $wpdb;
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- cached in a transient for a day.
-            $orders = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_type = %s', $wpdb->posts, 'shop_order' ) );
+            $orders = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE post_type = %s AND post_status NOT IN ('trash', 'auto-draft', 'wc-checkout-draft')", $wpdb->posts, 'shop_order' ) );
             set_transient( 'yaymatik_posts_orders', $orders, DAY_IN_SECONDS );
         }
         if ( (int) $orders <= self::POSTS_LIMIT ) {
             return null;
         }
-        return sprintf(
-            /* translators: %s: a number of orders */
-            __( 'Segments are off on stores that keep more than %s orders as posts: they would take too long to count. Switch to HPOS (WooCommerce › Settings › Advanced › Features) to use them.', 'yaymatik-automation-for-woocommerce' ),
-            number_format_i18n( self::POSTS_LIMIT )
-        );
+        return Messages::get( 'segmentsOff', number_format_i18n( self::POSTS_LIMIT ) );
     }
 
     /**
@@ -64,9 +61,8 @@ final class Segments {
      * @throws InvalidQuery When a segment reads itself, through others or not.
      */
     public static function has( string $id, Entity $customers, int $now ): array {
-        $off = self::off();
-        if ( null !== $off ) {
-            throw new InvalidQuery( $off ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- shown as text.
+        if ( null !== self::off() ) {
+            throw new InvalidQuery( 'segmentsOff', number_format_i18n( self::POSTS_LIMIT ) );
         }
         $segment = SegmentStore::find( (int) $id );
         if ( ! $segment ) {

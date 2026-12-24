@@ -166,7 +166,11 @@ function SegmentsTable({ segments }: { segments: SegmentRow[] }) {
               </TableCell>
               <TableCell
                 className="text-right tabular-nums"
-                title={__('Counted when the page opened', 'yaymatik-automation-for-woocommerce')}
+                title={
+                  window.yayMatikPro.segmentsOff
+                    ? undefined
+                    : __('Counted when the page opened', 'yaymatik-automation-for-woocommerce')
+                }
               >
                 {segment.count === null ? <span className="text-muted-foreground">—</span> : n(segment.count)}
               </TableCell>
