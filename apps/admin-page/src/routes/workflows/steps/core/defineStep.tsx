@@ -131,6 +131,7 @@ export function defineStep<TConfig extends Config>({
     handles: (config) => (handles ? handles(normalize(config)) : catalog.handles),
     container: catalog.container,
     retryable: catalog.retryable,
+    retryNote: catalog.retryNote,
     ends: catalog.ends,
     category: catalog.category,
     email: catalog.email,

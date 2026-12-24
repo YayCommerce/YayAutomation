@@ -22,6 +22,7 @@ export function inactiveSteps(): Record<string, Step> {
         handles: () => [],
         container: false,
         retryable: false,
+        retryNote: '',
         ends: false,
         defaults: () => ({}),
         normalize: (config) => config,

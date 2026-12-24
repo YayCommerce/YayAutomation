@@ -132,7 +132,44 @@ final class Accounts {
         return is_wp_error( $input ) ? $input : $type->check( $input['secret'], $input['fields'] );
     }
 
-    /** @return array[] Per app id: `accounts` and `reenter` (how many can't be read). */
+    /** Accounts whose key a service refused, as account id => the sealed key it refused: a key saved since then isn't refused. */
+    private const REFUSED = 'yaymatik_refused_accounts';
+
+    /**
+     * Marks an account's key "needs updating" after the service refused it. The key stays: the next run tries it again, as the
+     * service may have been wrong for a moment.
+     *
+     * @param int    $id
+     * @param string $sealed The sealed key the refused request used.
+     */
+    public static function refused( int $id, string $sealed ): void {
+        $refused        = (array) get_option( self::REFUSED, [] );
+        $refused[ $id ] = $sealed;
+        update_option( self::REFUSED, $refused, false );
+    }
+
+    /**
+     * The service took the account's key again.
+     *
+     * @param int $id
+     */
+    public static function accepted( int $id ): void {
+        $refused = (array) get_option( self::REFUSED, [] );
+        if ( isset( $refused[ $id ] ) ) {
+            unset( $refused[ $id ] );
+            update_option( self::REFUSED, $refused, false );
+        }
+    }
+
+    /**
+     * @param array $row
+     */
+    private static function is_refused( array $row ): bool {
+        $refused = (array) get_option( self::REFUSED, [] );
+        return isset( $refused[ $row['id'] ] ) && $refused[ $row['id'] ] === (string) $row['secret'];
+    }
+
+    /** @return array[] Per app id: `accounts` and `reenter` (how many can't be read or were refused). */
     public static function counts(): array {
         $counts = [];
         foreach ( AccountStore::all() as $row ) {
@@ -141,7 +178,7 @@ final class Accounts {
                 'reenter'  => 0,
             ];
             $counts[ $row['app'] ]['accounts'] += 1;
-            $counts[ $row['app'] ]['reenter']  += null === SecretBox::open( $row['secret'] ) ? 1 : 0;
+            $counts[ $row['app'] ]['reenter']  += null === SecretBox::open( $row['secret'] ) || self::is_refused( $row ) ? 1 : 0;
         }
         return $counts;
     }
@@ -282,7 +319,7 @@ final class Accounts {
             'label'     => (string) $row['label'],
             'fields'    => (object) $row['meta'],
             'last4'     => null === $secret ? '' : SecretBox::last4( $secret ),
-            'status'    => null === $secret ? 'reenter' : 'ok',
+            'status'    => null === $secret ? 'reenter' : ( self::is_refused( $row ) ? 'refused' : 'ok' ),
             'usedBy'    => $used_by,
             'createdAt' => VersionStore::to_iso( (string) $row['created_at'] ),
         ];

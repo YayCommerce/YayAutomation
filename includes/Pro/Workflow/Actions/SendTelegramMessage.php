@@ -3,6 +3,7 @@ namespace YayMatik\Pro\Workflow\Actions;
 
 use YayMatik\Pro\Workflow\Apps\Telegram;
 use YayMatik\Utils\SecretBox;
+use YayMatik\Workflow\Core\Apps\Accounts;
 use YayMatik\Workflow\Core\Data\Values;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Trigger;
@@ -18,7 +19,7 @@ class SendTelegramMessage extends SendChatMessage {
     // Telegram refuses a longer message; it counts UTF-16 code units, so an emoji is two.
     private const MAX = 4096;
 
-    /** @var string The sealed token of the last request built, so a refusal empties only that token. */
+    /** @var string The sealed token of the last request built, so a refusal marks only that token. */
     private $sealed = '';
 
     /** @var string The same token, opened: kept out of any error text run history shows. */
@@ -108,17 +109,16 @@ class SendTelegramMessage extends SendChatMessage {
             $sent['detail']['line'] = str_replace( $this->token, '••••', $sent['detail']['line'] );
         }
         $answer = json_decode( $sent['body'], true );
-        if ( ! is_array( $answer ) || ! empty( $answer['ok'] ) ) {
+        if ( ! is_array( $answer ) ) {
+            return $sent;
+        }
+        if ( ! empty( $answer['ok'] ) ) {
+            Accounts::accepted( (int) $config['account'] );
             return $sent;
         }
         $code = (int) ( $answer['error_code'] ?? $sent['status'] );
         if ( in_array( $code, Telegram::TOKEN_ERRORS, true ) ) {
-            $row = AccountStore::find( (int) $config['account'] );
-            // A token saved since the request was sent stays.
-            if ( $row && $row['secret'] === $this->sealed ) {
-                // An empty secret is the account's "Re-enter the key" state.
-                AccountStore::update( $row['id'], $row['label'], $row['meta'], '' );
-            }
+            Accounts::refused( (int) $config['account'], $this->sealed );
         }
         $message                = Telegram::error_message( $code, (string) ( $answer['description'] ?? '' ) );
         $sent['ok']             = false;

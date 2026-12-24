@@ -202,7 +202,7 @@ final class SendSlackMessageTest extends TestCase {
         $this->assertSame( [], array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
     }
 
-    public function test_a_refused_token_marks_the_account_re_enter(): void {
+    public function test_a_refused_token_is_kept_and_marked(): void {
         $this->slack(
             [
                 'ok'    => false,
@@ -215,9 +215,24 @@ final class SendSlackMessageTest extends TestCase {
 
         $this->assertSame( 'failed', $result->status() );
         $this->assertStringContainsString( 'Update it in Integrations › Slack', $result->message() );
-        $update = array_values( array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
-        $this->assertSame( '', $update[0][2]['secret'] );
-        $this->assertSame( [ 'id' => 7 ], $update[0][3] );
+        // The key stays, so the next run tries it again; the account only shows "Key needs updating".
+        $this->assertSame( [], array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
+        $this->assertCount( 1, (array) get_option( 'yaymatik_refused_accounts', [] ) );
+    }
+
+    public function test_a_token_slack_takes_again_is_no_longer_marked(): void {
+        $GLOBALS['yaymatik_test_options']['yaymatik_refused_accounts'] = [ 7 => $this->sealed ];
+        $this->slack(
+            [
+                'ok'      => true,
+                'channel' => 'C1',
+                'ts'      => '1700000000.000100',
+            ]
+        );
+        $this->account();
+        ( new SendSlackMessage() )->run( new Scope( [] ), self::config( [ 'thread' => false ] ) );
+
+        $this->assertSame( [], get_option( 'yaymatik_refused_accounts' ) );
     }
 
     public function test_a_thread_slack_no_longer_takes_is_dropped_and_the_message_starts_a_new_one(): void {

@@ -247,10 +247,15 @@ export function AccountDialog({
             help={
               reenter
                 ? __(
-                    'The service rejected the key, or this site moved to a new address. Paste the key again.',
+                    'This site moved to a new address, so the saved key can’t be read. Paste the key again.',
                     'yaymatik-automation-for-woocommerce',
                   )
-                : undefined
+                : account?.status === 'refused'
+                  ? __(
+                      'The service refused this key on the last run. Check it, or paste a new one.',
+                      'yaymatik-automation-for-woocommerce',
+                    )
+                  : undefined
             }
             value={input.secret}
             onChange={(secret) => change({ secret })}

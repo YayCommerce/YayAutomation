@@ -122,7 +122,7 @@ final class SendTelegramMessageTest extends TestCase {
         $this->assertStringNotContainsString( 'secret-token', (string) wp_json_encode( $result->detail() ) );
     }
 
-    public function test_a_refused_token_empties_it_so_the_account_asks_for_it_again(): void {
+    public function test_a_refused_token_is_kept_and_marked(): void {
         $this->telegram(
             [
                 'ok'          => false,
@@ -134,9 +134,9 @@ final class SendTelegramMessageTest extends TestCase {
         $this->account();
         $this->account();
         ( new SendTelegramMessage() )->run( new Scope( [] ), self::config() );
-
-        $update = array_values( array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
-        $this->assertSame( '', $update[0][2]['secret'] ?? null );
+        // The key stays, so the next run tries it again; the account only shows "Key needs updating".
+        $this->assertSame( [], array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
+        $this->assertCount( 1, (array) get_option( 'yaymatik_refused_accounts', [] ) );
     }
 
     public function test_a_long_message_is_cut_at_telegrams_length_counting_an_emoji_as_two(): void {

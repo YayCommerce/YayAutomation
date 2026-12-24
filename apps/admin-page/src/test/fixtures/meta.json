@@ -68,6 +68,7 @@
                 "summary": "{{ config.unit }} · {{ config.weekdays }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -385,6 +386,7 @@
                 "summary": "When a workflow run fails",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -403,6 +405,7 @@
                 "summary": "When another workflow calls this one",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -444,6 +447,7 @@
                 "summary": "When you click Run now",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -462,6 +466,7 @@
                 "summary": "When another app sends data to this workflow’s webhook URL",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -485,6 +490,7 @@
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [
                     {
                         "id": "then",
@@ -549,6 +555,7 @@
                 "summary": "{{ config.cases }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [
                     {
                         "id": "default",
@@ -576,6 +583,7 @@
                 "summary": "{{ config.variants }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [
                     {
                         "id": "a",
@@ -620,6 +628,7 @@
                 "summary": "Wait {{ config.delay }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -667,6 +676,7 @@
                 "summary": "{{ config.name }} = {{ config.value }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -730,6 +740,7 @@
                 "summary": "{{ config.reason }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": true,
@@ -757,6 +768,7 @@
                 "summary": "{{ config.source }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [
                     {
                         "id": "body",
@@ -810,6 +822,7 @@
                 "summary": "Call workflow #{{ config.workflow }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -850,6 +863,7 @@
                 "summary": "Until {{ config.time }} · {{ config.weekdays }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -920,6 +934,7 @@
                 "summary": "{{ config.method }} {{ config.url }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1046,6 +1061,7 @@
                 "summary": "Send all data from the trigger, as JSON",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1076,6 +1092,7 @@
                 "summary": "{{ config.message }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "If the app answers slowly, a retry may post the message twice.",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1210,6 +1227,7 @@
                 "summary": "{{ config.message }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "If the app answers slowly, a retry may post the message twice.",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1299,6 +1317,7 @@
                 "summary": "{{ config.message }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "If the app answers slowly, a retry may post the message twice.",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1339,6 +1358,7 @@
                 "summary": "{{ config.message }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "If the app answers slowly, a retry may post the message twice.",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1388,6 +1408,7 @@
                 "summary": "{{ config.email }} to {{ config.audience }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1463,6 +1484,7 @@
                 "summary": "Tag {{ config.email }} in {{ config.audience }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1522,6 +1544,7 @@
                 "summary": "When a new order is created",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1543,6 +1566,7 @@
                 "summary": "{{ config.from }} → {{ config.to }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1656,6 +1680,7 @@
                 "summary": "When an order is paid",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1678,6 +1703,7 @@
                 "summary": "When an order is refunded",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1699,6 +1725,7 @@
                 "summary": "{{ config.note_type }} added to an order",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1756,6 +1783,7 @@
                 "summary": "When a cart is abandoned",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1777,6 +1805,7 @@
                 "summary": "When a checkout is abandoned",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1797,6 +1826,7 @@
                 "summary": "When a customer creates an account",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1826,6 +1856,7 @@
                 "summary": "{{ config.name }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1860,6 +1891,7 @@
                 "summary": "When a product review is approved",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1881,6 +1913,7 @@
                 "summary": "When {{ config.days }} days without an order",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1912,6 +1945,7 @@
                 "summary": "When a customer reaches {{ config.count }} paid orders",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1943,6 +1977,7 @@
                 "summary": "When a customer’s total spent reaches {{ config.amount }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -1982,6 +2017,7 @@
                 "summary": "When a user logs in · once every {{ config.days }} days",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2054,118 +2090,6 @@
                             {
                                 "value": "shop_manager",
                                 "label": "Shop manager"
-                            },
-                            {
-                                "value": "bookly_supervisor",
-                                "label": "Bookly Supervisor"
-                            },
-                            {
-                                "value": "bookly_administrator",
-                                "label": "Bookly Administrator"
-                            },
-                            {
-                                "value": "medarbejder",
-                                "label": "Medarbejder"
-                            },
-                            {
-                                "value": "seller",
-                                "label": "Vendor"
-                            },
-                            {
-                                "value": "vendor_staff",
-                                "label": "Vendor Staff"
-                            },
-                            {
-                                "value": "wcfm_vendor",
-                                "label": "Store Vendor"
-                            },
-                            {
-                                "value": "disable_vendor",
-                                "label": "Disable Vendor"
-                            },
-                            {
-                                "value": "wcwp_pending",
-                                "label": "Pending"
-                            },
-                            {
-                                "value": "wcwp_wholesale",
-                                "label": "Wholesale"
-                            },
-                            {
-                                "value": "vip-1",
-                                "label": "VIP 1"
-                            },
-                            {
-                                "value": "lp_teacher",
-                                "label": "LP Instructor"
-                            },
-                            {
-                                "value": "diamon",
-                                "label": "Diamon"
-                            },
-                            {
-                                "value": "gold",
-                                "label": "Gold"
-                            },
-                            {
-                                "value": "silver",
-                                "label": "Silver"
-                            },
-                            {
-                                "value": "bronze",
-                                "label": "Bronze"
-                            },
-                            {
-                                "value": "platinum",
-                                "label": "Platinum"
-                            },
-                            {
-                                "value": "retail-partner",
-                                "label": "Retail Partner"
-                            },
-                            {
-                                "value": "distributor",
-                                "label": "Distributor"
-                            },
-                            {
-                                "value": "reseller",
-                                "label": "Reseller"
-                            },
-                            {
-                                "value": "bulk-buyer",
-                                "label": "Bulk Buyer"
-                            },
-                            {
-                                "value": "corporate-client",
-                                "label": "Corporate Client"
-                            },
-                            {
-                                "value": "trade-account",
-                                "label": "Trade Account"
-                            },
-                            {
-                                "value": "agent-dealer",
-                                "label": "Agent Dealer"
-                            },
-                            {
-                                "value": "b2b-member",
-                                "label": "B2B Member"
-                            },
-                            {
-                                "value": "bookster_manager",
-                                "label": "Bookster Manager"
-                            },
-                            {
-                                "value": "bookster_agent",
-                                "label": "Bookster Agent"
-                            },
-                            {
-                                "value": "ywhs_default_role",
-                                "label": "YayWholesale Role"
-                            },
-                            {
-                                "value": "vip",
-                                "label": "VIP"
                             }
                         ],
                         "default": [
@@ -2197,6 +2121,7 @@
                 "summary": "When a customer logs in · once every {{ config.days }} days",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2250,6 +2175,7 @@
                 "summary": "Send to {{ config.to }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2326,6 +2252,7 @@
                 "summary": "Send to {{ config.recipients }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2385,6 +2312,7 @@
                 "summary": "Set to {{ config.status }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2528,6 +2456,7 @@
                 "summary": "{{ config.type }}: {{ config.note }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2590,6 +2519,7 @@
                 "summary": "{{ config.name }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2631,6 +2561,7 @@
                 "summary": "{{ config.name }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2672,6 +2603,7 @@
                 "summary": "{{ config.name }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2713,6 +2645,7 @@
                 "summary": "{{ config.name }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2754,6 +2687,7 @@
                 "summary": "",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2778,6 +2712,7 @@
                 "summary": "{{ config.discount_type }}, {{ config.expiry_days }}",
                 "onError": "stop",
                 "retryable": true,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2890,6 +2825,7 @@
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -2964,6 +2900,7 @@
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -3033,6 +2970,7 @@
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -3102,6 +3040,7 @@
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -3173,6 +3112,7 @@
                 "summary": "Resend {{ config.email }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -3234,6 +3174,7 @@
                 "summary": "Set {{ config.key }} to {{ config.value }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -3282,6 +3223,7 @@
                 "summary": "Set {{ config.key }} to {{ config.value }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -3330,6 +3272,7 @@
                 "summary": "{{ config.mode }}: {{ config.role }}",
                 "onError": "stop",
                 "retryable": false,
+                "retryNote": "",
                 "handles": [],
                 "container": false,
                 "ends": false,
@@ -3370,98 +3313,6 @@
                             {
                                 "value": "customer",
                                 "label": "Customer"
-                            },
-                            {
-                                "value": "bookly_supervisor",
-                                "label": "Bookly Supervisor"
-                            },
-                            {
-                                "value": "bookly_administrator",
-                                "label": "Bookly Administrator"
-                            },
-                            {
-                                "value": "vendor_staff",
-                                "label": "Vendor Staff"
-                            },
-                            {
-                                "value": "disable_vendor",
-                                "label": "Disable Vendor"
-                            },
-                            {
-                                "value": "wcwp_pending",
-                                "label": "Pending"
-                            },
-                            {
-                                "value": "wcwp_wholesale",
-                                "label": "Wholesale"
-                            },
-                            {
-                                "value": "vip-1",
-                                "label": "VIP 1"
-                            },
-                            {
-                                "value": "diamon",
-                                "label": "Diamon"
-                            },
-                            {
-                                "value": "gold",
-                                "label": "Gold"
-                            },
-                            {
-                                "value": "silver",
-                                "label": "Silver"
-                            },
-                            {
-                                "value": "bronze",
-                                "label": "Bronze"
-                            },
-                            {
-                                "value": "platinum",
-                                "label": "Platinum"
-                            },
-                            {
-                                "value": "retail-partner",
-                                "label": "Retail Partner"
-                            },
-                            {
-                                "value": "distributor",
-                                "label": "Distributor"
-                            },
-                            {
-                                "value": "reseller",
-                                "label": "Reseller"
-                            },
-                            {
-                                "value": "bulk-buyer",
-                                "label": "Bulk Buyer"
-                            },
-                            {
-                                "value": "corporate-client",
-                                "label": "Corporate Client"
-                            },
-                            {
-                                "value": "trade-account",
-                                "label": "Trade Account"
-                            },
-                            {
-                                "value": "agent-dealer",
-                                "label": "Agent Dealer"
-                            },
-                            {
-                                "value": "b2b-member",
-                                "label": "B2B Member"
-                            },
-                            {
-                                "value": "bookster_agent",
-                                "label": "Bookster Agent"
-                            },
-                            {
-                                "value": "ywhs_default_role",
-                                "label": "YayWholesale Role"
-                            },
-                            {
-                                "value": "vip",
-                                "label": "VIP"
                             }
                         ],
                         "default": ""
@@ -3651,14 +3502,6 @@
                         "valueType": "enum",
                         "conditional": true,
                         "options": [
-                            {
-                                "value": "bacs",
-                                "label": "Direct bank transfer"
-                            },
-                            {
-                                "value": "cheque",
-                                "label": "Check payments"
-                            },
                             {
                                 "value": "cod",
                                 "label": "Cash on delivery"
@@ -7801,118 +7644,6 @@
                             {
                                 "value": "shop_manager",
                                 "label": "Shop manager"
-                            },
-                            {
-                                "value": "bookly_supervisor",
-                                "label": "Bookly Supervisor"
-                            },
-                            {
-                                "value": "bookly_administrator",
-                                "label": "Bookly Administrator"
-                            },
-                            {
-                                "value": "medarbejder",
-                                "label": "Medarbejder"
-                            },
-                            {
-                                "value": "seller",
-                                "label": "Vendor"
-                            },
-                            {
-                                "value": "vendor_staff",
-                                "label": "Vendor Staff"
-                            },
-                            {
-                                "value": "wcfm_vendor",
-                                "label": "Store Vendor"
-                            },
-                            {
-                                "value": "disable_vendor",
-                                "label": "Disable Vendor"
-                            },
-                            {
-                                "value": "wcwp_pending",
-                                "label": "Pending"
-                            },
-                            {
-                                "value": "wcwp_wholesale",
-                                "label": "Wholesale"
-                            },
-                            {
-                                "value": "vip-1",
-                                "label": "VIP 1"
-                            },
-                            {
-                                "value": "lp_teacher",
-                                "label": "LP Instructor"
-                            },
-                            {
-                                "value": "diamon",
-                                "label": "Diamon"
-                            },
-                            {
-                                "value": "gold",
-                                "label": "Gold"
-                            },
-                            {
-                                "value": "silver",
-                                "label": "Silver"
-                            },
-                            {
-                                "value": "bronze",
-                                "label": "Bronze"
-                            },
-                            {
-                                "value": "platinum",
-                                "label": "Platinum"
-                            },
-                            {
-                                "value": "retail-partner",
-                                "label": "Retail Partner"
-                            },
-                            {
-                                "value": "distributor",
-                                "label": "Distributor"
-                            },
-                            {
-                                "value": "reseller",
-                                "label": "Reseller"
-                            },
-                            {
-                                "value": "bulk-buyer",
-                                "label": "Bulk Buyer"
-                            },
-                            {
-                                "value": "corporate-client",
-                                "label": "Corporate Client"
-                            },
-                            {
-                                "value": "trade-account",
-                                "label": "Trade Account"
-                            },
-                            {
-                                "value": "agent-dealer",
-                                "label": "Agent Dealer"
-                            },
-                            {
-                                "value": "b2b-member",
-                                "label": "B2B Member"
-                            },
-                            {
-                                "value": "bookster_manager",
-                                "label": "Bookster Manager"
-                            },
-                            {
-                                "value": "bookster_agent",
-                                "label": "Bookster Agent"
-                            },
-                            {
-                                "value": "ywhs_default_role",
-                                "label": "YayWholesale Role"
-                            },
-                            {
-                                "value": "vip",
-                                "label": "VIP"
                             }
                         ],
                         "queryable": true

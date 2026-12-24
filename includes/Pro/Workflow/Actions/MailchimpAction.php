@@ -4,6 +4,7 @@ namespace YayMatik\Pro\Workflow\Actions;
 use YayMatik\Pro\Workflow\Apps\Mailchimp;
 use YayMatik\Pro\Workflow\Core\Http\OutgoingRequest;
 use YayMatik\Utils\SecretBox;
+use YayMatik\Workflow\Core\Apps\Accounts;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
@@ -188,6 +189,7 @@ abstract class MailchimpAction extends Action {
                 return $this->refused( $sent, $details, (int) $config['account'], $sealed );
             }
         }
+        Accounts::accepted( (int) $config['account'] );
         return StepResult::ok( [] )->with_detail( self::joined( $details ) );
     }
 
@@ -208,12 +210,7 @@ abstract class MailchimpAction extends Action {
             return StepResult::skipped( __( 'This person unsubscribed from the audience in Mailchimp, bounced or asked to be forgotten, so Mailchimp won’t add them again.', 'yaymatik-automation-for-woocommerce' ) )->with_detail( self::joined( $details ) );
         }
         if ( 401 === $sent['status'] ) {
-            $row = AccountStore::find( $account_id );
-            // A key saved since the request was sent stays.
-            if ( $row && $row['secret'] === $sealed ) {
-                // An empty secret is the account's "Re-enter the key" state.
-                AccountStore::update( $row['id'], $row['label'], $row['meta'], '' );
-            }
+            Accounts::refused( $account_id, $sealed );
         }
         $message = 0 === $sent['status'] ? $sent['message'] : $this->refusal( $sent['status'], $title, $detail );
 

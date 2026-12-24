@@ -11,6 +11,11 @@ defined( 'ABSPATH' ) || exit;
 /** Posts a message to a chat channel by its webhook URL, kept encrypted; each app only shapes the body. */
 abstract class SendChatMessage extends SendHttpRequest {
 
+    public function retry_note(): string {
+        return __( 'If the app answers slowly, a retry may post the message twice.', 'yaymatik-automation-for-woocommerce' );
+    }
+
+
     /** `post_with` of an app that also posts with an account: its bot, or the webhook URL. */
     public const POST_ACCOUNT = 'account';
     public const POST_URL     = 'url';

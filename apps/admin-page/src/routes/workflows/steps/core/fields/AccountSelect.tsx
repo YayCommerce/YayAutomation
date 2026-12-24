@@ -45,7 +45,7 @@ export function AccountSelect({
         {optional && <SelectItem value={NONE}>{__('None', 'yaymatik-automation-for-woocommerce')}</SelectItem>}
         {accounts.map((account) => (
           <SelectItem key={account.id} value={String(account.id)}>
-            {account.status === 'reenter'
+            {account.status !== 'ok'
               ? `${account.label} (${__('key needs updating', 'yaymatik-automation-for-woocommerce')})`
               : account.label}
           </SelectItem>
