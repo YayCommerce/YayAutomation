@@ -1,6 +1,7 @@
 #!/bin/bash
 # Due-date triggers at scale on a real site: a before-3 workflow on the example's "Reward expires", 20,000 rewards over 30 days,
-# the sweep of a fake today (one run per reward due, claims with expiry, page time under 1 s), a second sweep starting none,
+# the sweep of a fake today (one run per reward due, claims with expiry, page time under 1 s), a second sweep starting none
+# (a hidden broadcast-style workflow on the same trigger included),
 # EXPLAIN on both expires_on keys. Needs dev/example-extension as acme-rewards. Removes what it made, also after a failure.
 #   ./run.sh check-due-dates [--wp-env|--wp-env-min]
 cd "$(dirname "$0")/../.." || exit 1

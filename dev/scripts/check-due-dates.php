@@ -1,6 +1,7 @@
 <?php
 /**
- * For check-due-dates.sh, in wp-cli: phase `run` (a Reward expires workflow, 20,000 rewards, two sweeps, EXPLAIN), phase `cleanup`.
+ * For check-due-dates.sh, in wp-cli: phase `run` (a Reward expires workflow, 20,000 rewards, two sweeps, a hidden workflow never swept,
+ * EXPLAIN), phase `cleanup`.
  *
  * @package YayMatik
  */
@@ -41,6 +42,11 @@ if ( 'cleanup' === $phase ) {
         yaymatik_check_remove_runs( 0, $flows );
     }
     yaymatik_check_remove_workflows( CHECK_DUE_PREFIX );
+    // A hidden workflow is in no list, so the prefix search above can't find it.
+    if ( ! empty( $state['hidden'] ) ) {
+        WorkflowStore::deactivate( (int) $state['hidden'] );
+        WorkflowStore::delete( (int) $state['hidden'] );
+    }
     $ids = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE post_type = %s AND post_name LIKE %s', $wpdb->posts, Acme_Rewards::REWARD, CHECK_DUE_NAME . '%' ) ) );
     foreach ( array_chunk( $ids, 1000 ) as $chunk ) {
         $wpdb->query( "DELETE FROM {$table} WHERE reward_id IN (" . implode( ',', $chunk ) . ')' );
@@ -169,8 +175,19 @@ $claims = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE w
 $ok( $claims === $due, "each run holds a due-date claim that expires {$expiry}: {$claims}" );
 $ok( CHECK_DUE_TODAY === get_option( DueSweep::SWEPT . YAYMATIK_DUE_TRIGGER ), 'the finished chain marks ' . CHECK_DUE_TODAY . ' swept' );
 
+// A broadcast's workflow is hidden: active on the same trigger, it is never swept, so it holds no claim and starts no run.
+$hidden          = WorkflowStore::create( CHECK_DUE_PREFIX . ' hidden (temporary)', $graph, true );
+$hidden          = is_array( $hidden ) ? (int) $hidden['id'] : 0;
+$state['hidden'] = $hidden;
+$state['flows']  = [ $flow, $hidden ];
+update_option( CHECK_DUE_STATE, $state, false );
+$ok( $hidden && true === WorkflowStore::activate( $hidden ), 'a hidden workflow on Reward expires activates' );
+
 $again = yaymatik_due_dev_sweep( yaymatik_due_dev_runtime( yaymatik_due_dev_time( CHECK_DUE_TODAY ) ) );
 $ok( ! $again, 'a second sweep of the same day starts none: ' . count( $again ) );
+$hidden_runs   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE workflow_id = %d', RunStore::table(), $hidden ) );
+$hidden_claims = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE workflow_id = %d', Schema::table( Schema::TRIGGER_CLAIMS ), $hidden ) );
+$ok( 0 === $hidden_runs && 0 === $hidden_claims, "the hidden workflow is never swept: {$hidden_runs} runs, {$hidden_claims} claims" );
 
 // The list's page after a cursor, and Cleanup's delete of expired claims, both on their expires_on keys.
 $last  = $wpdb->get_row( $wpdb->prepare( "SELECT reward_id, expires_on FROM {$table} WHERE expires_on = %s ORDER BY reward_id LIMIT 199, 1", $due_day ), ARRAY_A );
