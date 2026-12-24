@@ -38,12 +38,21 @@ const keys = {
   all: ['segments'] as const,
   list: () => [...keys.all, 'list'] as const,
   detail: (id: number) => [...keys.all, 'detail', id] as const,
+  count: (id: number) => [...keys.all, 'count', id] as const,
   templates: () => [...keys.all, 'templates'] as const,
   preview: (id: number, criteria: CriteriaConfig) => [...keys.all, 'preview', id, criteria] as const,
 };
 
 export const useSegmentsQuery = () =>
   useQuery({ queryKey: keys.list(), queryFn: () => request<SegmentRow[]>(api.get('segments')) });
+
+/** One segment's count, for a store where the list leaves counts out. */
+export const useSegmentCountQuery = (id: number) =>
+  useQuery({
+    queryKey: keys.count(id),
+    retry: false,
+    queryFn: () => request<{ count: number | null }>(api.get(`segments/${id}/count`)),
+  });
 
 export const useSegmentQuery = (id: number) =>
   useQuery({
