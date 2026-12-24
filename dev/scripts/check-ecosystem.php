@@ -6,7 +6,7 @@
  * @package YayMatik
  */
 
-// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite -- wp eval-file runs in global scope; dev script.
+// phpcs:disable WordPress.WP.GlobalVariablesOverride.Prohibited, WordPress.WP.AlternativeFunctions.file_system_operations_fwrite, WordPress.DB.DirectDatabaseQuery -- wp eval-file runs in global scope; dev script.
 
 require_once __DIR__ . '/check-run.php';
 
@@ -299,6 +299,50 @@ switch ( $phase ) {
         }
         delete_option( CHECK_ECO_STATE );
         $ok( ! $left, 'cleanup: temporary workflows removed' );
+        break;
+
+    case 'bounce':
+        // Template 8 on API 1.1: a hard bounce tags and unsubscribes the address, a soft one does neither. The scaffold's own adapter is a local
+        // of its loader, so a new one fires here once the trigger is registered.
+        $bounced  = 'check-eco-bounce-hard@example.test';
+        $softened = 'check-eco-bounce-soft@example.test';
+        $module   = ModuleRegistry::modules()['yaysmtp'] ?? null;
+        $template = $module ? ( $module->templates()['yaysmtp_bounced_tag'] ?? null ) : null;
+        $ok( null !== StepRegistry::get( 'yaysmtp_email_bounced' ) && null !== $template, 'bounce: the trigger and template 8 are registered on API ' . YayMatik\Extension\YayMatik::API_VERSION );
+        if ( ! $template ) {
+            break;
+        }
+        $graph = YayMatik\Workflow\Extension\Register\TemplateBuilder::graph( $template['steps'] );
+        $made  = is_wp_error( $graph ) ? $graph : YayMatik\Workflow\Core\Storage\WorkflowStore::create( CHECK_ECO_PREFIX . ' bounce (temporary)', $graph );
+        $id    = is_array( $made ) ? (int) $made['id'] : 0;
+        $ok( $id && true === YayMatik\Workflow\Core\Storage\WorkflowStore::activate( $id ), 'bounce: template 8 saves and turns on' . ( is_wp_error( $made ) ? ' (' . $made->get_error_message() . ')' : '' ) );
+        global $wpdb;
+        $since   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COALESCE(MAX(id), 0) FROM %i', RunStore::table() ) );
+        $adapter = new YaySMTP_YayMatik_Fake_Adapter();
+        $adapter->fires_bounces();
+        $adapter->bounce( $bounced, 'hard', '901' );
+        $adapter->bounce( $softened, 'soft', '902' );
+        Runtime::dispatcher()->flush();
+        $runs = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE workflow_id = %d AND id > %d', RunStore::table(), $id, $since ) ) );
+        foreach ( $runs as $run_id ) {
+            for ( $i = 0; $i < 10; $i++ ) {
+                if ( ! in_array( (string) Runtime::worker()->run( $run_id ), [ 'queued', 'running' ], true ) ) {
+                    break;
+                }
+            }
+        }
+        $tags = fn( string $email ) => array_keys( YayMatik\Workflow\Core\Tags\TagStore::customer_tags( YayMatik\Workflow\Core\Tags\TagStore::owner( new YayMatik\Workflow\Core\Data\EmailCustomer( $email ) ) ) );
+        $ok( 2 === count( $runs ), 'bounce: one run per bounce (' . count( $runs ) . ')' );
+        $ok( [ 'email-bounced' ] === $tags( $bounced ), 'bounce: a hard bounce tags the address Email bounced' );
+        $ok( [] === $tags( $softened ), 'bounce: a soft bounce tags nothing' );
+        $consent = fn( string $email ) => YayMatik\Workflow\Core\Storage\ConsentStore::status( $email );
+        $ok( 'unsubscribed' === $consent( $bounced ) && null === $consent( $softened ), 'bounce: a hard bounce unsubscribes the address, a soft one doesn’t' );
+        $tag     = YayMatik\Workflow\Core\Tags\TagStore::find( 'email-bounced' );
+        $ok( $tag && 'Email bounced' === $tag['name'], 'bounce: the tag is made with its name' );
+        yaymatik_check_remove_runs( $since, [ $id ] );
+        yaymatik_check_remove_workflows( CHECK_ECO_PREFIX );
+        $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE object_type = %s AND email IN (%s, %s)', YayMatik\Workflow\Core\Storage\Schema::table( YayMatik\Workflow\Core\Storage\Schema::TAG_LINKS ), 'customer', $bounced, $softened ) );
+        $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE email IN (%s, %s)', YayMatik\Workflow\Core\Storage\Schema::table( YayMatik\Workflow\Core\Storage\Schema::UNSUBSCRIBES ), $bounced, $softened ) );
         break;
 
     case 'value-setup':

@@ -215,6 +215,23 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( [ 't' => 'cart_tracking_off' ], self::codes_with_tracking( $changed, false ) );
     }
 
+    public function test_a_transactional_workflow_with_a_cart_trigger_is_refused_live_and_in_the_draft(): void {
+        $transactional = [
+            'settings' => [ 'transactional' => true ],
+            'draft'    => self::live_graph( 'cart_abandoned' ),
+        ];
+        $order_live    = [ 'graph' => self::live_graph( 'order_created' ) ] + $transactional + self::cart_workflow( 'inactive' );
+
+        $this->assertSame( [ 't' => 'transactional_cart' ], self::codes_with_tracking( $transactional + self::cart_workflow( 'inactive' ), true ) );
+        $issues = Validator::issues( $order_live );
+        $this->assertSame( [], $issues['live'], 'an order trigger may be transactional' );
+        $draft = array_column( $issues['draft'], 'message', 'code' );
+        $this->assertSame( Messages::get( 'transactionalCart' ), $draft['transactional_cart'] ?? null, 'Apply refuses a draft that moves it to a cart trigger' );
+        $this->assertSame( [], self::codes_with_tracking( [ 'settings' => [ 'transactional' => false ] ] + self::cart_workflow( 'inactive' ), true ) );
+        $this->assertTrue( Validator::has_cart_trigger( self::live_graph( 'cart_abandoned' ) ) );
+        $this->assertFalse( Validator::has_cart_trigger( self::live_graph( 'order_created' ) ) );
+    }
+
     public function test_workflow_level_issues_come_first(): void {
         $this->assertSame(
             [
@@ -1056,6 +1073,37 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( [], array_column( self::issues( $graph( '{{ order.total }}' ), [ self::edge( 't', 'c' ) ] ), 'code' ) );
         $this->assertNotSame( [], self::issues( $graph( '{{ order.nope }}' ), [ self::edge( 't', 'c' ) ] ) );
         $this->assertNotSame( [], self::issues( $graph( '{{ order.total | nofilter }}' ), [ self::edge( 't', 'c' ) ] ) );
+    }
+
+    public function test_add_customer_tag_under_customer_tag_added_may_start_it_again(): void {
+        $graph = GraphSchema::prepare(
+            [
+                'nodes' => [
+                    self::node( 't', 'trigger', 'customer_tag_added', [ 'tag' => 'gold' ] ),
+                    self::node(
+                        'a',
+                        'action',
+                        'add_customer_tag',
+                        [
+                            'tag'  => 'vip',
+                            'name' => 'VIP',
+                        ]
+                    ),
+                    self::node(
+                        'r',
+                        'action',
+                        'remove_customer_tag',
+                        [
+                            'tag'  => 'vip',
+                            'name' => 'VIP',
+                        ]
+                    ),
+                ],
+                'edges' => [ self::edge( 't', 'a' ), self::edge( 'a', 'r' ) ],
+            ]
+        );
+
+        $this->assertSame( [ [ 'may_refire', 'a' ] ], array_map( fn( array $warning ) => [ $warning['code'], $warning['nodeId'] ], Validator::warnings( $graph, self::no_workflows() ) ) );
     }
 
     public function test_emits_drives_the_may_refire_warning(): void {

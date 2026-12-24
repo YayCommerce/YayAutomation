@@ -32,6 +32,7 @@
             "data_item": "(string $id, array $args): bool",
             "feature": "(string $id, array $args): bool",
             "ok": "(): bool",
+            "segment_template": "(string $id, array $args): bool",
             "template": "(string $id, array $args): bool",
             "trigger": "(string $id, array $args): bool"
         }
@@ -101,7 +102,8 @@
             "matches",
             "once_per",
             "facts",
-            "sample_facts"
+            "sample_facts",
+            "due"
         ],
         "action_keys": [
             "needs",
@@ -157,7 +159,8 @@
             "merge_tag",
             "conditional",
             "block",
-            "sample"
+            "sample",
+            "user_meta"
         ],
         "field_types": [
             "text",

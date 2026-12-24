@@ -79,8 +79,8 @@ final class PostEntity implements Entity {
         return new Ref( $this->type, $id );
     }
 
-    public function table(): string {
-        return $this->posts;
+    public function source(): array {
+        return [ '%i', [ $this->posts ] ];
     }
 
     public function id_column(): string {
@@ -121,5 +121,9 @@ final class PostEntity implements Entity {
 
     public function meta_blocked( string $key ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the interface's signature.
         return true;
+    }
+
+    public function tags(): ?array {
+        return null;
     }
 }

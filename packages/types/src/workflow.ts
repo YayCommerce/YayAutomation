@@ -39,6 +39,15 @@ export type StepId =
   | 'resend_wc_email'
   | (string & {});
 
+/** A due-date trigger's timing: whole days before or after the date, or on the day. */
+export type DueWhen = 'before' | 'on' | 'after';
+
+export interface DueSetting {
+  when: DueWhen;
+  /** 1–365; absent for `on`. */
+  days?: number;
+}
+
 /** `type` (not `interface`) so it satisfies ReactFlow's `Record<string, unknown>` data constraint. */
 export type WorkflowNodeData = {
   /** Null on a trigger or action whose step isn't chosen yet. */
@@ -47,6 +56,8 @@ export type WorkflowNodeData = {
   config: Record<string, unknown>;
   /** Tries again after a failure that may pass (1–5); absent = none. */
   retries?: number;
+  /** A due-date trigger's timing; absent until chosen. */
+  due?: DueSetting;
 };
 
 export interface WorkflowNode {
@@ -89,6 +100,8 @@ export interface WorkflowSettings {
   runLimit: RunLimit;
   /** Plugin features this workflow sends in the plugin's place. */
   replaces: string[];
+  /** Emails every customer, unsubscribed or not, with no unsubscribe link. Never with a cart trigger. */
+  transactional: boolean;
 }
 
 /** A plugin's own automation this workflow sends too, or was handed. */
@@ -229,7 +242,8 @@ export type WorkflowIssueCode =
   | 'cart_tracking_off'
   | 'setup_issue'
   | 'missing_plugin'
-  | 'needs_pro';
+  | 'needs_pro'
+  | 'transactional_cart';
 
 /** Something that blocks Activate or Update. `nodeId` is set when the issue belongs to one step. */
 export interface WorkflowIssue {

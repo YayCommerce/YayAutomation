@@ -29,6 +29,7 @@ import { RunDetailSheet } from './RunDetailSheet';
 import { RunLimitDialog } from './RunLimitDialog';
 import { RunLimitNotes } from './RunLimitNotes';
 import { SkippedTicks } from './SkippedTicks';
+import { TransactionalSwitch } from './TransactionalSwitch';
 import { VersionHistory } from './VersionHistory';
 import { WorkflowRuns } from './WorkflowRuns';
 
@@ -149,6 +150,7 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
             testTrigger={(workflow.draft ?? workflow.graph).nodes.find((node) => node.kind === 'trigger')?.data.block}
             onStarted={openRun}
           />
+          <TransactionalSwitch workflow={workflow} />
           <Button variant="outline" size="sm" onClick={() => setLimitOpen(true)}>
             {__('Run limit', 'yaymatik-automation-for-woocommerce')}
           </Button>

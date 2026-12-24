@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
 final class Uninstaller {
 
     /** Schema's tables, without `{prefix}yaymatik_`; UninstallerTest keeps the list equal to Schema's constants. */
-    const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails' ];
+    const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails', 'accounts', 'segments', 'broadcasts', 'hooks', 'slack_threads', 'tags', 'tag_links' ];
 
     /** Action Scheduler group of every YayMatik job. */
     const GROUP = 'yaymatik';
@@ -59,11 +59,13 @@ final class Uninstaller {
                 wp_cache_delete( $option, 'options' );
             }
             $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $options ) );
-            // Coupons stay: they may be in a shopper's inbox or used on orders. Only YayMatik's meta on them goes.
-            $meta = $wpdb->esc_like( '_yaymatik_' ) . '%';
-            $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE meta_key LIKE %s', $wpdb->postmeta, $meta ) );
+            // Coupons stay: they may be in a shopper's inbox or used on orders. Only YayMatik's meta on them goes, and the
+            // checkout opt-in tick on orders (`OptIn::META`, named as WooCommerce names an additional field's meta).
+            $meta   = $wpdb->esc_like( '_yaymatik_' ) . '%';
+            $opt_in = '_wc_other/yaymatik/marketing-opt-in';
+            $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE meta_key LIKE %s OR meta_key = %s', $wpdb->postmeta, $meta, $opt_in ) );
             if ( self::table_exists( $p . 'wc_orders_meta' ) ) {
-                $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE meta_key LIKE %s', $p . 'wc_orders_meta', $meta ) );
+                $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE meta_key LIKE %s OR meta_key = %s', $p . 'wc_orders_meta', $meta, $opt_in ) );
             }
             // User meta is shared by the network's sites: the first site's pass removes it.
             foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT user_id FROM %i WHERE meta_key LIKE %s OR meta_key LIKE %s', $wpdb->usermeta, $options, $meta ) ) as $user_id ) {

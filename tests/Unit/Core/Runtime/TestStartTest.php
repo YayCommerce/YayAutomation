@@ -66,9 +66,9 @@ final class TestStartTest extends TestCase {
             /** @var bool */
             public $strict = true;
 
-            public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {
+            public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0, ?string $expires_on = null ): bool {
                 $this->refuse( 'claim_subject' );
-                return parent::claim_subject( $workflow_id, $subject, $cooldown );
+                return parent::claim_subject( $workflow_id, $subject, $cooldown, $expires_on );
             }
 
             public function release_subject( int $workflow_id, string $subject ): void {
@@ -424,12 +424,13 @@ final class TestStartTest extends TestCase {
             [
                 'called_by'                => '',
                 'customer_account_created' => 'customer',
+                'customer_tag_added'       => 'customer',
                 'interval'                 => '',
                 'manual'                   => '',
                 'order_created'            => 'order',
                 'order_paid'               => 'order',
                 'order_status_changed'     => 'order',
-            ],
+            ] + ( YAYMATIK_TEST_LITE ? [] : [ 'webhook_received' => '' ] ),
             $offered
         );
         $this->assertNull( ( new FakeTrigger() )->test_pick(), 'a trigger that says nothing offers none' );

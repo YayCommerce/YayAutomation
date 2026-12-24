@@ -103,11 +103,12 @@ if ( ! function_exists( 'YayMatik\\plugin_init' ) ) {
     // The hooks, the group and the option are Cleanup's, CartSweep's and InactiveSweep's (CleanupTest keeps them equal).
     function deactivate_site() {
         if ( function_exists( 'as_unschedule_all_actions' ) ) {
-            foreach ( [ 'yaymatik_cleanup', 'yaymatik_cart_sweep', 'yaymatik_inactive_sweep' ] as $hook ) {
+            foreach ( [ 'yaymatik_cleanup', 'yaymatik_cart_sweep', 'yaymatik_inactive_sweep', 'yaymatik_due_sweep' ] as $hook ) {
                 as_unschedule_all_actions( $hook, [], 'yaymatik' );
             }
             // No group and no args: with either, the actions that have the other would stay.
             as_unschedule_all_actions( 'yaymatik_interval_tick' );
+            as_unschedule_all_actions( 'yaymatik_due_page' );
         }
         delete_option( 'yaymatik_cleanup_checked_at' );
     }

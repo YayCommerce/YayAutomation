@@ -58,6 +58,10 @@ final class DbRunRepository implements RunRepository {
         return RunStore::has_unfinished( $workflow_id );
     }
 
+    public function person_keys( int $run_id ): array {
+        return RunStore::person_keys( $run_id );
+    }
+
     public function start_step( int $run_id, string $step_id, int $iteration, array $input, string $path = '' ): int {
         return RunStepStore::start( $run_id, $step_id, $iteration, $input, $path );
     }
@@ -90,8 +94,12 @@ final class DbRunRepository implements RunRepository {
         return RunStepStore::for_run( $run_id );
     }
 
-    public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {
-        return TriggerClaimStore::claim( $workflow_id, $subject, $cooldown );
+    public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0, ?string $expires_on = null ): bool {
+        return TriggerClaimStore::claim( $workflow_id, $subject, $cooldown, $expires_on );
+    }
+
+    public function rekey_subject( int $workflow_id, string $old_key, string $new_key, string $expires_on, callable $save ): string {
+        return TriggerClaimStore::rekey( $workflow_id, $old_key, $new_key, $expires_on, $save );
     }
 
     public function release_subject( int $workflow_id, string $subject ): void {

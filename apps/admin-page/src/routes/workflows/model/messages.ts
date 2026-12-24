@@ -11,6 +11,10 @@ export const messages = {
   noAction: __('Add at least one action.', 'yaymatik-automation-for-woocommerce'),
   unlinked: __('Some steps aren’t connected. Connect them or remove them.', 'yaymatik-automation-for-woocommerce'),
   noBlock: __('Choose an action.', 'yaymatik-automation-for-woocommerce'),
+  dueRequired: __(
+    'Choose when the workflow starts: how many days before or after the date, or on the day.',
+    'yaymatik-automation-for-woocommerce',
+  ),
   /* translators: %s: plugin name, e.g. "YayMail" */
   missingPlugin: __(
     'This workflow uses %1$s, which isn’t active. Activate %1$s to turn the workflow on.',
@@ -19,6 +23,10 @@ export const messages = {
   deleteActive: __('Deactivate this workflow before you delete it.', 'yaymatik-automation-for-woocommerce'),
   needsPro: __(
     'Needs YayMatik Pro. Activate YayMatik Pro to turn the workflow on.',
+    'yaymatik-automation-for-woocommerce',
+  ),
+  transactionalCart: __(
+    'Cart reminders are marketing emails. Turn off “Transactional emails only” or choose another trigger.',
     'yaymatik-automation-for-woocommerce',
   ),
   /* translators: %s: data item or step, e.g. "Order" */
@@ -30,6 +38,10 @@ export const messages = {
   ),
   mayRefire: __(
     'This step can set off this workflow’s own trigger. The workflow won’t start again from it.',
+    'yaymatik-automation-for-woocommerce',
+  ),
+  guestsSkipped: __(
+    'Guests have no account, so this step skips them. To leave them out, add the rule “Has an account is true” to Get customers.',
     'yaymatik-automation-for-woocommerce',
   ),
   callSelf: __('This step calls its own workflow.', 'yaymatik-automation-for-woocommerce'),
@@ -103,4 +115,5 @@ export const messages = {
   queryValue: __('A filter compares with a fixed value.', 'yaymatik-automation-for-woocommerce'),
   queryRules: __('Use 10 rules or fewer, and groups one level deep.', 'yaymatik-automation-for-woocommerce'),
   queryList: __('Choose between 1 and 50 values.', 'yaymatik-automation-for-woocommerce'),
+  segmentLoop: __('A segment can’t be in itself, even through another segment.', 'yaymatik-automation-for-woocommerce'),
 };

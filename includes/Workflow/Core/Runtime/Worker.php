@@ -175,12 +175,12 @@ final class Worker {
     }
 
     /**
-     * Ends the run and returns its status when it shouldn't start.
+     * Ends the run, or puts it to wait, and returns its status when it shouldn't start now; `$run` gets a due item's refreshed scope.
      *
      * @param array       $run
      * @param RefResolver $resolver
      */
-    private function start( array $run, RefResolver $resolver ): ?string {
+    private function start( array &$run, RefResolver $resolver ): ?string {
         $workflow_id = (int) $run['workflow_id'];
         $test        = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
         // A test runs the latest saved version, often of a workflow never turned on; it holds no claim to release.
@@ -195,6 +195,11 @@ final class Worker {
         $reason = $test ? null : Executor::stop_reason( $run, $this->steps ?? [ StepRegistry::class, 'get' ] );
         if ( null !== $reason ) {
             return $this->end( (int) $run['id'], RunStore::STATUS_CANCELLED, $reason );
+        }
+        // Before the refs too: a moved item's run reads its refreshed refs.
+        $checked = ( new DueCheck( $this->runs, $this->graphs, $this->queue, ( $this->clock )(), $this->steps ?? [ StepRegistry::class, 'get' ] ) )->start( $run );
+        if ( null !== $checked ) {
+            return $checked;
         }
         try {
             foreach ( (array) ( $run['scope']['trigger'] ?? [] ) as $value ) {
@@ -216,10 +221,11 @@ final class Worker {
      */
     private function release_claim( array $run ): void {
         $trigger = ( $this->steps ?? [ StepRegistry::class, 'get' ] )( (string) $run['trigger_id'] );
-        // A recovered run has no position yet even if a first step already ran.
-        if ( $trigger instanceof Trigger && $trigger->claims_per_workflow() && ! $this->runs->steps( (int) $run['id'] ) ) {
+        // A recovered run has no position yet even if a first step already ran. A due run claims per item, whatever its trigger says.
+        $claims = isset( $run['scope']['trigger'][ DueTiming::ITEM ] ) || ( $trigger instanceof Trigger && $trigger->claims_per_workflow() );
+        if ( $claims && ! $this->runs->steps( (int) $run['id'] ) ) {
             // A trigger that claims by another key than the subject keeps it in the run's trigger scope.
-            $this->runs->release_subject( (int) $run['workflow_id'], (string) ( $run['scope']['trigger']['claim_key'] ?? $run['subject'] ) );
+            $this->runs->release_subject( (int) $run['workflow_id'], (string) ( $run['scope']['trigger'][ DueTiming::CLAIM_KEY ] ?? $run['subject'] ) );
         }
     }
 

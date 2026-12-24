@@ -35,6 +35,9 @@ final class FakeWpdb {
     /** @var string */
     public $last_error = '';
 
+    /** @var object[] The rows of the last query() that returned some. */
+    public $last_result = [];
+
     /** @var array[] [ method, ...args ] per call. */
     public $calls = [];
 
@@ -43,6 +46,12 @@ final class FakeWpdb {
 
     /** @var array What the next reads return, in order, before `$result`. */
     public $results = [];
+
+    /** @var int|false What update() returns. */
+    public $updated = 1;
+
+    /** @var int|false What delete() returns. */
+    public $deleted = 1;
 
     public function prepare( $query, ...$args ) {
         $args = isset( $args[0] ) && is_array( $args[0] ) ? $args[0] : $args;
@@ -75,16 +84,23 @@ final class FakeWpdb {
 
     public function update( $table, $data, $where, $format = null, $where_format = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as wpdb.
         $this->calls[] = [ 'update', $table, $data, $where ];
-        return 1;
+        return $this->updated;
     }
 
     public function delete( $table, $where, $where_format = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as wpdb.
         $this->calls[] = [ 'delete', $table, $where ];
-        return 1;
+        return $this->deleted;
     }
 
     public function query( $sql ) {
-        return $this->read( 'query', $sql );
+        $out = $this->read( 'query', $sql );
+        // A SELECT's rows, as wpdb keeps them for the next get_*() and in `last_result`.
+        if ( is_array( $out ) ) {
+            $this->last_result = array_map( fn( $row ) => (object) $row, $out );
+            return count( $out );
+        }
+        $this->last_result = [];
+        return $out;
     }
 
     public function get_results( $sql, $output = null ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as wpdb.

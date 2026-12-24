@@ -2,10 +2,13 @@
 namespace YayMatik\Pro\Workflow\DataItems;
 
 use YayMatik\Pro\Workflow\Core\Cart\CartActivity;
+use YayMatik\Pro\Workflow\Core\Segments\SegmentStore;
+use YayMatik\Pro\Workflow\Core\Segments\Segments;
 use YayMatik\Workflow\Core\Cart\CartCustomer;
 use YayMatik\Workflow\Core\Data\CustomerStats;
 use YayMatik\Workflow\Core\Data\MetaKeys;
 use YayMatik\Workflow\Core\Data\Type;
+use YayMatik\Workflow\Core\Query\CustomerEntity;
 use YayMatik\Workflow\DataItems\CustomerData;
 
 defined( 'ABSPATH' ) || exit;
@@ -14,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
 final class CustomerProData extends CustomerData {
 
     /** Field order in the pickers: Pro's sit beside the free fields they belong with. */
-    private const ORDER = [ 'email', 'first_name', 'last_name', 'full_name', 'username', 'display_name', 'phone', 'billing_country', 'is_first_order', 'paid_order_count', 'total_spent', 'last_order_date', 'last_added_to_cart', 'cart_item_count', 'registered_date', 'role', 'is_guest', 'purchased_product_ids', 'meta', 'unsubscribed' ];
+    private const ORDER = [ 'email', 'first_name', 'last_name', 'full_name', 'username', 'display_name', 'phone', 'billing_country', 'is_first_order', 'paid_order_count', 'total_spent', 'last_order_date', 'last_added_to_cart', 'cart_item_count', 'registered_date', 'role', 'is_guest', 'has_account', 'segments', 'purchased_product_ids', 'meta', 'unsubscribed', 'subscribed', 'tags' ];
 
 
     /** @var callable fn( int $user_id, string $email ): array, as `CustomerStats::totals()`. */
@@ -28,12 +31,12 @@ final class CustomerProData extends CustomerData {
 
 
     /**
-     * @param callable|null $paid_orders  fn( array $query ): int[]; null = `find_paid_orders()`.
-     * @param callable|null $unsubscribed fn( string $email ): bool; null = `UnsubscribeStore::has()`.
-     * @param callable|null $stats        fn( int $user_id, string $email ): array; null = `CustomerStats::totals()`.
+     * @param callable|null $paid_orders fn( array $query ): int[]; null = `find_paid_orders()`.
+     * @param callable|null $consent     fn( string $email ): ?string; null = the stored status.
+     * @param callable|null $stats       fn( int $user_id, string $email ): array; null = `CustomerStats::totals()`.
      */
-    public function __construct( ?callable $paid_orders = null, ?callable $unsubscribed = null, ?callable $stats = null ) {
-        parent::__construct( $paid_orders, $unsubscribed );
+    public function __construct( ?callable $paid_orders = null, ?callable $consent = null, ?callable $stats = null ) {
+        parent::__construct( $paid_orders, $consent );
         $this->stats = $stats ?? [ CustomerStats::class, 'totals' ];
     }
 
@@ -48,6 +51,7 @@ final class CustomerProData extends CustomerData {
             'paid_order_count'      => [
                 'label' => __( 'Paid order count', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_NUMBER,
+                'query' => [ 'column' => 'paid_order_count' ],
                 'value' => fn( $customer ) => (float) $this->stats_of( $customer )['count'],
             ],
             'total_spent'           => [
@@ -55,6 +59,7 @@ final class CustomerProData extends CustomerData {
                 'help'       => __( 'Orders in other currencies are added as stored, not converted.', 'yaymatik-automation-for-woocommerce' ),
                 'type'       => self::TYPE_NUMBER,
                 'value_type' => Type::money(),
+                'query'      => [ 'column' => 'total_spent' ],
                 'value'      => fn( $customer ) => (float) $this->stats_of( $customer )['spent'],
                 'display'    => fn( $customer, bool $html ) => self::money_text( (float) $this->stats_of( $customer )['spent'], $html ),
             ],
@@ -62,6 +67,7 @@ final class CustomerProData extends CustomerData {
                 'label'     => __( 'Last order date', 'yaymatik-automation-for-woocommerce' ),
                 'help'      => __( 'The newest paid order; pending and failed orders don’t count.', 'yaymatik-automation-for-woocommerce' ),
                 'type'      => self::TYPE_DATE,
+                'query'     => [ 'column' => 'last_order_date' ],
                 'value'     => fn( $customer ) => self::day( $this->stats_of( $customer )['last_paid'] ),
                 'timestamp' => fn( $customer ) => $this->stats_of( $customer )['last_paid'],
                 'display'   => fn( $customer, bool $html ) => self::date_text( $this->stats_of( $customer )['last_paid'], $html ),
@@ -91,6 +97,7 @@ final class CustomerProData extends CustomerData {
             'role'                  => [
                 'label'   => __( 'Role', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_LIST,
+                'query'   => [ 'has' => fn( string $role, CustomerEntity $customers ) => $customers->has_role( $role ) ],
                 'value'   => [ self::class, 'roles_of' ],
                 'display' => fn( $customer, bool $html ) => self::text(
                     implode( ', ', array_map( fn( string $role ) => self::roles()[ $role ] ?? $role, self::roles_of( $customer ) ) ),
@@ -98,10 +105,20 @@ final class CustomerProData extends CustomerData {
                 ),
                 'options' => [ self::class, 'roles' ],
             ],
+            'segments'              => [
+                'label'     => __( 'Segments', 'yaymatik-automation-for-woocommerce' ),
+                'help'      => __( 'Checked against the segment’s rules each time the step runs.', 'yaymatik-automation-for-woocommerce' ),
+                'type'      => self::TYPE_LIST,
+                'query'     => [ 'has' => [ Segments::class, 'has' ] ],
+                'value'     => [ Segments::class, 'of' ],
+                'options'   => [ SegmentStore::class, 'names' ],
+                'merge_tag' => false,
+            ],
             'purchased_product_ids' => [
                 'label'   => __( 'Products bought', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_LIST,
                 'search'  => 'product',
+                'query'   => [ 'has' => fn( string $product_id, CustomerEntity $customers ) => $customers->bought( $product_id ) ],
                 'value'   => [ self::class, 'purchased' ],
                 'display' => fn( $customer, bool $html ) => self::text( implode( ', ', array_filter( array_map( fn( string $id ) => (string) get_post_field( 'post_title', (int) $id, 'raw' ), self::purchased( $customer ) ) ) ), $html ),
             ],

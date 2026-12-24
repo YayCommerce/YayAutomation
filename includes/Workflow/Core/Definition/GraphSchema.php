@@ -3,8 +3,11 @@ namespace YayMatik\Workflow\Core\Definition;
 
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\EndsRun;
+use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
+use YayMatik\Workflow\Extension\Run\DueList;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -28,13 +31,45 @@ final class GraphSchema {
      * @param string  $step_id
      */
     private static function kept_config( array $stored, string $id, string $kind, string $step_id ): ?array {
-        $config = null;
+        $data = self::kept_data( $stored, $id, $kind, $step_id );
+        return null === $data ? null : (array) ( $data['config'] ?? [] );
+    }
+
+    /**
+     * The saved `data` of the node `kept_config()` finds, or null.
+     *
+     * @param array[] $stored
+     * @param string  $id
+     * @param string  $kind
+     * @param string  $step_id
+     */
+    private static function kept_data( array $stored, string $id, string $kind, string $step_id ): ?array {
+        $data = null;
         foreach ( $stored as $node ) {
             if ( ( $node['id'] ?? null ) === $id && ( $node['kind'] ?? null ) === $kind && ( $node['data']['block'] ?? null ) === $step_id ) {
-                $config = (array) ( $node['data']['config'] ?? [] );
+                $data = is_array( $node['data'] ?? null ) ? $node['data'] : [];
             }
         }
-        return $config;
+        return $data;
+    }
+
+    /**
+     * A due-date trigger's timing, `{ when, days }` (`days` only before or after, 1–365); null when it has none.
+     * `when` must be one the trigger offers; an unusable `days` is left out, so the Validator asks for it.
+     *
+     * @param mixed    $value
+     * @param string[] $offered
+     */
+    private static function due( $value, array $offered ): ?array {
+        $when = is_array( $value ) ? ( $value['when'] ?? null ) : null;
+        if ( ! in_array( $when, $offered, true ) ) {
+            return null;
+        }
+        if ( DueList::ON === $when ) {
+            return [ 'when' => $when ];
+        }
+        $days = $value['days'] ?? null;
+        return [ 'when' => $when ] + ( is_numeric( $days ) && (int) $days == $days && $days >= 1 && $days <= DueList::MAX_DAYS ? [ 'days' => (int) $days ] : [] ); // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- a whole number, '3' and 3.0 included.
     }
 
     /** Tries after the first, 0 to MAX_RETRIES. */
@@ -103,7 +138,14 @@ final class GraphSchema {
             $position = is_array( $raw['position'] ?? null ) ? $raw['position'] : [];
             // Beside the config, not in it: a step of a plugin that's off keeps its count too.
             $retries = Step::KIND_ACTION === $kind && ( $step ? $step->retryable() : null !== $kept ) ? self::retries( $data['retries'] ?? 0 ) : 0;
-            $node    = [
+            // A trigger whose plugin is off keeps its saved timing, as its config.
+            $due = null;
+            if ( $step instanceof ExtensionTrigger && $step->due() ) {
+                $due = self::due( $data['due'] ?? null, $step->due()['when'] );
+            } elseif ( ! $step && null !== $kept && Step::KIND_TRIGGER === $kind ) {
+                $due = self::due( self::kept_data( $stored, $id, $kind, (string) $step_id )['due'] ?? null, DueList::WHEN );
+            }
+            $node = [
                 'id'   => $id,
                 'kind' => $kind,
             ];
@@ -121,7 +163,10 @@ final class GraphSchema {
                 'data'     => [
                     'block'  => $step ? $step->id() : ( null === $kept ? null : (string) $step_id ),
                     'config' => $kept ?? ( $step ? $step->sanitize( $data['config'] ?? [] ) : [] ),
-                ] + ( $retries ? [ 'retries' => $retries ] : [] ),
+                ] + ( $retries ? [ 'retries' => $retries ] : [] )
+                    + ( Step::KIND_ACTION === $kind && Step::ON_ERROR_CONTINUE === ( $data['onError'] ?? null ) ? [ 'onError' => Step::ON_ERROR_CONTINUE ] : [] )
+                    + ( Step::KIND_ACTION === $kind && true === ( $data['allItems'] ?? null ) ? [ 'allItems' => true ] : [] )
+                    + ( $due ? [ 'due' => $due ] : [] ),
             ];
         }
 
@@ -277,6 +322,38 @@ final class GraphSchema {
             },
             $graph['nodes']
         );
+        return $graph;
+    }
+
+    /**
+     * The logic with each secret field sealed: what a version row stores.
+     *
+     * @param array $graph From `logic()`.
+     */
+    public static function sealed( array $graph ): array {
+        foreach ( $graph['nodes'] as &$node ) {
+            $step = StepRegistry::get( (string) ( $node['data']['block'] ?? '' ) );
+            if ( $step && is_array( $node['data']['config'] ?? null ) ) {
+                $node['data']['config'] = Field::seal_all( $step->fields(), $node['data']['config'] );
+            }
+        }
+        unset( $node );
+        return $graph;
+    }
+
+    /**
+     * The graph with each secret field as `Field::for_client()` gives it: the admin app never gets one in the clear.
+     *
+     * @param array $graph
+     */
+    public static function for_client( array $graph ): array {
+        foreach ( $graph['nodes'] as &$node ) {
+            $step = StepRegistry::get( (string) ( $node['data']['block'] ?? '' ) );
+            if ( $step && is_array( $node['data']['config'] ?? null ) ) {
+                $node['data']['config'] = Field::for_client_all( $step->fields(), $node['data']['config'] );
+            }
+        }
+        unset( $node );
         return $graph;
     }
 

@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Utils\Logger;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\GoneEntity;
@@ -17,6 +18,7 @@ use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Condition;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\EndsRun;
+use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\StepResult;
@@ -25,6 +27,7 @@ use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\Triggers\CartTrigger;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\Extension\Register\ExtensionAction;
 
@@ -45,8 +48,14 @@ final class Executor {
     /** Outcome of a step that failed for a passing reason and is tried again later. */
     private const RETRY = 'retry';
 
+    /** Outcome of an action whose due item is gone or moved: the run ends with its row. */
+    private const END = 'end';
+
     /** Seconds before each next try: 1 minute, 5 minutes, 15 minutes, 1 hour, 3 hours. */
     private const BACKOFF = [ 60, 300, 900, 3600, 10800 ];
+
+    /** Seconds before each try again of a check core couldn't read (2, 5, 15 minutes), whatever the step's Retries: consent, a due date. */
+    public const UNAVAILABLE_BACKOFF = [ 120, 300, 900 ];
 
     /** Step result → `run_steps` status. */
     private const STATUS_OF = [
@@ -79,6 +88,9 @@ final class Executor {
 
     /** @var bool A container just read a new batch of items: the slice ends before its pass. */
     private $batch_read = false;
+
+    /** @var bool The due item was read in this slice: its later actions reuse the answer. */
+    private $due_checked = false;
 
     /**
      * @param RunRepository $runs
@@ -165,9 +177,32 @@ final class Executor {
         return $trigger instanceof Trigger ? $trigger->stop_reason( (string) ( $run['subject'] ?? '' ) ) : null;
     }
 
+    /**
+     * Transactional-only when the run's workflow and every run that called it have the switch on and none began with a
+     * cart trigger: a cart reminder must not reach an unsubscribed shopper through a called workflow, nor through a run
+     * pinned to a cart version of a workflow switched on later.
+     *
+     * @param array $run
+     */
+    private function transactional( array $run ): bool {
+        for ( $depth = 0; $run && $depth <= Dispatcher::MAX_DEPTH; ++$depth ) {
+            if ( ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) ) instanceof CartTrigger
+                || empty( $this->workflows->find( (int) $run['workflow_id'] )['settings']['transactional'] ) ) {
+                return false;
+            }
+            $parent = (int) ( $run['parent_run_id'] ?? 0 );
+            if ( ! $parent ) {
+                return true;
+            }
+            $run = $this->runs->find_run( $parent );
+        }
+        return false;
+    }
+
     private function slice( array $run ): string {
-        $id    = (int) $run['id'];
-        $graph = $this->graphs->graph( (int) $run['version_id'] );
+        $this->due_checked = ! empty( $run[ DueCheck::READ ] );
+        $id                = (int) $run['id'];
+        $graph             = $this->graphs->graph( (int) $run['version_id'] );
         if ( ! $graph || ! is_array( $graph['nodes'] ?? null ) ) {
             return $this->fail( $id, null, null, __( 'The workflow version this run started on no longer exists.', 'yaymatik-automation-for-woocommerce' ) );
         }
@@ -176,6 +211,8 @@ final class Executor {
         $scope = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
         $test  = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
         $scope->set_test( $test );
+        // Read each slice: a waiting run follows the switch as it is when it resumes.
+        $scope->set_transactional( $this->transactional( $run ) );
         $trigger = ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) );
         $scope->set_trigger( $trigger instanceof Trigger ? $trigger->configured( (array) ( GraphSchema::trigger( $graph['nodes'] )['data']['config'] ?? [] ) ) : null );
         $scope->set_output_display( self::output_display( $nodes, $this->steps ) );
@@ -256,15 +293,18 @@ final class Executor {
                 if ( self::RETRY === $outcome['status'] ) {
                     return $this->retry_wait( $run, $position, $scope, $outcome );
                 }
+                if ( self::END === $outcome['status'] ) {
+                    return $this->cancel( $id, $position, $scope, (string) $outcome['error'] );
+                }
                 if ( RunStepStore::STATUS_WAITING === $outcome['status'] ) {
                     return $this->wait( $run, $position, $scope, $outcome );
                 }
-                if ( RunStepStore::STATUS_FAILED === $outcome['status'] && ( ! $step || Step::ON_ERROR_CONTINUE !== $step->on_error() ) ) {
+                if ( RunStepStore::STATUS_FAILED === $outcome['status'] && ( ! $step || Step::ON_ERROR_CONTINUE !== ( $node['data']['onError'] ?? $step->on_error() ) ) ) {
                     return $this->fail( $id, $position, $scope, (string) $outcome['error'] );
                 }
 
                 $rest = array_slice( $position['queue'], 1 );
-                if ( self::ENTERED === $outcome['status'] && $position['iterations'] >= self::item_limit( $scope ) ) {
+                if ( self::ENTERED === $outcome['status'] && self::at_limit( $scope, $node, $position['iterations'] ) ) {
                     $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_COMPLETED, self::count_output( $step, $node, 0 ) + self::cap_mark( $scope ), self::limit_note( $scope ), self::exit_handle( $step, $node ) );
                     $scope->set_step_outputs( $step_id, self::count_output( $step, $node, 0 ) );
                     $position['queue'] = array_merge( $rest, self::past( $edges, $step_id, $node, $step ) );
@@ -441,6 +481,20 @@ final class Executor {
     }
 
     /**
+     * Whether a loop stops before its next item; a live run of a loop with `data.allItems` (a broadcast's) never does.
+     *
+     * @param Scope $scope
+     * @param array $node
+     * @param int   $iterations
+     */
+    private static function at_limit( Scope $scope, array $node, int $iterations ): bool {
+        if ( ! $scope->is_test() && ! empty( $node['data']['allItems'] ) ) {
+            return false;
+        }
+        return $iterations >= self::item_limit( $scope );
+    }
+
+    /**
      * Body passes one run may start, over all its loops.
      *
      * @param Scope $scope
@@ -542,7 +596,7 @@ final class Executor {
         }
 
         // Asked first, so a list that ends exactly at the limit isn't reported as cut short.
-        if ( null !== $state && $position['iterations'] >= self::item_limit( $scope ) ) {
+        if ( null !== $state && self::at_limit( $scope, $nodes[ $frame['step'] ], $position['iterations'] ) ) {
             $state = null;
             $note  = self::limit_note( $scope );
         }
@@ -593,12 +647,13 @@ final class Executor {
         $run_id = (int) $run['id'];
         // A step with a row already ran: its stored result applies, so a finished step never runs twice.
         if ( $row ) {
-            // An email's delivery status and a test's mark are run detail, not values for later steps.
+            // An email's delivery status, a test's mark and a step's detail are run detail, not values for later steps.
             $output = array_diff_key(
                 (array) $row['output'],
                 [
                     'delivery'              => true,
                     RunStepStore::TEST_MARK => true,
+                    RunStepStore::DETAIL    => true,
                 ]
             );
             switch ( $row['status'] ) {
@@ -643,7 +698,8 @@ final class Executor {
             $broken = StepResult::failed( self::message( $e ) );
         }
         $item   = $scope->loop_item();
-        $row_id = $reopened ? (int) $reopened['id'] : $this->runs->start_step( $run_id, $step_id, $iteration, $item ? $config + [ RunStepStore::ITEM_KEY => $item->key() ] : $config, $path );
+        $input  = $step && ! $broken ? Field::seal_all( $step->fields(), $config ) : $config;
+        $row_id = $reopened ? (int) $reopened['id'] : $this->runs->start_step( $run_id, $step_id, $iteration, $item ? $input + [ RunStepStore::ITEM_KEY => $item->key() ] : $input, $path );
         if ( ! $row_id ) {
             throw new \RuntimeException( esc_html__( 'Could not save the step result.', 'yaymatik-automation-for-woocommerce' ) );
         }
@@ -659,6 +715,16 @@ final class Executor {
         } : null;
         // A test run asks an action with effects for its test instead, after the same setting checks.
         $gated = $scope->is_test() && $step instanceof Action && $step->has_effects();
+        if ( ! $broken && ! $this->due_checked && $step instanceof Action && $step->has_effects() ) {
+            $due = ( new DueCheck( $this->runs, $this->graphs, $this->queue, $this->clock, $this->steps ) )->before_action( $run, $scope );
+            if ( isset( $due['cancel'] ) ) {
+                $outcome        = self::result( self::END, [], $due['cancel'] );
+                $outcome['row'] = $row_id;
+                return $outcome;
+            }
+            $broken            = $due['result'] ?? null;
+            $this->due_checked = null === $broken;
+        }
         DeliveryStatus::start( $key );
         $result   = $broken ?? self::run_step( $node, $step, $config, $scope, Validator::variable_paths( $graph, $step_id ), $enter, $gated );
         $delivery = DeliveryStatus::finish( $key );
@@ -667,9 +733,13 @@ final class Executor {
             $result = StepResult::ok( $result->outputs() );
             $mark   = 'wait';
         }
-        $tries = $reopened ? (int) $reopened['attempt'] : 1;
-        if ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= (int) ( $node['data']['retries'] ?? 0 ) && $this->queue->available() ) {
-            $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ] );
+        $tries   = $reopened ? (int) $reopened['attempt'] : 1;
+        $retries = (int) ( $node['data']['retries'] ?? 0 );
+        // Past its own tries, a check that couldn't be read still has what is left of the step's Retries, as any passing failure.
+        $unavailable = $result->is_failed() && $result->is_unavailable() && ! $scope->is_test() && ( $tries <= count( self::UNAVAILABLE_BACKOFF ) || $tries <= $retries ) && $this->queue->available();
+        if ( $unavailable || ( $result->is_failed() && $result->retry() && ! $scope->is_test() && ! $broken && $step && $step->retryable() && $tries <= $retries && $this->queue->available() ) ) {
+            $delay          = $unavailable && $tries <= count( self::UNAVAILABLE_BACKOFF ) ? self::UNAVAILABLE_BACKOFF[ $tries - 1 ] : self::BACKOFF[ min( $tries, count( self::BACKOFF ) ) - 1 ];
+            $outcome        = self::result( self::RETRY, [], $result->message(), $this->clock->now() + $delay );
             $outcome['row'] = $row_id;
             return $outcome;
         }
@@ -685,6 +755,9 @@ final class Executor {
         $error    = $result->is_skipped() || $result->is_failed() ? $result->message() : null;
         $delivery = $delivery ?? self::kept_delivery( $reopened );
         $stored   = $delivery ? $output + [ 'delivery' => $delivery ] : $output;
+        if ( $result->detail() ) {
+            $stored[ RunStepStore::DETAIL ] = $result->detail();
+        }
         if ( null !== $mark ) {
             $stored[ RunStepStore::TEST_MARK ] = $mark;
         }
@@ -761,6 +834,8 @@ final class Executor {
             return $result;
         } catch ( GoneEntity $gone ) {
             return StepResult::skipped( self::gone_message( $gone ) );
+        } catch ( ConsentUnavailable $e ) {
+            return StepResult::unavailable( ConsentUnavailable::step_message() );
         } catch ( \Throwable $e ) {
             return StepResult::failed( self::message( $e ) );
         }

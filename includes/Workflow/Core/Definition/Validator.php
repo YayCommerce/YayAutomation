@@ -1,13 +1,18 @@
 <?php
 namespace YayMatik\Workflow\Core\Definition;
 
+use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
+use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Actions\CallWorkflow;
+use YayMatik\Workflow\Actions\ForEachItem;
+use YayMatik\Workflow\Actions\GetCustomers;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\DataRegistry;
 use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Template;
 use YayMatik\Workflow\Core\Data\Type;
+use YayMatik\Workflow\Core\Query\Lists;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Field;
@@ -17,6 +22,7 @@ use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Utils\Logger;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\Triggers\CalledBy;
+use YayMatik\Workflow\Triggers\CartTrigger;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -48,7 +54,7 @@ final class Validator {
      *
      * @param mixed   $input  { name?, graph?, settings? }.
      * @param array[] $stored The workflow's saved nodes, live then draft (`GraphSchema::prepare()`).
-     * @return array|\WP_Error [ 'name'? => string, 'graph'? => array, 'runLimit'? => array{perHour: int|null, perDay: int|null} ]
+     * @return array|\WP_Error [ 'name'? => string, 'graph'? => array, 'runLimit'? => array{perHour: int|null, perDay: int|null}, 'transactional'? => bool ]
      */
     public static function prepare_changes( $input, array $stored = [] ) {
         if ( ! is_array( $input ) ) {
@@ -78,38 +84,56 @@ final class Validator {
             $changes['graph'] = $graph;
         }
         if ( array_key_exists( 'settings', $input ) ) {
-            $run_limit = self::prepare_run_limit( $input['settings'] );
-            if ( is_wp_error( $run_limit ) ) {
-                return $run_limit;
+            $settings = $input['settings'];
+            if ( ! is_array( $settings ) || ! $settings || array_diff_key(
+                $settings,
+                [
+                    'runLimit'      => true,
+                    'transactional' => true,
+                ]
+            ) || ( array_key_exists( 'transactional', $settings ) && ! is_bool( $settings['transactional'] ) ) ) {
+                return self::invalid_settings();
             }
-            $changes['runLimit'] = $run_limit;
+            if ( array_key_exists( 'runLimit', $settings ) ) {
+                $run_limit = self::prepare_run_limit( $settings['runLimit'] );
+                if ( is_wp_error( $run_limit ) ) {
+                    return $run_limit;
+                }
+                $changes['runLimit'] = $run_limit;
+            }
+            if ( array_key_exists( 'transactional', $settings ) ) {
+                $changes['transactional'] = $settings['transactional'];
+            }
         }
         return $changes;
     }
 
+    private static function invalid_settings(): \WP_Error {
+        return new \WP_Error(
+            'yaymatik_invalid_settings',
+            __( 'Invalid settings.', 'yaymatik-automation-for-woocommerce' ),
+            [
+                'status' => 400,
+                'field'  => 'settings',
+            ]
+        );
+    }
+
     /**
-     * `{ runLimit: { perHour, perDay } }`, each a whole number 1–100,000 or null; nothing is clamped.
+     * `{ perHour, perDay }`, each a whole number 1–100,000 or null; nothing is clamped.
      *
-     * @param mixed $settings
+     * @param mixed $limit
      * @return array|\WP_Error
      */
-    private static function prepare_run_limit( $settings ) {
-        $limit = is_array( $settings ) ? ( $settings['runLimit'] ?? null ) : null;
-        if ( ! is_array( $settings ) || array_diff_key( $settings, [ 'runLimit' => true ] ) || ! is_array( $limit ) || array_diff_key(
+    private static function prepare_run_limit( $limit ) {
+        if ( ! is_array( $limit ) || array_diff_key(
             $limit,
             [
                 'perHour' => true,
                 'perDay'  => true,
             ]
         ) ) {
-            return new \WP_Error(
-                'yaymatik_invalid_settings',
-                __( 'Invalid settings.', 'yaymatik-automation-for-woocommerce' ),
-                [
-                    'status' => 400,
-                    'field'  => 'settings',
-                ]
-            );
+            return self::invalid_settings();
         }
         $prepared = [];
         foreach ( [ 'perHour', 'perDay' ] as $field ) {
@@ -180,9 +204,10 @@ final class Validator {
         return [
             'live'  => self::errors(
                 [
-                    'name'   => $workflow['name'],
-                    'graph'  => $workflow['graph'],
-                    'status' => $workflow['status'] ?? null,
+                    'name'     => $workflow['name'],
+                    'graph'    => $workflow['graph'],
+                    'status'   => $workflow['status'] ?? null,
+                    'settings' => $workflow['settings'] ?? null,
                 ]
             ),
             'draft' => null === $draft ? null : self::errors(
@@ -191,6 +216,7 @@ final class Validator {
                     'graph'      => $draft,
                     'status'     => $workflow['status'] ?? null,
                     'live_graph' => $workflow['graph'],
+                    'settings'   => $workflow['settings'] ?? null,
                 ]
             ),
         ];
@@ -217,7 +243,7 @@ final class Validator {
     /**
      * Problems that block turning a workflow on or applying a draft.
      *
-     * @param array $workflow Graph from `GraphSchema::prepare()`. `status`, `live_graph`: when `setup_checked()` applies.
+     * @param array $workflow Graph from `GraphSchema::prepare()`. `status`, `live_graph`: when `setup_checked()` applies. `settings`: Transactional emails only.
      * @return array[] [ [ 'code' => string, 'message' => string, 'field'? => string, 'nodeId'? => string, 'nodeIds'? => string[] ], … ]
      */
     public static function errors( array $workflow ): array {
@@ -269,6 +295,14 @@ final class Validator {
                     'nodeId'  => GraphSchema::trigger( $nodes )['id'],
                 ];
             }
+        }
+        // A cart claim runs once for every cart workflow, so one transactional workflow would let it skip consent for all.
+        if ( ! empty( $workflow['settings']['transactional'] ) && $trigger_step instanceof CartTrigger ) {
+            $errors[] = [
+                'code'    => 'transactional_cart',
+                'message' => Messages::get( 'transactionalCart' ),
+                'nodeId'  => GraphSchema::trigger( $nodes )['id'],
+            ];
         }
         if ( ! in_array( Step::KIND_ACTION, array_column( $nodes, 'kind' ), true ) ) {
             $errors[] = [
@@ -329,6 +363,13 @@ final class Validator {
                     'message' => Messages::get( 'mayRefire' ),
                 ];
             }
+            if ( $step instanceof Action && $step->needs_account() && self::loops_over_guests( $graph, $action['id'] ) ) {
+                $warnings[] = [
+                    'code'    => 'guests_skipped',
+                    'nodeId'  => $action['id'],
+                    'message' => Messages::get( 'guestsSkipped' ),
+                ];
+            }
             $call = CallWorkflow::ID === $action['data']['block'] ? self::call_warning( $action['data']['config'], $find, $self_id ) : null;
             if ( $call ) {
                 $warnings[] = [
@@ -339,6 +380,39 @@ final class Validator {
             }
         }
         return $warnings;
+    }
+
+    /**
+     * Whether a step runs for each customer of a Get customers step whose rules let guests in.
+     *
+     * @param array  $graph
+     * @param string $node_id
+     */
+    private static function loops_over_guests( array $graph, string $node_id ): bool {
+        $by_id = GraphSchema::by_id( $graph['nodes'] );
+        foreach ( array_keys( self::enclosing( $by_id, $node_id ) ) as $container_id ) {
+            $config = (array) ( $by_id[ $container_id ]['data']['config'] ?? [] );
+            if ( ForEachItem::ID !== ( $by_id[ $container_id ]['data']['block'] ?? '' ) ) {
+                continue;
+            }
+            // The innermost loop's items are the customers the step reads.
+            $list   = Lists::parse( (string) ( $config['source'] ?? '' ) );
+            $source = $list ? ( $by_id[ $list['step'] ] ?? null ) : null;
+            if ( ! $source || GetCustomers::ID !== ( $source['data']['block'] ?? '' ) ) {
+                return false;
+            }
+            $rules = (array) ( $source['data']['config']['rules'] ?? [] );
+            $all   = 'any' !== ( $source['data']['config']['match'] ?? 'all' ) || 1 === count( $rules );
+            foreach ( $rules as $rule ) {
+                $field    = $rule['field'] ?? '';
+                $operator = $rule['operator'] ?? '';
+                if ( $all && ( ( 'customer.has_account' === $field && 'is_true' === $operator ) || ( 'customer.is_guest' === $field && 'is_false' === $operator ) ) ) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -701,6 +775,15 @@ final class Validator {
     }
 
     /**
+     * Whether the graph starts with a cart trigger, which a transactional-only workflow can't use.
+     *
+     * @param array $graph
+     */
+    public static function has_cart_trigger( array $graph ): bool {
+        return self::trigger_step( $graph['nodes'] ?? [] ) instanceof CartTrigger;
+    }
+
+    /**
      * @param array[] $nodes
      */
     private static function trigger_step( array $nodes ): ?Step {
@@ -731,6 +814,13 @@ final class Validator {
             ] : null;
         }
 
+        if ( $step instanceof ExtensionTrigger && $step->due() ) {
+            // A plugin update may drop a choice a stored graph still holds.
+            $timing = DueTiming::of( $node );
+            if ( ! $timing || ! in_array( $timing['when'], (array) $step->due()['when'], true ) ) {
+                return self::issue( 'invalid_config', Messages::get( 'dueRequired' ), 'due' );
+            }
+        }
         $config = $node['data']['config'];
         $valid  = $step->validate( $config );
         if ( is_wp_error( $valid ) ) {
@@ -820,7 +910,8 @@ final class Validator {
             $step     = self::trigger_step( array_values( $by_id ) );
             $inactive = $node ? self::inactive_step( $node ) : null;
             $facts    = $step instanceof Trigger ? $step->facts() : ( $inactive['facts'] ?? [] );
-            if ( 1 === count( $segments ) && isset( $facts[ $segments[0] ] ) ) {
+            // A fact learned from a nested body is keyed with dots (`customer.email`).
+            if ( isset( $facts[ implode( '.', $segments ) ] ) ) {
                 return null;
             }
             // A trigger that needs YayMatik Pro defines its facts there; the workflow already says it needs Pro.

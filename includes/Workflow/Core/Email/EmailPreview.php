@@ -46,12 +46,13 @@ final class EmailPreview {
      * @param int|null   $order_id Null = the latest paid order (a cart trigger: the newest cart; a customer-only
      *                             trigger: the newest customer account), 0 = made-up data.
      * @param array|null $design
+     * @param bool       $transactional The workflow's Transactional emails only switch: no unsubscribe link, as sent.
      * @return array|\WP_Error An iframe editor's unsaved design (`subject`, `html`) replaces the step's `build`. [ 'subject', 'heading', 'html' (as sent), 'to', 'sample', 'order' (number or null),
      *                         'customer' (account name or null), 'sampleProducts' (grid kinds filled with newest products),
      *                         'issues' (with a design: what's wrong with its tags) ]
      */
-    public static function render( $graph, string $node_id, $config, ?int $order_id = null, ?array $design = null ) {
-        $email = self::compose( $graph, $node_id, $config, $order_id, false, $design );
+    public static function render( $graph, string $node_id, $config, ?int $order_id = null, ?array $design = null, bool $transactional = false ) {
+        $email = self::compose( $graph, $node_id, $config, $order_id, EmailStep::MODE_PREVIEW, $transactional, $design );
         if ( is_wp_error( $email ) ) {
             return $email;
         }
@@ -74,14 +75,15 @@ final class EmailPreview {
      * @param string   $node_id
      * @param mixed    $config
      * @param string   $to
-     * @param int|null $order_id As in `render()`.
+     * @param int|null $order_id      As in `render()`.
+     * @param bool     $transactional As in `render()`.
      * @return array|\WP_Error [ 'sentTo', 'subject', 'sample', 'sampleProducts' ]
      */
-    public static function send_test( $graph, string $node_id, $config, string $to, ?int $order_id = null ) {
+    public static function send_test( $graph, string $node_id, $config, string $to, ?int $order_id = null, bool $transactional = false ) {
         if ( ! is_email( $to ) ) {
             return new \WP_Error( 'yaymatik_no_email', __( 'Your account has no valid email address.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
         }
-        $email = self::compose( $graph, $node_id, $config, $order_id, true );
+        $email = self::compose( $graph, $node_id, $config, $order_id, EmailStep::MODE_TEST, $transactional );
         if ( is_wp_error( $email ) ) {
             return $email;
         }
@@ -102,11 +104,12 @@ final class EmailPreview {
      * @param string     $node_id
      * @param mixed      $config
      * @param int|null   $order_id
-     * @param bool       $test     Send test.
+     * @param string     $mode     `EmailStep::MODE_PREVIEW` or `MODE_TEST`.
+     * @param bool       $transactional
      * @param array|null $design
      * @return array|\WP_Error Compose output + `to`, `sample`, `order`, `customer`, `sample_products`, `issues` (null without a design).
      */
-    private static function compose( $graph, string $node_id, $config, ?int $order_id, bool $test, ?array $design = null ) {
+    private static function compose( $graph, string $node_id, $config, ?int $order_id, string $mode, bool $transactional, ?array $design = null ) {
         $graph = is_array( $graph ) ? self::with_config( $graph, $node_id, $config ) : $graph;
         // A step of a plugin that's off stays in the graph, as in the saved workflow.
         $graph = GraphSchema::prepare( $graph, is_array( $graph['nodes'] ?? null ) ? array_filter( $graph['nodes'], fn( $node ) => is_array( $node ) && null !== StepIndex::inactive( (string) ( $node['data']['block'] ?? '' ) ) ) : [] );
@@ -155,9 +158,9 @@ final class EmailPreview {
         $config = $step->sanitize( $node['data']['config'] );
         $kinds  = self::grid_kinds( $config );
         list( $values, $sample, $order, $missing, $customer ) = self::values( $graph, $nodes, $node_id, $order_id, $kinds );
-        // No unsubscribe link (`#`) or List-Unsubscribe header: neither may carry a real customer's token.
-        $build = function () use ( $step, $config, $values, $test ) {
-            $email       = $step->compose_email( $config, $values, null, $test );
+        // The link is `#`, never a real customer's token.
+        $build = function () use ( $step, $config, $values, $mode, $transactional ) {
+            $email       = $step->compose_email( $config, $values, $mode, $transactional ? '' : '#' );
             $email['to'] = $step->email_recipient( $config, $values );
             return $email;
         };
@@ -173,6 +176,17 @@ final class EmailPreview {
         $email['sample_products'] = $missing;
         $email['issues']          = $design_issues;
         return $email;
+    }
+
+    /**
+     * The values a step's Send test reads, as Preview picks them; with whether they're made up.
+     *
+     * @param array  $graph Prepared (`GraphSchema::prepare()`).
+     * @param string $node_id
+     * @return array [ Values, bool $sample ]
+     */
+    public static function sample_values( array $graph, string $node_id ): array {
+        return array_slice( self::values( $graph, GraphSchema::by_id( $graph['nodes'] ), $node_id, null, [] ), 0, 2 );
     }
 
     /**

@@ -6,8 +6,8 @@
  * Requires Plugins: woocommerce
  * Text Domain: acme-rewards
  *
- * Acme Rewards gives customers points (user meta `acme_points`), lets them redeem rewards (post type `acme_reward`)
- * and designs emails in its own editor (post type `acme_design`). A completed order gives its customer
+ * Acme Rewards gives customers points (user meta `acme_points`), lets them redeem rewards (post type `acme_reward`),
+ * which expire (table `acme_reward_expiry`), and designs emails in its own editor (post type `acme_design`). A completed order gives its customer
  * floor( total ) points. The YayMatik integration is `register()` and the methods it names: arrays, two
  * `do_action( 'yaymatik_fire', … )` lines and the `$step` object. No YayMatik class is extended and no JS is built.
  *
@@ -16,7 +16,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-// phpcs:disable WordPress.WP.I18n.TextDomainMismatch, Squiz.Classes.ClassFileName -- another plugin: its own text domain and file name.
+// phpcs:disable WordPress.WP.I18n.TextDomainMismatch, Squiz.Classes.ClassFileName, Generic.Files.OneObjectStructurePerFile -- another plugin: its own text domain and file name, one file.
 
 /** The plugin, with its YayMatik integration. */
 final class Acme_Rewards {
@@ -26,6 +26,11 @@ final class Acme_Rewards {
     const REWARD = 'acme_reward';
 
     const DESIGNER = 'acme-rewards-designer';
+
+    const EXPIRY_VERSION = '1';
+
+    /** While set, find_reward() throws, as a plugin whose database is down would. */
+    const FIND_FAILS = 'acme_rewards_find_fails';
 
     /** @var Acme_Rewards|null */
     private static $instance = null;
@@ -43,6 +48,10 @@ final class Acme_Rewards {
         // A real event to try it with: complete an order in WooCommerce › Orders.
         add_action( 'woocommerce_order_status_completed', [ $plugin, 'on_order_completed' ] );
         add_action( 'admin_menu', [ $plugin, 'add_designer' ] );
+        add_action( 'init', [ $plugin, 'install_expiry' ] );
+        if ( defined( 'WP_CLI' ) && WP_CLI ) {
+            WP_CLI::add_command( 'acme-rewards', Acme_Rewards_Command::class );
+        }
     }
 
     // ---------------------------------------------------------------------------------------------
@@ -70,14 +79,33 @@ final class Acme_Rewards {
         }
 
         // 2. A data field on a core item: a condition ("Points balance is greater than 500") and a merge tag.
+        // `user_meta` names where it is stored, so Get customers and segments can filter on it too.
         $module->data_fields(
             'customer',
             [
                 'acme_rewards_points' => [
-                    'label'  => __( 'Points balance', 'acme-rewards' ),
-                    'type'   => 'number',
-                    'value'  => [ $this, 'customer_points' ],
-                    'sample' => 340,
+                    'label'     => __( 'Points balance', 'acme-rewards' ),
+                    'type'      => 'number',
+                    'value'     => [ $this, 'customer_points' ],
+                    'sample'    => 340,
+                    'user_meta' => 'acme_points',
+                ],
+            ]
+        );
+
+        // 2b. A ready-made group on YayMatik Pro's segments page.
+        $module->segment_template(
+            'acme_rewards_collectors',
+            [
+                'label'       => __( 'Points collectors', 'acme-rewards' ),
+                'description' => __( 'Customers with more than 500 points to spend.', 'acme-rewards' ),
+                'rules'       => [
+                    [
+                        'field'     => 'customer.acme_rewards_points',
+                        'operator'  => 'greater_than',
+                        'value'     => '500',
+                        'valueType' => 'value',
+                    ],
                 ],
             ]
         );
@@ -150,6 +178,32 @@ final class Acme_Rewards {
                 'provides'    => [ 'acme_rewards_reward' ],
                 // Once per reward per workflow.
                 'once_per'    => 'subject',
+            ]
+        );
+
+        // 4b. A due-date trigger: YayMatik reads our list every morning and starts a run a set number of days before (or on
+        // the day) a reward expires. No yaymatik_fire: it starts from the list, and find() is asked again before each
+        // action, so a reward used or extended in between gets no reminder.
+        $module->trigger(
+            'acme_rewards_reward_expires',
+            [
+                'label'       => __( 'Reward expires', 'acme-rewards' ),
+                'description' => __( 'Starts a set number of days before a reward expires, or on the day.', 'acme-rewards' ),
+                'category'    => 'customer',
+                'provides'    => [ 'customer', 'acme_rewards_reward' ],
+                'facts'       => [
+                    'points' => [
+                        'label' => __( 'Points', 'acme-rewards' ),
+                        'type'  => 'number',
+                    ],
+                ],
+                'due'         => [
+                    'label' => __( 'Reward expiry', 'acme-rewards' ),
+                    'type'  => 'date',
+                    'list'  => [ $this, 'due_rewards' ],
+                    'find'  => [ $this, 'find_reward' ],
+                    'when'  => [ 'before', 'on' ],
+                ],
             ]
         );
 
@@ -267,6 +321,37 @@ final class Acme_Rewards {
             ]
         );
 
+        // 7b. A template on the due-date trigger: `due` sets when it starts.
+        $module->template(
+            'acme_rewards_expiry_reminder',
+            [
+                'label'            => __( 'Reward expires in 3 days', 'acme-rewards' ),
+                'description'      => __( 'Remind customers 3 days before a reward expires.', 'acme-rewards' ),
+                'library_category' => 'customer_lifecycle',
+                'created'          => '2026-12-22',
+                'steps'            => [
+                    [
+                        'id'   => 'trigger',
+                        'step' => 'acme_rewards_reward_expires',
+                        'due'  => [
+                            'when' => 'before',
+                            'days' => 3,
+                        ],
+                    ],
+                    [
+                        'id'     => 'email',
+                        'step'   => 'send_email',
+                        'config' => [
+                            'to'      => '{{ customer.email }}',
+                            'subject' => __( 'Your {{ acme_rewards_reward.title }} expires on {{ trigger.due_date | date }}', 'acme-rewards' ),
+                            'heading' => __( 'Don’t miss your reward', 'acme-rewards' ),
+                            'message' => '<p>' . __( 'Hi {{ customer.first_name | default: "there" }}, your reward is still waiting. Use it before {{ trigger.due_date | date }}.', 'acme-rewards' ) . '</p>',
+                        ],
+                    ],
+                ],
+            ]
+        );
+
         // 8. Our own "points earned" email (send_points_email()) can move to a workflow. YayMatik finds a workflow that
         // sends it (this trigger + an email to the customer) and asks the owner on Activate whether it takes over.
         $module->feature(
@@ -306,6 +391,61 @@ final class Acme_Rewards {
                     'design_id' => (string) get_option( 'acme_points_email_design', '' ),
                 ],
             ],
+        ];
+    }
+
+    /**
+     * Rewards not used yet that expire in the range, after the cursor, in our own (expiry, id) order.
+     *
+     * @param array $range `from`, `to` (store days), `after` (null or the last item YayMatik got), `limit`.
+     * @return array[]
+     */
+    public function due_rewards( array $range ): array {
+        global $wpdb;
+        $after = $range['after'] ?? null;
+        $rows  = $after
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table, read once per page.
+            ? $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE expires_on BETWEEN %s AND %s AND ( expires_on > %s OR ( expires_on = %s AND reward_id > %d ) ) AND used = 0 ORDER BY expires_on, reward_id LIMIT %d', self::expiry_table(), $range['from'], $range['to'], $after['due'], $after['due'], (int) $after['id'], (int) $range['limit'] ), ARRAY_A )
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table, read once per page.
+            : $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE expires_on BETWEEN %s AND %s AND used = 0 ORDER BY expires_on, reward_id LIMIT %d', self::expiry_table(), $range['from'], $range['to'], (int) $range['limit'] ), ARRAY_A );
+        return array_map(
+            fn( array $row ) => [
+                'id'      => (string) $row['reward_id'],
+                'due'     => $row['expires_on'],
+                'payload' => self::reward_payload( $row ),
+            ],
+            (array) $rows
+        );
+    }
+
+    /**
+     * A reward's expiry now; null once it's used or gone.
+     *
+     * @param string $id
+     */
+    public function find_reward( string $id ): ?array {
+        global $wpdb;
+        if ( get_option( self::FIND_FAILS ) ) {
+            throw new RuntimeException( 'The rewards database is busy.' );
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table, one row.
+        $row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE reward_id = %d AND used = 0', self::expiry_table(), (int) $id ), ARRAY_A );
+        return $row ? [
+            'due'     => $row['expires_on'],
+            'payload' => self::reward_payload( $row ),
+        ] : null;
+    }
+
+    /**
+     * The payload: user_id → the run’s customer, acme_rewards_reward_id → its reward, points → {{ trigger.points }}.
+     *
+     * @param array $row
+     */
+    private static function reward_payload( array $row ): array {
+        return [
+            'user_id'                => (int) $row['user_id'],
+            'acme_rewards_reward_id' => (int) $row['reward_id'],
+            'points'                 => (int) $row['points'],
         ];
     }
 
@@ -448,6 +588,69 @@ final class Acme_Rewards {
     // ---------------------------------------------------------------------------------------------
     // The plugin's own code (a real plugin has it already). Short, so the example runs.
     // ---------------------------------------------------------------------------------------------
+
+    public static function expiry_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'acme_reward_expiry';
+    }
+
+    public function install_expiry() {
+        if ( get_option( 'acme_rewards_expiry_version' ) === self::EXPIRY_VERSION ) {
+            return;
+        }
+        global $wpdb;
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        // KEY expires_on serves the list: a range on the day, then the id after the cursor.
+        dbDelta(
+            'CREATE TABLE ' . self::expiry_table() . " (
+reward_id bigint(20) unsigned NOT NULL,
+user_id bigint(20) unsigned NOT NULL,
+points int(11) NOT NULL DEFAULT 0,
+expires_on date NOT NULL,
+used tinyint(1) NOT NULL DEFAULT 0,
+PRIMARY KEY  (reward_id),
+KEY expires_on (expires_on,reward_id)
+) {$wpdb->get_charset_collate()};"
+        );
+        update_option( 'acme_rewards_expiry_version', self::EXPIRY_VERSION );
+    }
+
+    /**
+     * A reward for the customer that expires on the day; its id, 0 when it couldn't be saved.
+     *
+     * @param int    $user_id
+     * @param string $day
+     * @param int    $points
+     */
+    public function give_expiring( int $user_id, string $day, int $points = 200 ): int {
+        global $wpdb;
+        $this->install_expiry();
+        $user = get_userdata( $user_id );
+        $id   = (int) wp_insert_post(
+            [
+                'post_type'   => self::REWARD,
+                'post_status' => 'publish',
+                'post_title'  => __( 'Free shipping', 'acme-rewards' ),
+                'post_author' => $user_id,
+            ]
+        );
+        if ( ! $id ) {
+            return 0;
+        }
+        update_post_meta( $id, '_acme_cost', $points );
+        update_post_meta( $id, '_acme_email', $user ? strtolower( $user->user_email ) : '' );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- our own table.
+        $wpdb->insert(
+            self::expiry_table(),
+            [
+                'reward_id'  => $id,
+                'user_id'    => $user_id,
+                'points'     => $points,
+                'expires_on' => $day,
+            ]
+        );
+        return $id;
+    }
 
     public function register_types() {
         register_post_type( self::DESIGN, [ 'public' => false ] );
@@ -616,6 +819,82 @@ final class Acme_Rewards {
             )
         );
         exit;
+    }
+}
+
+/** Reward expiry from the command line: `wp acme-rewards expire|use|extend`. */
+final class Acme_Rewards_Command {
+
+    /**
+     * Gives a customer a reward that expires on the day.
+     *
+     * ## OPTIONS
+     *
+     * <login>
+     * : The customer's login.
+     *
+     * <day>
+     * : Y-m-d.
+     *
+     * @param array $args
+     */
+    public function expire( array $args ) {
+        list( $login, $day ) = $args;
+        $user                = get_user_by( 'login', $login );
+        if ( ! $user || ! self::is_day( $day ) ) {
+            WP_CLI::error( 'Give a customer login and a day as Y-m-d.' );
+        }
+        $id = Acme_Rewards::instance()->give_expiring( $user->ID, $day );
+        $id ? WP_CLI::line( "Reward {$id} expires {$day}." ) : WP_CLI::error( 'Could not save the reward.' );
+    }
+
+    /**
+     * Marks a reward used: it no longer expires.
+     *
+     * ## OPTIONS
+     *
+     * <id>
+     * : The reward's id.
+     *
+     * @param array $args
+     */
+    public function use( array $args ) {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+        $done = $wpdb->update( Acme_Rewards::expiry_table(), [ 'used' => 1 ], [ 'reward_id' => (int) $args[0] ] );
+        $done ? WP_CLI::line( "Reward {$args[0]} used." ) : WP_CLI::error( "No unused reward {$args[0]}." );
+    }
+
+    /**
+     * Moves a reward's expiry.
+     *
+     * ## OPTIONS
+     *
+     * <id>
+     * : The reward's id.
+     *
+     * <day>
+     * : Y-m-d.
+     *
+     * @param array $args
+     */
+    public function extend( array $args ) {
+        global $wpdb;
+        list( $id, $day ) = $args;
+        if ( ! self::is_day( $day ) ) {
+            WP_CLI::error( 'Give the day as Y-m-d.' );
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
+        $done = $wpdb->update( Acme_Rewards::expiry_table(), [ 'expires_on' => $day ], [ 'reward_id' => (int) $id ] );
+        $done ? WP_CLI::line( "Reward {$id} now expires {$day}." ) : WP_CLI::error( "No reward {$id}, or it already expires {$day}." );
+    }
+
+    /**
+     * @param string $day
+     */
+    private static function is_day( string $day ): bool {
+        $date = DateTime::createFromFormat( '!Y-m-d', $day );
+        return $date && $date->format( 'Y-m-d' ) === $day;
     }
 }
 

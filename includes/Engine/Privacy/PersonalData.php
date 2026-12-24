@@ -3,18 +3,19 @@ namespace YayMatik\Engine\Privacy;
 
 use YayMatik\Utils\Logger;
 use YayMatik\Utils\SingletonTrait;
+use YayMatik\Workflow\Core\Consent\ConsentUnavailable;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 use YayMatik\Workflow\Core\Runtime\PersonSubjects;
 use YayMatik\Workflow\Core\Storage\CartStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
 
 defined( 'ABSPATH' ) || exit;
 
-/** WordPress's personal data exporter and eraser for carts, the unsubscribe record and runs, and the policy text. */
+/** WordPress's personal data exporter and eraser for carts, the unsubscribe record, runs and tags, and the policy text. */
 class PersonalData {
 
     use SingletonTrait;
@@ -55,12 +56,13 @@ class PersonalData {
     }
 
     /**
-     * Carts and the unsubscribe record on page 1; runs 50 per page.
+     * Carts, the unsubscribe record and tags on page 1; runs 50 per page.
      *
      * @param string $email
      * @param int    $page 1-based.
+     * @return array|\WP_Error An error when the consent record can't be read: WordPress shows the export failed, and it can run again.
      */
-    public function export( $email, $page = 1 ): array {
+    public function export( $email, $page = 1 ) {
         $email = UnsubscribeLink::normalize( (string) $email );
         $page  = max( 1, (int) $page );
         if ( '' === $email ) {
@@ -74,17 +76,13 @@ class PersonalData {
             foreach ( CartStore::for_email( $email ) as $cart ) {
                 $data[] = $this->cart_item( $cart );
             }
-            $unsubscribe = UnsubscribeStore::find( $email );
-            if ( $unsubscribe ) {
-                $data[] = [
-                    'group_id'    => 'yaymatik-unsubscribe',
-                    'group_label' => __( 'Unsubscribe', 'yaymatik-automation-for-woocommerce' ),
-                    'item_id'     => 'yaymatik-unsubscribe',
-                    'data'        => [
-                        $this->value( __( 'Email', 'yaymatik-automation-for-woocommerce' ), $unsubscribe['email'] ),
-                        $this->value( __( 'Unsubscribed', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( $unsubscribe['created_at'] ) ),
-                    ],
-                ];
+            try {
+                $consents = ConsentStore::find( $email );
+            } catch ( ConsentUnavailable $e ) {
+                return new \WP_Error( 'yaymatik_consent_unavailable', __( 'The email consent record couldn’t be read. Export again in a few minutes.', 'yaymatik-automation-for-woocommerce' ) );
+            }
+            foreach ( $consents as $consent ) {
+                $data[] = $this->consent_item( $consent, $email );
             }
             $milestones = TriggerClaimStore::find_keys( $email );
             if ( $milestones ) {
@@ -98,6 +96,7 @@ class PersonalData {
                     ],
                 ];
             }
+            $data = array_merge( $data, TagPrivacy::export( $email ) );
         }
         $runs = RunStore::for_export( $email, PersonSubjects::for_email( $email ), self::PER_PAGE, ( $page - 1 ) * self::PER_PAGE );
         foreach ( $runs as $run ) {
@@ -126,17 +125,24 @@ class PersonalData {
         if ( '' === $email ) {
             return $result;
         }
-        // WordPress merges the pages' results, so the unsubscribe message is added once.
-        if ( 1 === max( 1, (int) $page ) && UnsubscribeStore::has( $email ) ) {
-            $result['items_retained'] = true;
-            $result['messages'][]     = __( 'The unsubscribe record is kept so this address gets no more workflow emails.', 'yaymatik-automation-for-woocommerce' );
+        // WordPress merges the pages' results, so the consent messages are added once.
+        if ( 1 === max( 1, (int) $page ) ) {
+            $result = $this->erase_consent( $email, $result );
         }
         // Read on every page: the carts, whose ids are run subjects, stay until the last one.
         $subjects  = PersonSubjects::for_email( $email );
-        $runs      = RunStore::ids_mentioning( $email, $subjects, self::PER_PAGE );
+        $wide      = PersonSubjects::waiting_for_email( $email );
+        $runs      = RunStore::ids_mentioning( $email, $subjects, $wide, self::PER_PAGE );
         $ids       = array_keys( $runs );
+        $covering  = RunStore::covering_others( $ids, $email, $wide );
         $waiting   = array_keys( $runs, RunStore::STATUS_WAITING, true );
+        $going_on  = array_intersect( $waiting, $covering );
+        $waiting   = array_values( array_diff( $waiting, $covering ) );
         $cancelled = 0;
+        if ( $going_on ) {
+            $result['items_retained'] = true;
+            $result['messages'][]     = __( 'A workflow run about several customers is waiting; erase again after it ends.', 'yaymatik-automation-for-woocommerce' );
+        }
         // A waiting run would resume with `[deleted]` as its data, or still email the person.
         if ( $waiting ) {
             $reason    = __( "The customer's personal data was erased.", 'yaymatik-automation-for-woocommerce' );
@@ -145,20 +151,20 @@ class PersonalData {
                 RunStepStore::cancel_waiting( $waiting, $reason );
             }
         }
-        $changed = $cancelled + RunStore::anonymize( $ids, $email );
+        $changed = $cancelled + RunStore::anonymize( $ids, $email, $subjects, $covering );
         if ( $ids && ! $changed ) {
             Logger::error( 'Erase found runs but changed none; stopped.', [ 'run_ids' => $ids ] );
             $result['items_retained'] = true;
             $result['messages'][]     = __( 'Some workflow runs could not be erased. See WooCommerce → Status → Logs (yaymatik).', 'yaymatik-automation-for-woocommerce' );
         } else {
-            $result['items_removed'] = $changed > 0;
+            $result['items_removed'] = $changed > 0 || $result['items_removed'];
             $result['done']          = count( $ids ) < self::PER_PAGE;
         }
         if ( ! $result['done'] ) {
             return $result;
         }
         // Carts stay while a run about them is in progress, so erasing again still finds it by its subject.
-        if ( RunStore::in_progress_mentioning( $email, $subjects ) ) {
+        if ( RunStore::in_progress_mentioning( $email, $wide ) ) {
             $result['items_retained'] = true;
             $result['messages'][]     = __( 'A workflow run is in progress; erase again in a few minutes.', 'yaymatik-automation-for-woocommerce' );
             return $result;
@@ -169,7 +175,39 @@ class PersonalData {
             $result['items_retained'] = true;
             $result['messages'][]     = __( 'Some customer milestone records could not be erased. See WooCommerce → Status → Logs (yaymatik).', 'yaymatik-automation-for-woocommerce' );
         }
-        $result['items_removed'] = $claims > 0 || $result['items_removed'];
+        $result['items_removed']  = $claims > 0 || $result['items_removed'];
+        $tags                     = TagPrivacy::erase( $email );
+        $result['items_removed']  = $tags['removed'] || $result['items_removed'];
+        $result['items_retained'] = $tags['retained'] || $result['items_retained'];
+        $result['messages']       = array_merge( $result['messages'], $tags['messages'] );
+        return $result;
+    }
+
+    /**
+     * Opt-ins are deleted; an unsubscribe is kept, so the store goes on honouring it.
+     *
+     * @param string $email
+     * @param array  $result
+     */
+    private function erase_consent( string $email, array $result ): array {
+        try {
+            $kept = in_array( ConsentStore::UNSUBSCRIBED, array_column( ConsentStore::find( $email ), 'status' ), true );
+        } catch ( ConsentUnavailable $e ) {
+            $result['items_retained'] = true;
+            $result['messages'][]     = __( 'The email consent record couldn’t be read. Erase again in a few minutes.', 'yaymatik-automation-for-woocommerce' );
+            return $result;
+        }
+        if ( $kept ) {
+            $result['items_retained'] = true;
+            $result['messages'][]     = __( 'The unsubscribe record is kept so this address gets no more workflow emails.', 'yaymatik-automation-for-woocommerce' );
+        }
+        $deleted = ConsentStore::delete_subscribed( $email );
+        if ( false === $deleted ) {
+            $result['items_retained'] = true;
+            $result['messages'][]     = __( 'The marketing opt-in couldn’t be erased. Erase again in a few minutes.', 'yaymatik-automation-for-woocommerce' );
+        } elseif ( $deleted > 0 ) {
+            $result['items_removed'] = true;
+        }
         return $result;
     }
 
@@ -189,9 +227,38 @@ class PersonalData {
             __( 'These records may also hold other details about you that a workflow step saved, such as your name, until they are deleted.', 'yaymatik-automation-for-woocommerce' ),
             __( 'Some automated emails are sent once per customer, for example when your orders reach a number. To remember that one was sent to a guest, we keep a one-way hash of your email address, never the address itself.', 'yaymatik-automation-for-woocommerce' ),
             __( 'When you ask us to erase your personal data, your carts and those hashes are deleted, and your email address is removed from those records; the records stay without it. Automated emails still scheduled for you are cancelled. If you unsubscribed from our emails, that record is kept so you get no more emails from us.', 'yaymatik-automation-for-woocommerce' ),
+            __( 'If our checkout asks whether you want marketing emails and you tick the box, we record that your email address opted in, and the order keeps whether you ticked it. You can unsubscribe from any marketing email and subscribe again from the same page. When you ask us to erase your personal data, the opt-in of that email address is deleted; ask for each address you used. The tick stays with the order like its other details.', 'yaymatik-automation-for-woocommerce' ),
+            __( 'Workflows may tag you with a label, such as “VIP”. Tags are stored with your account or your email address, and removed when you ask us to erase your personal data; tags on your orders stay with the orders.', 'yaymatik-automation-for-woocommerce' ),
         ];
         $html       = implode( '', array_map( fn( string $text ) => '<p>' . esc_html( $text ) . '</p>', $paragraphs ) );
         wp_add_privacy_policy_content( 'YayMatik', wp_kses_post( $html ) );
+    }
+
+    /**
+     * @param array  $consent A `ConsentStore::find()` row.
+     * @param string $email
+     */
+    private function consent_item( array $consent, string $email ): array {
+        $sources    = [
+            'link'     => __( 'Email link', 'yaymatik-automation-for-woocommerce' ),
+            'workflow' => __( 'Workflow', 'yaymatik-automation-for-woocommerce' ),
+            'checkout' => __( 'Checkout', 'yaymatik-automation-for-woocommerce' ),
+        ];
+        $subscribed = ConsentStore::SUBSCRIBED === $consent['status'];
+        return [
+            'group_id'    => 'yaymatik-consent',
+            'group_label' => __( 'Email consent', 'yaymatik-automation-for-woocommerce' ),
+            'item_id'     => 'yaymatik-consent-' . $consent['channel'],
+            'data'        => [
+                $this->value( __( 'Email', 'yaymatik-automation-for-woocommerce' ), $email ),
+                $this->value( __( 'Channel', 'yaymatik-automation-for-woocommerce' ), ConsentStore::EMAIL === $consent['channel'] ? __( 'Email', 'yaymatik-automation-for-woocommerce' ) : (string) $consent['channel'] ),
+                $this->value( __( 'Status', 'yaymatik-automation-for-woocommerce' ), $subscribed ? __( 'Opted in to marketing emails', 'yaymatik-automation-for-woocommerce' ) : __( 'Unsubscribed', 'yaymatik-automation-for-woocommerce' ) ),
+                $this->value( __( 'Source', 'yaymatik-automation-for-woocommerce' ), $sources[ $consent['source'] ] ?? (string) $consent['source'] ),
+                $this->value( __( 'Recorded', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( (string) $consent['created_at'] ) ),
+                // A 1.0 unsubscribe has no update date: it never changed.
+                $this->value( __( 'Last changed', 'yaymatik-automation-for-woocommerce' ), get_date_from_gmt( (string) ( $consent['updated_at'] ?? $consent['created_at'] ) ) ),
+            ],
+        ];
     }
 
     /**

@@ -248,7 +248,7 @@ final class MetaRunTest extends TestCase {
     public function test_update_customer_meta_skips_a_guest(): void {
         $result = $this->run_step( new UpdateCustomerMeta(), [ 'key' => 'vip' ], $this->customer_scope( 0 ) );
         $this->assertTrue( $result->is_skipped() );
-        $this->assertSame( 'This customer has no account.', $result->message() );
+        $this->assertSame( 'Guest: this customer has no account.', $result->message() );
         $this->assertTrue( $this->run_step( new UpdateCustomerMeta(), [ 'key' => 'vip' ], new Scope() )->is_skipped(), 'no customer at all' );
     }
 

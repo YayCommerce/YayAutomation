@@ -3,8 +3,11 @@ namespace YayMatik\Workflow\Extension\Register;
 
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
+use YayMatik\Workflow\Core\Runtime\SystemClock;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Extension\Run\DueList;
+use YayMatik\Workflow\Extension\Run\DueUnavailable;
 use YayMatik\Workflow\Extension\Run\Guard;
 use YayMatik\Workflow\Extension\Run\RefMap;
 
@@ -35,6 +38,36 @@ final class ExtensionTrigger extends Trigger {
         $this->module = $module;
         $this->id     = $id;
         $this->args   = $args;
+    }
+
+    /** The module that declared it. */
+    public function module(): string {
+        return $this->module;
+    }
+
+    /**
+     * The `due` key of a due-date trigger (§5.3), or null.
+     *
+     * @return array|null [ label, type, list, find, when ].
+     */
+    public function due(): ?array {
+        return $this->args['due'] ?? null;
+    }
+
+    /** A due-date trigger's test run takes its first item; other extension triggers offer none. */
+    public function test_pick(): ?string {
+        return $this->due() ? '' : null;
+    }
+
+    /**
+     * The first item due from today to a year ahead, with its due date; none: [].
+     *
+     * @param int $id
+     * @throws DueUnavailable When the list can't be read.
+     */
+    public function test_args( int $id ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- nothing is picked.
+        $item = $this->due() ? ( new DueList( new SystemClock() ) )->first( $this ) : null;
+        return $item ? [ DueList::FACT => $item['day'] ] + $item['args'] : [];
     }
 
     public function provides(): array {
@@ -166,8 +199,20 @@ final class ExtensionTrigger extends Trigger {
         );
     }
 
+    /** A due-date trigger claims per item and date itself, so `once_per` doesn't apply. */
     public function claims_per_workflow(): bool {
-        return 'subject' === ( $this->args['once_per'] ?? null );
+        return ! $this->due() && 'subject' === ( $this->args['once_per'] ?? null );
+    }
+
+    public function client_meta(): array {
+        $due = $this->due();
+        return parent::client_meta() + ( $due ? [
+            'due' => [
+                'label' => $due['label'],
+                'type'  => $due['type'],
+                'when'  => $due['when'],
+            ],
+        ] : [] );
     }
 
     /**

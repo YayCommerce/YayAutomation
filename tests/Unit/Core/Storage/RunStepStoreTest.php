@@ -449,12 +449,12 @@ final class RunStepStoreTest extends TestCase {
         $this->assertCount( 1, $this->db->calls );
 
         $this->db->calls   = [];
-        $this->db->results = [ [ '4', '5' ], 1, 1 ];
+        $this->db->results = [ [ '4', '5' ], 1, 1, [] ];
         $this->assertSame( 1, Cancellation::waiting( 9, 'Off.' ) );
-        $this->assertCount( 3, $this->db->calls );
+        $this->assertCount( 4, $this->db->calls, 'then the claims of due runs that never started' );
         $this->assertMatchesRegularExpression(
             "/^UPDATE `wp_yaymatik_run_steps` s INNER JOIN `wp_yaymatik_runs` r ON r.id = s.run_id SET s.status = 'cancelled', s.error = 'Off.', s.finished_at = '[0-9: -]+' WHERE s.run_id IN \\(4,5\\) AND r.status = 'cancelled' AND s.status IN \\('running','waiting'\\)$/",
-            $this->db->last_sql()
+            $this->db->calls[2][1]
         );
     }
 

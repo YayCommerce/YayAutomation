@@ -271,6 +271,6 @@ final class ChangeCustomerRoleTest extends TestCase {
         );
         $result = $step->run( $guest, $config );
         $this->assertTrue( $result->is_skipped() );
-        $this->assertSame( 'This customer has no account.', $result->message() );
+        $this->assertSame( 'Guest: this customer has no account.', $result->message() );
     }
 }

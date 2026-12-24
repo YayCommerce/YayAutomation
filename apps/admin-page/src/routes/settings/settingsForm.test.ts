@@ -12,6 +12,8 @@ const saved: SettingsValues = {
   runRetentionDays: 90,
   loopItemLimit: 500,
   unsubscribeText: '',
+  marketingOptIn: false,
+  optInLabel: '',
 };
 
 /** The issue messages for `saved` with one field changed. */

@@ -1,0 +1,17 @@
+{
+  "offered": ["before", "on"],
+  "cases": [
+    { "name": "before 3", "due": { "when": "before", "days": 3 }, "timing": { "when": "before", "days": 3 } },
+    { "name": "before 1", "due": { "when": "before", "days": 1 }, "timing": { "when": "before", "days": 1 } },
+    { "name": "before 365", "due": { "when": "before", "days": 365 }, "timing": { "when": "before", "days": 365 } },
+    { "name": "on, days dropped", "due": { "when": "on", "days": 4 }, "timing": { "when": "on" } },
+    { "name": "on", "due": { "when": "on" }, "timing": { "when": "on" } },
+    { "name": "no days", "due": { "when": "before" }, "timing": null },
+    { "name": "0 days", "due": { "when": "before", "days": 0 }, "timing": null },
+    { "name": "366 days", "due": { "when": "before", "days": 366 }, "timing": null },
+    { "name": "part of a day", "due": { "when": "before", "days": 2.5 }, "timing": null },
+    { "name": "not offered", "due": { "when": "after", "days": 3 }, "timing": null },
+    { "name": "unknown when", "due": { "when": "soon", "days": 3 }, "timing": null },
+    { "name": "none", "due": null, "timing": null }
+  ]
+}

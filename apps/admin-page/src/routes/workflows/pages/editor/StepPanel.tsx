@@ -19,7 +19,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { openStepEditor, previewEmail, sendTestEmail } from '../../api/workflow.api';
-import { stepsUnder, updateNodeConfig, updateNodeRetries } from '../../model/graph';
+import { stepsUnder, updateNodeConfig, updateNodeDue, updateNodeRetries } from '../../model/graph';
 import { needsPro } from '../../model/proUsage';
 import { availableData, sameItems } from '../../model/validation';
 import { kindMeta } from '../../shared/canvas/NodeCardView';
@@ -35,6 +35,7 @@ import { VariableScopeContext, type VariableScope } from '../../steps/core/field
 import { plainSummary } from '../../steps/core/marks';
 import { StepTile } from '../../steps/core/StepTile';
 import { availableLists, availableVariables, fieldsAt, type Variable } from '../../steps/core/variables';
+import { DueField } from './DueField';
 import { RetriesSelect } from './RetriesSelect';
 import { StepPicker } from './StepPicker';
 import { useWorkflowFormContext } from './useWorkflowForm';
@@ -176,6 +177,7 @@ export function StepPanel({
       config: config ?? {},
       preview: () => previewEmail(workflowId, input()),
       sendTest: () => sendTestEmail(workflowId, input()),
+      input,
     };
   }, [config, form, nodeId, workflowId]);
   const editorTools = useMemo<EditorTools>(
@@ -294,8 +296,10 @@ export function StepPanel({
     (stepDef.drawsField(shown.field) || shown.rule || shown.case !== undefined || shown.path !== undefined)
       ? shown
       : undefined;
+  // A due-date trigger's timing is drawn above the form, with its own issue.
+  const dueIssue = shown?.field === 'due' ? shown.message : undefined;
   // The cart trigger's notes already warn about tracking, with a link to fix it.
-  const notice = underField || shown?.code === 'cart_tracking_off' ? undefined : shown;
+  const notice = underField || dueIssue || shown?.code === 'cart_tracking_off' ? undefined : shown;
 
   return (
     <EmailToolsContext.Provider value={emailTools}>
@@ -343,6 +347,17 @@ export function StepPanel({
             <WarningBadge className="mb-4 h-auto w-full justify-start py-1.5 text-left whitespace-normal">
               {warning}
             </WarningBadge>
+          )}
+          {stepDef.due && !needsPro(node) && !stepDef.inactive && (
+            <div className="mb-4">
+              <DueField
+                key={node.id}
+                meta={stepDef.due}
+                value={node.data.due}
+                error={dueIssue}
+                onChange={(due) => update((graph) => updateNodeDue(graph, node.id, due))}
+              />
+            </div>
           )}
           {needsPro(node) ? (
             <p className="text-muted-foreground text-sm">

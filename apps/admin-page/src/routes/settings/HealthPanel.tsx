@@ -28,6 +28,7 @@ const ORDER: HealthCheckId[] = [
   'runs_queued',
   'runs_running',
   'cleanup_job',
+  'due_sweep_job',
   ...(Object.keys(healthJobs) as HealthCheckId[]),
   'missing_plugin',
   'needs_pro',
@@ -195,7 +196,7 @@ interface FixRowText {
 }
 
 /** Core's fixable checks, each with its text; the edition's daily jobs share one wording. */
-const coreRows: Record<'runs_queued' | 'runs_running' | 'cleanup_job', FixRowText> = {
+const coreRows: Record<'runs_queued' | 'runs_running' | 'cleanup_job' | 'due_sweep_job', FixRowText> = {
   runs_queued: {
     icon: <TriangleAlert className="text-warning-soft-foreground" />,
     title: (check) =>
@@ -265,6 +266,17 @@ const coreRows: Record<'runs_queued' | 'runs_running' | 'cleanup_job', FixRowTex
     fix: () => __('Fix: schedule it again.', 'yaymatik-automation-for-woocommerce'),
     button: __('Schedule again', 'yaymatik-automation-for-woocommerce'),
   },
+  due_sweep_job: {
+    icon: <TriangleAlert className="text-warning-soft-foreground" />,
+    title: () => __('The daily due-date check isn’t running on time', 'yaymatik-automation-for-woocommerce'),
+    help: () =>
+      __(
+        'It’s missing or more than a day late, so workflows that start before, on or after a date may start late.',
+        'yaymatik-automation-for-woocommerce',
+      ),
+    fix: () => __('Fix: schedule it again.', 'yaymatik-automation-for-woocommerce'),
+    button: __('Schedule again', 'yaymatik-automation-for-woocommerce'),
+  },
 };
 
 const fixRows: Record<string, FixRowText> = {
@@ -285,6 +297,8 @@ const fixRows: Record<string, FixRowText> = {
 
 function fixedMessage(id: FixableHealthCheckId, fixed: number) {
   if (id === 'cleanup_job') return __('The daily cleanup is scheduled again.', 'yaymatik-automation-for-woocommerce');
+  if (id === 'due_sweep_job')
+    return __('The daily due-date check is scheduled again.', 'yaymatik-automation-for-woocommerce');
   if (healthJobs[id]) return healthJobs[id].fixed();
   return id === 'runs_queued'
     ? /* translators: %d: number of runs */

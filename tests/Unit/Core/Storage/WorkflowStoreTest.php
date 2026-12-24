@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
-/** A workflow's delete and the hook a plugin cleans up on, and its settings column. */
+/** A workflow's delete and the hook a plugin cleans up on, its settings column, and hidden workflows. */
 final class WorkflowStoreTest extends TestCase {
 
     /** @var FakeWpdb */
@@ -43,7 +43,19 @@ final class WorkflowStoreTest extends TestCase {
         $this->assertTrue( WorkflowStore::delete( 7 ) );
         $this->assertSame( [ [ 7, [ [ 'nodes' => [ [ 'id' => 'live' ] ] ], [ 'nodes' => [ [ 'id' => 'draft' ] ] ] ] ] ], $this->deleted );
         $deletes = array_values( array_filter( $this->db->calls, fn( $call ) => 'delete' === $call[0] ) );
-        $this->assertSame( [ [ 'delete', 'wp_yaymatik_workflow_versions', [ 'workflow_id' => 7 ] ], [ 'delete', 'wp_yaymatik_workflows', [ 'id' => 7 ] ] ], $deletes );
+        $this->assertSame( [ [ 'delete', 'wp_yaymatik_workflow_versions', [ 'workflow_id' => 7 ] ], [ 'delete', 'wp_yaymatik_workflows', [ 'id' => 7 ] ], [ 'delete', 'wp_yaymatik_hooks', [ 'workflow_id' => 7 ] ] ], $deletes );
+    }
+
+    public function test_lists_and_lookups_leave_hidden_workflows_out_unless_asked(): void {
+        $this->db->result = [];
+        WorkflowStore::all();
+        $this->assertStringContainsString( 'w.hidden = 0', $this->db->last_sql(), 'the list' );
+        WorkflowStore::active_for_trigger( 'manual' );
+        $this->assertStringContainsString( "WHERE w.status = 'active' AND w.trigger_id = 'manual' AND w.hidden = 0", $this->db->last_sql(), 'the runner\'s lookup' );
+        WorkflowStore::find( 7 );
+        $this->assertStringContainsString( 'WHERE w.id = 7 AND w.hidden = 0', $this->db->last_sql(), 'a REST lookup' );
+        WorkflowStore::find( 7, true );
+        $this->assertStringNotContainsString( 'hidden', $this->db->last_sql(), 'the runtime\'s lookup' );
     }
 
     public function test_a_failed_delete_fires_nothing(): void {
@@ -89,7 +101,7 @@ final class WorkflowStoreTest extends TestCase {
             $this->db->result = [ self::row( [ 'settings' => $column ] ) ];
             $settings         = WorkflowStore::find( 7 )['settings'];
 
-            $this->assertSame( [ 'runLimit', 'replaces' ], array_keys( $settings ) );
+            $this->assertSame( [ 'runLimit', 'replaces', 'transactional' ], array_keys( $settings ) );
             $this->assertSame( [ 'perHour', 'perDay' ], array_keys( $settings['runLimit'] ) );
             $this->assertStringContainsString( '"settings":{"runLimit":{"perHour"', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
             $this->assertStringNotContainsString( '"settings":[]', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
@@ -103,11 +115,12 @@ final class WorkflowStoreTest extends TestCase {
 
         $this->assertSame(
             [
-                'runLimit' => [
+                'runLimit'      => [
                     'perHour' => null,
                     'perDay'  => null,
                 ],
-                'replaces' => [],
+                'replaces'      => [],
+                'transactional' => false,
             ],
             WorkflowStore::find( 7 )['settings']
         );
@@ -127,5 +140,13 @@ final class WorkflowStoreTest extends TestCase {
         $this->assertTrue( $saved );
         $updates = array_values( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ) );
         $this->assertSame( [ [ 'update', 'wp_yaymatik_workflows', [ 'settings' => '{"runLimit":{"perHour":null,"perDay":500},"keepMe":{"deep":[1]}}' ], [ 'id' => 7 ] ] ], $updates );
+    }
+
+    public function test_saving_transactional_keeps_the_other_keys(): void {
+        $this->db->results = [ true, [ 'settings' => '{"runLimit":{"perHour":1,"perDay":null},"replaces":["x"]}' ], true ];
+
+        $this->assertTrue( WorkflowStore::save_transactional( 7, true ) );
+        $updates = array_values( array_filter( $this->db->calls, fn( $call ) => 'update' === $call[0] ) );
+        $this->assertSame( [ 'settings' => '{"runLimit":{"perHour":1,"perDay":null},"replaces":["x"],"transactional":true}' ], $updates[0][2] );
     }
 }

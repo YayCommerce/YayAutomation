@@ -179,6 +179,9 @@ export function ValueInput({
 
   return (
     <InputGroup>
+      {field?.valueType === 'money' && (
+        <InputGroupAddon align="inline-start">{window.yayMatikMeta.wc.currencySymbol}</InputGroupAddon>
+      )}
       <InputGroupInput
         id={id}
         aria-invalid={invalid}

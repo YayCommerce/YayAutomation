@@ -1068,6 +1068,48 @@
                 "fields": [],
                 "outputs": []
             },
+            "customer_tag_added": {
+                "kind": "trigger",
+                "plugin": "woocommerce",
+                "provides": [
+                    "customer"
+                ],
+                "category": "customer",
+                "facts": [
+                    {
+                        "key": "trigger.tag",
+                        "label": "Tag",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    }
+                ],
+                "label": "Customer tag added",
+                "description": "Starts when a workflow gives a customer a tag they didn’t have.",
+                "icon": "tag",
+                "summary": "{{ config.name }}",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": "customer",
+                "fields": [
+                    {
+                        "key": "tag",
+                        "type": "text",
+                        "label": "Tag",
+                        "default": ""
+                    },
+                    {
+                        "key": "name",
+                        "type": "text",
+                        "label": "Tag name",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
             "review_posted": {
                 "kind": "trigger",
                 "plugin": "woocommerce",
@@ -1119,7 +1161,7 @@
                         "required": true,
                         "requiredMessage": "{{ step }} needs an email address.",
                         "variables": true,
-                        "help": "One email address, or a variable such as the customer’s email.",
+                        "help": "One email address, or a variable such as the customer’s email. Use Send internal email for staff and partners.",
                         "default": "{{ customer.email }}"
                     },
                     {
@@ -1129,6 +1171,14 @@
                         "required": true,
                         "requiredMessage": "{{ step }} needs a subject.",
                         "variables": true,
+                        "default": ""
+                    },
+                    {
+                        "key": "preheader",
+                        "type": "text",
+                        "label": "Preview text",
+                        "variables": true,
+                        "help": "Shown after the subject in most inboxes.",
                         "default": ""
                     },
                     {
@@ -1420,6 +1470,196 @@
                     }
                 ]
             },
+            "add_order_tag": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "order",
+                "requires": [
+                    "order"
+                ],
+                "label": "Add order tag",
+                "description": "Tag the order.",
+                "icon": "tag",
+                "summary": "{{ config.name }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "tag",
+                        "type": "text",
+                        "label": "Tag",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a tag.",
+                        "default": ""
+                    },
+                    {
+                        "key": "name",
+                        "type": "text",
+                        "label": "Tag name",
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "changed",
+                        "label": "Tag added",
+                        "type": "boolean"
+                    }
+                ]
+            },
+            "remove_order_tag": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "order",
+                "requires": [
+                    "order"
+                ],
+                "label": "Remove order tag",
+                "description": "Take a tag off the order.",
+                "icon": "tag",
+                "summary": "{{ config.name }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "tag",
+                        "type": "text",
+                        "label": "Tag",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a tag.",
+                        "default": ""
+                    },
+                    {
+                        "key": "name",
+                        "type": "text",
+                        "label": "Tag name",
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "changed",
+                        "label": "Tag removed",
+                        "type": "boolean"
+                    }
+                ]
+            },
+            "add_customer_tag": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "customer",
+                "requires": [
+                    "customer"
+                ],
+                "label": "Add customer tag",
+                "description": "Tag the customer: their account, or their email for a guest.",
+                "icon": "tag",
+                "summary": "{{ config.name }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "tag",
+                        "type": "text",
+                        "label": "Tag",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a tag.",
+                        "default": ""
+                    },
+                    {
+                        "key": "name",
+                        "type": "text",
+                        "label": "Tag name",
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "changed",
+                        "label": "Tag added",
+                        "type": "boolean"
+                    }
+                ]
+            },
+            "remove_customer_tag": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "customer",
+                "requires": [
+                    "customer"
+                ],
+                "label": "Remove customer tag",
+                "description": "Take a tag off the customer.",
+                "icon": "tag",
+                "summary": "{{ config.name }}",
+                "onError": "stop",
+                "retryable": true,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "tag",
+                        "type": "text",
+                        "label": "Tag",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a tag.",
+                        "default": ""
+                    },
+                    {
+                        "key": "name",
+                        "type": "text",
+                        "label": "Tag name",
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "changed",
+                        "label": "Tag removed",
+                        "type": "boolean"
+                    }
+                ]
+            },
+            "unsubscribe_customer": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "customer",
+                "requires": [
+                    "customer"
+                ],
+                "label": "Unsubscribe customer",
+                "description": "Stop workflow emails to the customer’s email address, as their unsubscribe link does. Transactional-only workflows still email them.",
+                "icon": "bell",
+                "summary": "",
+                "onError": "stop",
+                "retryable": false,
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [],
+                "outputs": [
+                    {
+                        "key": "changed",
+                        "label": "Newly unsubscribed",
+                        "type": "boolean"
+                    }
+                ]
+            },
             "generate_coupon": {
                 "kind": "action",
                 "plugin": "woocommerce",
@@ -1612,7 +1852,7 @@
                 "category": "flow",
                 "requires": [],
                 "label": "Get customers",
-                "description": "Find the customer accounts that match filters, to count them or go through them.",
+                "description": "Find customers and guests that match rules, to count them or go through them.",
                 "icon": "users",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
@@ -1865,6 +2105,14 @@
                 "outputs": [],
                 "facts": []
             },
+            "webhook_received": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "trigger",
+                "label": "Webhook received",
+                "outputs": [],
+                "facts": []
+            },
             "wait_until": {
                 "module": "yaymatik",
                 "plugin": "YayMatik Pro",
@@ -1940,6 +2188,75 @@
                         "label": "Roles after"
                     }
                 ],
+                "facts": []
+            },
+            "send_http_request": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send HTTP request",
+                "outputs": [
+                    {
+                        "key": "status",
+                        "label": "Response status"
+                    }
+                ],
+                "facts": []
+            },
+            "send_to_zapier_make": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send to Zapier or Make",
+                "outputs": [],
+                "facts": []
+            },
+            "send_slack_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Slack message",
+                "outputs": [],
+                "facts": []
+            },
+            "send_discord_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Discord message",
+                "outputs": [],
+                "facts": []
+            },
+            "send_google_chat_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Google Chat message",
+                "outputs": [],
+                "facts": []
+            },
+            "send_telegram_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Telegram message",
+                "outputs": [],
+                "facts": []
+            },
+            "add_mailchimp_contact": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Add or update Mailchimp contact",
+                "outputs": [],
+                "facts": []
+            },
+            "add_mailchimp_tags": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Add Mailchimp tags",
+                "outputs": [],
                 "facts": []
             },
             "ab_split": {
@@ -2194,6 +2511,15 @@
                         "valueType": "list<string>",
                         "conditional": true,
                         "search": "coupon"
+                    },
+                    {
+                        "key": "order.tags",
+                        "label": "Order tags",
+                        "type": "list",
+                        "valueType": "list<string>",
+                        "conditional": true,
+                        "queryable": true,
+                        "search": "tag"
                     },
                     {
                         "key": "order.billing_country",
@@ -5446,11 +5772,35 @@
                         "conditional": true
                     },
                     {
+                        "key": "customer.has_account",
+                        "label": "Has an account",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
                         "key": "customer.unsubscribed",
                         "label": "Customer unsubscribed",
                         "type": "boolean",
                         "valueType": "boolean",
                         "conditional": true
+                    },
+                    {
+                        "key": "customer.subscribed",
+                        "label": "Customer opted in to marketing emails",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true
+                    },
+                    {
+                        "key": "customer.tags",
+                        "label": "Customer tags",
+                        "type": "list",
+                        "valueType": "list<string>",
+                        "conditional": true,
+                        "queryable": true,
+                        "search": "tag"
                     }
                 ],
                 "relations": []
@@ -5871,12 +6221,15 @@
             "noAction": "Add at least one action.",
             "unlinked": "Some steps aren’t connected. Connect them or remove them.",
             "noBlock": "Choose an action.",
+            "dueRequired": "Choose when the workflow starts: how many days before or after the date, or on the day.",
             "missingPlugin": "This workflow uses %1$s, which isn’t active. Activate %1$s to turn the workflow on.",
             "deleteActive": "Deactivate this workflow before you delete it.",
             "needsPro": "Needs YayMatik Pro. Activate YayMatik Pro to turn the workflow on.",
+            "transactionalCart": "Cart reminders are marketing emails. Turn off “Transactional emails only” or choose another trigger.",
             "missingData": "%s data isn’t available at this step.",
             "missingDataIn": "%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.",
             "mayRefire": "This step can set off this workflow’s own trigger. The workflow won’t start again from it.",
+            "guestsSkipped": "Guests have no account, so this step skips them. To leave them out, add the rule “Has an account is true” to Get customers.",
             "callSelf": "This step calls its own workflow.",
             "callTargetGone": "The called workflow was deleted. This step will be skipped.",
             "callTargetOff": "The called workflow is off. This step will be skipped until it is turned on.",
@@ -5912,7 +6265,8 @@
             "queryField": "This data can’t filter the list. Choose other data.",
             "queryValue": "A filter compares with a fixed value.",
             "queryRules": "Use 10 rules or fewer, and groups one level deep.",
-            "queryList": "Choose between 1 and 50 values."
+            "queryList": "Choose between 1 and 50 values.",
+            "segmentLoop": "A segment can’t be in itself, even through another segment."
         },
         "proMissing": {
             "steps": [
@@ -5921,11 +6275,20 @@
                 "customer_total_spend_reaches",
                 "user_logged_in",
                 "customer_logged_in",
+                "webhook_received",
                 "wait_until",
                 "resend_wc_email",
                 "update_order_meta",
                 "update_customer_meta",
                 "change_customer_role",
+                "send_http_request",
+                "send_to_zapier_make",
+                "send_slack_message",
+                "send_discord_message",
+                "send_google_chat_message",
+                "send_telegram_message",
+                "add_mailchimp_contact",
+                "add_mailchimp_tags",
                 "ab_split"
             ],
             "fields": [
@@ -5937,6 +6300,7 @@
                 "customer.registered_date",
                 "customer.role",
                 "customer.purchased_product_ids",
+                "customer.segments",
                 "customer.meta",
                 "order.discount_total",
                 "order.shipping_total",

@@ -285,6 +285,20 @@ describe('HealthPanel', () => {
     expect(toast.success).toHaveBeenLastCalledWith('Example fixed');
   });
 
+  it('words the due-date sweep row in every edition and toasts its fix', async () => {
+    await render([{ ...cleanup, id: 'due_sweep_job' }, cleanup]);
+
+    expect(titles()).toEqual([
+      'The daily cleanup isn’t running on time',
+      'The daily due-date check isn’t running on time',
+    ]);
+    vi.mocked(fixHealthCheck).mockResolvedValueOnce({ fixed: 1, checks: [] });
+    const due = [...container.querySelectorAll('button')].filter((b) => b.textContent?.trim() === 'Schedule again')[1];
+    await act(async () => due.click());
+    expect(fixHealthCheck).toHaveBeenLastCalledWith('due_sweep_job');
+    expect(toast.success).toHaveBeenLastCalledWith('The daily due-date check is scheduled again.');
+  });
+
   it('toasts a failed fix and keeps the row', async () => {
     await render([cleanup]);
     vi.mocked(fixHealthCheck).mockRejectedValueOnce(new Error('The server didn’t answer.'));

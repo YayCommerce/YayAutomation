@@ -122,12 +122,14 @@ class RunFailed extends Trigger {
         if ( ! $run ) {
             return null;
         }
-        $workflow = WorkflowStore::find( (int) $run['workflow_id'] );
+        $shown    = WorkflowStore::find( (int) $run['workflow_id'] );
+        $workflow = $shown ?? WorkflowStore::find( (int) $run['workflow_id'], true );
         return [
             'workflow_name' => $workflow ? (string) $workflow['name'] : '#' . $run['workflow_id'],
             'step'          => self::failed_step( $run ),
             'error'         => (string) preg_replace( '/[^\s<>"\'@]+@[^\s<>"\'@]+/', '[email]', (string) $run['error'] ),
-            'run_url'       => self::url( (int) $run['workflow_id'], (int) $run['id'] ),
+            // A hidden workflow (a broadcast's) has no editor page; its run shows on the broadcast.
+            'run_url'       => $workflow && ! $shown ? admin_url( 'admin.php?page=yaymatik#/segments?tab=broadcasts' ) : self::url( (int) $run['workflow_id'], (int) $run['id'] ),
         ];
     }
 

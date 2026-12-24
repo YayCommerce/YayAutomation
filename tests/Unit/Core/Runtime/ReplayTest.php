@@ -173,6 +173,9 @@ final class ReplayTest extends TestCase {
         $done['status'] = 'completed';
         $this->assertSame( 'Only a failed run can be run again.', $this->replay()->blocked( $done ) );
         $this->assertNull( $this->replay()->blocked( $run ) );
+        $erased                    = $run;
+        $erased['scope']['erased'] = true;
+        $this->assertSame( 'A customer’s personal data was erased from this run, so it can’t run again.', $this->replay()->blocked( $erased ) );
     }
 
     public function test_a_failed_test_run_is_never_replayed_even_with_the_workflow_on(): void {

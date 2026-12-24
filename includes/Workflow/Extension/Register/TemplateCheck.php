@@ -63,6 +63,11 @@ final class TemplateCheck {
         if ( is_wp_error( $prepared ) ) {
             return $prepared->get_error_message();
         }
+        $trigger = GraphSchema::trigger( $prepared['nodes'] );
+        $due     = $trigger['data']['due'] ?? null;
+        if ( isset( GraphSchema::trigger( $graph['nodes'] )['data']['due'] ) && ( ! $due || ( 'on' !== $due['when'] && ! isset( $due['days'] ) ) ) ) {
+            return "Step \"{$trigger['id']}\": \"due\" needs a \"when\" the trigger offers, and 1–365 \"days\" before or after.";
+        }
         $configs = [];
         foreach ( $graph['nodes'] as $node ) {
             $configs[ $node['id'] ] = $node['data']['config'];

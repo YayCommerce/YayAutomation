@@ -1,17 +1,22 @@
 import { steps as editionSteps } from '@edition/steps';
 import type { StepId, WorkflowNodeData } from '@yaymatik/types';
 
+import { addCustomerTagStep } from './actions/add-customer-tag';
 import { addOrderNoteStep } from './actions/add-order-note';
+import { addOrderTagStep } from './actions/add-order-tag';
 import { callWorkflowStep } from './actions/call-workflow';
 import { changeOrderStatusStep } from './actions/change-order-status';
 import { forEachStep } from './actions/for-each';
 import { generateCouponStep } from './actions/generate-coupon';
 import { getCouponsStep, getCustomersStep, getOrdersStep, getProductsStep } from './actions/get-data';
+import { removeCustomerTagStep } from './actions/remove-customer-tag';
+import { removeOrderTagStep } from './actions/remove-order-tag';
 import { sendEmailStep } from './actions/send-email';
 import { EmailActions } from './actions/send-email/EmailActions';
 import { sendInternalEmailStep } from './actions/send-internal-email';
 import { setVariableStep } from './actions/set-variable';
 import { stopStep } from './actions/stop';
+import { unsubscribeCustomerStep } from './actions/unsubscribe-customer';
 import { waitStep } from './actions/wait';
 import { criteriaStep } from './conditions/criteria';
 import { switchStep } from './conditions/switch';
@@ -22,6 +27,7 @@ import { calledByStep } from './triggers/called-by';
 import { cartAbandonedStep } from './triggers/cart-abandoned';
 import { checkoutAbandonedStep } from './triggers/checkout-abandoned';
 import { customerAccountCreatedStep } from './triggers/customer-account-created';
+import { customerTagAddedStep } from './triggers/customer-tag-added';
 import { intervalStep } from './triggers/interval';
 import { manualStep } from './triggers/manual';
 import { orderCreatedStep } from './triggers/order-created';
@@ -47,6 +53,7 @@ const coreSteps = [
   cartAbandonedStep,
   checkoutAbandonedStep,
   customerAccountCreatedStep,
+  customerTagAddedStep,
   reviewPostedStep,
   runFailedStep,
   criteriaStep,
@@ -55,6 +62,11 @@ const coreSteps = [
   sendInternalEmailStep,
   changeOrderStatusStep,
   addOrderNoteStep,
+  addOrderTagStep,
+  removeOrderTagStep,
+  addCustomerTagStep,
+  removeCustomerTagStep,
+  unsubscribeCustomerStep,
   generateCouponStep,
   getOrdersStep,
   getCustomersStep,

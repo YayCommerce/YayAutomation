@@ -2,8 +2,10 @@
 namespace YayMatik\Workflow\Core\Steps;
 
 use YayMatik\Workflow\Core\Data\Template;
+use YayMatik\Workflow\Core\Storage\AccountStore;
 use YayMatik\Workflow\Core\Definition\Catalog;
 use YayMatik\Workflow\Core\Definition\Messages;
+use YayMatik\Utils\SecretBox;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -26,6 +28,7 @@ final class Field {
     public const PATHS        = 'paths';
     public const INPUTS       = 'inputs';
     public const INPUT_VALUES = 'input_values';
+    public const ACCOUNT      = 'account';
 
     /** @var string */
     private $key;
@@ -71,6 +74,17 @@ final class Field {
 
     /** @var string Notice text. */
     private $text = '';
+
+    /** @var string The app an `account` field picks from. */
+    private $app = '';
+
+    /** @var string A select's list from the step account's app (`AppType::remote_list()`). */
+    private $remote = '';
+
+    /** @var bool Stored sealed in the version row (`seal()`), plain everywhere else. */
+    private $secret = false;
+
+    private const SEALED = 'sealed:';
 
     private function __construct( string $type, string $key, string $label ) {
         $this->type  = $type;
@@ -231,6 +245,18 @@ final class Field {
     }
 
     /**
+     * A saved account of an app, stored as its id under the key `account`; blank is null.
+     *
+     * @param string $label
+     * @param string $app
+     */
+    public static function account( string $label, string $app ): self {
+        $field      = new self( self::ACCOUNT, self::ACCOUNT, $label );
+        $field->app = $app;
+        return $field;
+    }
+
+    /**
      * Must not be blank.
      *
      * @param string $message `{{ step }}` is the step's label, filled when shown so a renamed step never leaves a stale name; '' = a generic one.
@@ -245,6 +271,85 @@ final class Field {
     public function variables(): self {
         $this->variables = true;
         return $this;
+    }
+
+    /**
+     * A select filled from the step account's service, stored as [ 'value', 'label' ]; blank is null.
+     *
+     * @param string $list_key
+     */
+    public function remote( string $list_key ): self {
+        $this->remote  = $list_key;
+        $this->default = null;
+        return $this;
+    }
+
+    /** A text field stored encrypted: a version row holds it sealed, sanitize() opens it. */
+    public function secret(): self {
+        $this->secret = true;
+        return $this;
+    }
+
+    /**
+     * The value as a version row stores it.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public function seal( $value ) {
+        if ( ! $this->secret || ! is_string( $value ) || '' === $value || 0 === strpos( $value, self::SEALED ) ) {
+            return $value;
+        }
+        return self::SEALED . SecretBox::seal( $value );
+    }
+
+    /**
+     * The value as the admin app gets it: still sealed, then `|` and how to show it (`hooks.zapier.com/•••• 3xk9`).
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    public function for_client( $value ) {
+        if ( ! $this->secret || ! is_string( $value ) || '' === $value ) {
+            return $value;
+        }
+        $plain = $this->sanitize( $value );
+        if ( '' === $plain ) {
+            return '';
+        }
+        $last4 = SecretBox::last4( rtrim( $plain, '/' ) );
+        $host  = preg_match( '#^https?://([^/?\#@]+)#i', $plain, $match ) ? strtolower( $match[1] ) . '/' : '';
+        return self::SEALED . SecretBox::seal( $plain ) . '|' . $host . '••••' . ( '' === $last4 ? '' : ' ' . $last4 );
+    }
+
+    /**
+     * A config with each secret field as `for_client()` gives it.
+     *
+     * @param Field[] $fields
+     * @param array   $config
+     */
+    public static function for_client_all( array $fields, array $config ): array {
+        foreach ( $fields as $field ) {
+            if ( isset( $config[ $field->key ] ) ) {
+                $config[ $field->key ] = $field->for_client( $config[ $field->key ] );
+            }
+        }
+        return $config;
+    }
+
+    /**
+     * A config with each secret field sealed, as version rows and run history store it.
+     *
+     * @param Field[] $fields
+     * @param array   $config
+     */
+    public static function seal_all( array $fields, array $config ): array {
+        foreach ( $fields as $field ) {
+            if ( isset( $config[ $field->key ] ) ) {
+                $config[ $field->key ] = $field->seal( $config[ $field->key ] );
+            }
+        }
+        return $config;
     }
 
     public function placeholder( string $placeholder ): self {
@@ -268,7 +373,7 @@ final class Field {
     }
 
     /**
-     * Show the field only when another field has a value. A hidden field is never checked.
+     * Show the field only when another field, listed before it and shown itself, has a value. A hidden field is never checked.
      *
      * @param string $field
      * @param mixed  $value Value, or a list of values.
@@ -317,6 +422,11 @@ final class Field {
         return $this->label;
     }
 
+    /** The app an `account` field picks from; '' for other fields. */
+    public function app(): string {
+        return $this->app;
+    }
+
     /** Whether the field accepts merge tags (`variables()`). */
     public function accepts_variables(): bool {
         return $this->variables;
@@ -343,7 +453,12 @@ final class Field {
         switch ( $this->type ) {
             case self::TEXT:
                 $text = self::scalar_text( $raw );
-                return $this->variables ? self::single_line( $text ) : sanitize_text_field( $text );
+                if ( $this->secret && 0 === strpos( $text, self::SEALED ) ) {
+                    // Unreadable since the site moved: empty, so the step asks for it again.
+                    $text = (string) SecretBox::open( strtok( substr( $text, strlen( self::SEALED ) ), '|' ) );
+                }
+                // A secret URL keeps its `%3D`s, which sanitize_text_field() drops.
+                return $this->variables || $this->secret ? self::single_line( $text ) : sanitize_text_field( $text );
             case self::TEXTAREA:
                 $text = str_replace( "\r\n", "\n", self::scalar_text( $raw ) );
                 return $this->variables ? self::plain_text( $text ) : sanitize_textarea_field( $text );
@@ -353,7 +468,7 @@ final class Field {
             case self::EMAILS:
                 return sanitize_text_field( self::scalar_text( $raw ) );
             case self::SELECT:
-                return $this->sanitize_choice( $raw );
+                return '' === $this->remote ? $this->sanitize_choice( $raw ) : self::sanitize_remote( $raw );
             case self::MULTISELECT:
                 return $this->sanitize_choices( $raw );
             case self::TOGGLE:
@@ -368,6 +483,9 @@ final class Field {
                 return is_array( $raw ) ? array_values( $raw ) : $this->default;
             case self::INPUT_VALUES:
                 return is_array( $raw ) ? $raw : $this->default;
+            case self::ACCOUNT:
+                $id = is_numeric( $raw ) ? (int) $raw : 0;
+                return $id > 0 ? $id : null;
         }
         return null;
     }
@@ -395,25 +513,32 @@ final class Field {
                 }
                 return null;
             case self::SELECT:
-                return $this->known( [ $value ] ) ? null : Messages::get( 'chooseOption' );
+                return '' !== $this->remote || $this->known( [ $value ] ) ? null : Messages::get( 'chooseOption' );
             case self::MULTISELECT:
                 return $this->known( $value ) ? null : Messages::get( 'chooseOptions' );
             case self::NUMBER:
                 return $this->range_error( $value, $step );
             case self::NUMBER_UNIT:
                 return $this->range_error( $value['value'], $step );
+            case self::ACCOUNT:
+                $account = AccountStore::find( (int) $value );
+                return $account && $account['app'] === $this->app ? null : Messages::get( 'chooseOption' );
         }
         return null;
     }
 
     /**
-     * Whether the field shows for this config (`show_if`).
+     * Whether the field shows for this config (`show_if`); never while the field it names is hidden.
      *
-     * @param array $config
+     * @param array    $config
+     * @param string[] $hidden Keys of the fields hidden so far.
      */
-    public function visible( array $config ): bool {
+    public function visible( array $config, array $hidden = [] ): bool {
         if ( ! $this->show_if ) {
             return true;
+        }
+        if ( in_array( $this->show_if['field'], $hidden, true ) ) {
+            return false;
         }
         $wanted = (array) $this->show_if['value'];
         return in_array( $config[ $this->show_if['field'] ] ?? null, $wanted, true );
@@ -434,6 +559,12 @@ final class Field {
         }
         if ( $this->variables ) {
             $data['variables'] = true;
+        }
+        if ( $this->secret ) {
+            $data['secret'] = true;
+        }
+        if ( '' !== $this->remote ) {
+            $data['remote'] = $this->remote;
         }
         if ( '' !== $this->placeholder ) {
             $data['placeholder'] = $this->placeholder;
@@ -466,6 +597,9 @@ final class Field {
         if ( self::NOTICE === $this->type ) {
             $data['text'] = $this->text;
         }
+        if ( self::ACCOUNT === $this->type ) {
+            $data['app'] = $this->app;
+        }
         return $data;
     }
 
@@ -495,7 +629,12 @@ final class Field {
      * @return array|null [ 'field' => key, 'message' => text ]
      */
     public static function first_error( array $fields, array $config, string $step = '' ): ?array {
+        $hidden = [];
         foreach ( $fields as $field ) {
+            if ( ! $field->visible( $config, $hidden ) ) {
+                $hidden[] = $field->key();
+                continue;
+            }
             $message = $field->validate( $config[ $field->key() ] ?? null, $config, $step );
             if ( null !== $message ) {
                 return [
@@ -548,6 +687,21 @@ final class Field {
             return null !== $this->default && '' !== $this->default ? (string) $this->default : $value;
         }
         return $value;
+    }
+
+    /**
+     * @param mixed $raw
+     */
+    private static function sanitize_remote( $raw ): ?array {
+        $value = is_array( $raw ) ? sanitize_text_field( self::scalar_text( $raw['value'] ?? null ) ) : '';
+        if ( '' === $value ) {
+            return null;
+        }
+        $label = sanitize_text_field( self::scalar_text( $raw['label'] ?? null ) );
+        return [
+            'value' => $value,
+            'label' => '' === $label ? $value : $label,
+        ];
     }
 
     /**

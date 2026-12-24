@@ -1,20 +1,13 @@
 import { Clock } from 'lucide-react';
 import { __, sprintf } from '@wordpress/i18n';
 
-import { shortDayTime } from '@/lib/helpers/date.helper';
+import { shortDayTime, storeZone } from '@/lib/helpers/date.helper';
 import { defineStep, value } from '@/routes/workflows/steps/core/defineStep';
 import { timeText, weekdayText } from '@/routes/workflows/steps/core/time';
 import type { Step } from '@/routes/workflows/steps/core/types';
 import { Hints } from '@/routes/workflows/steps/triggers/core/NoSettings';
 import { WaitUntilForm } from './Form';
 import { normalize, schema, type WaitUntilConfig } from './schema';
-
-/** The store's time zone as WordPress names it, else its UTC offset. */
-function storeZone(): string {
-  const { timezoneString, gmtOffset } = window.yayMatikMeta.wp;
-  if (timezoneString) return timezoneString;
-  return `UTC${gmtOffset < 0 ? '−' : '+'}${Math.abs(gmtOffset)}`;
-}
 
 export const waitUntilStep = (): Step =>
   defineStep<WaitUntilConfig>({

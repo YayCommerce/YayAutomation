@@ -153,6 +153,6 @@ final class LoopActionsTest extends TestCase {
         );
 
         $this->assertTrue( $done->is_ok() || $done->is_failed(), 'the account was found' );
-        $this->assertSame( 'This customer has no account.', $skip->message() );
+        $this->assertSame( 'Guest: this customer has no account.', $skip->message() );
     }
 }

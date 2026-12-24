@@ -52,6 +52,9 @@ final class Scope implements Values {
     /** @var bool A test run: steps do nothing real. Set from the run's `mode`; not stored. */
     private $test = false;
 
+    /** @var bool The workflow's Transactional emails only switch, read each slice; not stored. */
+    private $transactional = false;
+
     /**
      * @param array            $data     Section => values; values may hold Refs.
      * @param RefResolver|null $resolver Null = a new one (one per slice).
@@ -120,6 +123,15 @@ final class Scope implements Values {
         ] : [];
     }
 
+    /**
+     * The item of every loop the step is in, outermost first.
+     *
+     * @return Ref[]
+     */
+    public function loop_items(): array {
+        return $this->loops;
+    }
+
     /** The innermost loop's item, or null outside loops. */
     public function loop_item(): ?Ref {
         return $this->loop['item'] ?? null;
@@ -166,6 +178,15 @@ final class Scope implements Values {
     }
 
     /**
+     * Replaces the `trigger` section with one read again, in its stored form.
+     *
+     * @param array $stored
+     */
+    public function set_trigger_data( array $stored ): void {
+        $this->data['trigger'] = self::decode( $stored );
+    }
+
+    /**
      * What rules may compare at the step running now.
      *
      * @param FieldSource $fields
@@ -201,6 +222,18 @@ final class Scope implements Values {
      */
     public function set_test( bool $test ): void {
         $this->test = $test;
+    }
+
+    /**
+     * @param bool $transactional
+     */
+    public function set_transactional( bool $transactional ): void {
+        $this->transactional = $transactional;
+    }
+
+    /** The workflow sends transactional emails only: no consent check, no unsubscribe link. */
+    public function is_transactional(): bool {
+        return $this->transactional;
     }
 
     /** Whether this is a test run: what a step changes or sends must not happen. */

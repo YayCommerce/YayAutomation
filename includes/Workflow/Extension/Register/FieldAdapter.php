@@ -3,6 +3,7 @@ namespace YayMatik\Workflow\Extension\Register;
 
 use YayMatik\Workflow\Core\Cart\SavedCart;
 use YayMatik\Workflow\Core\Data\DataItem;
+use YayMatik\Workflow\Core\Data\MetaKeys;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\DataItems\CartData;
@@ -91,6 +92,9 @@ final class FieldAdapter {
                 $error = "Field \"{$key}\": \"{$callback}\" must be a callable.";
             }
         }
+        if ( null === $error && isset( $declared['user_meta'] ) ) {
+            $error = self::user_meta_error( $item, $key, $declared );
+        }
         if ( null !== $error ) {
             return $error;
         }
@@ -110,6 +114,9 @@ final class FieldAdapter {
         ];
         if ( array_key_exists( 'sample', $declared ) ) {
             $field['sample'] = $declared['sample'];
+        }
+        if ( isset( $declared['user_meta'] ) ) {
+            $field['query'] = [ 'meta' => $declared['user_meta'] ];
         }
         if ( $type->is( Type::MONEY ) ) {
             $field['currency'] = fn( $item_object ) => self::currency( $item, $item_object );
@@ -170,6 +177,24 @@ final class FieldAdapter {
             'meta'         => null,
             'meta_blocked' => null,
         ];
+    }
+
+    /**
+     * Why a field can't be read from the custom field it names, or null.
+     *
+     * @param string $item
+     * @param string $key
+     * @param array  $declared
+     */
+    private static function user_meta_error( string $item, string $key, array $declared ): ?string {
+        $meta = $declared['user_meta'];
+        if ( CustomerData::ID !== $item || ! in_array( $declared['type'], [ 'string', 'number', 'enum' ], true ) ) {
+            return "Field \"{$key}\": \"user_meta\" is for a string, number or enum field on customer.";
+        }
+        if ( ! is_string( $meta ) || '' === trim( $meta ) || strlen( $meta ) > 191 || MetaKeys::user_blocked( $meta ) ) {
+            return "Field \"{$key}\": \"user_meta\" must name a custom field of the account that YayMatik may read.";
+        }
+        return null;
     }
 
     /**

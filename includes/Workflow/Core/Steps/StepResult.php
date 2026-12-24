@@ -31,6 +31,12 @@ final class StepResult {
     /** @var bool A failure that may pass: the step may be tried again. */
     private $retry = false;
 
+    /** @var array What run history shows of the step's work, ok or failed; later steps can't read it. */
+    private $detail = [];
+
+    /** @var bool A failure to read email consent: tried again on its own delays, whatever the step's Retries. */
+    private $unavailable = false;
+
     private function __construct( string $status ) {
         $this->status = $status;
     }
@@ -64,6 +70,18 @@ final class StepResult {
     }
 
     /**
+     * A failed consent read: never read as "no record", so the step fails and the Executor tries it again.
+     *
+     * @param string $message
+     */
+    public static function unavailable( string $message ): self {
+        $result              = new self( self::FAILED );
+        $result->message     = $message;
+        $result->unavailable = true;
+        return $result;
+    }
+
+    /**
      * @param int   $until   Unix time to resume at.
      * @param array $outputs As the step's `outputs()` declares them.
      */
@@ -72,6 +90,16 @@ final class StepResult {
         $result->until   = $until;
         $result->outputs = $outputs;
         return $result;
+    }
+
+    /**
+     * The same result with run history's detail.
+     *
+     * @param array $detail
+     */
+    public function with_detail( array $detail ): self {
+        $this->detail = $detail;
+        return $this;
     }
 
     public function status(): string {
@@ -108,9 +136,19 @@ final class StepResult {
         return $this->retry;
     }
 
+    /** Whether the failure is a consent read that failed. */
+    public function is_unavailable(): bool {
+        return $this->unavailable;
+    }
+
     /** The chosen handle; null unless ok on a step with handles. */
     public function handle(): ?string {
         return $this->handle;
+    }
+
+    /** What run history shows of the step's work; empty for most steps. */
+    public function detail(): array {
+        return $this->detail;
     }
 
     /** Unix time to resume at; 0 unless waiting. */

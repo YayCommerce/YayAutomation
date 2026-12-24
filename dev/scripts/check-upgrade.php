@@ -42,7 +42,7 @@ use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Storage\Settings;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
 global $wpdb;
@@ -63,6 +63,10 @@ $expected = [
     $wpdb->prefix . 'yaymatik_runs',
     $wpdb->prefix . 'yaymatik_run_steps',
     $wpdb->prefix . 'yaymatik_workflows',
+    // DB 14 adds the consent columns and swaps `email` for `email_channel`; the rows are checked below.
+    $wpdb->prefix . 'yaymatik_unsubscribes',
+    // DB 20 adds `trigger_claims.expires_on` and its key; the rows are checked below.
+    $wpdb->prefix . 'yaymatik_trigger_claims',
 ];
 
 $fails = 0;
@@ -831,12 +835,38 @@ switch ( $phase ) {
                     'last_activity_at' => current_time( 'mysql', true ),
                 ]
             );
-            UnsubscribeStore::add( 'gone@upgrade.test' );
+            // A plain insert, as 1.0's UnsubscribeStore::add() wrote it: that class is gone from a DB 19 build, and a DB 19 table
+            // fills in the channel, status and source a 1.0 row reads as.
+            $wpdb->insert(
+                Schema::table( Schema::UNSUBSCRIBES ),
+                [
+                    'email'      => 'gone@upgrade.test',
+                    'created_at' => current_time( 'mysql', true ),
+                ]
+            );
             $flows   = get_option( 'yaymatik_upgrade_check' );
             $waiting = array_filter( array_map( [ RunStore::class, 'find' ], $runs_of( (int) $flows['paid'] ) ), fn( $run ) => RunStore::STATUS_WAITING === $run['status'] );
             $ok( 1 === count( $waiting ), 'Seed: one run waits on its Wait step' );
             $claims = Schema::table( Schema::TRIGGER_CLAIMS );
             $ok( 1 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$claims} WHERE workflow_id = %d", $flows['review'] ) ), 'Seed: the review claim is held' );
+            // A Customer inactive claim (a user, claimed long ago, with its cooldown) and a milestone claim (a hashed guest), as Pro writes them.
+            $held = [
+                'user:1' => '2026-01-05 08:00:00',
+                'email:' . hash( 'sha256', 'milestone@upgrade.test' ) => '2026-02-10 09:30:00',
+            ];
+            foreach ( $held as $subject => $at ) {
+                $ok(
+                    1 === $wpdb->insert(
+                        $claims,
+                        [
+                            'workflow_id' => $flows['inactive'],
+                            'subject'     => $subject,
+                            'claimed_at'  => $at,
+                        ]
+                    ),
+                    "Seed: claim {$subject} held"
+                );
+            }
         }
         break;
 
@@ -845,6 +875,7 @@ switch ( $phase ) {
         $source_db = (int) get_option( 'yaymatik_db_version' );
         $paid_run  = $source_db >= 10 ? ( $runs_of( (int) ( get_option( 'yaymatik_upgrade_check' )['paid'] ?? 0 ) )[0] ?? 0 ) : 0;
         $counts    = [
+            'claim_rows'  => $wpdb->get_results( 'SELECT workflow_id, subject, claimed_at FROM ' . Schema::table( Schema::TRIGGER_CLAIMS ) . ' ORDER BY id', ARRAY_A ),
             'drafts'      => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$workflows} WHERE draft_version_id <> 0" ),
             'versions'    => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( Schema::WORKFLOW_VERSIONS ) ),
             // The DB version the site was on: a DB 8 source holds 1.0 rows, a DB 10 one holds what develop wrote.
@@ -871,7 +902,48 @@ switch ( $phase ) {
         $unexpected = array_values( array_filter( $changed, fn( string $key ) => ! in_array( substr( $key, strpos( $key, ':' ) + 1 ), $expected, true ) ) );
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
-        $ok( '12' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 12 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $ok( '20' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 20 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        foreach ( [ Schema::TAGS, Schema::TAG_LINKS ] as $name ) {
+            $table = Schema::table( $name );
+            $ok( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) && 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ), "{$table}: made, empty" );
+        }
+        $claims = Schema::table( Schema::TRIGGER_CLAIMS );
+        $ok( null !== $wpdb->get_row( "SHOW COLUMNS FROM {$claims} LIKE 'expires_on'" ) && 1 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$claims} WHERE Key_name = 'expires_on'" ) ), 'trigger_claims: the expires_on column and its key' );
+        $claim_rows = $wpdb->get_results( "SELECT workflow_id, subject, claimed_at FROM {$claims} ORDER BY id", ARRAY_A );
+        $ok( count( $before['claim_rows'] ) >= 3 && $before['claim_rows'] === $claim_rows, 'trigger_claims: the review, Customer inactive and milestone claims are unchanged (' . count( $claim_rows ) . ')' );
+        $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$claims} WHERE expires_on IS NOT NULL" ), 'trigger_claims: every earlier claim has no expiry' );
+        \YayMatik\Workflow\Core\Storage\TriggerClaimStore::delete_expired( '2099-01-01', 500 );
+        $ok( $claim_rows === $wpdb->get_results( "SELECT workflow_id, subject, claimed_at FROM {$claims} ORDER BY id", ARRAY_A ), 'trigger_claims: the expiry cleanup leaves claims without an expiry' );
+        $unsubs = Schema::table( Schema::UNSUBSCRIBES );
+        $ok( $before['tables'][ $unsubs ]['count'] === $after['tables'][ $unsubs ]['count'], 'unsubscribes: no row added or lost' );
+        $ok( 2 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$unsubs} WHERE Key_name = 'email_channel'" ) ) && ! $wpdb->get_results( "SHOW INDEX FROM {$unsubs} WHERE Key_name = 'email'" ), 'unsubscribes: unique key on email and channel; the old `email` key is gone' );
+        $gone = $wpdb->get_row( $wpdb->prepare( "SELECT channel, status, source, updated_at FROM {$unsubs} WHERE email = %s", 'gone@upgrade.test' ), ARRAY_A );
+        $ok(
+            [
+                'channel'    => 'email',
+                'status'     => ConsentStore::UNSUBSCRIBED,
+                'source'     => '',
+                'updated_at' => null,
+            ] === $gone,
+            'unsubscribes: the 1.0 row reads email / unsubscribed (' . wp_json_encode( $gone ) . ')'
+        );
+        $second = $wpdb->insert(
+            $unsubs,
+            [
+                'email'      => 'gone@upgrade.test',
+                'channel'    => 'sms',
+                'created_at' => current_time( 'mysql', true ),
+            ]
+        );
+        $ok( 1 === $second, 'unsubscribes: a second channel for the same address can be stored' );
+        $wpdb->delete(
+            $unsubs,
+            [
+                'email'   => 'gone@upgrade.test',
+                'channel' => 'sms',
+            ]
+        );
+        $ok( ! Settings::get( 'marketing_opt_in' ) && ! \YayMatik\Workflow\Core\Consent\OptIn::on(), 'Opt-in mode is off after the update' );
         $runs_table  = RunStore::table();
         $mode_column = $wpdb->get_row( "SHOW COLUMNS FROM {$runs_table} LIKE 'mode'", ARRAY_A );
         $ok( $mode_column && RunStore::MODE_LIVE === $mode_column['Default'], 'runs: the mode column exists, default live' );
@@ -885,15 +957,17 @@ switch ( $phase ) {
         $no_limit = array_filter(
             WorkflowStore::all(),
             fn( $flow ) => [
-                'runLimit' => [
+                'runLimit'      => [
                     'perHour' => null,
                     'perDay'  => null,
                 ],
+                'replaces'      => [],
+                'transactional' => false,
             ] !== $flow['settings']
         );
-        $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit' );
-        // A Lite→Pro update turns the Pro steps the Lite catalog listed as inactive or missing into live ones.
-        $lost_paths = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/#', $path ) ) );
+        $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit, replaces no feature and is not transactional-only' );
+        // A Lite→Pro update turns the Pro steps the Lite catalog listed as inactive or missing into live ones; a field's help is copy.
+        $lost_paths = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/|/help$#', $path ) ) );
         $ok( ! $lost_paths, 'Catalog: the new build only adds to the 1.0 catalog' . ( $lost_paths ? ' (changed: ' . implode( ', ', array_slice( $lost_paths, 0, 8 ) ) . ')' : '' ) );
         $steps = Schema::table( Schema::RUN_STEPS );
         $ok( $before['tables'][ $steps ]['count'] === $after['tables'][ $steps ]['count'], 'run_steps: no row added or lost' );
@@ -1022,7 +1096,7 @@ switch ( $phase ) {
         $run_queue();
         $controls = get_option( 'yaymatik_upgrade_controls' );
         $edition  = $args[1] ?? 'lite';
-        $ok( UnsubscribeStore::has( 'gone@upgrade.test' ), 'The 1.0 unsubscribe is still there' );
+        $ok( ConsentStore::UNSUBSCRIBED === ConsentStore::status( 'gone@upgrade.test' ), 'The 1.0 unsubscribe is still there' );
         $by_order = [];
         foreach ( $runs_of( (int) $controls['workflow'] ) as $run_id ) {
             $run = RunStore::find( $run_id );
@@ -1691,7 +1765,7 @@ switch ( $phase ) {
         $kid = $child ? RunStore::find( $child[0] ) : null;
         $ok( 1 === count( $child ) && $kid && 0 === strpos( (string) $kid['subject'], 'call:' ) && ( $caller[0] ?? 0 ) === (int) $kid['parent_run_id'], 'Call: one child run, on a call: subject, with the caller as parent' );
         $ok( $kid && RunStore::STATUS_COMPLETED === $kid['status'] && 42.5 === (float) ( $kid['scope']['trigger']['qty'] ?? 0 ), 'Call: the child completes with the typed input (' . wp_json_encode( $kid['scope']['trigger'] ?? null ) . ')' );
-        $ok( '12' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 12' );
+        $ok( '20' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 20' );
         foreach ( [ (int) $call['caller'], (int) $call['child'] ] as $flow_id ) {
             WorkflowStore::deactivate( $flow_id );
             WorkflowStore::delete( $flow_id );

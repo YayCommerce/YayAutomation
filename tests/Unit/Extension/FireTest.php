@@ -546,7 +546,7 @@ final class FireTest extends TestCase {
         $log              = (string) tempnam( sys_get_temp_dir(), 'yaymatik-log' );
         $old              = ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- Logger writes to the PHP error log without WooCommerce.
         $runs             = new class() extends FakeRunRepository {
-            public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0 ): bool {
+            public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0, ?string $expires_on = null ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- the parent's signature.
                 throw new \RuntimeException( 'Database gone.' );
             }
         };
@@ -739,5 +739,16 @@ final class FireTest extends TestCase {
                 ]
             )
         );
+    }
+
+    public function test_a_due_date_trigger_is_never_started_by_yaymatik_fire(): void {
+        $due                          = ( new \YayMatik\Tests\Support\FakeDueItems() )->trigger();
+        $this->triggers[ $due->id() ] = $due;
+        $this->add_workflow( 6, $due->id() );
+
+        $this->fire( $due->id(), [ 'user_id' => 5 ] );
+
+        $this->assertSame( [], $this->runs->runs );
+        $this->assertContains( '"acme_reward_expires" is a due-date trigger; it starts from its list, not from yaymatik_fire. No run was started.', self::diagnostics() );
     }
 }

@@ -152,6 +152,12 @@ if ( ! function_exists( 'remove_accents' ) ) {
     }
 }
 
+if ( ! function_exists( 'number_format_i18n' ) ) {
+    function number_format_i18n( $number, $decimals = 0 ) {
+        return number_format( $number, $decimals );
+    }
+}
+
 if ( ! function_exists( 'is_email' ) ) {
     function is_email( $email ) {
         return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
@@ -311,6 +317,13 @@ if ( ! function_exists( 'get_option' ) ) {
     }
 }
 
+if ( ! function_exists( 'wp_salt' ) ) {
+    // `$GLOBALS['yaymatik_test_salt']` stands in for the site's keys and salts.
+    function wp_salt( $scheme = 'auth' ) {
+        return ( $GLOBALS['yaymatik_test_salt'] ?? 'test-salt' ) . '|' . $scheme;
+    }
+}
+
 if ( ! function_exists( 'wp_timezone' ) ) {
     function wp_timezone() {
         return new DateTimeZone( get_option( 'timezone_string', 'UTC' ) );
@@ -331,14 +344,19 @@ if ( ! function_exists( 'get_userdata' ) ) {
 }
 
 if ( ! function_exists( 'get_users' ) ) {
-    // Test users filtered by role, newest registered first (then the higher ID, when `orderby` names it), cut to the number asked for.
+    // Test users filtered by role and by one meta value, newest registered first (then the higher ID, when `orderby` names
+    // it), cut to the number asked for; `fields` `ID` gives ids.
     function get_users( $args = [] ) {
         $users = array_values(
             array_filter(
                 $GLOBALS['yaymatik_test_users'] ?? [],
-                fn( $user ) => ! isset( $args['role'] ) || in_array( $args['role'], (array) ( $user->roles ?? [] ), true )
+                fn( $user ) => ( ! isset( $args['role'] ) || in_array( $args['role'], (array) ( $user->roles ?? [] ), true ) )
+                    && ( ! isset( $args['meta_key'] ) || ( $user->meta[ $args['meta_key'] ] ?? null ) === $args['meta_value'] )
             )
         );
+        if ( 'ID' === ( $args['fields'] ?? '' ) ) {
+            return array_map( fn( $user ) => $user->ID, $users );
+        }
         $by_id = isset( $args['orderby']['ID'] );
         usort(
             $users,
@@ -592,8 +610,9 @@ if ( ! function_exists( 'get_current_user_id' ) ) {
 }
 
 if ( ! function_exists( 'current_user_can' ) ) {
-    // Capabilities a test set in `$GLOBALS['yaymatik_test_caps']`.
+    // Capabilities a test set in `$GLOBALS['yaymatik_test_caps']`; each one asked goes in `yaymatik_test_caps_asked`.
     function current_user_can( $capability ) {
+        $GLOBALS['yaymatik_test_caps_asked'][] = $capability;
         return in_array( $capability, $GLOBALS['yaymatik_test_caps'] ?? [], true );
     }
 }
@@ -654,6 +673,11 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
             return $this->body;
         }
 
+        /** Only `id` counts as a URL param. */
+        public function get_url_params() {
+            return array_intersect_key( $this->body, [ 'id' => true ] );
+        }
+
         /**
          * @param string $key
          */
@@ -694,3 +718,46 @@ if ( ! class_exists( 'WP_REST_Request' ) ) {
     }
 }
 // phpcs:enable Generic.Files.OneObjectStructurePerFile.MultipleFound
+
+if ( ! function_exists( 'wc_get_order_types' ) ) {
+    function wc_get_order_types( $context = '' ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- same signature as WooCommerce.
+        return [ 'shop_order', 'shop_order_refund' ];
+    }
+}
+
+if ( ! function_exists( 'wp_unslash' ) ) {
+    function wp_unslash( $value ) {
+        return is_array( $value ) ? array_map( 'wp_unslash', $value ) : stripslashes( (string) $value );
+    }
+}
+
+if ( ! function_exists( 'get_post_type_object' ) ) {
+    // An order type's capabilities, as WooCommerce registers them.
+    function get_post_type_object( $post_type ) {
+        return in_array( $post_type, [ 'shop_order', 'shop_order_refund' ], true ) ? (object) [
+            'cap' => (object) [
+                'edit_post'  => 'edit_shop_order',
+                'edit_posts' => 'edit_shop_orders',
+            ],
+        ] : null;
+    }
+}
+
+if ( ! function_exists( 'get_user_by' ) ) {
+    // By email only, from `$GLOBALS['yaymatik_test_users']`.
+    function get_user_by( $field, $value ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- same signature as WordPress.
+        foreach ( $GLOBALS['yaymatik_test_users'] ?? [] as $user ) {
+            if ( ( $user->user_email ?? '' ) === $value ) {
+                return $user;
+            }
+        }
+        return false;
+    }
+}
+
+if ( ! function_exists( 'get_date_from_gmt' ) ) {
+    // UTC as the site's time.
+    function get_date_from_gmt( $date_string, $format = 'Y-m-d H:i:s' ) {
+        return gmdate( $format, (int) strtotime( $date_string . ' UTC' ) );
+    }
+}

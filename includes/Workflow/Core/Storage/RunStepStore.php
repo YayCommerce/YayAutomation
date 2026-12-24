@@ -36,6 +36,9 @@ final class RunStepStore {
      */
     public const TEST_MARK = 'test-run';
 
+    /** Output key of a step's `StepResult::detail()`, hyphenated like TEST_MARK. */
+    public const DETAIL = 'run-detail';
+
     /** Input key of a row in a loop body: the item's ref key, written with the row so it outlives every status the row ends in. */
     public const ITEM_KEY = '__item';
 

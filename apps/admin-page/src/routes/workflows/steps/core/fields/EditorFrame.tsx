@@ -17,7 +17,7 @@ import { Button, LoadingButton } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { toast } from '@/components/ui/sonner';
 import type { Config } from '../types';
-import { isFieldVisible } from './catalogSchema';
+import { visibleFields } from './catalogSchema';
 import { useEditorTools, type EditorDesign } from './editorTools';
 import { editorVariableGroups } from './editorVariables';
 import { useEditorChannel, type EditorSend } from './useEditorChannel';
@@ -52,8 +52,9 @@ const accepts = (stepId: string, field: string, value: string) => {
 
 /** Whether the step shows the setting the editor fills: a hidden one isn't used, so there's nothing to design. */
 const showsField = (stepId: string, field: string, config: Config) => {
-  const meta = window.yayMatikMeta.automation.steps[stepId as StepId]?.fields.find((f) => f.key === field);
-  return !meta || isFieldVisible(meta, config);
+  const fields = window.yayMatikMeta.automation.steps[stepId as StepId]?.fields ?? [];
+  const meta = fields.find((f) => f.key === field);
+  return !meta || visibleFields(fields, config).includes(meta);
 };
 
 interface Opened {

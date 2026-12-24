@@ -37,6 +37,8 @@ export const settingsSchema = (saved: SettingsValues) =>
     runRetentionDays: wholeNumber(settingRanges.runRetentionDays, saved.runRetentionDays),
     loopItemLimit: wholeNumber(settingRanges.loopItemLimit, saved.loopItemLimit),
     unsubscribeText: v.string(),
+    marketingOptIn: v.boolean(),
+    optInLabel: v.string(),
   });
 
 /** Drops the response's read-only keys. */
@@ -48,6 +50,8 @@ export const toValues = (settings: Settings): SettingsValues => ({
   runRetentionDays: settings.runRetentionDays,
   loopItemLimit: settings.loopItemLimit,
   unsubscribeText: settings.unsubscribeText,
+  marketingOptIn: settings.marketingOptIn,
+  optInLabel: settings.optInLabel,
 });
 
 /** The keys whose value differs from what's saved: what a save sends. */

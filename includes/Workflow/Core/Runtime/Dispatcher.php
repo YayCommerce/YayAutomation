@@ -7,6 +7,10 @@ use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
+use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
+use YayMatik\Workflow\Extension\Run\DueList;
+use YayMatik\Workflow\Extension\Run\DueUnavailable;
 use YayMatik\Workflow\Triggers\CalledBy;
 
 defined( 'ABSPATH' ) || exit;
@@ -169,9 +173,10 @@ final class Dispatcher {
      * @param array|null $parent_run
      * @param array|null $refs       `$trigger->resolved_refs( $args )` when already loaded.
      * @param string     $refusal
+     * @param string[]   $about      Index keys of the people a called run is for, written with the run.
      * @return int Run id; 0 when no run was started.
      */
-    public function start_run( array $workflow, Trigger $trigger, array $args, ?array $parent_run = null, ?array $refs = null, string &$refusal = '' ): int {
+    public function start_run( array $workflow, Trigger $trigger, array $args, ?array $parent_run = null, ?array $refs = null, string &$refusal = '', array $about = [] ): int {
         $workflow_id = (int) $workflow['id'];
         $context     = [
             'workflow_id' => $workflow_id,
@@ -242,6 +247,7 @@ final class Dispatcher {
                 'parent_run_id' => $parent_run ? (int) $parent_run['id'] : 0,
                 'root_run_id'   => $root_id,
                 'depth'         => $depth,
+                'about'         => $about,
             ]
         );
         if ( $run_id ) {
@@ -443,7 +449,18 @@ final class Dispatcher {
             $refusal = __( 'The workflow has no saved version.', 'yaymatik-automation-for-woocommerce' );
             return 0;
         }
-        $args = $trigger->test_args( $picked );
+        $due = $trigger instanceof ExtensionTrigger ? $trigger->due() : null;
+        try {
+            $args = $trigger->test_args( $picked );
+        } catch ( DueUnavailable $e ) {
+            /* translators: 1: what is due, e.g. "Reward expiry", 2: why its list couldn't be read */
+            $refusal = sprintf( __( 'Couldn’t read %1$s: %2$s', 'yaymatik-automation-for-woocommerce' ), (string) $due['label'], $e->getMessage() );
+            return 0;
+        }
+        if ( ! $args && $due ) {
+            $refusal = __( 'Nothing is due in the next year.', 'yaymatik-automation-for-woocommerce' );
+            return 0;
+        }
         $refs = $trigger->resolved_refs( $args );
         if ( null === $refs ) {
             $refusal = 'customer' === $trigger->test_pick() ? __( 'No customer with this id.', 'yaymatik-automation-for-woocommerce' ) : __( 'No order with this id.', 'yaymatik-automation-for-woocommerce' );
@@ -470,13 +487,15 @@ final class Dispatcher {
     /**
      * Another workflow's run for a Call workflow step: once per calling step, always queued, never inline.
      *
-     * @param int    $workflow_id
-     * @param array  $inputs
-     * @param int    $caller_run_id
-     * @param string $key
-     * @param bool   $reopened
+     * @param int      $workflow_id
+     * @param array    $inputs
+     * @param int      $caller_run_id
+     * @param string   $key
+     * @param bool     $reopened
+     * @param string[] $about   Index keys of who the call is for (`RunStore::person_key()`); none: the caller's own,
+     *                          so a chain of calls stays linked to the person its first run was about.
      */
-    public function call( int $workflow_id, array $inputs, int $caller_run_id, string $key, bool $reopened ): CallResult {
+    public function call( int $workflow_id, array $inputs, int $caller_run_id, string $key, bool $reopened, array $about = [] ): CallResult {
         try {
             // An empty key would make the subject `call:`, which is the count bucket and matches every call in a lookup.
             if ( '' === $key ) {
@@ -513,7 +532,8 @@ final class Dispatcher {
                 ],
                 $caller,
                 null,
-                $refusal
+                $refusal,
+                $about ? $about : $this->runs->person_keys( $caller_run_id )
             );
             $this->note_limited();
             if ( ! $run_id ) {
@@ -587,13 +607,107 @@ final class Dispatcher {
         ];
     }
 
+    /**
+     * The trigger's active workflows, read once per flush. A workflow that needs YayMatik Pro while it isn't here doesn't
+     * start: a skipped rule would read as true.
+     *
+     * @param Trigger $trigger
+     */
+    private function active_for( Trigger $trigger ): array {
+        $this->active[ $trigger->id() ] ??= array_values( array_filter( $this->workflows->active_for_trigger( $trigger->id() ), fn( array $workflow ) => ! ProUsage::of( $workflow['graph'] ) ) );
+        return $this->active[ $trigger->id() ];
+    }
+
+    /**
+     * The active workflows whose trigger node is this trigger with a valid config, as `dispatch()` starts them.
+     *
+     * @param Trigger $trigger
+     */
+    public function listening( Trigger $trigger ): array {
+        return array_values( array_filter( $this->active_for( $trigger ), fn( array $workflow ) => $this->listens( $workflow, $trigger ) ) );
+    }
+
+    /**
+     * Starts the runs one page of a due-date trigger's items needs: for each listening workflow whose fire day for
+     * `$due_day` is the run day (or the day before, `$catch_up`), was swept after it was activated, and whose item is still ahead.
+     * Each (workflow, item, due day) is claimed once, with an expiry; a start that is refused gives its claim back.
+     *
+     * @param ExtensionTrigger $trigger
+     * @param array[]          $items    From `DueList::page()`, due on `$due_day`.
+     * @param string           $due_day
+     * @param string           $run_day  The store day the chain sweeps; its fire days are this day and, `$catch_up`, the day before.
+     * @param bool             $catch_up Yesterday's list of this trigger didn't finish.
+     * @param int              $now
+     * @return int[] `started`, `refused`.
+     */
+    public function due( ExtensionTrigger $trigger, array $items, string $due_day, string $run_day, bool $catch_up, int $now ): array {
+        $counts = [
+            'started' => 0,
+            'refused' => 0,
+        ];
+        try {
+            $fire_days = $catch_up ? [ $run_day, DueTiming::shift( $run_day, -1 ) ] : [ $run_day ];
+            // A chain that runs past midnight: "still ahead" is about now.
+            $today = DueTiming::today( $now );
+            $takes = [];
+            foreach ( $this->listening( $trigger ) as $workflow ) {
+                $timing = DueTiming::of_graph( $workflow['graph'] );
+                $fire   = $timing ? DueTiming::fire_day( $timing, $due_day ) : '';
+                // Activating never fires for the past: a fire day counts only when its sweep came after the activation.
+                if ( $timing && in_array( $fire, $fire_days, true ) && DueTiming::sweep_time( $fire ) > (int) strtotime( (string) ( $workflow['activatedAt'] ?? '' ) ) ) {
+                    $takes[] = [ $workflow, $timing, $fire ];
+                }
+            }
+            if ( ! $takes ) {
+                return $counts;
+            }
+            foreach ( $items as $item ) {
+                $args                  = $item['args'];
+                $args[ DueList::FACT ] = $item['day'];
+                $context               = $trigger->context( $args );
+                $refs                  = $context ? $trigger->resolved_refs( $args ) : null;
+                if ( null === $refs ) {
+                    continue;
+                }
+                $key  = TriggerClaimStore::due_key( $trigger->id(), $item['id'], $due_day );
+                $refs = [
+                    DueTiming::ITEM      => $item['id'],
+                    DueTiming::CLAIM_KEY => $key,
+                ] + $refs;
+                foreach ( $takes as list( $workflow, $timing, $fire ) ) {
+                    $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
+                    if ( ! DueTiming::ahead( $timing['when'], $item, $today, $now ) || ! $trigger->matches( $context, $node['data']['config'] ) ) {
+                        continue;
+                    }
+                    if ( ! $this->runs->claim_subject( (int) $workflow['id'], $key, 0, DueTiming::expires( $due_day, $fire ) ) ) {
+                        continue;
+                    }
+                    $run_id = 0;
+                    try {
+                        $run_id = $this->start_run( $workflow, $trigger, $args, null, $refs );
+                    } finally {
+                        if ( ! $run_id ) {
+                            $this->runs->release_subject( (int) $workflow['id'], $key );
+                        }
+                    }
+                    if ( $run_id ) {
+                        ++$counts['started'];
+                        $this->queue_run( $run_id );
+                    } else {
+                        ++$counts['refused'];
+                    }
+                }
+            }
+        } catch ( \Throwable $e ) {
+            Logger::error( "Could not start due-date runs for {$trigger->id()}: " . $e->getMessage() );
+        }
+        return $counts;
+    }
+
     private function dispatch( Trigger $trigger, array $args, ?array $parent_run ): void {
         try {
             // Cheapest check first: most events have no workflow, so skip claiming (a write) and loading.
-            // A workflow that needs YayMatik Pro while it isn't here doesn't start: a skipped rule would read as true.
-            $this->active[ $trigger->id() ] ??= array_values( array_filter( $this->workflows->active_for_trigger( $trigger->id() ), fn( array $workflow ) => ! ProUsage::of( $workflow['graph'] ) ) );
-
-            $workflows = $this->active[ $trigger->id() ];
+            $workflows = $this->active_for( $trigger );
             if ( ! $workflows ) {
                 return;
             }

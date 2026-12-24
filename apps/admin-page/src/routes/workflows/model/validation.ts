@@ -8,11 +8,13 @@ import {
   isFactPath,
   isStepPath,
   missingDataText,
+  pathLabel,
   pathSegments,
   variableTag,
   type FieldSource,
 } from '../steps/core/data';
 import { fieldsAt, loopProvidedAt, readableInOrder } from '../steps/core/variables';
+import { dueTiming } from './due';
 import { descendantsOf, triggerOf } from './graph';
 import { messages } from './messages';
 import { needsPro } from './proUsage';
@@ -187,7 +189,7 @@ export function availableData(graph: WorkflowGraph, withLoops = true): ((nodeId:
 export const sameItems = (a: string[], b: string[]) => a.length === b.length && a.every((item, i) => item === b[i]);
 
 /**
- * The one issue of a step's own settings. Mirrors PHP `Validator::step_error()`: its settings and
+ * The one issue of a step's own settings. Mirrors PHP `Validator::step_error()`: a due-date trigger's timing, its settings and
  * merge-tag syntax (`firstIssue`), then its tags' paths (a step output not above it, data the trigger
  * doesn't supply), then the data it needs.
  */
@@ -202,6 +204,9 @@ function stepIssue(
     return node.kind === 'action' ? { code: 'no_block', message: messages.noBlock } : null;
   }
   if (stepDef.inactive) return null;
+  if (stepDef.due && !dueTiming(node.data.due, stepDef.due.when)) {
+    return { code: 'invalid_config', message: messages.dueRequired, field: 'due' };
+  }
 
   const fields = fieldsAt(graph, node.id, outputsOf, loopItemOf, factsOf);
   const readable = readableInOrder(graph, node.id);
@@ -262,13 +267,18 @@ function reachProblem(
       ? null
       : { code: 'missing_data', message: sprintf(messages.stepNotAbove, tag, stepDef.label) };
   }
+  const trigger = graph.nodes.find((node) => node.kind === 'trigger');
+  // A fact learned from a nested body (`trigger.customer.email`) may start like a data item's path.
+  if (path.startsWith('trigger.') && trigger && fieldByKey(path, triggerOf(graph), factsOf(trigger.data))) return null;
   if (isFactPath(path)) {
     // A trigger that needs YayMatik Pro defines its facts there; the workflow already says it needs Pro.
-    const trigger = graph.nodes.find((node) => node.kind === 'trigger');
     if (trigger && needsPro(trigger)) return null;
     return fieldByKey(path, triggerOf(graph), trigger ? factsOf(trigger.data) : null)
       ? null
       : { code: 'invalid_config', message: sprintf(messages.unknownVariable, tag) };
+  }
+  if (path.startsWith('trigger.') && !pathLabel(path)) {
+    return { code: 'invalid_config', message: sprintf(messages.unknownVariable, tag) };
   }
   // `trigger.order.number` reads the trigger even inside a loop over orders.
   const here = path.startsWith('trigger.') ? triggerAvailable : available;
@@ -300,7 +310,8 @@ export function serverWarning(server: ServerCheck, graph: WorkflowGraph, nodeId:
 }
 
 /**
- * The editor's issues plus the ones only PHP finds (a percentage over 100, cart tracking off, a plugin step's setup), from
+ * The editor's issues plus the ones only PHP finds (a percentage over 100, cart tracking off, a plugin step's setup,
+ * a cart trigger in a transactional-only workflow), from
  * the server's last check. A server issue counts while its step's data is the same object as in the
  * graph that was checked and the editor has no issue of its own for it.
  */
@@ -313,7 +324,10 @@ export function withServerIssues(
   const own = new Set(issues.map((issue) => issue.nodeId));
   const extra = server.issues.filter(
     ({ code, nodeId }) =>
-      (code === 'invalid_config' || code === 'cart_tracking_off' || code === 'setup_issue') &&
+      (code === 'invalid_config' ||
+        code === 'cart_tracking_off' ||
+        code === 'setup_issue' ||
+        code === 'transactional_cart') &&
       !!nodeId &&
       !own.has(nodeId) &&
       graph.nodes.some((node) => node.id === nodeId && node.data === checked.get(nodeId)),

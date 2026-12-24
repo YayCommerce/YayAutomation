@@ -1,4 +1,4 @@
-import type { StepId, TestPick, WorkflowNodeKind, WorkflowPlugin, WorkflowTemplate } from '@yaymatik/types';
+import type { DueWhen, StepId, TestPick, WorkflowNodeKind, WorkflowPlugin, WorkflowTemplate } from '@yaymatik/types';
 
 /** PHP `Workflow\ModuleRegistry::to_client()`. */
 export interface PluginMeta {
@@ -31,7 +31,8 @@ export type FieldWidget =
   | 'rules'
   | 'paths'
   | 'inputs'
-  | 'input_values';
+  | 'input_values'
+  | 'account';
 
 /** PHP `Field::to_array()`: one setting of a step. Optional keys are sent only when set. */
 export interface StepFieldMeta {
@@ -43,6 +44,8 @@ export interface StepFieldMeta {
   requiredMessage?: string;
   /** Accepts merge tags. */
   variables?: true;
+  /** text: stored encrypted; once filled, shown as its last 4 characters until Change. */
+  secret?: true;
   placeholder?: string;
   /** text: suggestions the app loads; any other text can be typed. */
   suggest?: 'customer-meta-keys';
@@ -57,6 +60,10 @@ export interface StepFieldMeta {
   max?: number;
   /** notice: the text shown. */
   text?: string;
+  /** account: the app whose accounts it picks from. */
+  app?: string;
+  /** select: a list from the service of the step's `account` field; stored as `{ value, label }`. */
+  remote?: string;
 }
 
 /** One declared output: later steps read it at `steps.<id>.<key>`. */
@@ -121,6 +128,8 @@ export interface CatalogStepMeta extends StepMeta {
   effects?: boolean;
   /** Triggers: what a test run starts on; null when the trigger offers none. */
   testPick?: TestPick | null;
+  /** A due-date trigger: what is due, its type, and the timings it offers, in order. */
+  due?: { label: string; type: 'date' | 'datetime'; when: DueWhen[] };
   /** In form order. */
   fields: StepFieldMeta[];
   outputs: StepOutputMeta[];
@@ -164,7 +173,7 @@ export interface DataItemMeta {
     /** Shown under a rule on this field. */
     help?: string;
     /** A list searched through REST; its values are never sent here. */
-    search?: 'product' | 'category' | 'coupon';
+    search?: 'product' | 'category' | 'coupon' | 'tag';
     /** False: not offered by "Insert variable" and not a known merge tag. */
     mergeTag?: false;
     /** A Get data filter may use it: the store can read it in a query. */

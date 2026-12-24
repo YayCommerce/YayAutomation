@@ -40,6 +40,7 @@ Each note: **Decision** · **Why** · **Rejected** · **Cost** · **For devs** (
 | [LA](#la-loop-actions) | Loop actions | Owner |
 | [IT](#it-interval-trigger) | Interval trigger | Owner |
 | [EX](#ex-extension-api-v1) | Extension API v1 | Owner |
+| [DD](#dd-due-dates) | Due-date triggers | Owner |
 | [VS](#vs-v11-scope) | v1.1 scope | Owner |
 
 "High" = recommended and accepted as-is. "Owner" = debated and decided by the product owner.
@@ -534,7 +535,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Template stored, rendered on read (above).
 - Indexing emails inside text values now: covers addresses, not names, and not order runs.
 
-**Cost.** Until erase handles it (plan tags-consent), an erase request leaves text Set variable values in run history until cleanup deletes the run.
+**Cost.** Erase blanks text values in the runs it handles (CN, P3); a failed run it changed can't run again.
 
 ## CS. Control steps
 
@@ -609,7 +610,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Offset paging: skips and repeats rows when the set changes.
 - Reading CURCY: its order meta direction could not be confirmed from its code.
 
-**Cost.** Order count, total spent, taxonomy and item-based fields are not filterable in 1.1. Privacy erase does not reach filter values saved in a descriptor (plan 9).
+**Cost.** Order count, total spent, taxonomy and item-based fields are not filterable in 1.1. Erase blanks free-text filter values in a descriptor (CN, P3), except in a waiting run about several people, which still reads them.
 
 ## LA. Loop actions
 
@@ -633,7 +634,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Innermost loop only: a loop over `order.items` inside a loop over orders would silently act on the trigger's order.
 - Raising `CEILING`: a runaway still has to stop, and a number big enough for a loop of 5,000 is too big for events.
 
-**Cost.** Two loops of the largest size started in one minute make a listener miss runs past the cap (noted on the root run). Privacy export and erase find loop rows by the emails in their outputs; rows that name a person only by an item ref are found when the index holds ref keys (plan 9).
+**Cost.** Two loops of the largest size started in one minute make a listener miss runs past the cap (noted on the root run). Privacy export and erase find loop rows by their item's ref key (CN, P1); in a run about several people erase blanks only the person's rows (P4).
 
 ## IT. Interval trigger
 
@@ -761,7 +762,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 **Rejected.**
 - A `call_id` column or a lookup table (a schema change for what the step key already is); running the child inline when there is no queue; refusing text over the limit (it would skip a call over a long note); order and customer inputs in 1.1; a Call that waits.
 
-**Cost.** Each call reads the target workflow with its graph, the live version and the chain; 150 calls cost about 0.6 s and 11 queries each on the check site. Free text mapped into a text input is not blanked by erase (the Set variable gap; the tags plan finds Call children through `root_run_id`).
+**Cost.** Each call reads the target workflow with its graph, the live version and the chain; 150 calls cost about 0.6 s and 11 queries each on the check site. Erase finds a child by its caller's person keys, indexed on the child as it is created, and blanks its text inputs (CN, P5); a child of a run about no one (an Interval run outside a loop) is found only by the emails it holds.
 
 ## MR. Manual runs
 
@@ -786,6 +787,97 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - A per-action `if ( is_test )` (each new action could forget it); a separate test-runs table (two places for run detail, export and erase); a queued test (the admin waits on a job they can't see); Run now for non-Manual triggers (a live run needs a real event).
 
 **Cost.** A test of a For each over 150 orders runs 20 passes in about 0.1 s and under 200 queries on the check site.
+
+## TG. Tags
+
+**Decision.** Confirmed. Plan: `.claude/plans/v11/tags.md`.
+
+- **Two tables plus `name_key`.** A tag's key is made once and never changes, so workflows keep their tag through a rename; `name_key` lets a typed name find its tag. The keys are ASCII, so no database collation decides whether two names are one tag.
+- **Names fold case, spacing and accents, never symbols.** "VIP" / " vip ", "Email bounced" / "email_bounced" and "Đại lý" / "Dai ly" are one tag; "C++" / "C", "A+" / "A" / "A-" and "50%" / "50" are not, as stores use such names for different groups. A name with a symbol or a letter outside ASCII keeps a readable key plus a hash of the name with the symbols in it.
+- **Plain lowercased email in guest links**, not a hash: segments (v1.2) must send to a tagged guest. Over 190 characters is refused, never cut.
+- **Identity.** Write to the account, else the billing email. An account reads its own links and its account email's; a guest reads its billing email's. Never an order's billing email for an account (anyone can type a tagged guest's address at checkout), never an account's tags for a guest. Lost: a bounce on a non-account billing address doesn't show on the account; an unverified registration reads that address's guest tags.
+- **Not ready is a failure, not "no tags":** "has none of" would send marketing to a tagged customer. Ready means DB ≥ 13, so a later bump keeps tags working.
+- **Get data filters are `EXISTS`, whitelisted per entity**; the account side is converted to the links' collation, so their index is used.
+- **Delete is one transaction**: a link left behind could attach to a new tag that reuses the id.
+- **Order box and Tags page don't share routes**: shop managers tag orders with WooCommerce's order capability; the Tags page needs `manage_options`. The box saves a diff, so a tag a workflow added meanwhile stays.
+- **Privacy** covers the account whose email it is and the address's links; erase keeps order tags (store labels on an order WooCommerce keeps).
+- **Template 8 tags in 1.1** (API 1.1 only); the Unsubscribe step comes with consent (9b).
+
+**Why.**
+- Segments and "stop marketing" need a label on a person that workflows, filters and admins share; one table serves customers and orders.
+
+**Rejected.**
+- A tag stored by name (a rename would break workflows); symbols folded into the key ("A+" would find "A"); user meta (no guests, no order tags, no indexed filter); a hash of the email (a guest couldn't be sent to); a profile editing surface in 1.1 (its own nonce and capability path).
+
+## CN. Consent
+
+**Decision.** Confirmed (Dec 22). Plan: `.claude/plans/v11/consent.md`.
+
+- **C1 One table, consent per channel (DB 14).** `unsubscribes` gains `channel`, `status`, `source` and `updated_at`, with `UNIQUE email_channel` in place of `email`. The defaults make 1.0 rows read `email` / `unsubscribed` with no UPDATE. The install checks the columns and the key swap before saving the version, since a leftover `email` key would make a second channel's insert a silent duplicate. `ConsentStore` writes upserts, and `Consent` sits on top.
+- **C2 Fail closed, then retry.** A failed or not-ready read throws `ConsentUnavailable`, never "no record". A step that meets it ends `unavailable` and retries at 2, 5 and 15 minutes whatever its Retries, then is Failed and replayable. A cart claim refuses with a reason, a stop reads nothing, and the page shows an error.
+- **C3 Opt-in mode.** One setting adds the checkout checkbox and enforces it. It applies to every customer-audience recipient except an address typed in `To` with no variable (a partner, a supplier); anything rendered from data, `{{ trigger.email }}` in a run with no customer included, must have opted in. A typed address equal to the customer's is still typed. Unsubscribe applies to every customer-audience recipient. A tick writes `subscribed`. An account lifts its own unsubscribe; a guest or a billing address never lifts one. Opting in later is a later order or "Subscribe again" on the signed page. The classic checkout saves the block field's meta key, and the order screen shows it read-only.
+- **C4 Cart claim.** With the mode on the claim refuses a shopper who never opted in. No series, no coupon; a guest cart with no earlier order is skipped. The claim refuses before any step runs, so a cart workflow stops for that shopper whoever it emails, staff included; the opt-in dialog says so.
+- **C5 Transactional-only workflows.** `settings.transactional` applies at once. The email skips the consent check, the footer and List-Unsubscribe. It is refused on cart triggers on every path that joins the two, because the claim is shared by every workflow.
+- **C6 Unsubscribe action.** `unsubscribe_customer` takes no settings. There is no Subscribe action: consent must come from the person.
+- **C8 Export, erase, uninstall.** Every row is exported. Erase keeps `unsubscribed` and deletes `subscribed`. The opt-in order meta stays with the order and goes on a remove-all uninstall.
+- **P1 Ref keys in the index.** `run_emails` also holds `order:N`, `cart:N`, `review:N` and `user:N` from a run's refs and loop items; product and coupon refs are never indexed. **P1b** Export and erase use the person's strict keys: the account whose login email it is, never one only billed to it. The wider set only cancels waiting runs that mail the address.
+- **P2 Paging.** Erase deletes the index rows of the keys it used, so the next page doesn't find the run again.
+- **P3 Text and rule values.** Erase blanks text Set variable values and free-text values in every `rules` list (Condition, Switch, Get data and its descriptor). Numbers, money, yes/no, dates and keys stay, and the workflow's own graph stays. A failed run it changed can't run again, as a blanked filter would match nearly every order.
+- **P4 Loop rows.** A run about several people (loop rows over orders, customers, carts or reviews, and a subject not the person's) is not cancelled. Erase blanks only her rows and inner rows of her iteration, and a step's scope value only when her row is its last. A waiting one keeps its scope's rule values and its index rows, and erase reports it retained. A run whose subject is hers is blanked whole, other people's loop rows included (over-erase). A waiting run linked to her only by a ref in a step value, with no loop rows, counts as hers and is cancelled: rare, and privacy-safe.
+- **P5 Call children.** The child is indexed as it is created with the caller's innermost person loop item, else its trigger refs, else (a chain) the caller's own keys. Erase blanks its text inputs; numbers, yes/no and addresses stay.
+- **P6 No backfill.** 1.1 dev runs written before DB 14 lack ref rows; dev sites reset.
+
+**Why.**
+- A store that asks for consent must be able to prove that marketing reaches only those who gave it. A read that fails open would mail exactly the people who said no.
+- Erase reached only whole email strings. v1.1 runs hold names in variables, filters and inputs, and link people through refs.
+
+**Rejected.**
+- A new `consents` table plus a copy: idempotent copying, two tables to read while the install runs, one more table for every lifecycle path.
+- A separate "show checkbox" setting before enforcing, a My account box, a Subscribe action, and `YayMatik::may_email_marketing()` in 1.1 (no caller).
+- Telling the customer by comparing the rendered address with `customer.email`: a run with no customer (Manual, Interval, Called by) would mail `{{ trigger.email }}` with no opt-in.
+- Blanking only Get data values; cancelling a waiting loop about several people; narrowing the over-erase in the person's own run.
+
+**Cost.**
+- Opt-in mode quietly stops marketing to everyone who hasn't ticked yet; the dialog lists the workflows and the count. A cart workflow that only emails staff stops too for shoppers who didn't opt in.
+- A waiting run linked to the person only by a ref in a step value, with no loop rows, counts as hers and is cancelled.
+- Over-erase in the person's own run loses some history about others.
+
+## DD. Due dates
+
+**Decision.** Confirmed (Dec 22). Plan: `.claude/plans/scheduling/due-dates.md`. This part (PR a) covers the API, the sweep, claims and the checks; moving a run with its date (`yaymatik_due_changed`, `due_runs`) and yearly dates come later.
+
+- **D1 API shape.** A `due` key on an extension trigger (`label`, `type`, `list`, `find`, optional `when`), not a separate list plus a generic "Date reached" trigger. Picker, `provides`, facts, `matches`, templates and `feature( triggers )` work unchanged: one trigger id per date. Both callbacks are required: `find` is what makes the checks right.
+- **D2 Before / on / after.** Whole days only. "If nothing happened" is the plugin's job: the list returns open items only, `find` returns null once settled. The timing is `data.due = { when, days }` beside `config`, never inside it: `config` keys belong to the plugin.
+- **D3 Sweep.** Store calendar days, one pending `yaymatik_due_sweep` at the next 08:00 store time (`WallClock::at()`), always kept scheduled through `DailyJobs`. The run day is the last store day whose 08:00 has passed: a job Action Scheduler runs at 00:30 sweeps the day before. One chain per trigger, a due day at a time, pages of 200 by cursor, 2 minutes apart; a full page with no next cursor (or one on or before its own) starts its good items, then ends the chain unfinished. Yesterday's fire days are caught up when yesterday's chain didn't finish (`yaymatik_due_swept_<trigger>`, moved forward only), only for items still ahead.
+- **D4 Activation never fires for the past.** A fire day counts only when its 08:00 is after `activated_at`. Update keeps `activated_at`; Deactivate → Activate sets it again.
+- **D5 Claims (DB 20).** `due:` + sha256( trigger | item | due day ), per workflow; `trigger_claims.expires_on` 2 days after the later of the due day and fire day, deleted by Cleanup; every other claim keeps `NULL` and never expires. A moved date that goes on re-keys in one transaction with the scope save (`INSERT IGNORE` the new key: free, old one expired, or taken); a failed query rolls back and waits, never reads as "taken".
+- **D9 Edition.** Free: engine, due triggers and checks. Customer inactive stays Pro.
+- **D10 Split.** PR a ships alone: a gone or moved date never reaches an action with effects; a run that already ran steps ends, and the sweep starts the new date on its fire day.
+- **D11 First users.** The example plugin's reward expiry; YayLoyalty's points expiry and YayPricing's rule end are their teams' work after PR a.
+- **D12 Also.** One wait for "can't read it now": `StepResult::unavailable()` and `Executor::UNAVAILABLE_BACKOFF` (2, 5, 15 minutes) shared by consent and `find`. The start check has no row, so it saves `position.check`. A test run takes the first item due within a year and never claims. Due claims hold no personal data and aren't exported or erased. Health id `due_sweep_job`. A plugin turned off between sweep and action: its actions are Skipped.
+- **Checks (review, Dec 24).** "Still ahead" limits the sweep and the start check of a run with no step rows (the same date, no longer ahead: "<label> is already past.", claim released), not a later action: an owner may put a Wait past the date, and `find` decides. A condition after a Wait reads the facts as the last action check refreshed them; refreshed facts aren't asked of `matches` again. `{{ trigger.due_date }}` prints `Y-m-d`, as every date fact; `| date` gives the store format.
+- **D6–D8** (yearly dates, moving runs, `due_runs`) are decided in the plan and built later.
+
+**Why.**
+- Plugins know their dates; core knows time, claims and runs. A list and a find let core own "once per item and date" and "never act on a stale date" without an event from the plugin.
+- Days on the store calendar match what owners mean by "3 days before", across DST.
+- Hashed keys have one shape, fit the column and never hold an email; an expiry keeps the table from growing with every date.
+
+**Rejected.**
+- A generic "Date reached" trigger naming a list (a second id that `feature()` and privacy must know).
+- Settings inside `config` (would collide with a released plugin's keys).
+- A rolling 24 h window; a per-workflow sweep hour (later); hours or minutes before a date.
+- An `UPDATE` re-key (can't tell a held key from a failed query; reads an expired key as taken).
+- Searching `runs.scope` to find an item's runs (PR b adds `due_runs`).
+
+**Cost.**
+- 20,000 items due on one day take 100 pages, about 3 h 20 min: the last start near 11:20.
+- An Update that raises N loses items whose new fire day is already past; items already claimed for a due date get nothing again.
+- One `find` per slice of every due run that reaches an action with effects.
+- In PR a a moved item whose run already ran steps ends, and the new date's run may repeat a coupon or an email.
+
+**For devs.**
+- A due trigger never fires: `yaymatik_fire` on it starts nothing. Try one with `dev/example-extension` and `./run.sh due-sweep`, `wake-run`, `due-reset`; `./run.sh check-due-dates` checks it at scale. `tests/Contract/DueListContract.php` is what another plugin's tests extend.
 
 ## VS. v1.1 scope
 

@@ -101,7 +101,7 @@ final class RunModeTest extends TestCase {
         $this->db->result = [];
         RunStore::for_export( 'jane@example.com', [ 'user:5' ], 10, 0 );
         $export = $this->db->last_sql();
-        RunStore::ids_mentioning( 'jane@example.com', [ 'user:5' ], 10 );
+        RunStore::ids_mentioning( 'jane@example.com', [ 'user:5' ], [ 'user:5' ], 10 );
 
         $this->assertStringNotContainsString( 'mode', $export );
         $this->assertStringNotContainsString( 'mode', $this->db->last_sql() );

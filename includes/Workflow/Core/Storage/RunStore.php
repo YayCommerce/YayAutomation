@@ -1,7 +1,10 @@
 <?php
 namespace YayMatik\Workflow\Core\Storage;
 
+use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Utils\Logger;
+use YayMatik\Workflow\Core\Data\Ref;
+use YayMatik\Workflow\Triggers\CalledBy;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 
 defined( 'ABSPATH' ) || exit;
@@ -34,6 +37,9 @@ final class RunStore {
 
     public const MODE_LIVE = 'live';
     public const MODE_TEST = 'test';
+
+    /** Scope key of a failed run erase changed: it can't run again. */
+    public const ERASED = 'erased';
 
     public const PER_PAGE = 20;
 
@@ -83,6 +89,7 @@ final class RunStore {
         // Rows a failed delete left for this id belong to an older run: MySQL 5.7 can hand out an id again after a restart.
         $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE run_id = %d', Schema::table( Schema::RUN_EMAILS ), $id ) );
         self::index_emails( [ $scope ], $skipped ? [ (string) ( $run['error'] ?? '' ) ] : [], 'SELECT %d AS run_id', [ $id ] );
+        self::index_keys( $id, array_values( array_filter( (array) ( $run['about'] ?? [] ), fn( $key ) => is_string( $key ) && ( [] !== self::ref_keys( [ $key ] ) || is_email( $key ) ) ) ) );
         return $id;
     }
 
@@ -417,6 +424,31 @@ final class RunStore {
     }
 
     /**
+     * The claims of due runs among `$ids` that `cancel_waiting()` ended with `$reason` before any step ran.
+     *
+     * @param int[]  $ids
+     * @param string $reason
+     * @return array[] `[ workflow_id, claim_key ]`.
+     */
+    public static function unstarted_due_claims( array $ids, string $reason ): array {
+        global $wpdb;
+        if ( ! $ids ) {
+            return [];
+        }
+        $ids = array_map( 'intval', array_values( $ids ) );
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %d per run.
+        $rows   = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT r.workflow_id, r.scope FROM %i r WHERE r.id IN (' . Schema::in( count( $ids ) ) . ') AND r.status = %s AND r.error = %s AND NOT EXISTS ( SELECT 1 FROM %i s WHERE s.run_id = r.id )', array_merge( [ self::table() ], $ids, [ self::STATUS_CANCELLED, $reason, RunStepStore::table() ] ) ), ARRAY_A );
+        $claims = [];
+        foreach ( $rows as $row ) {
+            $trigger = json_decode( (string) $row['scope'], true )['trigger'] ?? [];
+            if ( isset( $trigger[ DueTiming::ITEM ], $trigger[ DueTiming::CLAIM_KEY ] ) ) {
+                $claims[] = [ (int) $row['workflow_id'], (string) $trigger[ DueTiming::CLAIM_KEY ] ];
+            }
+        }
+        return $claims;
+    }
+
+    /**
      * Saves only the given fields; a finishing status sets `finished_at`.
      *
      * @param int   $id
@@ -550,14 +582,14 @@ final class RunStore {
      * Runs about a person (`about()`), any status; `workflow_name` null once deleted.
      *
      * @param string   $email Normalized.
-     * @param string[] $subjects Run subjects of the person's orders and carts.
+     * @param string[] $subjects `PersonSubjects::for_email()`: by subject and, for core shapes, by the index's ref keys.
      * @param int      $limit
      * @param int      $offset
      * @return array[] `id`, `status`, `started_at`, `workflow_name`.
      */
     public static function for_export( string $email, array $subjects, int $limit, int $offset ): array {
         global $wpdb;
-        list( $about, $params ) = self::about( $email, $subjects, false );
+        list( $about, $params ) = self::about( $email, $subjects, $subjects, false );
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $about has placeholders for $params.
         $rows = $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
@@ -572,18 +604,19 @@ final class RunStore {
     }
 
     /**
-     * The first runs erase changes: those mentioning the email, and waiting runs about the person's subjects;
-     * queued and running ones left out.
+     * The first runs erase changes: those whose index holds the email or one of the person's ref keys, and waiting
+     * runs about the waiting subjects; queued and running ones left out.
      *
-     * @param string   $email Normalized.
-     * @param string[] $subjects
+     * @param string   $email   Normalized.
+     * @param string[] $strict  `PersonSubjects::for_email()`: its core shapes are looked up as ref keys.
+     * @param string[] $waiting `PersonSubjects::waiting_for_email()`: matched by subject, waiting runs only.
      * @param int      $limit
      * @return string[] Run id => status.
      */
-    public static function ids_mentioning( string $email, array $subjects, int $limit ): array {
+    public static function ids_mentioning( string $email, array $strict, array $waiting, int $limit ): array {
         global $wpdb;
         $busy                   = Schema::in( count( self::IN_PROGRESS ), '%s' );
-        list( $about, $params ) = self::about( $email, $subjects, true );
+        list( $about, $params ) = self::about( $email, $strict, $waiting, true );
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $busy and $about are placeholders.
         $rows = $wpdb->get_results(
             // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
@@ -601,12 +634,12 @@ final class RunStore {
      * Whether a queued or running run is about the person.
      *
      * @param string   $email Normalized.
-     * @param string[] $subjects
+     * @param string[] $subjects `PersonSubjects::waiting_for_email()`: a billing-matched account's run may mail them later.
      */
     public static function in_progress_mentioning( string $email, array $subjects ): bool {
         global $wpdb;
         $busy                   = Schema::in( count( self::IN_PROGRESS ), '%s' );
-        list( $about, $params ) = self::about( $email, $subjects, false );
+        list( $about, $params ) = self::about( $email, $subjects, $subjects, false );
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $busy and $about are placeholders.
         $found = $wpdb->get_var(
             // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
@@ -620,18 +653,21 @@ final class RunStore {
     }
 
     /**
-     * Derived table `m` of the ids of runs whose index holds the email or claim key, or about one of the subjects.
+     * Derived table `m` of the ids of runs whose index holds the email, claim key or one of the person's ref keys,
+     * or about one of the subjects.
      *
      * @param string   $email
+     * @param string[] $strict           The person's own subjects; their core shapes are the ref keys.
      * @param string[] $subjects
-     * @param bool     $waiting_subjects Subjects match waiting runs only: a finished run about them has nothing to erase.
+     * @param bool     $waiting_subjects Subjects match waiting runs only: a finished run is found by its ref keys.
      * @return array [ string $sql, array $params ]
      */
-    private static function about( string $email, array $subjects, bool $waiting_subjects ): array {
+    private static function about( string $email, array $strict, array $subjects, bool $waiting_subjects ): array {
         // A guest's milestone run holds only the claim key made from the email; a run a core trigger started
-        // holds refs, not the email, so it is found by its subject. A guest's run by email holds the email itself.
-        $sql    = 'SELECT run_id AS id FROM %i WHERE email IN (%s, %s)';
-        $params = [ Schema::table( Schema::RUN_EMAILS ), self::index_key( $email ), self::index_key( TriggerClaimStore::email_key( $email ) ) ];
+        // holds refs, indexed as ref keys. A guest's run by email holds the email itself.
+        $keys   = array_merge( [ self::index_key( $email ), self::index_key( TriggerClaimStore::email_key( $email ) ) ], self::ref_keys( $strict ) );
+        $sql    = 'SELECT run_id AS id FROM %i WHERE email IN (' . Schema::in( count( $keys ), '%s' ) . ')';
+        $params = array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $keys );
         if ( $subjects ) {
             $sql   .= ' UNION SELECT id FROM %i WHERE subject IN (' . Schema::in( count( $subjects ), '%s' ) . ')' . ( $waiting_subjects ? ' AND status = %s' : '' );
             $params = array_merge( $params, [ self::table() ], array_values( $subjects ), $waiting_subjects ? [ self::STATUS_WAITING ] : [] );
@@ -640,13 +676,54 @@ final class RunStore {
     }
 
     /**
-     * The email → `[deleted]` in runs' scope and error, steps' input, output and error; statuses and dates stay.
+     * Of these runs, those about several people: loop rows over orders, customers, carts or reviews, and a subject
+     * not the person's. Erase leaves them running and blanks only the person's rows. A failed read gives none, so
+     * each is erased whole.
      *
-     * @param int[]  $ids Queued and running ones are left alone.
-     * @param string $email Normalized.
-     * @return int Runs with a row changed or their index link to the email removed.
+     * @param int[]    $ids
+     * @param string   $email Normalized.
+     * @param string[] $own   `PersonSubjects::waiting_for_email()`: a run about one of these is the person's own.
+     * @return int[]
      */
-    public static function anonymize( array $ids, string $email ): int {
+    public static function covering_others( array $ids, string $email, array $own ): array {
+        global $wpdb;
+        $ids = array_map( 'intval', array_values( $ids ) );
+        if ( ! $ids ) {
+            return [];
+        }
+        $own   = array_values( array_merge( $own, [ TriggerClaimStore::email_key( $email ) ] ) );
+        $items = array_map( fn( string $type ) => '%' . $wpdb->esc_like( '"' . RunStepStore::ITEM_KEY . "\":\"{$type}:" ) . '%', [ 'order', 'customer', 'cart', 'review' ] );
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives the list placeholders.
+        $found = $wpdb->get_col(
+            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
+            $wpdb->prepare(
+                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives the list placeholders.
+                'SELECT DISTINCT r.id FROM %i r INNER JOIN %i s ON s.run_id = r.id WHERE r.id IN (' . Schema::in( count( $ids ) ) . ') AND r.subject NOT IN (' . Schema::in( count( $own ), '%s' ) . ') AND (s.input LIKE %s OR s.input LIKE %s OR s.input LIKE %s OR s.input LIKE %s) ORDER BY r.id',
+                array_merge( [ self::table(), RunStepStore::table() ], $ids, $own, $items )
+            )
+        );
+        if ( '' !== $wpdb->last_error ) {
+            Logger::error( 'Could not read which runs are about several people: ' . $wpdb->last_error, [ 'run_ids' => $ids ] );
+            return [];
+        }
+        return array_map( 'intval', (array) $found );
+    }
+
+    /**
+     * The email → `[deleted]` in runs' scope and error, steps' input, output and error, and `RunScrub`'s Set variable
+     * text and rule values; statuses and dates stay. The runs' index rows of the email and of the person's ref keys
+     * go, so the next erase page doesn't find them.
+     *
+     * @param int[]    $ids      Queued and running ones are left alone.
+     * @param string   $email    Normalized.
+     * @param string[] $strict   `PersonSubjects::for_email()`: only these ref keys' rows are deleted, never another person's.
+     * @param int[]    $covering `covering_others()`: in these, `RunScrub` reaches only the loop rows about the person
+     *                           (inner loops' rows of her iteration too), and a step's scope value only when its last
+     *                           row is one of them; a waiting one keeps its scope's rule values and index rows, as it
+     *                           still reads the one and a later erase must find it again after it ends.
+     * @return int Runs with a row changed or an index link removed.
+     */
+    public static function anonymize( array $ids, string $email, array $strict, array $covering = [] ): int {
         global $wpdb;
         $ids = array_map( 'intval', array_values( $ids ) );
         if ( ! $ids ) {
@@ -666,14 +743,20 @@ final class RunStore {
         if ( ! $ids ) {
             return 0;
         }
-        $changed = [];
-        $failed  = [];
-        $tables  = [
-            self::table()         => [ 'id', [ 'scope' ], [ 'error' ] ],
-            RunStepStore::table() => [ 'run_id', [ 'input', 'output' ], [ 'error' ] ],
+        $changed  = [];
+        $failed   = [];
+        $covering = array_flip( array_map( 'intval', $covering ) );
+        $mine     = array_flip( self::ref_keys( $strict ) );
+        // Steps first: their rows tell which scope values are Set variable text, and whose a loop step's last row is.
+        $tables   = [
+            RunStepStore::table() => [ 'run_id', [ 'input', 'output' ], [ 'error' ], [ 'step_id', 'path' ] ],
+            self::table()         => [ 'id', [ 'scope' ], [ 'error' ], [ 'status', 'trigger_id' ] ],
         ];
-        foreach ( $tables as $table => list( $run_column, $json_columns, $text_columns ) ) {
-            $columns = array_merge( [ 'id', $run_column ], $json_columns, $text_columns );
+        $text     = [];
+        $last     = [];
+        $resuming = [];
+        foreach ( $tables as $table => list( $run_column, $json_columns, $text_columns, $extra ) ) {
+            $columns = array_merge( [ 'id', $run_column ], $json_columns, $text_columns, $extra );
             // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives the list placeholders.
             $rows = (array) $wpdb->get_results(
                 // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- one value per %i and %d.
@@ -689,27 +772,68 @@ final class RunStore {
                 Logger::error( 'Could not read runs to erase: ' . $wpdb->last_error, [ 'run_ids' => $ids ] );
                 return count( $changed );
             }
+            // Loop positions of the person's items: an inner loop's rows (`3.1`) carry only their own item, a product.
+            $hers = [];
+            foreach ( $rows as $row ) {
+                if ( isset( $row['step_id'] ) && isset( $mine[ self::row_item( (string) $row['input'] ) ] ) ) {
+                    $hers[ (int) $row['run_id'] ][ (string) $row['path'] ] = true;
+                }
+            }
             foreach ( $rows as $row ) {
                 $update = [];
                 foreach ( $json_columns as $column ) {
                     $update[ $column ] = self::replace_json( (string) $row[ $column ], $email );
                 }
+                $run_id = (int) $row[ $run_column ];
+                if ( isset( $row['step_id'] ) ) {
+                    $path = (string) $row['path'];
+                    $ours = ! isset( $covering[ $run_id ] ) || self::within( $path, $hers[ $run_id ] ?? [] );
+                    if ( $ours ) {
+                        list( $update['input'], $update['output'] ) = RunScrub::step( $update['input'], $update['output'] );
+                    }
+                    if ( '' !== $path && (int) $row['id'] > ( $last[ $run_id ][ $row['step_id'] ][0] ?? 0 ) ) {
+                        $last[ $run_id ][ $row['step_id'] ] = [ (int) $row['id'], $ours ];
+                    }
+                    if ( RunScrub::is_text_variable( json_decode( (string) $row['input'], true ) ) ) {
+                        $text[ $run_id ][ (string) $row['step_id'] ] = true;
+                    }
+                } elseif ( isset( $covering[ $run_id ] ) ) {
+                    $waiting = self::STATUS_WAITING === ( $row['status'] ?? '' );
+                    if ( $waiting ) {
+                        $resuming[] = $run_id;
+                    }
+                    $steps           = array_keys( array_filter( $last[ $run_id ] ?? [], fn( array $latest ) => $latest[1] ) );
+                    $update['scope'] = RunScrub::scope( $update['scope'], array_values( array_intersect( $steps, array_keys( $text[ $run_id ] ?? [] ) ) ), $waiting ? [] : $steps );
+                } else {
+                    $update['scope'] = RunScrub::scope( $update['scope'], array_keys( $text[ $run_id ] ?? [] ) );
+                }
+                if ( CalledBy::ID === ( $row['trigger_id'] ?? '' ) && ! isset( $covering[ $run_id ] ) ) {
+                    $update['scope'] = RunScrub::inputs( $update['scope'] );
+                }
                 foreach ( $text_columns as $column ) {
                     $update[ $column ] = self::replace_text( (string) $row[ $column ], $email );
                 }
                 $update = array_filter( $update, fn( $value, $column ) => $value !== (string) $row[ $column ], ARRAY_FILTER_USE_BOTH );
+                // Run again would go on from `[deleted]` values: a Get data filter blanked matches nearly every order.
+                if ( self::STATUS_FAILED === ( $row['status'] ?? '' ) && ( $update || isset( $changed[ $run_id ] ) ) ) {
+                    $scope = json_decode( $update['scope'] ?? (string) $row['scope'], true );
+                    if ( is_array( $scope ) && empty( $scope[ self::ERASED ] ) ) {
+                        $scope[ self::ERASED ] = true;
+                        $update['scope']       = (string) wp_json_encode( $scope );
+                    }
+                }
                 if ( ! $update ) {
                     continue;
                 }
                 $done = $wpdb->update( $table, $update, [ 'id' => (int) $row['id'] ] );
                 if ( false === $done ) {
-                    Logger::error( 'Could not erase an email from a run: ' . $wpdb->last_error, [ 'run_id' => (int) $row[ $run_column ] ] );
+                    Logger::error( 'Could not erase an email from a run: ' . $wpdb->last_error, [ 'run_id' => $run_id ] );
                 }
                 // No row changed, so the email may still be there.
                 if ( ! $done ) {
-                    $failed[ (int) $row[ $run_column ] ] = true;
+                    $failed[ $run_id ] = true;
                 } else {
-                    $changed[ (int) $row[ $run_column ] ] = true;
+                    $changed[ $run_id ] = true;
                 }
             }
         }
@@ -726,13 +850,18 @@ final class RunStore {
             return count( $changed );
         }
         // A cut address may be another's too, so its link stays: a later erase only visits the run again.
-        $keys = array_values( array_filter( [ strlen( $email ) <= 190 ? $email : '', TriggerClaimStore::email_key( $email ) ] ) );
+        $keys = array_merge( array_values( array_filter( [ strlen( $email ) <= 190 ? $email : '', TriggerClaimStore::email_key( $email ) ] ) ), self::ref_keys( $strict ) );
         $of   = Schema::in( count( $keys ), '%s' );
         // A link left by an overwritten value counts as erased, so a page of only those isn't reported as failed.
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives the list placeholders.
-        $linked = (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT run_id FROM %i WHERE run_id IN ({$in}) AND email IN ({$of})", array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids, $keys ) ) );
+        $linked  = (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT run_id FROM %i WHERE run_id IN ({$in}) AND email IN ({$of})", array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids, $keys ) ) );
+        $linking = array_values( array_diff( $ids, $resuming ) );
+        if ( ! $linking ) {
+            return count( $changed + array_fill_keys( array_map( 'intval', $linked ), true ) );
+        }
+        $in = Schema::in( count( $linking ) );
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives the list placeholders.
-        if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in}) AND email IN ({$of})", array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids, $keys ) ) ) ) {
+        if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in}) AND email IN ({$of})", array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $linking, $keys ) ) ) ) {
             Logger::error( 'Could not remove an erased email from the run index: ' . $wpdb->last_error, [ 'run_ids' => $ids ] );
             return count( $changed );
         }
@@ -740,7 +869,7 @@ final class RunStore {
     }
 
     /**
-     * Adds the emails in these values to `run_emails` for the runs `$runs` selects; logs a failure, never throws.
+     * Adds the emails and ref keys in these values to `run_emails` for the runs `$runs` selects; logs a failure, never throws.
      *
      * @param string[] $json Values of JSON columns, as stored.
      * @param string[] $text Values of text columns.
@@ -773,7 +902,8 @@ final class RunStore {
     }
 
     /**
-     * Index values: JSON strings `replace_json()` would replace, and text addresses `replace_text()` would.
+     * Index values: JSON strings `replace_json()` would replace, text addresses `replace_text()` would, and the ref
+     * keys of the people the run is about.
      *
      * @param string[] $json
      * @param string[] $text
@@ -791,10 +921,122 @@ final class RunStore {
     }
 
     /**
+     * The index key of a person ref (`order:12`; a customer by order or account; a guest customer's address), null
+     * for a product.
+     *
+     * @param Ref $ref
+     */
+    public static function person_key( Ref $ref ): ?string {
+        $key = self::ref_key( $ref->type(), $ref->id() );
+        if ( null === $key && 'customer' === $ref->type() && is_email( $ref->id() ) ) {
+            $key = self::index_key( UnsubscribeLink::normalize( $ref->id() ) );
+        }
+        return $key;
+    }
+
+    /**
+     * The index keys of the people a run is about; none when the read fails.
+     *
+     * @param int $run_id
+     * @return string[]
+     */
+    public static function person_keys( int $run_id ): array {
+        global $wpdb;
+        $rows = (array) $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', Schema::table( Schema::RUN_EMAILS ), $run_id ) );
+        return self::ref_keys( array_map( 'strval', $rows ) );
+    }
+
+    /**
+     * Adds these index keys to a run; logs a failure, as any index write.
+     *
+     * @param int      $run_id
+     * @param string[] $keys
+     */
+    private static function index_keys( int $run_id, array $keys ): void {
+        global $wpdb;
+        if ( ! $keys ) {
+            return;
+        }
+        $list = implode( ' UNION ALL ', array_fill( 0, count( $keys ), 'SELECT %s AS email' ) );
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $list has one placeholder per key.
+        if ( false === $wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO %i (run_id, email) SELECT %d, e.email FROM ({$list}) e", array_merge( [ Schema::table( Schema::RUN_EMAILS ), $run_id ], $keys ) ) ) ) {
+            Logger::error( 'Could not index who a run is for: ' . $wpdb->last_error, [ 'run_id' => $run_id ] );
+        }
+    }
+
+    /**
+     * A step row's loop item as an index key (`customer:order:12` → `order:12`), '' outside loops or for a product.
+     *
+     * @param string $input JSON.
+     */
+    private static function row_item( string $input ): string {
+        $value = json_decode( $input, true );
+        $item  = is_array( $value ) && is_string( $value[ RunStepStore::ITEM_KEY ] ?? null ) ? explode( ':', $value[ RunStepStore::ITEM_KEY ], 2 ) : [];
+        return 2 === count( $item ) ? (string) self::ref_key( $item[0], $item[1] ) : '';
+    }
+
+    /**
+     * Whether a loop position is one of these or inside one: `3.1` is inside `3`.
+     *
+     * @param string $path
+     * @param true[] $positions Position => true.
+     */
+    private static function within( string $path, array $positions ): bool {
+        for ( $at = $path; '' !== $at; $at = (string) substr( $at, 0, (int) strrpos( $at, '.' ) ) ) {
+            if ( isset( $positions[ $at ] ) ) {
+                return true;
+            }
+            if ( false === strpos( $at, '.' ) ) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * The person subjects of core shapes, as the index holds them for refs: `order:N`, `cart:N`, `review:N`, `user:N`.
+     *
+     * @param string[] $subjects
+     * @return string[]
+     */
+    private static function ref_keys( array $subjects ): array {
+        return array_values( array_filter( $subjects, fn( $subject ) => is_string( $subject ) && 1 === preg_match( '/^(order|cart|review|user):[0-9]+$/', $subject ) ) );
+    }
+
+    /**
+     * The index key of a ref: `order:N`, `cart:N`, `review:N`; a customer's own id when it's `order:N` or `user:N`.
+     * Products, coupons and the rest aren't about a person.
+     *
+     * @param string $type
+     * @param string $id
+     */
+    private static function ref_key( string $type, string $id ): ?string {
+        if ( in_array( $type, [ 'order', 'cart', 'review' ], true ) && ctype_digit( $id ) ) {
+            return "{$type}:{$id}";
+        }
+        return 'customer' === $type && preg_match( '/^(order|user):[0-9]+$/', $id ) ? $id : null;
+    }
+
+    /**
      * @param mixed $value Decoded JSON.
      * @param array $found Index value => true.
      */
     private static function json_emails( $value, array &$found ): void {
+        $ref = Ref::from_json( $value );
+        if ( $ref ) {
+            $key = self::ref_key( $ref->type(), $ref->id() );
+            if ( null !== $key ) {
+                $found[ $key ] = true;
+            }
+        }
+        // A loop row's item: `Ref::key()`, `customer:order:12`.
+        if ( is_array( $value ) && is_string( $value[ RunStepStore::ITEM_KEY ] ?? null ) ) {
+            $item = explode( ':', $value[ RunStepStore::ITEM_KEY ], 2 );
+            $key  = 2 === count( $item ) ? self::ref_key( $item[0], $item[1] ) : null;
+            if ( null !== $key ) {
+                $found[ $key ] = true;
+            }
+        }
         if ( is_string( $value ) ) {
             $lower = strtolower( $value );
             // Untrimmed, as `replace_json()` replaces only the whole JSON string.
@@ -808,6 +1050,18 @@ final class RunStore {
                 // JSON object keys were in the scanned text too.
                 if ( is_string( $key ) ) {
                     self::json_emails( $key, $found );
+                }
+                if ( RunStepStore::DETAIL === $key && is_array( $item ) ) {
+                    // Run history's request and response: whole texts, whose addresses sit inside them.
+                    array_walk_recursive(
+                        $item,
+                        function ( $text ) use ( &$found ) {
+                            if ( is_string( $text ) ) {
+                                self::text_emails( $text, $found );
+                            }
+                        }
+                    );
+                    continue;
                 }
                 self::json_emails( $item, $found );
             }
@@ -871,7 +1125,18 @@ final class RunStore {
     private static function replace_json( string $json, string $email ): string {
         // A guest's milestone run keeps the claim key made from the email.
         $found = [ (string) wp_json_encode( $email ), (string) wp_json_encode( TriggerClaimStore::email_key( $email ) ) ];
-        return str_ireplace( $found, '"[deleted]"', $json );
+        $json  = str_ireplace( $found, '"[deleted]"', $json );
+        $value = false === strpos( $json, '"' . RunStepStore::DETAIL . '"' ) ? null : json_decode( $json, true );
+        if ( ! is_array( $value ) || ! is_array( $value[ RunStepStore::DETAIL ] ?? null ) ) {
+            return $json;
+        }
+        array_walk_recursive(
+            $value[ RunStepStore::DETAIL ],
+            function ( &$text ) use ( $email ) {
+                $text = is_string( $text ) ? self::replace_text( $text, $email ) : $text;
+            }
+        );
+        return (string) wp_json_encode( $value );
     }
 
     /**

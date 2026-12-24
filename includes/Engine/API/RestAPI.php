@@ -440,12 +440,12 @@ class RestAPI {
         if ( null !== $design && ( ! is_array( $design ) || ! is_string( $design['html'] ?? null ) || ! is_string( $design['subject'] ?? '' ) ) ) {
             return new \WP_Error( 'yaymatik_invalid_design', __( 'The editor sent a design that can’t be previewed.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
         }
-        $design                           = null === $design ? null : [
+        $design = null === $design ? null : [
             'subject' => (string) ( $design['subject'] ?? '' ),
             'html'    => $design['html'],
         ];
-        list( $graph, $node_id, $config ) = $input;
-        return rest_ensure_response( EmailPreview::render( $graph, $node_id, $config, null, $design ) );
+        list( $graph, $node_id, $config, $transactional ) = $input;
+        return rest_ensure_response( EmailPreview::render( $graph, $node_id, $config, null, $design, $transactional ) );
     }
 
     /**
@@ -458,8 +458,8 @@ class RestAPI {
         if ( is_wp_error( $input ) ) {
             return $input;
         }
-        list( $graph, $node_id, $config ) = $input;
-        return rest_ensure_response( EmailPreview::send_test( $graph, $node_id, $config, TestRecipient::of( get_current_user_id() ) ) );
+        list( $graph, $node_id, $config, $transactional ) = $input;
+        return rest_ensure_response( EmailPreview::send_test( $graph, $node_id, $config, TestRecipient::of( get_current_user_id() ), null, $transactional ) );
     }
 
     /**
@@ -513,7 +513,7 @@ class RestAPI {
     }
 
     /**
-     * [ graph, nodeId, config ] from a preview / send-test request.
+     * [ graph, nodeId, config, the workflow's stored Transactional emails only ] from a preview / send-test request.
      *
      * @param \WP_REST_Request $request
      * @return array|\WP_Error
@@ -529,7 +529,7 @@ class RestAPI {
             return new \WP_Error( 'yaymatik_no_node', __( 'Choose an email step to preview.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
         }
         $graph = $body['graph'] ?? ( $workflow['draft'] ?? $workflow['graph'] );
-        return [ $graph, $node_id, $body['config'] ?? [] ];
+        return [ $graph, $node_id, $body['config'] ?? [], $workflow['settings']['transactional'] ];
     }
 
     public function get_health() {
@@ -549,7 +549,7 @@ class RestAPI {
         $find      = fn( int $id ) => $by_id[ $id ] ?? null;
         return rest_ensure_response(
             array_map(
-                fn( array $workflow ) => $workflow + [
+                fn( array $workflow ) => self::for_client( $workflow ) + [
                     'issues'    => Validator::list_issues( $workflow ),
                     'warnings'  => Validator::list_warnings( $workflow, $find ),
                     'handovers' => Handovers::of_workflow( $workflow ),
@@ -566,7 +566,7 @@ class RestAPI {
      */
     public function get_workflow( \WP_REST_Request $request ) {
         $workflow = WorkflowStore::find( (int) $request['id'] );
-        return $workflow ? $workflow + [
+        return $workflow ? self::for_client( $workflow ) + [
             'issues'    => Validator::list_issues( $workflow ),
             'warnings'  => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
             'handovers' => Handovers::of_workflow( $workflow ),
@@ -607,6 +607,20 @@ class RestAPI {
         $updated = $this->with_workflow(
             (int) $request['id'],
             function ( int $id, array $current ) use ( $changes ) {
+                if ( ! empty( $changes['transactional'] ) ) {
+                    foreach ( [ $changes['graph'] ?? null, $current['graph'], $current['draft'] ] as $graph ) {
+                        if ( $graph && Validator::has_cart_trigger( $graph ) ) {
+                            return new \WP_Error(
+                                'yaymatik_transactional_cart',
+                                Messages::get( 'transactionalCart' ),
+                                [
+                                    'status' => 400,
+                                    'field'  => 'settings.transactional',
+                                ]
+                            );
+                        }
+                    }
+                }
                 // No-op changes aren't written, so they don't move "Last updated" or the draft time.
                 $name       = isset( $changes['name'] ) && $changes['name'] !== $current['name'] ? $changes['name'] : null;
                 $live_graph = null;
@@ -639,7 +653,13 @@ class RestAPI {
                     }
                 }
                 if ( isset( $changes['runLimit'] ) && $changes['runLimit'] !== $current['settings']['runLimit'] ) {
-                    return WorkflowStore::save_run_limit( $id, $changes['runLimit'] );
+                    $saved = WorkflowStore::save_run_limit( $id, $changes['runLimit'] );
+                    if ( is_wp_error( $saved ) ) {
+                        return $saved;
+                    }
+                }
+                if ( isset( $changes['transactional'] ) && $changes['transactional'] !== $current['settings']['transactional'] ) {
+                    return WorkflowStore::save_transactional( $id, $changes['transactional'] );
                 }
                 return true;
             }
@@ -672,9 +692,10 @@ class RestAPI {
                     if ( ! $errors && null !== $current['draft'] ) {
                         $errors = Validator::errors(
                             [
-                                'name'   => $current['name'],
-                                'graph'  => $current['draft'],
-                                'status' => $current['status'],
+                                'name'     => $current['name'],
+                                'graph'    => $current['draft'],
+                                'status'   => $current['status'],
+                                'settings' => $current['settings'],
                             ]
                         );
                     }
@@ -729,6 +750,7 @@ class RestAPI {
                         'name'       => $current['name'],
                         'graph'      => $current['draft'],
                         'live_graph' => $current['graph'],
+                        'settings'   => $current['settings'],
                     ]
                 );
                 if ( $errors ) {
@@ -997,11 +1019,25 @@ class RestAPI {
      * @return array|\WP_Error|\WP_REST_Response
      */
     private static function with_issues( $workflow ) {
-        return is_array( $workflow ) ? $workflow + [
+        return is_array( $workflow ) ? self::for_client( $workflow ) + [
             'issues'    => Validator::issues( $workflow ),
             'warnings'  => Validator::list_warnings( $workflow, [ WorkflowStore::class, 'find' ] ),
             'handovers' => Handovers::of_workflow( $workflow ),
         ] + self::stats( $workflow ) : $workflow;
+    }
+
+    /**
+     * The workflow with its live graph and draft as `GraphSchema::for_client()` gives them.
+     *
+     * @param array $workflow
+     */
+    private static function for_client( array $workflow ): array {
+        foreach ( [ 'graph', 'draft' ] as $key ) {
+            if ( is_array( $workflow[ $key ] ?? null ) ) {
+                $workflow[ $key ] = GraphSchema::for_client( $workflow[ $key ] );
+            }
+        }
+        return $workflow;
     }
 
     /**

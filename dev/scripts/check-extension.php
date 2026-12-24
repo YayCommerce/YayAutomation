@@ -96,6 +96,24 @@ switch ( $phase ) {
         }
         $ok( in_array( 'acme_rewards_reward', array_column( $catalog['data'], 'id' ), true ), 'register: data item acme_rewards_reward is in the catalog' );
         $ok( in_array( 'acme_rewards_welcome_bonus', array_column( $catalog['templates'], 'id' ), true ), 'register: template acme_rewards_welcome_bonus is offered' );
+        $due = $catalog['steps']['acme_rewards_reward_expires'] ?? [];
+        $ok(
+            'acme_rewards' === ( $due['plugin'] ?? null ) && [
+                'label' => 'Reward expiry',
+                'type'  => 'date',
+                'when'  => [ 'before', 'on' ],
+            ] === ( $due['due'] ?? null ) && '' === ( $due['testPick'] ?? null ),
+            'register: the due-date trigger acme_rewards_reward_expires is in the catalog with its due label, type and choices, and no test picker'
+        );
+        $ok( in_array( 'trigger.due_date', array_column( (array) ( $due['facts'] ?? [] ), 'key' ), true ), 'register: its runs have the core fact trigger.due_date' );
+        $reminder = array_values( array_filter( $catalog['templates'], fn( $tpl ) => 'acme_rewards_expiry_reminder' === $tpl['id'] ) );
+        $ok(
+            $reminder && [
+                'when' => 'before',
+                'days' => 3,
+            ] === ( $reminder[0]['graph']['nodes'][0]['data']['due'] ?? null ),
+            'register: template acme_rewards_expiry_reminder is offered, starting 3 days before'
+        );
         $acme = array_values( array_filter( HealthCheck::extensions(), fn( $row ) => 'acme_rewards' === $row['id'] ) );
         $ok( $acme && ! $acme[0]['errors'], 'register: Health check › Extensions lists Acme Rewards with no errors' );
 

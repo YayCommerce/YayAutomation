@@ -18,16 +18,22 @@ final class YayMatik {
         \YayMatik\Workflow\Core\Storage\Schema::maybe_install();
         \YayMatik\Workflow\Core\Runtime\Runtime::boot();
         \YayMatik\Workflow\Core\Cart\CartTracker::boot();
+        \YayMatik\Workflow\Core\Consent\OptIn::boot();
         // Not in CartTracker::boot(): links in emails already sent work while tracking is off.
         \YayMatik\Engine\FEPages\RestoreCart::get_instance();
         // Not behind cart tracking either: carts saved before it was turned off still expire and can be erased.
         \YayMatik\Workflow\Core\Runtime\Cleanup::boot();
         \YayMatik\Workflow\Core\Cart\CartSweep::boot();
         \YayMatik\Workflow\Core\Runtime\IntervalJob::boot();
+        \YayMatik\Workflow\Core\Runtime\DueSweep::boot();
         \YayMatik\Engine\Privacy\PersonalData::get_instance();
+        \YayMatik\Workflow\Core\Tags\TagStore::register();
+        \YayMatik\Engine\BEPages\OrderTagsBox::register();
         \YayMatik\Engine\API\HealthRoutes::get_instance();
         \YayMatik\Engine\API\SearchRoutes::get_instance();
+        \YayMatik\Engine\API\TagRoutes::get_instance();
         \YayMatik\Engine\API\QueryRoutes::get_instance();
+        \YayMatik\Engine\API\IntegrationRoutes::get_instance();
         if ( defined( 'WP_CLI' ) && WP_CLI ) {
             \WP_CLI::add_command( 'yaymatik extension check', \YayMatik\Workflow\Extension\Health\CheckCommand::class );
         }

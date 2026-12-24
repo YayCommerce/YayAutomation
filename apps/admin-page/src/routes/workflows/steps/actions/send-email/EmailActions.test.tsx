@@ -63,6 +63,7 @@ function renderActions(tools: Partial<EmailTools>) {
     config: {},
     preview: vi.fn(async () => preview()),
     sendTest: vi.fn(async () => sent),
+    input: () => ({ nodeId: 'n1', config: {}, graph: { nodes: [], edges: [] } }),
     ...tools,
   };
   act(() =>

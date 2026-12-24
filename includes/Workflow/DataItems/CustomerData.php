@@ -3,7 +3,8 @@ namespace YayMatik\Workflow\DataItems;
 
 use YayMatik\Workflow\Core\Cart\CartCustomer;
 use YayMatik\Workflow\Core\Data\DataItem;
-use YayMatik\Workflow\Core\Storage\UnsubscribeStore;
+use YayMatik\Workflow\Core\Storage\ConsentStore;
+use YayMatik\Workflow\Core\Tags\TagStore;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -17,16 +18,16 @@ class CustomerData extends DataItem {
     /** @var callable fn( array $query ): int[] */
     private $paid_orders;
 
-    /** @var callable fn( string $email ): bool */
-    private $unsubscribed;
+    /** @var callable fn( string $email ): ?string */
+    private $consent;
 
     /**
-     * @param callable|null $paid_orders  fn( array $query ): int[]; null = `find_paid_orders()`.
-     * @param callable|null $unsubscribed fn( string $email ): bool; null = `UnsubscribeStore::has()`.
+     * @param callable|null $paid_orders fn( array $query ): int[]; null = `find_paid_orders()`.
+     * @param callable|null $consent     fn( string $email ): ?string, as `ConsentStore::status()`, which it defaults to. Throws `ConsentUnavailable` on a failed read.
      */
-    public function __construct( ?callable $paid_orders = null, ?callable $unsubscribed = null ) {
-        $this->paid_orders  = $paid_orders ?? [ self::class, 'find_paid_orders' ];
-        $this->unsubscribed = $unsubscribed ?? [ UnsubscribeStore::class, 'has' ];
+    public function __construct( ?callable $paid_orders = null, ?callable $consent = null ) {
+        $this->paid_orders = $paid_orders ?? [ self::class, 'find_paid_orders' ];
+        $this->consent     = $consent ?? [ ConsentStore::class, 'status' ];
     }
 
     public function id(): string {
@@ -75,25 +76,19 @@ class CustomerData extends DataItem {
             'email'           => [
                 'label' => __( 'Customer email', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
-                'query' => [
-                    'meta'     => 'billing_email',
-                    'fallback' => [ 'column' => 'user_email' ],
-                ],
+                'query' => [ 'column' => 'email' ],
                 'value' => fn( $customer ) => $customer->get_billing_email(),
             ],
             'first_name'      => [
                 'label' => __( 'Customer first name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
-                'query' => [
-                    'meta'     => 'billing_first_name',
-                    'fallback' => [ 'meta' => 'first_name' ],
-                ],
+                'query' => [ 'column' => 'first_name' ],
                 'value' => fn( $customer ) => $customer->get_billing_first_name(),
             ],
             'last_name'       => [
                 'label' => __( 'Customer last name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
-                'query' => [ 'meta' => 'billing_last_name' ],
+                'query' => [ 'column' => 'last_name' ],
                 'value' => fn( $customer ) => $customer->get_billing_last_name(),
             ],
             'full_name'       => [
@@ -114,13 +109,13 @@ class CustomerData extends DataItem {
             'phone'           => [
                 'label' => __( 'Customer phone', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
-                'query' => [ 'meta' => 'billing_phone' ],
+                'query' => [ 'column' => 'phone' ],
                 'value' => fn( $customer ) => $customer->get_billing_phone(),
             ],
             'billing_country' => [
                 'label'   => __( 'Billing country', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_ENUM,
-                'query'   => [ 'meta' => 'billing_country' ],
+                'query'   => [ 'column' => 'country' ],
                 'value'   => fn( $customer ) => $customer->get_billing_country(),
                 'options' => [ self::class, 'countries' ],
             ],
@@ -134,10 +129,29 @@ class CustomerData extends DataItem {
                 'type'  => self::TYPE_BOOLEAN,
                 'value' => fn( $customer ) => 0 === self::user_id( $customer ),
             ],
+            'has_account'     => [
+                'label' => __( 'Has an account', 'yaymatik-automation-for-woocommerce' ),
+                'type'  => self::TYPE_BOOLEAN,
+                'query' => [ 'column' => 'has_account' ],
+                'value' => fn( $customer ) => self::user_id( $customer ) > 0,
+            ],
             'unsubscribed'    => [
                 'label' => __( 'Customer unsubscribed', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_BOOLEAN,
-                'value' => fn( $customer ) => (bool) ( $this->unsubscribed )( (string) $customer->get_billing_email() ),
+                'value' => fn( $customer ) => ConsentStore::UNSUBSCRIBED === ( $this->consent )( (string) $customer->get_billing_email() ),
+            ],
+            'subscribed'      => [
+                'label' => __( 'Customer opted in to marketing emails', 'yaymatik-automation-for-woocommerce' ),
+                'type'  => self::TYPE_BOOLEAN,
+                'value' => fn( $customer ) => ConsentStore::SUBSCRIBED === ( $this->consent )( (string) $customer->get_billing_email() ),
+            ],
+            'tags'            => [
+                'label'   => __( 'Customer tags', 'yaymatik-automation-for-woocommerce' ),
+                'type'    => self::TYPE_LIST,
+                'search'  => 'tag',
+                'query'   => [ 'tags' => TagStore::CUSTOMER ],
+                'value'   => fn( $customer ) => array_keys( self::tags( $customer ) ),
+                'display' => fn( $customer, bool $html ) => self::text( implode( ', ', self::tags( $customer ) ), $html ),
             ],
         ];
     }
@@ -158,8 +172,24 @@ class CustomerData extends DataItem {
             ],
             'is_first_order'  => true,
             'is_guest'        => false,
+            'has_account'     => true,
             'unsubscribed'    => false,
+            'subscribed'      => true,
+            'tags'            => [
+                'value' => [ 'vip' ],
+                'text'  => 'VIP',
+            ],
         ];
+    }
+
+    /**
+     * Key => name; throws while the tag tables are being installed, as "no tags" would match "has none of".
+     *
+     * @param \WC_Order|\WC_Customer|CartCustomer|\YayMatik\Workflow\Core\Data\EmailCustomer $customer
+     */
+    private static function tags( $customer ): array {
+        $owner = TagStore::owner( $customer );
+        return $owner ? TagStore::customer_tags( $owner ) : [];
     }
 
     /**

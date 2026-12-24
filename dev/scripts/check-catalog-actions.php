@@ -76,7 +76,7 @@ $guest_result = $customer_meta->run(
         'value' => 'yes',
     ]
 );
-$ok( StepResult::SKIPPED === $guest_result->status() && 'This customer has no account.' === $guest_result->message(), 'update_customer_meta: a guest order is skipped' );
+$ok( StepResult::SKIPPED === $guest_result->status() && 'Guest: this customer has no account.' === $guest_result->message(), 'update_customer_meta: a guest order is skipped' );
 
 $caps_key    = $wpdb->base_prefix . 'capabilities';
 $caps_before = get_user_meta( $meta_user, $caps_key, true );

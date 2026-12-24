@@ -3,6 +3,8 @@ namespace YayMatik\Workflow\Core\Query;
 
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\Operators;
+use YayMatik\Workflow\Core\Storage\Schema;
+use YayMatik\Workflow\Core\Tags\TagsNotReady;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -15,6 +17,9 @@ final class Compiler {
     public const MAX_RULES = 10;
 
     public const MAX_LIST = 50;
+
+    /** "Matches all of" tags: one subquery per key. */
+    public const MAX_ALL_TAGS = 10;
 
     private const MAX_KEY = 191;
 
@@ -51,16 +56,16 @@ final class Compiler {
         $q    = $this->filtered( $query );
         $desc = 'asc' !== ( $query['sort'] ?? 'desc' );
         $id   = "b.{$this->entity->id_column()}";
-        $sql  = ( $q->has_meta() ? "SELECT DISTINCT {$id}" : "SELECT {$id}" ) . ' FROM %i b' . $q->joins_sql() . $q->where_sql();
-        $args = array_merge( [ $this->entity->table() ], $q->params() );
         if ( null !== $cursor ) {
-            if ( ! ctype_digit( $cursor ) ) {
+            // A guest's id is negative.
+            if ( ! preg_match( '/^-?[0-9]+$/', $cursor ) ) {
                 throw new InvalidQuery( 'queryField' );
             }
-            $sql   .= " AND {$id} " . ( $desc ? '<' : '>' ) . ' %d';
-            $args[] = (int) $cursor;
+            $q->where( "{$id} " . ( $desc ? '<' : '>' ) . ' %d', [ (int) $cursor ] );
         }
-        $args[] = max( 1, $limit );
+        list( $from, $args ) = $this->entity->source();
+        $sql                 = ( $q->has_meta() ? "SELECT DISTINCT {$id}" : "SELECT {$id}" ) . " FROM {$from} b" . $q->joins_sql() . $q->where_sql();
+        $args                = array_merge( $args, $q->params(), [ max( 1, $limit ) ] );
         return [ "{$sql} ORDER BY {$id} " . ( $desc ? 'DESC' : 'ASC' ) . ' LIMIT %d', $args ];
     }
 
@@ -72,10 +77,27 @@ final class Compiler {
      * @throws InvalidQuery When the query breaks a rule of the whitelist.
      */
     public function count( array $query ): array {
-        $q = $this->filtered( $query );
+        $q                   = $this->filtered( $query );
+        list( $from, $args ) = $this->entity->source();
         return [
-            "SELECT COUNT(DISTINCT b.{$this->entity->id_column()}) FROM %i b" . $q->joins_sql() . $q->where_sql(),
-            array_merge( [ $this->entity->table() ], $q->params() ),
+            "SELECT COUNT(DISTINCT b.{$this->entity->id_column()}) FROM {$from} b" . $q->joins_sql() . $q->where_sql(),
+            array_merge( $args, $q->params() ),
+        ];
+    }
+
+    /**
+     * The ids of the rows that match, unordered: a subquery for `IN ( … )`.
+     *
+     * @param array $query
+     * @return array [ string $sql, array $params ]
+     * @throws InvalidQuery When the query breaks a rule of the whitelist.
+     */
+    public function id_set( array $query ): array {
+        $q                   = $this->filtered( $query );
+        list( $from, $args ) = $this->entity->source();
+        return [
+            "SELECT b.{$this->entity->id_column()} FROM {$from} b" . $q->joins_sql() . $q->where_sql(),
+            array_merge( $args, $q->params() ),
         ];
     }
 
@@ -93,10 +115,11 @@ final class Compiler {
         if ( ! $expr || 'number' !== $expr['kind'] ) {
             throw new InvalidQuery( 'queryField' );
         }
-        $id = "b.{$this->entity->id_column()}";
+        $id                  = "b.{$this->entity->id_column()}";
+        list( $from, $args ) = $this->entity->source();
         return [
-            "SELECT COALESCE(SUM(t.v), 0) FROM ( SELECT DISTINCT {$id} AS id, {$expr['expr']} AS v FROM %i b" . $q->joins_sql() . $q->where_sql() . ' ) t',
-            array_merge( [ $this->entity->table() ], $q->params() ),
+            "SELECT COALESCE(SUM(t.v), 0) FROM ( SELECT DISTINCT {$id} AS id, {$expr['expr']} AS v FROM {$from} b" . $q->joins_sql() . $q->where_sql() . ' ) t',
+            array_merge( $args, $q->params() ),
         ];
     }
 
@@ -109,11 +132,12 @@ final class Compiler {
      * @throws InvalidQuery When the query breaks a rule of the whitelist.
      */
     public function capped_count( array $query, int $cap ): array {
-        $q  = $this->filtered( $query );
-        $id = "b.{$this->entity->id_column()}";
+        $q                   = $this->filtered( $query );
+        $id                  = "b.{$this->entity->id_column()}";
+        list( $from, $args ) = $this->entity->source();
         return [
-            "SELECT COUNT(*) FROM ( SELECT DISTINCT {$id} FROM %i b" . $q->joins_sql() . $q->where_sql() . ' LIMIT %d ) t',
-            array_merge( [ $this->entity->table() ], $q->params(), [ max( 1, $cap ) ] ),
+            "SELECT COUNT(*) FROM ( SELECT DISTINCT {$id} FROM {$from} b" . $q->joins_sql() . $q->where_sql() . ' LIMIT %d ) t',
+            array_merge( $args, $q->params(), [ max( 1, $cap ) ] ),
         ];
     }
 
@@ -125,7 +149,8 @@ final class Compiler {
     public function max_id(): array {
         $q = new Sql();
         $this->entity->base( $q );
-        return [ "SELECT MAX(b.{$this->entity->id_column()}) FROM %i b" . $q->joins_sql() . $q->where_sql(), array_merge( [ $this->entity->table() ], $q->params() ) ];
+        list( $from, $args ) = $this->entity->source();
+        return [ "SELECT MAX(b.{$this->entity->id_column()}) FROM {$from} b" . $q->joins_sql() . $q->where_sql(), array_merge( $args, $q->params() ) ];
     }
 
     /**
@@ -236,12 +261,22 @@ final class Compiler {
         if ( 'value' !== ( $rule['valueType'] ?? 'value' ) ) {
             throw new InvalidQuery( 'queryValue' );
         }
+        if ( isset( $declared['has'] ) ) {
+            return $this->has( $declared['has'], $operator, $rule['value'] ?? [], $now );
+        }
+        if ( isset( $declared['tags'] ) ) {
+            return $this->tags( (string) $declared['tags'], $operator, $rule['value'] ?? [] );
+        }
         $column = $this->column( $q, $declared, $field['type'], $rule );
         $value  = $rule['value'] ?? '';
         if ( Operators::takes_list( $operator ) ) {
             $value = array_values( array_map( 'strval', (array) $value ) );
             if ( ! $value || count( $value ) > self::MAX_LIST ) {
                 throw new InvalidQuery( 'queryList' );
+            }
+            // One column holds one value: IN reads "any of", not "all of" or "none of".
+            if ( ! in_array( $operator, [ 'matches_any', 'is_any_of' ], true ) ) {
+                throw new InvalidQuery( 'ruleComparison' );
             }
             return $this->in( $column, $value );
         }
@@ -262,6 +297,38 @@ final class Compiler {
             return $this->meta_text( $column, $operator, $value );
         }
         return $this->text( $column, $operator, $column['map'] ? ( $column['map'] )( $value ) : $value );
+    }
+
+    /**
+     * A list rule on a field that declares `has`: one predicate per value of the rule.
+     *
+     * @param callable $has fn( string $value, Entity $entity, int $now ): array, [ string $sql, array $params ].
+     * @param string   $operator
+     * @param mixed    $value
+     * @param int      $now The query's `as_of`.
+     * @return array [ string $sql, array $params ]
+     */
+    private function has( callable $has, string $operator, $value, int $now ): array {
+        $values = array_values( array_map( 'strval', (array) $value ) );
+        if ( ! $values || count( $values ) > self::MAX_LIST ) {
+            throw new InvalidQuery( 'queryList' );
+        }
+        $parts  = [];
+        $params = [];
+        foreach ( $values as $one ) {
+            list( $sql, $more ) = $has( $one, $this->entity, $now );
+            $parts[]            = $sql;
+            $params             = array_merge( $params, $more );
+        }
+        switch ( $operator ) {
+            case 'matches_any':
+                return [ '(' . implode( ' OR ', $parts ) . ')', $params ];
+            case 'matches_all':
+                return [ '(' . implode( ' AND ', $parts ) . ')', $params ];
+            case 'matches_none':
+                return [ 'NOT (' . implode( ' OR ', $parts ) . ')', $params ];
+        }
+        throw new InvalidQuery( 'ruleComparison' );
     }
 
     /**
@@ -473,6 +540,59 @@ final class Compiler {
      */
     private function moment( array $column, int $timestamp ) {
         return 'unix' === $column['kind'] ? $timestamp : gmdate( 'Y-m-d H:i:s', $timestamp );
+    }
+
+    /**
+     * A rule on a row's tags: EXISTS per key set, never a join, so no row repeats.
+     *
+     * @param string $type  The field's `query['tags']`.
+     * @param string $operator
+     * @param mixed  $value Tag keys.
+     */
+    private function tags( string $type, string $operator, $value ): array {
+        // Before `tags()`: a customer's reads the links table's collation.
+        if ( ! Schema::tags_ready() ) {
+            throw new TagsNotReady();
+        }
+        $own = $this->entity->tags();
+        if ( ! $own || $own['type'] !== $type ) {
+            throw new InvalidQuery( 'queryField' );
+        }
+        $keys = array_values( array_unique( array_map( 'strval', (array) $value ) ) );
+        if ( ! $keys || count( $keys ) > ( 'matches_all' === $operator ? self::MAX_ALL_TAGS : self::MAX_LIST ) ) {
+            throw new InvalidQuery( 'queryList' );
+        }
+        if ( 'matches_all' === $operator ) {
+            $parts  = [];
+            $params = [];
+            foreach ( $keys as $key ) {
+                list( $sql, $args ) = $this->tagged( $own, [ $key ] );
+                $parts[]            = $sql;
+                $params             = array_merge( $params, $args );
+            }
+            return [ '( ' . implode( ' AND ', $parts ) . ' )', $params ];
+        }
+        $any = $this->tagged( $own, $keys );
+        return 'matches_none' === $operator ? [ "NOT {$any[0]}", $any[1] ] : $any;
+    }
+
+    /**
+     * Whether the row has any of the keys: its own links, or its email's (an account's account email, a guest's billing email), as the run reads them.
+     *
+     * @param array    $own  From `Entity::tags()`.
+     * @param string[] $keys
+     */
+    private function tagged( array $own, array $keys ): array {
+        $in     = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
+        $exists = "EXISTS ( SELECT 1 FROM %i l JOIN %i t ON t.id = l.tag_id WHERE t.tag_key IN ({$in}) AND l.object_type = %s AND ";
+        $tables = [ Schema::table( Schema::TAG_LINKS ), Schema::table( Schema::TAGS ) ];
+        $parts  = [ $exists . "l.object_id = {$own['id']} AND l.email = '' )" ];
+        $params = array_merge( $tables, $keys, [ $own['type'] ] );
+        if ( null !== $own['email'] ) {
+            $parts[] = $exists . "l.object_id = 0 AND l.email = {$own['email']} )";
+            $params  = array_merge( $params, $tables, $keys, [ $own['type'] ] );
+        }
+        return [ '( ' . implode( ' OR ', $parts ) . ' )', $params ];
     }
 
     /**

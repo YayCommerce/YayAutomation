@@ -50,6 +50,9 @@ final class Replay {
         if ( RunStore::STATUS_FAILED !== $run['status'] ) {
             return __( 'Only a failed run can be run again.', 'yaymatik-automation-for-woocommerce' );
         }
+        if ( ! empty( $run['scope'][ RunStore::ERASED ] ) ) {
+            return __( 'A customer’s personal data was erased from this run, so it can’t run again.', 'yaymatik-automation-for-woocommerce' );
+        }
         $workflow_id = (int) $run['workflow_id'];
         if ( ! $this->workflows->find( $workflow_id ) ) {
             return __( 'The workflow was deleted.', 'yaymatik-automation-for-woocommerce' );
@@ -80,7 +83,8 @@ final class Replay {
         }
         $id       = (int) $run['id'];
         $position = is_array( $run['position'] ?? null ) ? $run['position'] : [];
-        unset( $position['retry'] );
+        // A replay tries a start check's waits again from the first.
+        unset( $position['retry'], $position['check'] );
         $marker = $this->marker( $run, $position );
         if ( $marker ) {
             $position['retry'] = $marker;

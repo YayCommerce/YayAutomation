@@ -10,12 +10,45 @@ defined( 'ABSPATH' ) || exit;
 final class PersonSubjects {
 
     /**
-     * Run subjects of the person's orders, carts, accounts, reviews and modules' own items: by billing email too, as a welcome run sends there.
+     * The person's own subjects, strictly: orders and carts with the address as their email, the account whose
+     * login email it is (never one found by its billing email), reviews by the address or that account, and modules'.
      *
      * @param string $email Normalized.
      * @return string[]
      */
     public static function for_email( string $email ): array {
+        $user = get_user_by( 'email', $email );
+        return self::subjects( $email, $user ? [ (int) $user->ID ] : [] );
+    }
+
+    /**
+     * `for_email()` plus accounts whose billing email is the address and their reviews: only to stop waiting runs,
+     * which would mail the address when they wake.
+     *
+     * @param string $email Normalized.
+     * @return string[]
+     */
+    public static function waiting_for_email( string $email ): array {
+        $users = get_users(
+            [
+                'meta_key'   => 'billing_email', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+                'meta_value' => $email, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+                'fields'     => 'ID',
+            ]
+        );
+        $user  = get_user_by( 'email', $email );
+        if ( $user ) {
+            $users[] = $user->ID;
+        }
+        return self::subjects( $email, array_values( array_unique( array_map( 'intval', $users ) ) ) );
+    }
+
+    /**
+     * @param string $email
+     * @param int[]  $users
+     * @return string[]
+     */
+    private static function subjects( string $email, array $users ): array {
         $orders   = wc_get_orders(
             [
                 'customer' => $email,
@@ -28,23 +61,12 @@ final class PersonSubjects {
         foreach ( CartStore::for_email( $email ) as $cart ) {
             $subjects[] = 'cart:' . (int) $cart['id'];
         }
-        $users = get_users(
-            [
-                'meta_key'   => 'billing_email', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-                'meta_value' => $email, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-                'fields'     => 'ID',
-            ]
-        );
-        $user  = get_user_by( 'email', $email );
-        if ( $user ) {
-            $users[] = $user->ID;
-        }
-        foreach ( array_unique( array_map( 'intval', $users ) ) as $user_id ) {
+        foreach ( $users as $user_id ) {
             $subjects[] = 'user:' . $user_id;
         }
-        // Reviews by the email typed, and by the accounts found above: a logged-in review stores the account's email at the time.
+        // Reviews by the email typed, and by the accounts: a logged-in review stores the account's email at the time.
         $reviews = [ [ 'author_email' => $email ] ];
-        foreach ( array_unique( array_map( 'intval', $users ) ) as $user_id ) {
+        foreach ( $users as $user_id ) {
             $reviews[] = [ 'user_id' => $user_id ];
         }
         foreach ( $reviews as $query ) {
