@@ -216,6 +216,18 @@ The dev scripts run the due-date logic as if today were the given date, at 08:00
 - CP6: `{{ trigger.due_date }}` prints `Y-m-d`, as every date fact; the example template uses `| date`. Accepted (review, Dec 24): the contract says `Y-m-d`, D13.
 - CP5: a test run on a due trigger takes the first item due from today to a year ahead, with no picker (`testPick` ''), and is refused with "Nothing is due in the next year." when there is none. A shared fixture (`tests/fixtures/due-timings.json`) drives the PHP and TS parity tests.
 
+- Review 2 (Dec 24): develop's free zip failed the wp.org word check on a comment in `Accounts.php` ("license"); reworded on this branch (cdbf2fa1) and, for the 19 baseline, in a throwaway worktree.
+- Review 2: a sweep before 08:00 (00:30) sweeps the day before; still ahead keeps comparing with today's store day, so an `on` item of the day before is skipped then (accepted, D13).
+- Review 2 (code review): a test run reads a page of 20 and takes its first good item; a list that throws is refused as "Couldn’t read …", not "Nothing is due" (D12). The finding that "No order with this id." could show for a due trigger needed no change: `ExtensionTrigger::refs()` never returns null.
+
+## Review 2 (Dec 24)
+
+- **Merge**: origin/develop cddfaead merged in 5bd33645; DB 20 on develop's 19. Conflicts in `Schema.php` (DB_VERSION 20, both install columns, `DUE_SINCE` 20 set by hand: git auto-merged 15), `GraphSchema.php` (retries, onError, allItems, due), `check-all.sh` (broadcasts and due-dates), `SchemaTest.php`, `check-consent.php`, `check-run-limit.php`, `check-upgrade.php` (20), `extension-api.md` (1.1.0 line). Auto-merged and read: Executor, WorkflowStore (hidden), RunPresenter, StepPanel, meta fixtures. Merge checks cee9c868: the due check runs before Send HTTP request (`DueHttpRequestTest`); `check-due-dates` proves a hidden workflow is never swept.
+- **Fixes**: fde38591 a run with no step rows whose same date is no longer ahead ends "<label> is already past.", claim released (`DueCheckTest`); 8b88993d the run day is the last store day whose 08:00 has passed (`DueSweepTest`: 00:30 sweep, catch-up, swept marker); 1c69666d a full page with no cursor to go on from starts its good items, then ends the list unfinished (`DueListTest`, `DueSweepTest`).
+- **Code review (high)**: c187b862 test run skips a bad first item and a failing list isn't "Nothing is due"; 7a8a40fc Activate refuses a stored timing the trigger no longer offers; 5f84fd67 the When label points at the control that is there; 1f089b24, 752a4521, e262de1a `due-reset` unschedules jobs and pages and keeps diagnostics keyed, the contract reads store days and checks order, the example says "before or on".
+- **Docs**: f42e3692 design, decisions, extension-api; a1166fe0 this plan and the summary (DB 20, D13); 4674ab6c v11 README connectors (board D3, D4).
+- **Final run** on the merged branch: `pnpm build`, `pnpm lint`, phpcs, PHPUnit 2491 (Lite 2047), Vitest 849 (Lite 704), check-due-dates, check-extension, check-ecosystem, check-all `--wp-env` (25) and `--wp-env-min` (24), check-upgrade 8 → 20 from the submitted 1.0 zips (Lite→Lite 128, Pro→Pro 140, Lite→Pro 136 PASS) and 19 → 20 from a develop cddfaead build (free 128, Pro 140 PASS): claims kept, `expires_on` NULL. The 17 browser-step commands print what the steps say; `due-reset` ended them.
+
 ## Meta
 - Target branch: feature/scheduling-due-dates-a
 - Base branch: develop
