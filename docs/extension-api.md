@@ -303,7 +303,7 @@ Rules:
 | Direction | `type` | Payload | Core does |
 |---|---|---|---|
 | iframe → core | `ready` | — | replies `init` |
-| core → iframe | `init` | `value`, `config`, `sample: { orderId: number\|null, userId: number\|null }`, `locale`, `variables: [{ path, label, type }]` (merge tags usable at this step, for the editor's own Insert variable; core renders them, Q4b) | — |
+| core → iframe | `init` | `value`, `config`, `sample: { orderId: number\|null, userId: number\|null }`, `locale`, `variables: [{ path, label, type, group }]` (merge tags usable at this step, for the editor's own Insert variable; core renders them, Q4b). `group`: the heading to list it under: the data item (`Customer`, `Order › Customer`), the trigger's or step's label (numbered when two share one), `Loop item` | — |
 | iframe → core | `change` | `value`, `dirty: boolean` | remembers; closing with `dirty` asks to confirm |
 | iframe → core | `save` | `value` (string \| number, ≤ 191 chars), `label?` (plain text for the panel) | puts `value` in `config[field]`, closes, refreshes Preview; the next autosave runs the step's `validate` server-side (invalid → field error as usual) |
 | iframe → core | `cancel` | — | closes (confirm if dirty) |

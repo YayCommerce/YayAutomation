@@ -18,6 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/compone
 import { toast } from '@/components/ui/sonner';
 import type { Config } from '../types';
 import { useEditorTools, type EditorDesign } from './editorTools';
+import { editorVariableGroups } from './editorVariables';
 import { useEditorChannel, type EditorSend } from './useEditorChannel';
 import { VariableScopeContext } from './variableScope';
 
@@ -52,7 +53,8 @@ interface Opened {
 export function editorFooter(stepId: string, editor: { field: string; button: string }, title: string) {
   return function EditorFooter({ config }: { config: Config }) {
     const tools = useEditorTools();
-    const { variables } = useContext(VariableScopeContext);
+    const scope = useContext(VariableScopeContext);
+    const { variables } = scope;
     const [opened, setOpened] = useState<Opened | null>(null);
     const [opening, setOpening] = useState(false);
     if (!tools) return null;
@@ -68,6 +70,8 @@ export function editorFooter(stepId: string, editor: { field: string; button: st
         setOpening(false);
       }
     };
+
+    const groups = editorVariableGroups(variables, scope);
 
     return (
       <div className="flex flex-col gap-2">
@@ -92,6 +96,7 @@ export function editorFooter(stepId: string, editor: { field: string; button: st
                 path: variable.key,
                 label: variable.label,
                 type: variable.type,
+                group: groups.get(variable.key) ?? '',
               })),
             }}
             onSave={(value, saved) => {
