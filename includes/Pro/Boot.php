@@ -96,8 +96,8 @@ final class Boot {
             ScriptName::PAGE_ADMIN,
             'yayMatikPro',
             [
-                'licensed'    => self::$licensed,
-                'segmentsOff' => self::$licensed ? Segments::off() : null,
+                'licensed'     => self::$licensed,
+                'segmentsSlow' => self::$licensed ? Segments::slow() : null,
             ]
         );
     }

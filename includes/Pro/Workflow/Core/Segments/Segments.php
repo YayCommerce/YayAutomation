@@ -4,7 +4,6 @@ namespace YayMatik\Pro\Workflow\Core\Segments;
 use YayMatik\Workflow\Actions\GetCustomers;
 use YayMatik\Workflow\Actions\GetData;
 use YayMatik\Workflow\Core\Data\CustomerStats;
-use YayMatik\Workflow\Core\Definition\Messages;
 use YayMatik\Workflow\Core\Data\FieldSource;
 use YayMatik\Workflow\Core\Data\GoneEntity;
 use YayMatik\Workflow\Core\Data\RefResolver;
@@ -27,14 +26,14 @@ final class Segments {
     /** Rows the editor's preview lists. */
     public const PREVIEW_ROWS = 10;
 
-    /** Orders past which a store that keeps them as posts gets no segments: their meta isn't indexed, so reads take seconds. */
+    /** Orders past which segments are slow on a store that keeps them as posts: their meta isn't indexed, so reads take seconds. */
     public const POSTS_LIMIT = 20000;
 
     /** @var int[] Segments being compiled now, to refuse one that reads itself. */
     private static $compiling = [];
 
-    /** Why segments are off on this store, or null: past `POSTS_LIMIT` orders kept as posts. */
-    public static function off(): ?string {
+    /** Why segments are slow on this store, or null: past `POSTS_LIMIT` orders kept as posts. */
+    public static function slow(): ?string {
         if ( OrderTables::hpos() ) {
             return null;
         }
@@ -48,7 +47,11 @@ final class Segments {
         if ( (int) $orders <= self::POSTS_LIMIT ) {
             return null;
         }
-        return Messages::get( 'segmentsOff', number_format_i18n( self::POSTS_LIMIT ) );
+        return sprintf(
+            /* translators: %s: a number of orders, e.g. 20,000 */
+            __( 'Segments are slow on stores that keep more than %s orders as posts: counts and previews can take a while. Switch to HPOS (WooCommerce › Settings › Advanced › Features) to make them fast.', 'yaymatik-automation-for-woocommerce' ),
+            number_format_i18n( self::POSTS_LIMIT )
+        );
     }
 
     /**
@@ -61,9 +64,6 @@ final class Segments {
      * @throws InvalidQuery When a segment reads itself, through others or not.
      */
     public static function has( string $id, Entity $customers, int $now ): array {
-        if ( null !== self::off() ) {
-            throw new InvalidQuery( 'segmentsOff', number_format_i18n( self::POSTS_LIMIT ) );
-        }
         $segment = SegmentStore::find( (int) $id );
         if ( ! $segment ) {
             return [ '1 = 0', [] ];
@@ -77,13 +77,8 @@ final class Segments {
      *
      * @param object $customer Anything with billing getters.
      * @return string[]
-     * @throws \RuntimeException When segments are off on this store.
      */
     public static function of( $customer ): array {
-        $off = self::off();
-        if ( null !== $off ) {
-            throw new \RuntimeException( $off ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- shown as text.
-        }
         $ids = [];
         if ( ! SegmentStore::all() ) {
             return $ids;
@@ -116,9 +111,6 @@ final class Segments {
      * @param array $segment
      */
     public static function count( array $segment ): ?int {
-        if ( null !== self::off() ) {
-            return null;
-        }
         try {
             list( $sql, $params ) = self::guarded( $segment['id'] ?? 0, fn() => self::compiler( CustomerEntity::current() )->count( self::query( $segment ) ) );
             return (int) ( new WpdbRunner() )->value( $sql, $params );
@@ -157,10 +149,6 @@ final class Segments {
      * @return array|\WP_Error `{ count, rows: [ { id, name, email, guest, orders, spent, last } ] }`.
      */
     public static function preview( array $criteria ) {
-        $off = self::off();
-        if ( null !== $off ) {
-            return new \WP_Error( 'yaymatik_segments_off', $off, [ 'status' => 400 ] );
-        }
         $compiler = self::compiler( CustomerEntity::current() );
         $runner   = new WpdbRunner();
         try {

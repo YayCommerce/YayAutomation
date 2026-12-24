@@ -62,6 +62,16 @@ final class SegmentRoutes {
         );
         register_rest_route(
             RestAPI::REST_NAMESPACE,
+            '/segments/(?P<id>\d+)/count',
+            [
+                'methods'             => \WP_REST_Server::READABLE,
+                'callback'            => [ self::class, 'count' ],
+                'permission_callback' => $can,
+                'args'                => $id,
+            ]
+        );
+        register_rest_route(
+            RestAPI::REST_NAMESPACE,
             '/segments/(?P<id>\d+)',
             [
                 [
@@ -86,19 +96,33 @@ final class SegmentRoutes {
         );
     }
 
-    /** Every segment with how many match now (null when its rules no longer check) and how many workflows and broadcasts use it. */
+    /**
+     * Every segment with how many match now (null when its rules no longer check; not counted on a slow store, where the page
+     * asks for each count on its own) and how many workflows and broadcasts use it.
+     */
     public static function list() {
         $used       = Segments::used_by();
         $broadcasts = BroadcastStore::per_segment();
+        $slow       = null !== Segments::slow();
         $list       = [];
         foreach ( SegmentStore::all() as $segment ) {
             $list[] = $segment + [
-                'count'      => Segments::count( $segment ),
+                'count'      => $slow ? null : Segments::count( $segment ),
                 'workflows'  => $used[ $segment['id'] ] ?? 0,
                 'broadcasts' => $broadcasts[ $segment['id'] ] ?? 0,
             ];
         }
         return rest_ensure_response( $list );
+    }
+
+    /**
+     * `{ count }`: null when its rules no longer check.
+     *
+     * @param \WP_REST_Request $request
+     */
+    public static function count( \WP_REST_Request $request ) {
+        $segment = SegmentStore::find( (int) $request['id'] );
+        return $segment ? rest_ensure_response( [ 'count' => Segments::count( $segment ) ] ) : self::not_found();
     }
 
     /**

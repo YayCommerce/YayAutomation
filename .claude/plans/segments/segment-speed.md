@@ -9,11 +9,11 @@ Keep working the customer list out on each read (`includes/Workflow/Core/Query/C
 - Order stats: total the paid orders by account and by email before joining them to the list (account's + its email's − both), not per customer through the list. Emails join on their first 191 characters, as a derived table gets no key on a 320-character utf8mb4 column.
 - One customer (`only()`): its orders are read first as their own small list.
 - Measure with `./run.sh bench-segments --wp-env 50000`.
-- Posts storage past `Segments::POSTS_LIMIT` (20,000 orders, counted once a day): `Segments::off()` gives the note, and every segment read refuses with it.
+- Posts storage past `Segments::POSTS_LIMIT` (20,000 real orders, counted once a day): `Segments::slow()` gives the note for the Segments page, the editor and the broadcast composer; the list leaves counts out and the page asks `segments/<id>/count` per row.
 
 ## Checkpoints
 1. ✅ Faster customer list and stats — Risk: 2 — the rewrite, unit tests on the new SQL, the benchmark on both stores, check-all `--wp-env`.
-2. ✅ Slow posts-storage stores — Risk: 2 — past 20,000 orders kept as posts, segments are off: the Segments page shows why, preview and broadcast audience refuse with the note, and a workflow rule on a segment fails its run with it. UX for "works, but not in real time" waits for a design go.
+2. ✅ Slow posts-storage stores — Risk: 2 — past 20,000 orders kept as posts, segments say they're slow and how to make them fast (HPOS); nothing is switched off. The Segments page loads each count on its own. "Count now" for very large stores waits for a design go.
 
 ## Out of Scope
 - "Bought a product" rules: still read through the per-customer list.
@@ -23,7 +23,8 @@ Keep working the customer list out on each read (`includes/Workflow/Core/Query/C
 - 57: b: posts-storage stores above a measured order count get segments off, with a note to switch to HPOS (WooCommerce › Settings › Advanced › Features); small posts stores keep segments: confirmed. Note: a feature that still works but is too slow for real time (count, preview) can get another UX instead of being off, such as a "Count now" button in a dialog; it holds only where one count finishes within the host's request time.
 - 58: segment speed blocks v1.1 for HPOS stores at 50,000 orders: confirmed.
 - 59: no more speed work for stores past 50,000 orders until real demand shows: confirmed.
-- 60: a: segments off on posts storage past 20,000 orders: confirmed.
+- 60: segments off on posts storage past 20,000 orders: replaced by 61.
+- 61: a: nothing switched off; a "slow" note past 20,000 orders kept as posts, counts load one by one; workflows and broadcasts run as on HPOS: confirmed.
 
 ## Results
 Dec 24, wp-env (MariaDB 12.3), 50,000 orders (median; before → after). Members match before on every segment; paid order count and total spent match `CustomerStats` for 200 sampled customers on both stores.

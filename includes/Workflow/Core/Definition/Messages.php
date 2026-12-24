@@ -24,8 +24,6 @@ final class Messages {
             /* translators: %s: plugin name, e.g. "YayMail" */
             'missingPlugin'      => __( 'This workflow uses %1$s, which isn’t active. Activate %1$s to turn the workflow on.', 'yaymatik-automation-for-woocommerce' ),
             'deleteActive'       => __( 'Deactivate this workflow before you delete it.', 'yaymatik-automation-for-woocommerce' ),
-            /* translators: %s: a number of orders, e.g. 20,000 */
-            'segmentsOff'        => __( 'Segments are off on stores that keep more than %s orders as posts: they would take too long to count. Switch to HPOS (WooCommerce › Settings › Advanced › Features) to use them.', 'yaymatik-automation-for-woocommerce' ),
             'needsPro'           => __( 'Needs YayMatik Pro. Activate YayMatik Pro to turn the workflow on.', 'yaymatik-automation-for-woocommerce' ),
             'transactionalCart'  => __( 'Cart reminders are marketing emails. Turn off “Transactional emails only” or choose another trigger.', 'yaymatik-automation-for-woocommerce' ),
             /* translators: %s: data item or step, e.g. "Order" */

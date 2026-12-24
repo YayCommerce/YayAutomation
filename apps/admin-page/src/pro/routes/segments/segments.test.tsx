@@ -26,6 +26,7 @@ vi.mock('@/routes/workflows/api/workflow.api', async (original) => ({
     if (path === 'segments') return data.segments;
     if (path === 'segments/templates') return data.templates;
     if (path === 'segments/preview') return { count: 1, rows: [] };
+    if (/^segments\/\d+\/count$/.test(path)) return { count: 4321 };
     if (path === 'broadcasts') return data.broadcasts;
     if (path.startsWith('broadcasts/audience')) return { total: 5000, unsubscribed: 1020 };
     if (path.startsWith('broadcasts/')) return data.broadcast;
@@ -101,16 +102,18 @@ describe('Segments page', () => {
     expect(container.textContent).toContain('Broadcasts');
   });
 
-  it('says why segments are off on a store with too many orders kept as posts', async () => {
+  it('on a slow store, says why and counts each segment on its own', async () => {
     data.segments = [
       { ...vip, id: 3, name: 'Big spenders', templateId: 'vip', count: null, workflows: 0, broadcasts: 0 },
     ];
-    window.yayMatikPro.segmentsOff = 'Segments are off on stores that keep more than 20,000 orders as posts.';
+    window.yayMatikPro.segmentsSlow = 'Segments are slow on stores that keep more than 20,000 orders as posts.';
     try {
       await renderAt('/segments');
       expect(container.querySelector('[role="alert"]')?.textContent).toContain('more than 20,000 orders');
+      await act(async () => {});
+      expect(container.querySelector('tbody tr')!.textContent).toContain(new Intl.NumberFormat().format(4321));
     } finally {
-      window.yayMatikPro.segmentsOff = null;
+      window.yayMatikPro.segmentsSlow = null;
     }
   });
 

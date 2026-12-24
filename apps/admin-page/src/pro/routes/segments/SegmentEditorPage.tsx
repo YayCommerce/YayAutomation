@@ -26,6 +26,7 @@ import {
   useSegmentTemplatesQuery,
   type Segment,
 } from './segments.query';
+import { SlowNote } from './SlowNote';
 
 const DEBOUNCE_MS = 400;
 
@@ -157,6 +158,7 @@ function Editor({ start }: { start: Segment }) {
             </FeedbackContext.Provider>
           </VariableScopeContext.Provider>
         </div>
+        <SlowNote />
         <Preview id={start.id} criteria={criteria} valid={valid} />
       </div>
     </div>
