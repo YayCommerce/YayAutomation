@@ -38,6 +38,7 @@ import { ApiError } from '../../api/workflow.api';
 import { useDeleteWorkflowMutation, useUpdateWorkflowMutation, workflowKeys } from '../../api/workflow.query';
 import { deleteNotes } from '../../model/deleteNotes';
 import { messages } from '../../model/messages';
+import type { ActivateOptions } from './useActivateWorkflow';
 
 /**
  * "More actions" menu: Rename and Delete. Delete returns to the list, after `onDeleted` (e.g. the
@@ -269,10 +270,10 @@ export function ActivateDialog({
   name: string;
   hasDraft?: boolean;
   handovers?: WorkflowHandover[];
-  /** With the plugin features the owner hands to this workflow. */
-  onConfirm: (handOver: string[]) => void;
+  onConfirm: (choice: Pick<ActivateOptions, 'handOver' | 'giveBack'>) => void;
 }) {
-  const offers = handovers.filter((handover) => handover.overlaps && !handover.handedOver);
+  // Held ones too, checked: Activate keeps only what stays checked.
+  const offers = handovers.filter((handover) => handover.overlaps);
   const [declined, setDeclined] = useState<string[]>([]);
   const [wasOpen, setWasOpen] = useState(props.open);
   if (wasOpen !== props.open) {
@@ -280,10 +281,13 @@ export function ActivateDialog({
     if (props.open) setDeclined([]);
   }
   const handOver = offers.map((offer) => offer.feature).filter((feature) => !declined.includes(feature));
+  const giveBack = offers
+    .filter((offer) => offer.handedOver && declined.includes(offer.feature))
+    .map((offer) => offer.feature);
   return (
     <ConfirmDialog
       {...props}
-      onConfirm={() => onConfirm(handOver)}
+      onConfirm={() => onConfirm({ handOver, giveBack })}
       title={sprintf(
         /* translators: %s: workflow name */
         __('Activate “%s”?', 'yaymatik-automation-for-woocommerce'),
@@ -321,7 +325,7 @@ export function ActivateDialog({
   );
 }
 
-/** "YayLoyalty also sends “Points expiring email”." with the choice to send it from this workflow only. */
+/** "Send “Points expiring email” from this workflow only", with what YayLoyalty does then. */
 function HandOverChoice({
   offer,
   checked,
@@ -332,25 +336,31 @@ function HandOverChoice({
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="bg-muted/40 space-y-2 rounded-md border p-3 text-sm">
-      <p>
-        {sprintf(
-          /* translators: 1: plugin name, 2: what the plugin sends */
-          __('%1$s also sends “%2$s”.', 'yaymatik-automation-for-woocommerce'),
-          offer.plugin,
-          offer.label,
-        )}
-      </p>
-      <Label className="flex items-start gap-2 font-normal">
+    <div className="space-y-2 rounded-md border p-3 text-sm">
+      <Label className="items-start gap-3 leading-normal">
         <Checkbox className="mt-0.5" checked={checked} onCheckedChange={(value) => onCheckedChange(value === true)} />
-        {sprintf(
-          /* translators: %s: plugin name */
-          __('Send it from this workflow only. %s stops sending it.', 'yaymatik-automation-for-woocommerce'),
-          offer.plugin,
-        )}
+        <span className="space-y-0.5">
+          <span className="block">
+            {sprintf(
+              /* translators: %s: what the plugin sends, e.g. "Points expiring email" */
+              __('Send “%s” from this workflow only', 'yaymatik-automation-for-woocommerce'),
+              offer.label,
+            )}
+          </span>
+          <span className="text-muted-foreground block font-normal">
+            {sprintf(
+              /* translators: %s: plugin name */
+              __(
+                '%s sends this email today. While this workflow is on, only the workflow sends it.',
+                'yaymatik-automation-for-woocommerce',
+              ),
+              offer.plugin,
+            )}
+          </span>
+        </span>
       </Label>
       {checked && offer.conditional && (
-        <p className="text-muted-foreground">
+        <p className="text-muted-foreground pl-7">
           {__(
             'Only customers who reach the email in this workflow get it. The others get nothing.',
             'yaymatik-automation-for-woocommerce',
@@ -358,7 +368,7 @@ function HandOverChoice({
         </p>
       )}
       {offer.alsoSentBy.length > 0 && (
-        <p className="text-muted-foreground">
+        <p className="text-muted-foreground pl-7">
           {sprintf(
             /* translators: %s: workflow names */
             __('Also sent by %s. Customers may get both.', 'yaymatik-automation-for-woocommerce'),

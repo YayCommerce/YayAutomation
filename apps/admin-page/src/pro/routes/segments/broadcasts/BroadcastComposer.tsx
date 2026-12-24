@@ -24,6 +24,7 @@ import { RichTextEditor } from '@/routes/workflows/steps/core/fields/RichTextEdi
 import { VariableScopeContext, type VariableScope } from '@/routes/workflows/steps/core/fields/variableScope';
 import { availableLists, availableVariables, fieldsAt } from '@/routes/workflows/steps/core/variables';
 import { useSegmentsQuery } from '../segments.query';
+import { SlowNote } from '../SlowNote';
 import {
   previewBroadcast,
   sendTestBroadcast,
@@ -294,6 +295,7 @@ export function BroadcastComposer({ start }: { start: Broadcast }) {
               </SelectContent>
             </Select>
           </Field>
+          {segmentId > 0 && <SlowNote />}
           {segmentId > 0 && (
             <div className="bg-muted/60 flex flex-col gap-0.5 rounded-[10px] p-2.5 text-sm" aria-live="polite">
               {audience.error ? (

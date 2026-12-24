@@ -75,11 +75,26 @@ final class CustomerDataTest extends TestCase {
         $this->assertTrue( $value( 'unsubscribed' ) );
     }
 
-    public function test_the_free_edition_has_no_history_account_or_custom_fields(): void {
+    public function test_the_free_edition_has_no_history_role_or_custom_fields(): void {
         $this->assertSame(
-            [ 'email', 'first_name', 'last_name', 'full_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'has_account', 'unsubscribed', 'subscribed', 'tags' ],
+            [ 'email', 'first_name', 'last_name', 'full_name', 'username', 'display_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'has_account', 'unsubscribed', 'subscribed', 'tags' ],
             array_keys( $this->item( [], [] )->fields() )
         );
+    }
+
+    public function test_username_and_display_name_come_from_the_account_and_are_empty_for_a_guest(): void {
+        $GLOBALS['yaymatik_test_users'] = [
+            5 => (object) [
+                'user_login'   => 'annie',
+                'display_name' => 'Ann B.',
+            ],
+        ];
+        $fields = $this->item( [], [] )->fields();
+
+        $this->assertSame( 'annie', ( $fields['username']['value'] )( $this->order( 10, 5, 'ann@x.com' ) ) );
+        $this->assertSame( 'Ann B.', ( $fields['display_name']['value'] )( $this->order( 10, 5, 'ann@x.com' ) ) );
+        $this->assertSame( '', ( $fields['username']['value'] )( $this->order( 11, 0, 'rev@x.com' ) ) );
+        $this->assertSame( '', ( $fields['display_name']['value'] )( new EmailCustomer( 'rev@x.com' ) ) );
     }
 
     public function test_is_guest_reads_the_account(): void {

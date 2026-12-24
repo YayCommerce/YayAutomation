@@ -127,7 +127,7 @@ final class SendDiscordMessageTest extends TestCase {
         $this->assertSame( [], array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
     }
 
-    public function test_a_refused_token_marks_the_account_re_enter(): void {
+    public function test_a_refused_token_is_kept_and_marked(): void {
         $this->discord(
             401,
             [
@@ -141,9 +141,9 @@ final class SendDiscordMessageTest extends TestCase {
 
         $this->assertSame( 'failed', $result->status() );
         $this->assertStringContainsString( 'Update it in Integrations › Discord', $result->message() );
-        $update = array_values( array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
-        $this->assertSame( '', $update[0][2]['secret'] );
-        $this->assertSame( [ 'id' => 7 ], $update[0][3] );
+        // The key stays, so the next run tries it again; the account only shows "Key needs updating".
+        $this->assertSame( [], array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
+        $this->assertCount( 1, preg_grep( '/^yaymatik_refused_account_\d+$/', array_keys( $GLOBALS['yaymatik_test_options'] ?? [] ) ) );
     }
 
     public function test_a_token_saved_since_the_refused_request_is_kept(): void {

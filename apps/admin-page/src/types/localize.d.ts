@@ -118,6 +118,8 @@ export interface CatalogStepMeta extends StepMeta {
   onError: 'stop' | 'continue';
   /** A failure of this step may pass: the editor offers Retries. */
   retryable: boolean;
+  /** What a retry may do that the owner should know, shown under Retries; '' for nothing. */
+  retryNote: string;
   /** The paths out of the step with its default settings, in order; none = one unnamed path. */
   handles: { id: string; label: string }[];
   /** Its `body` handle leads to steps it runs once per item. */
@@ -139,9 +141,10 @@ export interface CatalogStepMeta extends StepMeta {
   result?: string;
   /**
    * Another plugin's iframe editor: the config field its `save` fills, and the button's label. `deleteNote`: what
-   * the plugin deletes with a workflow whose step has that field filled, shown when deleting it.
+   * the plugin deletes with a workflow whose step has that field filled, shown when deleting it. `openOn`: the
+   * setting whose change to a value opens the editor.
    */
-  editor?: { field: string; button: string; deleteNote?: string };
+  editor?: { field: string; button: string; deleteNote?: string; openOn?: string };
 }
 
 export type DataFieldType = 'number' | 'string' | 'enum' | 'date' | 'boolean' | 'list' | 'meta';

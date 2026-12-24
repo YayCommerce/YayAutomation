@@ -150,7 +150,7 @@ final class EntitiesTest extends TestCase {
         $this->assertStringContainsString( 'INNER JOIN %i ac ON ac.user_id = a.ID AND ac.meta_key = %s AND ac.meta_value LIKE %s', $sql );
         $this->assertStringContainsString( "CONVERT( (SELECT MAX(ae.meta_value) FROM %i ae WHERE ae.user_id = a.ID AND ae.meta_key = 'billing_email') USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci, ''), CONVERT( a.user_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci)) AS email", $sql );
         $this->assertStringContainsString( 'g.customer_id = 0', $sql );
-        $this->assertStringContainsString( 'GROUP BY LOWER(g.billing_email)', $sql );
+        $this->assertStringContainsString( 'GROUP BY LOWER(e.email) HAVING MIN(e.order_id) > 0', $sql );
         $this->assertContains( 'wp_2_capabilities', $params );
         $this->assertContains( '%"customer";b:1;%', $params );
         $this->assertContains( 'wc-pending', $params );
@@ -160,11 +160,13 @@ final class EntitiesTest extends TestCase {
     public function test_a_guest_with_an_accounts_email_is_that_account(): void {
         foreach ( [ true, false ] as $hpos ) {
             list( $sql ) = $this->compiler( $this->customers( $hpos ), new CustomerData() )->count( [] );
-            // Guest orders whose email is an account's, from the account or its billing address, are left to the account.
+            // Guest orders whose email is an account's, from the account or its billing address, are left to the account: its
+            // emails group with them as order 0.
             $this->assertStringContainsString( 'SELECT CONVERT( x.user_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci AS email', $sql );
             $this->assertStringContainsString( "UNION SELECT CONVERT( xe.meta_value USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci FROM %i xe INNER JOIN %i xb ON xb.user_id = xe.user_id AND xb.meta_key = %s AND xb.meta_value LIKE %s WHERE xe.meta_key = 'billing_email'", $sql );
-            $this->assertStringContainsString( 'ke.email IS NULL', $sql );
-            $this->assertStringContainsString( $hpos ? 'ON ke.email = g.billing_email' : 'ON ke.email = ge.meta_value', $sql );
+            $this->assertStringContainsString( 'UNION ALL SELECT 0, ke.email FROM (', $sql );
+            $this->assertStringContainsString( $hpos ? 'SELECT g.id AS order_id, g.billing_email AS email' : 'SELECT g.ID AS order_id, ge.meta_value AS email', $sql );
+            $this->assertStringContainsString( 'GROUP BY LOWER(e.email) HAVING MIN(e.order_id) > 0', $sql );
         }
     }
 

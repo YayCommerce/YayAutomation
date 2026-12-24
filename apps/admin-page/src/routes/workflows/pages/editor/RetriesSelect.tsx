@@ -6,15 +6,29 @@ import { ConfigField } from '../../steps/core/fields/ConfigField';
 const MAX_RETRIES = 5;
 
 /** How many times a step tries again when it fails for a passing reason. */
-export function RetriesSelect({ value, onChange }: { value: number; onChange: (retries: number) => void }) {
+export function RetriesSelect({
+  value,
+  note,
+  onChange,
+}: {
+  value: number;
+  /** What a retry of this step may do; '' for nothing. */
+  note: string;
+  onChange: (retries: number) => void;
+}) {
   return (
     <ConfigField
       label={__('Retries', 'yaymatik-automation-for-woocommerce')}
       htmlFor="step-retries"
-      description={__(
-        'If this step fails for a passing reason, try again after 1 minute, 5 minutes, 15 minutes, 1 hour, then 3 hours. The run waits meanwhile.',
-        'yaymatik-automation-for-woocommerce',
-      )}
+      description={[
+        __(
+          'If this step fails for a passing reason, try again after 1 minute, 5 minutes, 15 minutes, 1 hour, then 3 hours. The run waits meanwhile.',
+          'yaymatik-automation-for-woocommerce',
+        ),
+        note,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       errors={[]}
     >
       <Select value={String(value)} onValueChange={(next) => onChange(Number(next))}>

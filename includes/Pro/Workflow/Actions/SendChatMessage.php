@@ -34,6 +34,10 @@ abstract class SendChatMessage extends SendHttpRequest {
     /** Where the app makes the webhook URL. */
     abstract protected function url_help(): string;
 
+    public function retry_note(): string {
+        return __( 'If the app answers slowly, a retry may post the message twice.', 'yaymatik-automation-for-woocommerce' );
+    }
+
     public function fields(): array {
         return [
             Field::text( 'url', __( 'Webhook URL', 'yaymatik-automation-for-woocommerce' ) )

@@ -498,6 +498,7 @@ class RestAPI {
                 'node_id'     => $node_id,
                 'step'        => $step->id(),
                 'config'      => $config,
+                'variables'   => array_column( Validator::variables( $graph, $node_id ), 'key' ),
             ]
         );
         if ( is_wp_error( $url ) ) {
@@ -673,13 +674,16 @@ class RestAPI {
      */
     public function activate_workflow( \WP_REST_Request $request ) {
         $hand_over = $request['handOver'] ?? [];
-        if ( ! is_array( $hand_over ) || count( array_filter( $hand_over, 'is_string' ) ) !== count( $hand_over ) ) {
-            return new \WP_Error( 'yaymatik_invalid', __( 'Send `handOver` as a list of feature ids.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+        $give_back = $request['giveBack'] ?? [];
+        foreach ( [ $hand_over, $give_back ] as $list ) {
+            if ( ! is_array( $list ) || count( array_filter( $list, 'is_string' ) ) !== count( $list ) ) {
+                return new \WP_Error( 'yaymatik_invalid', __( 'Send `handOver` and `giveBack` as lists of feature ids.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+            }
         }
         return self::with_issues(
             $this->with_workflow(
                 (int) $request['id'],
-                function ( int $id, array $current ) use ( $hand_over ) {
+                function ( int $id, array $current ) use ( $hand_over, $give_back ) {
                     if ( 'active' === $current['status'] ) {
                         return true;
                     }
@@ -699,8 +703,7 @@ class RestAPI {
                         return Validator::issues_error( $errors, 'activate' );
                     }
                     // Only what the live graph sends: a stale choice from the dialog is dropped, not refused.
-                    $hand_over = array_diff( array_intersect( $hand_over, Handovers::overlaps( $current['graph'] ) ), $current['settings']['replaces'] );
-                    return WorkflowStore::activate( $id, $hand_over ? array_merge( $current['settings']['replaces'], $hand_over ) : null );
+                    return WorkflowStore::activate( $id, Handovers::held_after( $current['settings']['replaces'], Handovers::overlaps( $current['graph'] ), $hand_over, $give_back ) );
                 }
             )
         );

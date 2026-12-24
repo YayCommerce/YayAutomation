@@ -11,6 +11,7 @@ use YayMatik\Workflow\Core\Query\Compiler;
 use YayMatik\Workflow\Core\Query\CustomerEntity;
 use YayMatik\Workflow\Core\Query\Entity;
 use YayMatik\Workflow\Core\Query\InvalidQuery;
+use YayMatik\Workflow\Core\Query\OrderTables;
 use YayMatik\Workflow\Core\Query\WpdbRunner;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Tags\TagsNotReady;
@@ -25,8 +26,29 @@ final class Segments {
     /** Rows the editor's preview lists. */
     public const PREVIEW_ROWS = 10;
 
+    /** Orders past which segments are slow on a store that keeps them as posts: their meta isn't indexed, so reads take seconds. */
+    public const POSTS_LIMIT = 20000;
+
     /** @var int[] Segments being compiled now, to refuse one that reads itself. */
     private static $compiling = [];
+
+    /** Why segments are slow on this store, or null: past `POSTS_LIMIT` orders kept as posts. */
+    public static function slow(): ?string {
+        if ( OrderTables::hpos() ) {
+            return null;
+        }
+        $orders = get_transient( 'yaymatik_posts_orders' );
+        if ( false === $orders ) {
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- cached in a transient for a day.
+            $orders = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE post_type = %s AND post_status NOT IN ('trash', 'auto-draft', 'wc-checkout-draft')", $wpdb->posts, 'shop_order' ) );
+            set_transient( 'yaymatik_posts_orders', $orders, DAY_IN_SECONDS );
+        }
+        if ( (int) $orders <= self::POSTS_LIMIT ) {
+            return null;
+        }
+        return __( 'Your store has a lot of orders, so segment counts can take a moment to show. For faster counts, turn on High-performance order storage in WooCommerce › Settings › Advanced › Features.', 'yaymatik-automation-for-woocommerce' );
+    }
 
     /**
      * The predicate "in this segment" on customers `b`, read from `$customers`; a segment that is gone matches no one.

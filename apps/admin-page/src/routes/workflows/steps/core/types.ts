@@ -38,8 +38,8 @@ export interface StepSpec<TConfig extends Config> {
   summaryValues?: SummaryValues<TConfig>;
   /** A custom form, for what catalog fields can't draw. */
   Form?: ComponentType<StepFormProps<TConfig>>;
-  /** Drawn under the form with its latest values. */
-  Footer?: ComponentType<{ config: TConfig }>;
+  /** Drawn under the form with its latest values. `copying`: the form shows the editor's `openOn` setting over a value it has. */
+  Footer?: ComponentType<{ config: TConfig; copying?: boolean; onCopying?: (copying: boolean) => void }>;
   /** Drawn in the panel header under the title. */
   Actions?: ComponentType;
   /** Its run history line, when the card summary doesn't say what it did. */
@@ -80,6 +80,8 @@ export interface Step {
   container: boolean;
   /** Its failures can be tried again: the editor offers Retries. */
   retryable: boolean;
+  /** Shown under Retries; '' for nothing. */
+  retryNote: string;
   /** Ends the run: no step goes under it. */
   ends: boolean;
   category?: StepMeta['category'];

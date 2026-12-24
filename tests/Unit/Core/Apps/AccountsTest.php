@@ -171,6 +171,17 @@ final class AccountsTest extends TestCase {
         $this->assertSame( 'yaymatik_account_check_failed', $refused->get_error_code(), 'a failed check says why before the name is asked for' );
     }
 
+    public function test_a_refused_key_shows_needs_updating_until_a_check_takes_it(): void {
+        $sealed = SecretBox::seal( self::SECRET );
+        Accounts::refused( 7, $sealed );
+        $this->db->results = [ [ self::row( $sealed ) ], [] ];
+        $this->assertSame( 'refused', Accounts::all()[0]['status'] );
+
+        $this->db->results = [ self::row( $sealed ) ];
+        Accounts::check( [ 'fields' => [ 'header' => 'X-API-Key' ] ], 7 );
+        $this->assertFalse( get_option( 'yaymatik_refused_account_7' ) );
+    }
+
     public function test_an_account_in_use_is_not_deleted_and_the_workflows_are_named(): void {
         $this->db->results = [ self::row( SecretBox::seal( self::SECRET ) ), [ self::workflow( 7, 'Order alert' ) ] ];
 

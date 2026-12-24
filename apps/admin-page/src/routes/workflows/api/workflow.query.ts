@@ -196,7 +196,9 @@ export const useUpgradeMutation = () =>
 
 /** Rejects with `ApiError.issues`. */
 export const useActivateMutation = () =>
-  useWorkflowMutation(({ id, handOver }: { id: string; handOver: string[] }) => activateWorkflow(id, handOver));
+  useWorkflowMutation(({ id, handOver, giveBack }: { id: string; handOver?: string[]; giveBack?: string[] }) =>
+    activateWorkflow(id, handOver, giveBack),
+  );
 
 export const useHandOverMutation = () =>
   useWorkflowMutation(({ id, feature, handOver }: { id: string; feature: string; handOver: boolean }) =>

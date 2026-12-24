@@ -26,6 +26,7 @@ vi.mock('@/routes/workflows/api/workflow.api', async (original) => ({
     if (path === 'segments') return data.segments;
     if (path === 'segments/templates') return data.templates;
     if (path === 'segments/preview') return { count: 1, rows: [] };
+    if (/^segments\/\d+\/count$/.test(path)) return { count: 4321 };
     if (path === 'broadcasts') return data.broadcasts;
     if (path.startsWith('broadcasts/audience')) return { total: 5000, unsubscribed: 1020 };
     if (path.startsWith('broadcasts/')) return data.broadcast;
@@ -99,6 +100,22 @@ describe('Segments page', () => {
     expect(row.textContent).toContain('2 workflows');
     expect(row.textContent).toContain('1 broadcast');
     expect(container.textContent).toContain('Broadcasts');
+  });
+
+  it('on a slow store, says why and counts each segment on its own', async () => {
+    data.segments = [
+      { ...vip, id: 3, name: 'Big spenders', templateId: 'vip', count: null, workflows: 0, broadcasts: 0 },
+    ];
+    window.yayMatikPro.segmentsSlow = 'Your store has a lot of orders, so segment counts can take a moment to show.';
+    try {
+      await renderAt('/segments');
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('a lot of orders');
+      await vi.waitFor(() =>
+        expect(container.querySelector('tbody tr')!.textContent).toContain(new Intl.NumberFormat().format(4321)),
+      );
+    } finally {
+      window.yayMatikPro.segmentsSlow = null;
+    }
   });
 
   it('shows templates as text cards, a plugin’s under its name, and Use opens the editor filled in', async () => {

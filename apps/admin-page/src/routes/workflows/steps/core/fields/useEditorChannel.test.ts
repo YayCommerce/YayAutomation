@@ -30,6 +30,18 @@ describe('readEditorMessage', () => {
     });
   });
 
+  it('reads a cancel, with the open_on value to put back when it has one', () => {
+    expect(message({ type: 'cancel' })).toEqual({ type: 'cancel' });
+    expect(message({ type: 'cancel', open_on_value: '' })).toEqual({ type: 'cancel', openOnValue: '' });
+    expect(message({ type: 'cancel', open_on_value: 7 })).toEqual({ type: 'cancel' });
+    expect(message({ type: 'change', value: 7, dirty: false, open_on_value: 'a' })).toEqual({
+      type: 'change',
+      value: 7,
+      dirty: false,
+      openOnValue: 'a',
+    });
+  });
+
   it('ignores another origin, window, channel, version or sender, and unknown types', () => {
     expect(message({ type: 'ready' }, { origin: 'https://evil.test' })).toBeNull();
     expect(message({ type: 'ready' }, { source: {} })).toBeNull();

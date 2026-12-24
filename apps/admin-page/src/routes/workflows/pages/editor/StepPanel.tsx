@@ -401,6 +401,7 @@ export function StepPanel({
             <div className="mt-4">
               <RetriesSelect
                 value={node.data.retries ?? 0}
+                note={stepDef.retryNote}
                 onChange={(retries) => update((graph) => updateNodeRetries(graph, node.id, retries))}
               />
             </div>

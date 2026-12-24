@@ -78,7 +78,7 @@ final class SegmentsTest extends TestCase {
         $this->segments( 5, [ self::rule( 'customer.total_spent', 'greater_than', '500' ) ] );
         list( $sql, $params ) = Segments::has( '5', self::customers(), 0 );
         $this->assertStringStartsWith( 'b.id IN (SELECT s.id FROM (SELECT b.id FROM (', $sql );
-        $this->assertStringContainsString( 'COALESCE(st.spent, 0) > CAST(%s AS DECIMAL(26,8))', $sql );
+        $this->assertStringContainsString( '(COALESCE(so.spent, 0) + COALESCE(se.spent, 0) - COALESCE(sx.spent, 0)) > CAST(%s AS DECIMAL(26,8))', $sql );
         $this->assertSame( preg_match_all( '/%[sdi]/', $sql ), count( $params ) );
         $this->assertSame( [ '1 = 0', [] ], Segments::has( '6', self::customers(), 0 ) );
     }

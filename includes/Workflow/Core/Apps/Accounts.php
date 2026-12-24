@@ -70,6 +70,9 @@ final class Accounts {
             return $input;
         }
         $replaced = '' !== trim( (string) ( $body['secret'] ?? '' ) );
+        if ( $replaced ) {
+            self::accepted( $id );
+        }
         if ( ! AccountStore::update( $id, $input['label'], $input['fields'], $replaced ? SecretBox::seal( $input['secret'] ) : null ) ) {
             return self::error( 'yaymatik_db_error', __( 'The connection couldn’t be saved. Try again.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
         }
@@ -103,6 +106,7 @@ final class Accounts {
                 ]
             );
         }
+        self::accepted( $id );
         return AccountStore::delete( $id )
             ? true
             : self::error( 'yaymatik_db_error', __( 'The connection couldn’t be deleted. Try again.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
@@ -129,10 +133,46 @@ final class Accounts {
             return self::unknown_app();
         }
         $input = self::clean( $type, $body + [ 'fields' => $row['meta'] ?? [] ], $row );
-        return is_wp_error( $input ) ? $input : $type->check( $input['secret'], $input['fields'] );
+        if ( is_wp_error( $input ) ) {
+            return $input;
+        }
+        $result = $type->check( $input['secret'], $input['fields'] );
+        if ( $row && '' === trim( (string) ( $body['secret'] ?? '' ) ) && ! empty( $result['ok'] ) ) {
+            self::accepted( (int) $row['id'] );
+        }
+        return $result;
     }
 
-    /** @return array[] Per app id: `accounts` and `reenter` (how many can't be read). */
+    /** Per account, the sealed key a service refused: a key saved since then isn't refused. */
+    private const REFUSED = 'yaymatik_refused_account_';
+
+    /**
+     * Marks the key "needs updating"; it stays, and the next run tries it again.
+     *
+     * @param int    $id
+     * @param string $sealed
+     */
+    public static function refused( int $id, string $sealed ): void {
+        update_option( self::REFUSED . $id, $sealed, false );
+    }
+
+    /**
+     * @param int $id
+     */
+    public static function accepted( int $id ): void {
+        if ( false !== get_option( self::REFUSED . $id ) ) {
+            delete_option( self::REFUSED . $id );
+        }
+    }
+
+    /**
+     * @param array $row
+     */
+    private static function is_refused( array $row ): bool {
+        return get_option( self::REFUSED . $row['id'] ) === (string) $row['secret'];
+    }
+
+    /** @return array[] Per app id: `accounts` and `reenter` (how many can't be read or were refused). */
     public static function counts(): array {
         $counts = [];
         foreach ( AccountStore::all() as $row ) {
@@ -141,7 +181,7 @@ final class Accounts {
                 'reenter'  => 0,
             ];
             $counts[ $row['app'] ]['accounts'] += 1;
-            $counts[ $row['app'] ]['reenter']  += null === SecretBox::open( $row['secret'] ) ? 1 : 0;
+            $counts[ $row['app'] ]['reenter']  += null === SecretBox::open( $row['secret'] ) || self::is_refused( $row ) ? 1 : 0;
         }
         return $counts;
     }
@@ -282,7 +322,7 @@ final class Accounts {
             'label'     => (string) $row['label'],
             'fields'    => (object) $row['meta'],
             'last4'     => null === $secret ? '' : SecretBox::last4( $secret ),
-            'status'    => null === $secret ? 'reenter' : 'ok',
+            'status'    => null === $secret ? 'reenter' : ( self::is_refused( $row ) ? 'refused' : 'ok' ),
             'usedBy'    => $used_by,
             'createdAt' => VersionStore::to_iso( (string) $row['created_at'] ),
         ];

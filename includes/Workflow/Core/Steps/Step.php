@@ -104,6 +104,11 @@ abstract class Step {
         return false;
     }
 
+    /** What a retry of this step may do that the owner should know, shown under Retries; '' for nothing. */
+    public function retry_note(): string {
+        return '';
+    }
+
     /**
      * Raw input as the stored config shape. Never fails; `validate()` decides if it's usable.
      *

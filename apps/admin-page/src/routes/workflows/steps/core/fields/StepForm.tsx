@@ -52,18 +52,21 @@ export type OwnWidget = ComponentType<DrawnField & { id: string }>;
 /**
  * The form of a step without a custom one, drawn from its catalog `fields` in order. Checks come
  * from `schema` (built from the same fields); a field hidden by `showIf` isn't drawn. `number_unit`
- * and `rules` aren't drawn here: a step using them brings its own form.
+ * and `rules` aren't drawn here: a step using them brings its own form. `oneOf`: an editor's two
+ * settings, only `shown` is drawn.
  */
 export function StepForm({
   fields,
   schema,
   config,
   onChange,
+  oneOf,
   joined,
   own = {},
 }: StepFormProps<Config> & {
   fields: StepFieldMeta[];
   schema: v.GenericSchema<Config>;
+  oneOf?: { shown: string; editorField: string; openOn: string };
   joined?: JoinedWidget;
   own?: Record<string, OwnWidget>;
 }) {
@@ -98,12 +101,14 @@ export function StepForm({
     errors: [...api.state.meta.errors, fieldIssue?.field === field.key ? fieldIssue : undefined],
   });
   const joinedWith = fields.find((field) => field.key === joined?.with);
+  const isDrawn = ({ key }: StepFieldMeta) =>
+    !oneOf || key === oneOf.shown || (key !== oneOf.editorField && key !== oneOf.openOn);
 
   return (
     <FieldGroup>
       {visibleFields(fields, values).map((field) => {
         if (field.type === 'notice') return <Notice key={field.key} label={field.label} text={field.text ?? ''} />;
-        if (field.key === joined?.with) return null;
+        if (!isDrawn(field) || field.key === joined?.with) return null;
         if (joined && joinedWith && field.key === joined.key) {
           return (
             <form.Field key={field.key} name={field.key}>
@@ -138,7 +143,12 @@ export function StepForm({
                   field={field}
                   id={`step-field-${field.key}`}
                   value={api.state.value}
-                  onChange={api.handleChange}
+                  onChange={(value) => {
+                    // Another design chosen by hand: what the last one was copied from says nothing about it. First, as
+                    // only a drawn field's change is reported.
+                    if (field.key === oneOf?.editorField) form.setFieldValue(oneOf.openOn, '');
+                    api.handleChange(value);
+                  }}
                   onBlur={api.handleBlur}
                   invalid={invalid}
                   source={source}

@@ -55,7 +55,7 @@ final class Declaration {
 
     private const ACTION_KEYS = [ 'needs', 'handle', 'outputs', 'sample_outputs', 'on_error', 'retry', 'result', 'emits', 'email', 'editor' ];
 
-    private const EDITOR_KEYS = [ 'field', 'button', 'url', 'delete_note' ];
+    private const EDITOR_KEYS = [ 'field', 'button', 'url', 'delete_note', 'open_on' ];
 
     private const EMAIL_KEYS = [ 'audience', 'recipient', 'build' ];
 
@@ -290,6 +290,11 @@ final class Declaration {
         }
         if ( isset( $editor['delete_note'] ) && ( ! is_string( $editor['delete_note'] ) || '' === trim( $editor['delete_note'] ) ) ) {
             return '"editor" "delete_note" must be a non-empty string.';
+        }
+        // A select only: on a text setting the editor would open on the first keystroke.
+        $open_on = isset( $editor['open_on'] ) && is_string( $editor['open_on'] ) && $editor['open_on'] !== $editor['field'] ? self::field( $fields, $editor['open_on'] ) : null;
+        if ( isset( $editor['open_on'] ) && ( ! $open_on || Field::SELECT !== $open_on->type() ) ) {
+            return '"editor" "open_on" must be another select setting of this action.';
         }
         return is_callable( $editor['url'] ?? null ) ? null : '"editor" "url" must be a callable.';
     }

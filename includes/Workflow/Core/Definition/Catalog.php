@@ -163,6 +163,7 @@ final class Catalog {
             'summary'     => $step->summary(),
             'onError'     => $step->on_error(),
             'retryable'   => $step->retryable(),
+            'retryNote'   => $step->retry_note(),
             'handles'     => self::handles( $step ),
             'container'   => $step instanceof Container,
             'ends'        => $step instanceof EndsRun,

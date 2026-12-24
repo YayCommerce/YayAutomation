@@ -36,7 +36,7 @@ import {
   withServerIssues,
 } from '../../model/validation';
 import { RunButtons } from '../../shared/actions/RunButtons';
-import { useActivateWorkflow } from '../../shared/actions/useActivateWorkflow';
+import { useActivateWorkflow, type ActivateOptions } from '../../shared/actions/useActivateWorkflow';
 import {
   ActivateDialog,
   cancelledRunsText,
@@ -213,9 +213,18 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
 
   const ideasFor = workflow.handovers.find((handover) => handover.overlaps && handover.ideas.length > 0);
 
-  const runActivate = (handOver: string[]) =>
+  // Saved first: the dialog asks about the plugin features the saved graph sends, so a step just added counts.
+  const openActivate = async () => {
+    setBusy(true);
+    try {
+      if (await saveFirst()) setConfirm('activate');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const runActivate = (choice: Pick<ActivateOptions, 'handOver' | 'giveBack'>) =>
     busyWhile(() =>
-      activate({ handOver, before: saveFirst, onSuccess: () => setErrorMode(false), onIssues: showRefusal }),
+      activate({ ...choice, before: saveFirst, onSuccess: () => setErrorMode(false), onIssues: showRefusal }),
     );
   const runDeactivate = () => busyWhile(() => deactivate({ before: saveFirst, onSuccess: () => setErrorMode(false) }));
 
@@ -320,7 +329,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
                   </Button>
                 </>
               ) : !isActive ? (
-                <Button size="sm" disabled={busy || blockedByIssues} onClick={() => setConfirm('activate')}>
+                <Button size="sm" disabled={busy || blockedByIssues} onClick={() => void openActivate()}>
                   {__('Activate', 'yaymatik-automation-for-woocommerce')}
                 </Button>
               ) : (

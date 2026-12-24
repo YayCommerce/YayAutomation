@@ -62,7 +62,8 @@ export interface Account {
   fields: Record<string, string>;
   /** '' when the secret is short or can't be read. */
   last4: string;
-  status: 'ok' | 'reenter';
+  /** `reenter`: the key can't be read; `refused`: the service refused it on the last run, and it's still tried. */
+  status: 'ok' | 'reenter' | 'refused';
   usedBy: { id: string; name: string }[];
   createdAt: string;
 }

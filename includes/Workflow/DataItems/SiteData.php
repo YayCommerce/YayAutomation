@@ -30,33 +30,34 @@ final class SiteData extends DataItem {
 
     protected function define(): array {
         return [
-            'name'           => [
+            'name'                  => [
                 'label' => __( 'Site name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
                 'value' => fn() => wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
             ],
-            'url'            => [
+            'url'                   => [
                 'label'       => __( 'Site URL', 'yaymatik-automation-for-woocommerce' ),
                 'type'        => self::TYPE_STRING,
                 'value'       => fn() => home_url(),
                 'conditional' => false,
             ],
-            'account_url'    => [
+            'account_url'           => [
                 'label'       => __( 'My account URL', 'yaymatik-automation-for-woocommerce' ),
                 'type'        => self::TYPE_STRING,
                 'value'       => fn() => self::page_url( 'myaccount' ),
                 'conditional' => false,
             ],
-            'shop_url'       => [
+            'shop_url'              => [
                 'label'       => __( 'Shop URL', 'yaymatik-automation-for-woocommerce' ),
                 'type'        => self::TYPE_STRING,
                 'value'       => fn() => self::page_url( 'shop' ),
                 'conditional' => false,
             ],
-            'welcome_links'  => self::block( __( 'Account and shop buttons', 'yaymatik-automation-for-woocommerce' ), fn( bool $html ) => EmailButton::pair( self::account_label(), self::page_url( 'myaccount' ), self::shop_label(), self::page_url( 'shop' ), $html ) ),
-            'shop_button'    => self::block( __( 'Visit the shop button', 'yaymatik-automation-for-woocommerce' ), fn( bool $html ) => EmailButton::render( self::shop_label(), self::page_url( 'shop' ), $html ) ),
-            'account_button' => self::block( __( 'Go to your account button', 'yaymatik-automation-for-woocommerce' ), fn( bool $html ) => EmailButton::render( self::account_label(), self::page_url( 'myaccount' ), $html ) ),
-            'new_products'   => self::block( __( 'Newest products', 'yaymatik-automation-for-woocommerce' ), fn( bool $html ) => ProductGrid::render( ProductGrid::newest(), $html ) ),
+            'welcome_links'         => self::block( __( 'Account and shop buttons', 'yaymatik-automation-for-woocommerce' ), fn( bool $html ) => EmailButton::pair( self::account_label(), self::page_url( 'myaccount' ), self::shop_label(), self::page_url( 'shop' ), $html ) ),
+            'shop_button'           => self::block( __( 'Visit the shop button', 'yaymatik-automation-for-woocommerce' ), fn( bool $html ) => EmailButton::render( self::shop_label(), self::page_url( 'shop' ), $html ) ),
+            'account_button'        => self::block( __( 'Go to your account button', 'yaymatik-automation-for-woocommerce' ), fn( bool $html ) => EmailButton::render( self::account_label(), self::page_url( 'myaccount' ), $html ) ),
+            'reset_password_button' => self::block( __( 'Reset password button', 'yaymatik-automation-for-woocommerce' ), fn( bool $html ) => EmailButton::render( __( 'Reset your password', 'yaymatik-automation-for-woocommerce' ), function_exists( 'wc_lostpassword_url' ) ? (string) wc_lostpassword_url() : wp_lostpassword_url(), $html ) ),
+            'new_products'          => self::block( __( 'Newest products', 'yaymatik-automation-for-woocommerce' ), fn( bool $html ) => ProductGrid::render( ProductGrid::newest(), $html ) ),
         ];
     }
 

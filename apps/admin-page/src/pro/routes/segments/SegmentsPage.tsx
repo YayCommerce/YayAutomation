@@ -24,7 +24,8 @@ import { tabBarClass, tabClass } from '@/routes/workflows/shared/ui/tabs';
 import { useBroadcastsQuery } from './broadcasts/broadcasts.query';
 import { BroadcastsTable, RowsSkeleton } from './broadcasts/BroadcastsTable';
 import { SegmentRules } from './SegmentRules';
-import { useDeleteSegmentMutation, useSegmentsQuery, type SegmentRow } from './segments.query';
+import { useDeleteSegmentMutation, useSegmentCountQuery, useSegmentsQuery, type SegmentRow } from './segments.query';
+import { SlowNote } from './SlowNote';
 
 const n = (value: number) => new Intl.NumberFormat().format(value);
 
@@ -67,6 +68,8 @@ export default function SegmentsPage() {
           </div>
         )}
       </div>
+
+      <SlowNote className="mt-6" />
 
       {error ? (
         <p className="text-destructive mt-6 text-sm">{error.message}</p>
@@ -160,7 +163,7 @@ function SegmentsTable({ segments }: { segments: SegmentRow[] }) {
                 className="text-right tabular-nums"
                 title={__('Counted when the page opened', 'yaymatik-automation-for-woocommerce')}
               >
-                {segment.count === null ? <span className="text-muted-foreground">—</span> : n(segment.count)}
+                {window.yayMatikPro.segmentsSlow ? <Count id={segment.id} /> : <Shown count={segment.count} />}
               </TableCell>
               <TableCell className="text-muted-foreground">
                 {[
@@ -235,4 +238,16 @@ function SegmentsTable({ segments }: { segments: SegmentRow[] }) {
       />
     </>
   );
+}
+
+function Shown({ count }: { count: number | null }) {
+  return count === null ? <span className="text-muted-foreground">—</span> : <>{n(count)}</>;
+}
+
+/** On a slow store each count loads on its own, so the list never waits for the slowest. */
+function Count({ id }: { id: number }) {
+  const { data, isPending } = useSegmentCountQuery(id);
+  if (isPending)
+    return <span className="text-muted-foreground">{__('Counting…', 'yaymatik-automation-for-woocommerce')}</span>;
+  return <Shown count={data?.count ?? null} />;
 }
