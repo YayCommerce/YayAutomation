@@ -70,6 +70,9 @@ final class Accounts {
             return $input;
         }
         $replaced = '' !== trim( (string) ( $body['secret'] ?? '' ) );
+        if ( $replaced ) {
+            self::accepted( $id );
+        }
         if ( ! AccountStore::update( $id, $input['label'], $input['fields'], $replaced ? SecretBox::seal( $input['secret'] ) : null ) ) {
             return self::error( 'yaymatik_db_error', __( 'The connection couldn’t be saved. Try again.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
         }
@@ -103,6 +106,7 @@ final class Accounts {
                 ]
             );
         }
+        self::accepted( $id );
         return AccountStore::delete( $id )
             ? true
             : self::error( 'yaymatik_db_error', __( 'The connection couldn’t be deleted. Try again.', 'yaymatik-automation-for-woocommerce' ), '', 500 );
@@ -129,35 +133,35 @@ final class Accounts {
             return self::unknown_app();
         }
         $input = self::clean( $type, $body + [ 'fields' => $row['meta'] ?? [] ], $row );
-        return is_wp_error( $input ) ? $input : $type->check( $input['secret'], $input['fields'] );
+        if ( is_wp_error( $input ) ) {
+            return $input;
+        }
+        $result = $type->check( $input['secret'], $input['fields'] );
+        if ( $row && '' === trim( (string) ( $body['secret'] ?? '' ) ) && ! empty( $result['ok'] ) ) {
+            self::accepted( (int) $row['id'] );
+        }
+        return $result;
     }
 
-    /** Accounts whose key a service refused, as account id => the sealed key it refused: a key saved since then isn't refused. */
-    private const REFUSED = 'yaymatik_refused_accounts';
+    /** Per account, the sealed key a service refused: a key saved since then isn't refused. */
+    private const REFUSED = 'yaymatik_refused_account_';
 
     /**
-     * Marks an account's key "needs updating" after the service refused it. The key stays: the next run tries it again, as the
-     * service may have been wrong for a moment.
+     * Marks the key "needs updating"; it stays, and the next run tries it again.
      *
      * @param int    $id
-     * @param string $sealed The sealed key the refused request used.
+     * @param string $sealed
      */
     public static function refused( int $id, string $sealed ): void {
-        $refused        = (array) get_option( self::REFUSED, [] );
-        $refused[ $id ] = $sealed;
-        update_option( self::REFUSED, $refused, false );
+        update_option( self::REFUSED . $id, $sealed, false );
     }
 
     /**
-     * The service took the account's key again.
-     *
      * @param int $id
      */
     public static function accepted( int $id ): void {
-        $refused = (array) get_option( self::REFUSED, [] );
-        if ( isset( $refused[ $id ] ) ) {
-            unset( $refused[ $id ] );
-            update_option( self::REFUSED, $refused, false );
+        if ( false !== get_option( self::REFUSED . $id ) ) {
+            delete_option( self::REFUSED . $id );
         }
     }
 
@@ -165,8 +169,7 @@ final class Accounts {
      * @param array $row
      */
     private static function is_refused( array $row ): bool {
-        $refused = (array) get_option( self::REFUSED, [] );
-        return isset( $refused[ $row['id'] ] ) && $refused[ $row['id'] ] === (string) $row['secret'];
+        return get_option( self::REFUSED . $row['id'] ) === (string) $row['secret'];
     }
 
     /** @return array[] Per app id: `accounts` and `reenter` (how many can't be read or were refused). */

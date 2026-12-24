@@ -127,6 +127,9 @@ class SendDiscordMessage extends SendChatMessage {
         $code   = (int) ( $answer['code'] ?? 0 );
         if ( 401 === $sent['status'] && Discord::NEVER_ONLINE !== $code ) {
             Accounts::refused( (int) $config['account'], $this->sealed );
+        } elseif ( 401 !== $sent['status'] && $sent['status'] < 500 ) {
+            // Any other refusal means Discord took the token.
+            Accounts::accepted( (int) $config['account'] );
         }
         $message                = Discord::error_message( $sent['status'], $code, (string) ( $answer['message'] ?? '' ) );
         $sent['message']        = $message;

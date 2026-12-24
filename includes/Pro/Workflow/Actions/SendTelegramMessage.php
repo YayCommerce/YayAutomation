@@ -119,6 +119,9 @@ class SendTelegramMessage extends SendChatMessage {
         $code = (int) ( $answer['error_code'] ?? $sent['status'] );
         if ( in_array( $code, Telegram::TOKEN_ERRORS, true ) ) {
             Accounts::refused( (int) $config['account'], $this->sealed );
+        } elseif ( $code > 0 && $code < 500 ) {
+            // Any other refusal means Telegram took the token.
+            Accounts::accepted( (int) $config['account'] );
         }
         $message                = Telegram::error_message( $code, (string) ( $answer['description'] ?? '' ) );
         $sent['ok']             = false;

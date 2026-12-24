@@ -206,11 +206,15 @@ abstract class MailchimpAction extends Action {
         $title  = is_array( $answer ) ? (string) ( $answer['title'] ?? '' ) : '';
         $detail = is_array( $answer ) ? (string) ( $answer['detail'] ?? '' ) : '';
         if ( in_array( $title, self::GONE, true ) ) {
+            Accounts::accepted( $account_id );
             $details[ count( $details ) - 1 ]['line'] = $detail;
             return StepResult::skipped( __( 'This person unsubscribed from the audience in Mailchimp, bounced or asked to be forgotten, so Mailchimp won’t add them again.', 'yaymatik-automation-for-woocommerce' ) )->with_detail( self::joined( $details ) );
         }
         if ( 401 === $sent['status'] ) {
             Accounts::refused( $account_id, $sealed );
+        } elseif ( $sent['status'] > 0 && $sent['status'] < 500 ) {
+            // Any other refusal means Mailchimp took the key.
+            Accounts::accepted( $account_id );
         }
         $message = 0 === $sent['status'] ? $sent['message'] : $this->refusal( $sent['status'], $title, $detail );
 

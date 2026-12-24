@@ -163,6 +163,9 @@ class SendSlackMessage extends SendChatMessage {
         $code = self::error_code( $sent );
         if ( in_array( $code, Slack::TOKEN_ERRORS, true ) ) {
             Accounts::refused( (int) $config['account'], $this->sealed );
+        } elseif ( '' !== $code ) {
+            // Any other refusal means Slack took the token.
+            Accounts::accepted( (int) $config['account'] );
         }
         $message                = Slack::error_message( $code );
         $sent['ok']             = false;

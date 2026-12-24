@@ -195,7 +195,7 @@ final class MailchimpActionsTest extends TestCase {
         $this->assertStringContainsString( 'Update it', $result->message() );
         // The key stays, so the next run tries it again; the account only shows "Key needs updating".
         $this->assertSame( [], array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
-        $this->assertCount( 1, (array) get_option( 'yaymatik_refused_accounts', [] ) );
+        $this->assertCount( 1, preg_grep( '/^yaymatik_refused_account_\d+$/', array_keys( $GLOBALS['yaymatik_test_options'] ?? [] ) ) );
     }
 
     public function test_a_busy_mailchimp_is_tried_again(): void {

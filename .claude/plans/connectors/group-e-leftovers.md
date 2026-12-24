@@ -4,7 +4,7 @@
 Close the small decisions left from the connectors review (Group E).
 
 ## Approach
-- 35: a key a service refuses stays saved: `Accounts::refused()` marks the account "Key needs updating" (status `refused`), the next run tries the key again, and `Accounts::accepted()` clears the mark on the next send it takes. A key saved since then isn't marked. Slack, Telegram, Discord and Mailchimp.
+- 35: a key a service refuses stays saved: `Accounts::refused()` marks the account "Key needs updating" (status `refused`, one option per account), and the next run tries the key again. `Accounts::accepted()` clears the mark on any reply that proves the key works, a passing Test connection, a new key or a deleted account. Slack, Telegram, Discord and Mailchimp.
 - 39: chat steps say under Retries that a retry may post the message twice (`Step::retry_note()`, catalog `retryNote`).
 - 41: test fixtures regenerated from wp-env: no roles from the dev site's other plugins.
 
