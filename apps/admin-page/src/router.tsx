@@ -1,5 +1,8 @@
+import { segmentRoutes } from '@edition/segments';
 import { createHashRouter, redirect } from 'react-router';
 
+import AppDetailPage from '@/routes/integrations/AppDetailPage';
+import IntegrationsPage from '@/routes/integrations/IntegrationsPage';
 import Layout from '@/routes/layout/Layout';
 import SettingsPage from '@/routes/settings/SettingsPage';
 import TagsPage from '@/routes/tags/TagsPage';
@@ -45,6 +48,24 @@ export const router = createHashRouter([
           {
             path: ':workflowId/edit',
             element: <WorkflowEditorPage />,
+          },
+        ],
+      },
+      ...segmentRoutes,
+      {
+        path: 'integrations',
+        children: [
+          {
+            index: true,
+            element: <IntegrationsPage tab="apps" />,
+          },
+          {
+            path: 'incoming',
+            element: <IntegrationsPage tab="incoming" />,
+          },
+          {
+            path: 'apps/:appId',
+            element: <AppDetailPage />,
           },
         ],
       },

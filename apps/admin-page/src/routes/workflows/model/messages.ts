@@ -40,6 +40,10 @@ export const messages = {
     'This step can set off this workflow’s own trigger. The workflow won’t start again from it.',
     'yaymatik-automation-for-woocommerce',
   ),
+  guestsSkipped: __(
+    'Guests have no account, so this step skips them. To leave them out, add the rule “Has an account is true” to Get customers.',
+    'yaymatik-automation-for-woocommerce',
+  ),
   callSelf: __('This step calls its own workflow.', 'yaymatik-automation-for-woocommerce'),
   callTargetGone: __(
     'The called workflow was deleted. This step will be skipped.',
@@ -111,4 +115,5 @@ export const messages = {
   queryValue: __('A filter compares with a fixed value.', 'yaymatik-automation-for-woocommerce'),
   queryRules: __('Use 10 rules or fewer, and groups one level deep.', 'yaymatik-automation-for-woocommerce'),
   queryList: __('Choose between 1 and 50 values.', 'yaymatik-automation-for-woocommerce'),
+  segmentLoop: __('A segment can’t be in itself, even through another segment.', 'yaymatik-automation-for-woocommerce'),
 };

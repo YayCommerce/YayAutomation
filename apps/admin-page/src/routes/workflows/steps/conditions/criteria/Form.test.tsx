@@ -181,13 +181,13 @@ describe('canvas summaries', () => {
   it('wraps a group in brackets, joined by its own match', () => {
     const other = rule({ field: 'order.total', operator: 'less_than', value: '9' });
     expect(summary([{ match: 'any', rules: [total(), other] }, total()])).toBe(
-      '(Order total is equal to 1 or Order total is less than 9) and Order total is equal to 1',
+      '(Order total is equal to $1 or Order total is less than $9) and Order total is equal to $1',
     );
   });
 
   it('shortens a long group as it does a long condition', () => {
     expect(summary([{ match: 'all', rules: [total(), total(), total(), total()] }])).toBe(
-      '(Order total is equal to 1 and 3 more)',
+      '(Order total is equal to $1 and 3 more)',
     );
   });
 

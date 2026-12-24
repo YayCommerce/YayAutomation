@@ -5,7 +5,7 @@ use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
-/** A workflow's delete and the hook a plugin cleans up on, and its settings column. */
+/** A workflow's delete and the hook a plugin cleans up on, its settings column, and hidden workflows. */
 final class WorkflowStoreTest extends TestCase {
 
     /** @var FakeWpdb */
@@ -43,7 +43,19 @@ final class WorkflowStoreTest extends TestCase {
         $this->assertTrue( WorkflowStore::delete( 7 ) );
         $this->assertSame( [ [ 7, [ [ 'nodes' => [ [ 'id' => 'live' ] ] ], [ 'nodes' => [ [ 'id' => 'draft' ] ] ] ] ] ], $this->deleted );
         $deletes = array_values( array_filter( $this->db->calls, fn( $call ) => 'delete' === $call[0] ) );
-        $this->assertSame( [ [ 'delete', 'wp_yaymatik_workflow_versions', [ 'workflow_id' => 7 ] ], [ 'delete', 'wp_yaymatik_workflows', [ 'id' => 7 ] ] ], $deletes );
+        $this->assertSame( [ [ 'delete', 'wp_yaymatik_workflow_versions', [ 'workflow_id' => 7 ] ], [ 'delete', 'wp_yaymatik_workflows', [ 'id' => 7 ] ], [ 'delete', 'wp_yaymatik_hooks', [ 'workflow_id' => 7 ] ] ], $deletes );
+    }
+
+    public function test_lists_and_lookups_leave_hidden_workflows_out_unless_asked(): void {
+        $this->db->result = [];
+        WorkflowStore::all();
+        $this->assertStringContainsString( 'w.hidden = 0', $this->db->last_sql(), 'the list' );
+        WorkflowStore::active_for_trigger( 'manual' );
+        $this->assertStringContainsString( "WHERE w.status = 'active' AND w.trigger_id = 'manual' AND w.hidden = 0", $this->db->last_sql(), 'the runner\'s lookup' );
+        WorkflowStore::find( 7 );
+        $this->assertStringContainsString( 'WHERE w.id = 7 AND w.hidden = 0', $this->db->last_sql(), 'a REST lookup' );
+        WorkflowStore::find( 7, true );
+        $this->assertStringNotContainsString( 'hidden', $this->db->last_sql(), 'the runtime\'s lookup' );
     }
 
     public function test_a_failed_delete_fires_nothing(): void {

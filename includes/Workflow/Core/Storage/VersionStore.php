@@ -62,7 +62,7 @@ final class VersionStore {
             [
                 'workflow_id' => $workflow_id,
                 'action'      => $action,
-                'graph'       => wp_json_encode( GraphSchema::logic( $graph ) ),
+                'graph'       => wp_json_encode( GraphSchema::sealed( GraphSchema::logic( $graph ) ) ),
                 'layout'      => wp_json_encode( GraphSchema::layout( $graph ) ),
                 'user_id'     => get_current_user_id(),
                 'created_at'  => $time,
@@ -85,7 +85,7 @@ final class VersionStore {
             $id,
             [
                 'action'  => $action,
-                'graph'   => wp_json_encode( GraphSchema::logic( $graph ) ),
+                'graph'   => wp_json_encode( GraphSchema::sealed( GraphSchema::logic( $graph ) ) ),
                 'layout'  => wp_json_encode( GraphSchema::layout( $graph ) ),
                 'user_id' => get_current_user_id(),
             ]
@@ -171,6 +171,33 @@ final class VersionStore {
             )
         );
         return array_values( array_filter( array_map( fn( $graph ) => json_decode( (string) $graph, true ), (array) $graphs ), 'is_array' ) );
+    }
+
+    /** @return array[] `workflow_id` and decoded `graph` of each version a run that hasn't finished is pinned to. */
+    public static function open_run_graphs(): array {
+        global $wpdb;
+        $rows   = $wpdb->get_results(
+            $wpdb->prepare(
+                'SELECT workflow_id, graph FROM %i WHERE id IN (SELECT DISTINCT version_id FROM %i WHERE status IN (%s, %s, %s))',
+                self::table(),
+                RunStore::table(),
+                RunStore::STATUS_QUEUED,
+                RunStore::STATUS_RUNNING,
+                RunStore::STATUS_WAITING
+            ),
+            ARRAY_A
+        );
+        $graphs = [];
+        foreach ( (array) $rows as $row ) {
+            $graph = json_decode( (string) $row['graph'], true );
+            if ( is_array( $graph ) ) {
+                $graphs[] = [
+                    'workflow_id' => (int) $row['workflow_id'],
+                    'graph'       => $graph,
+                ];
+            }
+        }
+        return $graphs;
     }
 
     /**

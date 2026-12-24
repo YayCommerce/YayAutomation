@@ -142,7 +142,7 @@ final class DueSweep {
     public function sweep(): void {
         try {
             $this->schedule_next();
-            // Until DB 15 is in, claims have no expiry: the next sweep catches up on today.
+            // Until DB 20 is in, claims have no expiry: the next sweep catches up on today.
             if ( ! Schema::due_ready() ) {
                 return;
             }

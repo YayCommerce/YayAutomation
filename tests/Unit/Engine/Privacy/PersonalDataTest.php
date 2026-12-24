@@ -17,7 +17,7 @@ final class PersonalDataTest extends TestCase {
         $this->db = new FakeWpdb();
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the store reads the global.
         $GLOBALS['wpdb']                  = $this->db;
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
     }
 
     protected function tearDown(): void {

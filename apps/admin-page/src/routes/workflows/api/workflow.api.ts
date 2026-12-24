@@ -38,7 +38,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request<T>(response: ResponsePromise): Promise<T> {
+export async function request<T>(response: ResponsePromise): Promise<T> {
   try {
     return await response.json<T>();
   } catch (error) {

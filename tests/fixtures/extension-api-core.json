@@ -21,6 +21,33 @@
             ],
             "tier": "lite"
         },
+        "add_mailchimp_contact": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "account",
+                "audience",
+                "email",
+                "first_name",
+                "last_name",
+                "tags",
+                "double_opt_in"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
+        "add_mailchimp_tags": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "account",
+                "audience",
+                "email",
+                "tags"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
         "add_order_note": {
             "kind": "action",
             "category": "order",
@@ -372,6 +399,19 @@
             "outputs": [],
             "tier": "lite"
         },
+        "send_discord_message": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "post_with",
+                "account",
+                "url",
+                "channel",
+                "message"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
         "send_email": {
             "kind": "action",
             "category": "email",
@@ -379,6 +419,7 @@
                 "from",
                 "to",
                 "subject",
+                "preheader",
                 "heading",
                 "message"
             ],
@@ -386,6 +427,33 @@
                 "to"
             ],
             "tier": "lite"
+        },
+        "send_google_chat_message": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "url",
+                "message"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
+        "send_http_request": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "method",
+                "url",
+                "account",
+                "body",
+                "json",
+                "headers",
+                "fields"
+            ],
+            "outputs": [
+                "status"
+            ],
+            "tier": "pro"
         },
         "send_internal_email": {
             "kind": "action",
@@ -400,6 +468,42 @@
                 "to"
             ],
             "tier": "lite"
+        },
+        "send_slack_message": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "post_with",
+                "account",
+                "url",
+                "send_to",
+                "channel",
+                "person",
+                "message",
+                "thread"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
+        "send_telegram_message": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "account",
+                "chat",
+                "message"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
+        "send_to_zapier_make": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "url"
+            ],
+            "outputs": [],
+            "tier": "pro"
         },
         "set_variable": {
             "kind": "action",
@@ -498,6 +602,15 @@
                 "until"
             ],
             "tier": "pro"
+        },
+        "webhook_received": {
+            "kind": "trigger",
+            "category": "flow",
+            "config": [
+                "fields"
+            ],
+            "outputs": [],
+            "tier": "pro"
         }
     },
     "operators": {
@@ -585,6 +698,8 @@
             "customer.registered_date": "pro",
             "customer.role": "pro",
             "customer.is_guest": "lite",
+            "customer.has_account": "lite",
+            "customer.segments": "pro",
             "customer.purchased_product_ids": "pro",
             "customer.meta": "pro",
             "customer.unsubscribed": "lite",

@@ -47,6 +47,7 @@ function fieldText(field: StepFieldMeta, raw: unknown, at?: FieldSource): string
   if (raw === undefined || raw === null) return '';
   switch (field.type) {
     case 'select':
+      if (field.remote) return (raw as { label?: string }).label ?? '';
       return raw === '' ? '' : optionLabel(field, raw);
     case 'multiselect':
       return Array.isArray(raw) ? orList(raw.map((item) => optionLabel(field, item))) : '';

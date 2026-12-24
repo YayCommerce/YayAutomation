@@ -15,7 +15,7 @@ final class ConsentTest extends TestCase {
     protected function setUp(): void {
         $this->db                         = new FakeWpdb();
         $GLOBALS['wpdb']                  = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
     }
 
     protected function tearDown(): void {
@@ -28,7 +28,7 @@ final class ConsentTest extends TestCase {
         $this->assertFalse( Consent::unsubscribe( 'ann@x.test', 'link' ) );
         $this->assertCount( 1, $this->db->calls, 'only the write' );
 
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->db->calls                  = [];
         $this->assertFalse( Consent::unsubscribe( 'ann@x.test', 'link' ) );
         $this->assertSame( [], $this->db->calls );

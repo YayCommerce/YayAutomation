@@ -65,7 +65,7 @@ $expected = [
     $wpdb->prefix . 'yaymatik_workflows',
     // DB 14 adds the consent columns and swaps `email` for `email_channel`; the rows are checked below.
     $wpdb->prefix . 'yaymatik_unsubscribes',
-    // DB 15 adds `trigger_claims.expires_on` and its key; the rows are checked below.
+    // DB 20 adds `trigger_claims.expires_on` and its key; the rows are checked below.
     $wpdb->prefix . 'yaymatik_trigger_claims',
 ];
 
@@ -835,7 +835,7 @@ switch ( $phase ) {
                     'last_activity_at' => current_time( 'mysql', true ),
                 ]
             );
-            // A plain insert, as 1.0's UnsubscribeStore::add() wrote it: that class is gone from a DB 14 build, and a DB 14 table
+            // A plain insert, as 1.0's UnsubscribeStore::add() wrote it: that class is gone from a DB 19 build, and a DB 19 table
             // fills in the channel, status and source a 1.0 row reads as.
             $wpdb->insert(
                 Schema::table( Schema::UNSUBSCRIBES ),
@@ -902,7 +902,7 @@ switch ( $phase ) {
         $unexpected = array_values( array_filter( $changed, fn( string $key ) => ! in_array( substr( $key, strpos( $key, ':' ) + 1 ), $expected, true ) ) );
         echo 'CHANGED ', implode( ', ', $changed ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         $ok( ! $unexpected, 'Snapshot: equal apart from the expected keys' . ( $unexpected ? ' (unexpected: ' . implode( ', ', $unexpected ) . ')' : '' ) );
-        $ok( '15' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 15 (' . get_option( 'yaymatik_db_version' ) . ')' );
+        $ok( '20' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 20 (' . get_option( 'yaymatik_db_version' ) . ')' );
         foreach ( [ Schema::TAGS, Schema::TAG_LINKS ] as $name ) {
             $table = Schema::table( $name );
             $ok( $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) && 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ), "{$table}: made, empty" );
@@ -1765,7 +1765,7 @@ switch ( $phase ) {
         $kid = $child ? RunStore::find( $child[0] ) : null;
         $ok( 1 === count( $child ) && $kid && 0 === strpos( (string) $kid['subject'], 'call:' ) && ( $caller[0] ?? 0 ) === (int) $kid['parent_run_id'], 'Call: one child run, on a call: subject, with the caller as parent' );
         $ok( $kid && RunStore::STATUS_COMPLETED === $kid['status'] && 42.5 === (float) ( $kid['scope']['trigger']['qty'] ?? 0 ), 'Call: the child completes with the typed input (' . wp_json_encode( $kid['scope']['trigger'] ?? null ) . ')' );
-        $ok( '15' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 15' );
+        $ok( '20' === get_option( 'yaymatik_db_version' ), 'Call: yaymatik_db_version is still 20' );
         foreach ( [ (int) $call['caller'], (int) $call['child'] ] as $flow_id ) {
             WorkflowStore::deactivate( $flow_id );
             WorkflowStore::delete( $flow_id );

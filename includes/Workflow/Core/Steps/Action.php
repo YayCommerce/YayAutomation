@@ -48,6 +48,11 @@ abstract class Action extends Step {
         return array_values( array_diff( array_unique( $items ), DataRegistry::ALWAYS ) );
     }
 
+    /** Whether it acts on the customer's account, so a guest is skipped. */
+    public function needs_account(): bool {
+        return false;
+    }
+
     /** Whether `run()` changes or sends something; false only for an action that reads or computes. A test run calls `test()` in place of `run()` when true. */
     public function has_effects(): bool {
         return true;

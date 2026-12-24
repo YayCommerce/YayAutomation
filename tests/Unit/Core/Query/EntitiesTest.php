@@ -15,16 +15,27 @@ use YayMatik\Workflow\DataItems\ProductData;
 /** Customers, products and coupons read their declared fields, and only those. */
 final class EntitiesTest extends TestCase {
 
+    private const ORDER_TABLES = [
+        'orders'      => 'wp_wc_orders',
+        'addresses'   => 'wp_wc_order_addresses',
+        'operational' => 'wp_wc_order_operational_data',
+        'meta'        => 'wp_wc_orders_meta',
+        'posts'       => 'wp_posts',
+        'postmeta'    => 'wp_postmeta',
+        'users'       => 'wp_users',
+        'usermeta'    => 'wp_usermeta',
+    ];
+
     protected function setUp(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
     }
 
     protected function tearDown(): void {
         $GLOBALS['yaymatik_test_options'] = [];
     }
 
-    private function customers(): CustomerEntity {
-        return new CustomerEntity( 'wp_users', 'wp_usermeta', 'wp_2_capabilities', fn() => 'utf8mb4_unicode_520_ci' );
+    private function customers( bool $hpos = true ): CustomerEntity {
+        return new CustomerEntity( $hpos, self::ORDER_TABLES, 'wp_2_capabilities', [ 'wc-pending', 'wc-processing', 'wc-completed' ], [ 'wc-processing', 'wc-completed' ], fn() => 'utf8mb4_unicode_520_ci' );
     }
 
     private function products(): PostEntity {
@@ -134,30 +145,71 @@ final class EntitiesTest extends TestCase {
         );
     }
 
-    public function test_customers_are_the_accounts_with_the_customer_role_of_this_blog(): void {
+    public function test_customers_are_accounts_with_the_customer_role_and_guests_by_lowercased_email(): void {
         list( $sql, $params ) = $this->compiler( $this->customers(), new CustomerData() )->count( [] );
-        $this->assertStringContainsString( 'INNER JOIN %i cap ON cap.user_id = b.ID AND cap.meta_key = %s', $sql );
-        $this->assertStringContainsString( 'cap.meta_value LIKE %s', $sql );
-        $this->assertSame( [ 'wp_users', 'wp_usermeta', 'wp_2_capabilities', '%"customer";b:1;%' ], $params );
+        $this->assertStringContainsString( 'INNER JOIN %i ac ON ac.user_id = a.ID AND ac.meta_key = %s AND ac.meta_value LIKE %s', $sql );
+        $this->assertStringContainsString( "CONVERT( (SELECT MAX(ae.meta_value) FROM %i ae WHERE ae.user_id = a.ID AND ae.meta_key = 'billing_email') USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci, ''), CONVERT( a.user_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci)) AS email", $sql );
+        $this->assertStringContainsString( 'g.customer_id = 0', $sql );
+        $this->assertStringContainsString( 'GROUP BY LOWER(g.billing_email)', $sql );
+        $this->assertContains( 'wp_2_capabilities', $params );
+        $this->assertContains( '%"customer";b:1;%', $params );
+        $this->assertContains( 'wc-pending', $params );
+        $this->assertSame( preg_match_all( '/%[sdi]/', $sql ), count( $params ) );
     }
 
-    public function test_the_email_falls_back_to_the_account_as_the_run_reads_it(): void {
+    public function test_a_guest_with_an_accounts_email_is_that_account(): void {
+        foreach ( [ true, false ] as $hpos ) {
+            list( $sql ) = $this->compiler( $this->customers( $hpos ), new CustomerData() )->count( [] );
+            // Guest orders whose email is an account's, from the account or its billing address, are left to the account.
+            $this->assertStringContainsString( 'SELECT CONVERT( x.user_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci AS email', $sql );
+            $this->assertStringContainsString( "UNION SELECT CONVERT( xe.meta_value USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci FROM %i xe INNER JOIN %i xb ON xb.user_id = xe.user_id AND xb.meta_key = %s AND xb.meta_value LIKE %s WHERE xe.meta_key = 'billing_email'", $sql );
+            $this->assertStringContainsString( 'ke.email IS NULL', $sql );
+            $this->assertStringContainsString( $hpos ? 'ON ke.email = g.billing_email' : 'ON ke.email = ge.meta_value', $sql );
+        }
+    }
+
+    public function test_one_person_narrows_both_halves(): void {
+        list( $sql, $params ) = $this->compiler( $this->customers()->only( 0, ' Guest@Shop.Test ' ), new CustomerData() )->count( [] );
+        $this->assertStringContainsString( 'WHERE a.ID = %d', $sql );
+        $this->assertStringContainsString( 'AND g.billing_email = %s', $sql );
+        $this->assertSame( 'guest@shop.test', end( $params ) );
+        list( $sql ) = $this->compiler( $this->customers()->only( 7, 'a@shop.test' ), new CustomerData() )->count( [] );
+        $this->assertStringContainsString( 'AND 1 = 0', $sql );
+    }
+
+    public function test_billing_details_read_the_account_or_the_guests_first_order(): void {
         $rule                 = [
-            'field'     => 'customer.email',
-            'operator'  => 'ends_with',
-            'value'     => '@shop.test',
+            'field'     => 'customer.first_name',
+            'operator'  => 'equal',
+            'value'     => 'Zed',
             'valueType' => 'value',
         ];
         list( $sql, $params ) = $this->compiler( $this->customers(), new CustomerData() )->count( [ 'rules' => [ $rule ] ] );
-        $this->assertStringContainsString( "COALESCE(NULLIF(m1.meta_value, ''), b.user_email) LIKE %s", $sql );
-        $this->assertContains( 'billing_email', $params );
-        $this->assertSame( '%@shop.test', end( $params ) );
-
-        $rule['field']        = 'customer.first_name';
-        list( $sql, $params ) = $this->compiler( $this->customers(), new CustomerData() )->count( [ 'rules' => [ $rule ] ] );
-        $this->assertStringContainsString( "COALESCE(NULLIF(m1.meta_value, ''), m2.meta_value)", $sql );
+        $this->assertStringContainsString( "CASE WHEN b.user_id > 0 THEN COALESCE(NULLIF(m1.meta_value, ''), m2.meta_value) ELSE ga.first_name END = %s", $sql );
+        $this->assertStringContainsString( "LEFT JOIN %i ga ON ga.order_id = b.order_id AND ga.address_type = 'billing'", $sql );
         $this->assertContains( 'billing_first_name', $params );
-        $this->assertContains( 'first_name', $params );
+        $this->assertSame( preg_match_all( '/%[sdi]/', $sql ), count( $params ) );
+        list( $sql, $params ) = $this->compiler( $this->customers( false ), new CustomerData() )->count( [ 'rules' => [ $rule ] ] );
+        $this->assertStringContainsString( 'ELSE g_first_name.meta_value END = %s', $sql );
+        $this->assertContains( '_billing_first_name', $params );
+        $this->assertSame( preg_match_all( '/%[sdi]/', $sql ), count( $params ) );
+    }
+
+    public function test_has_an_account_is_a_flag_on_the_row(): void {
+        $rule        = [
+            'field'     => 'customer.has_account',
+            'operator'  => 'is_false',
+            'value'     => '',
+            'valueType' => 'value',
+        ];
+        list( $sql ) = $this->compiler( $this->customers(), new CustomerData() )->count( [ 'rules' => [ $rule ] ] );
+        $this->assertStringContainsString( 'NOT COALESCE((b.user_id > 0), 0)', $sql );
+    }
+
+    public function test_a_page_after_a_guest_reads_on_from_its_negative_id(): void {
+        list( $sql, $params ) = $this->compiler( $this->customers(), new CustomerData() )->ids( [], '-999999999999990', 5 );
+        $this->assertStringContainsString( 'b.id < %d ORDER BY b.id DESC LIMIT %d', $sql );
+        $this->assertSame( [ -999999999999990, 5 ], array_slice( $params, -2 ) );
     }
 
     public function test_products_and_coupons_leave_out_trash_and_drafts_of_the_editor(): void {
@@ -204,11 +256,12 @@ final class EntitiesTest extends TestCase {
         $fields = ( new CustomerData() )->fields();
         $this->assertArrayNotHasKey( 'meta', $fields );
         $this->assertArrayNotHasKey( 'registered_date', $fields );
-        $this->assertSame( [ 'email', 'first_name', 'last_name', 'phone', 'billing_country', 'tags' ], array_keys( array_filter( $fields, fn( array $field ) => ! empty( $field['query'] ) ) ) );
+        $this->assertSame( [ 'email', 'first_name', 'last_name', 'phone', 'billing_country', 'has_account', 'tags' ], array_keys( array_filter( $fields, fn( array $field ) => ! empty( $field['query'] ) ) ) );
     }
 
     public function test_rows_are_referred_to_as_the_run_loads_them(): void {
         $this->assertSame( 'customer:user:12', $this->customers()->ref( 12 )->key() );
+        $this->assertSame( 'customer:order:34', $this->customers()->ref( 34 - CustomerEntity::GUEST_OFFSET )->key() );
         $this->assertSame( 'product:7', $this->products()->ref( 7 )->key() );
         $this->assertSame( 'coupon:9', $this->coupons()->ref( 9 )->key() );
     }

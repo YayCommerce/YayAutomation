@@ -606,7 +606,7 @@ try {
         $compare( 'customers', 'customer.tags', array_values( $people ), fn( int $id ) => TagStore::customer_tags( TagStore::owner( new WC_Customer( $id ) ) ) );
 
         $collation = (string) $wpdb->get_var( $wpdb->prepare( 'SELECT TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s', $wpdb->users ) );
-        echo "INFO {$wpdb->users} is {$collation}; tag_links.email is " . YayMatik\Workflow\Core\Query\CustomerEntity::links_collation() . "\n";
+        echo "INFO {$wpdb->users} is {$collation}; tag_links.email is " . YayMatik\Workflow\Core\Query\CustomerEntity::collation( Schema::table( Schema::TAG_LINKS ), 'email' ) . "\n";
         foreach ( [ 'matches_any', 'matches_none' ] as $operator ) {
             list( $sql, $params ) = Lists::compiler( 'customers' )->ids(
                 [

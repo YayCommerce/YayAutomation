@@ -38,7 +38,7 @@ final class TagActionsTest extends TestCase {
         $this->db = new FakeWpdb();
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the store reads the global.
         $GLOBALS['wpdb']                  = $this->db;
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->filters                    = $GLOBALS['yaymatik_test_filters'] ?? [];
     }
 
@@ -152,7 +152,7 @@ final class TagActionsTest extends TestCase {
     }
 
     public function test_before_the_tables_are_installed_they_fail_and_may_be_retried(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '12' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '17' ];
         $result                           = ( new AddOrderTag() )->run( self::scope( [ 'order' => new \WC_Order( [ 'id' => 7 ] ) ] ), self::CONFIG );
 
         $this->assertTrue( $result->is_failed() );

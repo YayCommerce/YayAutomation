@@ -15,7 +15,7 @@ final class SearchRoutesTest extends TestCase {
         $this->db = new FakeWpdb();
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the store reads the global.
         $GLOBALS['wpdb']                  = $this->db;
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
     }
 
     protected function tearDown(): void {
@@ -83,7 +83,7 @@ final class SearchRoutesTest extends TestCase {
     }
 
     public function test_before_the_tables_are_installed_it_says_so(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '12' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '17' ];
         $error                            = $this->search(
             [
                 'term'    => '',

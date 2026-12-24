@@ -57,7 +57,7 @@ final class EmailStackTest extends TestCase {
     protected function setUp(): void {
         $GLOBALS['yaymatik_test_options'] = [
             UnsubscribeLink::SECRET_OPTION => 'secret',
-            'yaymatik_db_version'          => '14',
+            'yaymatik_db_version'          => '19',
         ];
         $this->filters                    = $GLOBALS['yaymatik_test_filters'] ?? [];
         foreach ( $this->saved as $class => $names ) {

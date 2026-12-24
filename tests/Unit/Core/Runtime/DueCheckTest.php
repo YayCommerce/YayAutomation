@@ -53,7 +53,7 @@ final class DueCheckTest extends TestCase {
     protected function setUp(): void {
         $GLOBALS['yaymatik_test_options'] = [
             'timezone_string'     => 'Europe/Berlin',
-            'yaymatik_db_version' => '15',
+            'yaymatik_db_version' => '20',
         ];
         $GLOBALS['wpdb']                  = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $this->plugin                     = new FakeDueItems();

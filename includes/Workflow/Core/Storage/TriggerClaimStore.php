@@ -24,7 +24,7 @@ final class TriggerClaimStore {
         global $wpdb;
         $now = time();
         if ( null === $expires_on ) {
-            // No `expires_on` in the insert: while DB 15 installs, the column may not be there yet.
+            // No `expires_on` in the insert: while DB 20 installs, the column may not be there yet.
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write; the unique key decides who wins.
             $done = $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (workflow_id, subject, claimed_at) VALUES (%d, %s, %s)', self::table(), $workflow_id, $subject, gmdate( 'Y-m-d H:i:s', $now ) ) );
         } else {

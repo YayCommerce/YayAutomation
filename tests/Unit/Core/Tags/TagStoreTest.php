@@ -33,7 +33,7 @@ final class TagStoreTest extends TestCase {
         $this->db = new FakeWpdb();
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the store reads the global.
         $GLOBALS['wpdb']                  = $this->db;
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->filters                    = $GLOBALS['yaymatik_test_filters'] ?? [];
         $GLOBALS['yaymatik_test_filters'] = [
             TagStore::ADDED_HOOK => [
@@ -385,7 +385,7 @@ final class TagStoreTest extends TestCase {
     }
 
     public function test_not_ready_reads_and_writes_throw_and_delete_hooks_do_nothing(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '12' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '17' ];
         foreach ( [
             fn() => TagStore::customer_tags( TagStore::owner( new EmailCustomer( 'g@x.test' ) ) ),
             fn() => TagStore::order_tags( 3 ),

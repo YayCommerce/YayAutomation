@@ -68,6 +68,9 @@ class SendEmail extends Action implements EmailStep {
                 /* translators: {{ step }}: step name; keep {{ … }} as it is. */
                 ->required( __( '{{ step }} needs a subject.', 'yaymatik-automation-for-woocommerce' ) )
                 ->variables(),
+            Field::text( 'preheader', __( 'Preview text', 'yaymatik-automation-for-woocommerce' ) )
+                ->variables()
+                ->help( __( 'Shown after the subject in most inboxes.', 'yaymatik-automation-for-woocommerce' ) ),
             Field::text( 'heading', __( 'Heading', 'yaymatik-automation-for-woocommerce' ) )
                 ->variables()
                 ->help( __( 'Shown at the top of the email. Leave blank to use the subject.', 'yaymatik-automation-for-woocommerce' ) ),
@@ -155,10 +158,27 @@ class SendEmail extends Action implements EmailStep {
             'subject' => $subject,
             'heading' => $heading,
             // WooCommerce's template; the mailer inlines its styles when it sends.
-            'body'    => WC()->mailer()->wrap_message( $heading, $body ),
+            'body'    => self::with_preheader( WC()->mailer()->wrap_message( $heading, $body ), self::plain_line( $config['preheader'] ?? '', $values ) ),
             'headers' => self::headers( self::MODE_SEND === $mode ? $unsubscribe : '' ),
             'raw'     => false,
         ];
+    }
+
+    /**
+     * The preview text as the first thing in the body, hidden: inboxes show the first text they find, and the template's heading comes before the message.
+     *
+     * @param string $html
+     * @param string $preheader
+     */
+    public static function with_preheader( string $html, string $preheader ): string {
+        if ( '' === $preheader ) {
+            return $html;
+        }
+        // WooCommerce's style inliner drops `display:none` elements unless they carry this class.
+        $hidden = '<div class="-emogrifier-keep" style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all;font-size:1px;line-height:1px;">' . esc_html( $preheader ) . '</div>';
+        $count  = 0;
+        $html   = (string) preg_replace_callback( '#<body\b[^>]*>#i', fn( array $tag ) => $tag[0] . $hidden, $html, 1, $count );
+        return $count ? $html : $hidden . $html;
     }
 
     /**

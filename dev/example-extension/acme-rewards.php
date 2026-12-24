@@ -79,14 +79,33 @@ final class Acme_Rewards {
         }
 
         // 2. A data field on a core item: a condition ("Points balance is greater than 500") and a merge tag.
+        // `user_meta` names where it is stored, so Get customers and segments can filter on it too.
         $module->data_fields(
             'customer',
             [
                 'acme_rewards_points' => [
-                    'label'  => __( 'Points balance', 'acme-rewards' ),
-                    'type'   => 'number',
-                    'value'  => [ $this, 'customer_points' ],
-                    'sample' => 340,
+                    'label'     => __( 'Points balance', 'acme-rewards' ),
+                    'type'      => 'number',
+                    'value'     => [ $this, 'customer_points' ],
+                    'sample'    => 340,
+                    'user_meta' => 'acme_points',
+                ],
+            ]
+        );
+
+        // 2b. A ready-made group on YayMatik Pro's segments page.
+        $module->segment_template(
+            'acme_rewards_collectors',
+            [
+                'label'       => __( 'Points collectors', 'acme-rewards' ),
+                'description' => __( 'Customers with more than 500 points to spend.', 'acme-rewards' ),
+                'rules'       => [
+                    [
+                        'field'     => 'customer.acme_rewards_points',
+                        'operator'  => 'greater_than',
+                        'value'     => '500',
+                        'valueType' => 'value',
+                    ],
                 ],
             ]
         );

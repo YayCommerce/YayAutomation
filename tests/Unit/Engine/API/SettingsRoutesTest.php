@@ -15,7 +15,7 @@ final class SettingsRoutesTest extends TestCase {
         $this->db = new FakeWpdb();
         // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the stores read the global.
         $GLOBALS['wpdb']                  = $this->db;
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
     }
 
     protected function tearDown(): void {
@@ -105,7 +105,7 @@ final class SettingsRoutesTest extends TestCase {
         $this->db->results = [ [], false ];
         $this->assertNull( SettingsRoutes::get_instance()->opt_in_impact()['optedIn'] );
 
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->db->results                = [ [] ];
         $this->assertNull( SettingsRoutes::get_instance()->opt_in_impact()['optedIn'], 'another load is installing' );
 

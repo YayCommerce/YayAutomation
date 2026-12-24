@@ -24,6 +24,8 @@ final class TagRulesTest extends TestCase {
         'meta'        => 'wp_wc_orders_meta',
         'posts'       => 'wp_posts',
         'postmeta'    => 'wp_postmeta',
+        'users'       => 'wp_users',
+        'usermeta'    => 'wp_usermeta',
     ];
 
     private const LINKS = 'EXISTS ( SELECT 1 FROM %i l JOIN %i t ON t.id = l.tag_id WHERE t.tag_key IN (KEYS) AND l.object_type = %s AND ';
@@ -36,7 +38,7 @@ final class TagRulesTest extends TestCase {
     }
 
     protected function setUp(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
     }
 
     protected function tearDown(): void {
@@ -47,7 +49,7 @@ final class TagRulesTest extends TestCase {
      * @param string $collation
      */
     private static function customers( string $collation = 'utf8mb4_unicode_520_ci' ): CustomerEntity {
-        return new CustomerEntity( 'wp_users', 'wp_usermeta', 'wp_capabilities', fn() => $collation );
+        return new CustomerEntity( true, self::TABLES, 'wp_capabilities', [ 'wc-processing' ], [ 'wc-processing' ], fn() => $collation );
     }
 
     /**
@@ -104,12 +106,15 @@ final class TagRulesTest extends TestCase {
         }
     }
 
-    public function test_an_account_reads_its_own_links_or_its_account_emails_and_no_meta(): void {
+    public function test_a_customer_reads_its_account_links_or_its_account_or_guest_email(): void {
         list( $sql, $params ) = self::where( self::compiler( self::customers(), new CustomerData() ), 'customer.tags', 'matches_any', [ 'vip' ] );
-        $own                  = self::links( '%s' ) . "l.object_id = b.ID AND l.email = '' )";
-        $email                = self::links( '%s' ) . 'l.object_id = 0 AND l.email = CONVERT( LOWER( b.user_email ) USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci )';
+        $own                  = self::links( '%s' ) . "l.object_id = b.user_id AND l.email = '' )";
+        $email                = self::links( '%s' ) . 'l.object_id = 0 AND l.email = CONVERT( b.tag_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci )';
         $this->assertStringContainsString( "( {$own} OR {$email} )", $sql );
-        $this->assertStringNotContainsString( 'billing_email', $sql );
+        $this->assertStringContainsString( 'LOWER(CONVERT( a.user_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci) AS tag_email', $sql, 'an account: its account email, never its billing email' );
+        $this->assertStringContainsString( 'LOWER(g.billing_email) AS tag_email', $sql, 'a guest: its billing email' );
+        list( $posts ) = self::where( self::compiler( new CustomerEntity( false, self::TABLES, 'wp_capabilities', [ 'wc-processing' ], [ 'wc-processing' ], fn() => 'utf8mb4_unicode_520_ci' ), new CustomerData() ), 'customer.tags', 'matches_any', [ 'vip' ] );
+        $this->assertStringContainsString( 'LOWER(ge.meta_value) AS tag_email', $posts, 'a guest on the posts store: its billing email' );
         $this->assertSame( [ 'wp_yaymatik_tag_links', 'wp_yaymatik_tags', 'vip', 'customer', 'wp_yaymatik_tag_links', 'wp_yaymatik_tags', 'vip', 'customer' ], array_slice( $params, -8 ) );
     }
 
@@ -200,11 +205,13 @@ final class TagRulesTest extends TestCase {
     public function test_the_collation_is_read_only_when_a_customer_tag_rule_is_compiled(): void {
         $reads    = 0;
         $entity   = new CustomerEntity(
-            'wp_users',
-            'wp_usermeta',
+            true,
+            self::TABLES,
             'wp_capabilities',
-            function () use ( &$reads ) {
-                ++$reads;
+            [ 'wc-processing' ],
+            [ 'wc-processing' ],
+            function ( string $table ) use ( &$reads ) {
+                $reads += 'wp_yaymatik_tag_links' === $table ? 1 : 0;
                 return 'utf8mb4_unicode_ci';
             }
         );
@@ -216,8 +223,24 @@ final class TagRulesTest extends TestCase {
     }
 
     public function test_a_tag_rule_before_the_tables_are_installed_fails_the_step(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '12' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '17' ];
         $this->expectException( TagsNotReady::class );
         self::where( self::compiler( self::orders( true ), new OrderData() ), 'order.tags', 'matches_none', [ 'vip' ] );
+    }
+
+    public function test_a_customer_tag_rule_before_the_tables_are_installed_fails_the_step_before_reading_the_collation(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '17' ];
+        $this->expectException( TagsNotReady::class );
+        $entity = new CustomerEntity(
+            true,
+            self::TABLES,
+            'wp_capabilities',
+            [ 'wc-processing' ],
+            [ 'wc-processing' ],
+            function () {
+                throw new \RuntimeException( 'no links table' );
+            }
+        );
+        self::where( self::compiler( $entity, new CustomerData() ), 'customer.tags', 'matches_any', [ 'vip' ] );
     }
 }

@@ -25,8 +25,12 @@ final class WorkflowStore {
         return $workflows;
     }
 
-    public static function find( int $id ): ?array {
-        $rows = self::select( 'WHERE w.id = %d', [ $id ], true );
+    /**
+     * @param int  $id
+     * @param bool $hidden Also a broadcast's hidden workflow: only the runtime and broadcasts read those.
+     */
+    public static function find( int $id, bool $hidden = false ): ?array {
+        $rows = self::select( 'WHERE w.id = %d', [ $id ], true, $hidden );
         return $rows ? self::to_array( $rows[0] ) : null;
     }
 
@@ -205,7 +209,7 @@ final class WorkflowStore {
     /** @return string[]|null Null on a query error. */
     private static function query_active_trigger_ids(): ?array {
         global $wpdb;
-        $ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT trigger_id FROM %i WHERE status = 'active' ORDER BY trigger_id", self::table() ) );
+        $ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT trigger_id FROM %i WHERE status = 'active' AND hidden = 0 ORDER BY trigger_id", self::table() ) );
         return '' === $wpdb->last_error ? $ids : null;
     }
 
@@ -214,12 +218,13 @@ final class WorkflowStore {
      *
      * @param string $name
      * @param array  $graph
+     * @param bool   $hidden A broadcast's: left out of every list, count and trigger lookup.
      * @return array|\WP_Error
      */
-    public static function create( string $name, array $graph ) {
+    public static function create( string $name, array $graph, bool $hidden = false ) {
         $id    = 0;
         $saved = self::transaction(
-            function () use ( $name, $graph, &$id ) {
+            function () use ( $name, $graph, $hidden, &$id ) {
                 global $wpdb;
                 $time = current_time( 'mysql', true );
                 $ok   = $wpdb->insert(
@@ -228,10 +233,11 @@ final class WorkflowStore {
                         'name'       => $name,
                         'status'     => 'inactive',
                         'trigger_id' => self::trigger_id( $graph ),
+                        'hidden'     => $hidden ? 1 : 0,
                         'created_at' => $time,
                         'updated_at' => $time,
                     ],
-                    [ '%s', '%s', '%s', '%s', '%s' ]
+                    [ '%s', '%s', '%s', '%d', '%s', '%s' ]
                 );
                 if ( ! $ok ) {
                     return false;
@@ -241,7 +247,7 @@ final class WorkflowStore {
                 return $version && self::write( $id, [ 'live_version_id' => $version ] );
             }
         );
-        return is_wp_error( $saved ) ? $saved : self::find( $id );
+        return is_wp_error( $saved ) ? $saved : self::find( $id, $hidden );
     }
 
     /**
@@ -434,7 +440,7 @@ final class WorkflowStore {
     }
 
     /**
-     * Permanent delete with its versions; its runs stay. Then fires `yaymatik_workflow_deleted`.
+     * Permanent delete with its versions and incoming webhook; its runs stay. Then fires `yaymatik_workflow_deleted`.
      *
      * @param int $id
      * @return true|\WP_Error
@@ -445,7 +451,7 @@ final class WorkflowStore {
             self::transaction(
                 function () use ( $id ) {
                     global $wpdb;
-                    return VersionStore::delete_for_workflow( $id ) && false !== $wpdb->delete( self::table(), [ 'id' => $id ], [ '%d' ] );
+                    return VersionStore::delete_for_workflow( $id ) && false !== $wpdb->delete( self::table(), [ 'id' => $id ], [ '%d' ] ) && HookStore::delete_for_workflow( $id );
                 }
             ),
             $id
@@ -562,9 +568,13 @@ final class WorkflowStore {
      * @param string $where SQL with placeholders for `$args`, on alias `w`.
      * @param array  $args
      * @param bool   $with_draft
+     * @param bool   $hidden
      */
-    private static function select( string $where, array $args, bool $with_draft ): array {
+    private static function select( string $where, array $args, bool $with_draft, bool $hidden = false ): array {
         global $wpdb;
+        if ( ! $hidden ) {
+            $where = ( '' === $where ? 'WHERE' : $where . ' AND' ) . ' w.hidden = 0';
+        }
         $versions = VersionStore::table();
         $columns  = 'w.*, l.graph AS live_graph, l.layout AS live_layout';
         $joins    = 'LEFT JOIN %i l ON l.id = w.live_version_id';

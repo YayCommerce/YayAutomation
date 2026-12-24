@@ -111,7 +111,7 @@ $dispatch = function ( array $order_ids ) {
 
 try {
     $ok( 'settings' === $wpdb->get_row( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $wpdb->prefix . 'yaymatik_workflows', 'settings' ), ARRAY_A )['Field'], 'the workflows table has the settings column' );
-    $ok( '15' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 15 (' . get_option( 'yaymatik_db_version' ) . ')' );
+    $ok( '20' === get_option( 'yaymatik_db_version' ), 'yaymatik_db_version is 20 (' . get_option( 'yaymatik_db_version' ) . ')' );
 
     echo "--- PATCH through REST\n";
     $id = $flow( 'rest', [ 'order_created' ] );

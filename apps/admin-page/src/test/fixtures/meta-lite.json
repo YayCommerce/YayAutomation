@@ -1174,6 +1174,14 @@
                         "default": ""
                     },
                     {
+                        "key": "preheader",
+                        "type": "text",
+                        "label": "Preview text",
+                        "variables": true,
+                        "help": "Shown after the subject in most inboxes.",
+                        "default": ""
+                    },
+                    {
                         "key": "heading",
                         "type": "text",
                         "label": "Heading",
@@ -1844,7 +1852,7 @@
                 "category": "flow",
                 "requires": [],
                 "label": "Get customers",
-                "description": "Find the customer accounts that match filters, to count them or go through them.",
+                "description": "Find customers and guests that match rules, to count them or go through them.",
                 "icon": "users",
                 "summary": "{{ config.rules }}",
                 "onError": "stop",
@@ -2097,6 +2105,14 @@
                 "outputs": [],
                 "facts": []
             },
+            "webhook_received": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "trigger",
+                "label": "Webhook received",
+                "outputs": [],
+                "facts": []
+            },
             "wait_until": {
                 "module": "yaymatik",
                 "plugin": "YayMatik Pro",
@@ -2172,6 +2188,75 @@
                         "label": "Roles after"
                     }
                 ],
+                "facts": []
+            },
+            "send_http_request": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send HTTP request",
+                "outputs": [
+                    {
+                        "key": "status",
+                        "label": "Response status"
+                    }
+                ],
+                "facts": []
+            },
+            "send_to_zapier_make": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send to Zapier or Make",
+                "outputs": [],
+                "facts": []
+            },
+            "send_slack_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Slack message",
+                "outputs": [],
+                "facts": []
+            },
+            "send_discord_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Discord message",
+                "outputs": [],
+                "facts": []
+            },
+            "send_google_chat_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Google Chat message",
+                "outputs": [],
+                "facts": []
+            },
+            "send_telegram_message": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send Telegram message",
+                "outputs": [],
+                "facts": []
+            },
+            "add_mailchimp_contact": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Add or update Mailchimp contact",
+                "outputs": [],
+                "facts": []
+            },
+            "add_mailchimp_tags": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Add Mailchimp tags",
+                "outputs": [],
                 "facts": []
             },
             "ab_split": {
@@ -5665,6 +5750,14 @@
                         "conditional": true
                     },
                     {
+                        "key": "customer.has_account",
+                        "label": "Has an account",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true,
+                        "queryable": true
+                    },
+                    {
                         "key": "customer.unsubscribed",
                         "label": "Customer unsubscribed",
                         "type": "boolean",
@@ -6114,6 +6207,7 @@
             "missingData": "%s data isn’t available at this step.",
             "missingDataIn": "%1$s data isn’t available at this step. Choose a trigger that gives it, or put the step inside a For each over %2$s.",
             "mayRefire": "This step can set off this workflow’s own trigger. The workflow won’t start again from it.",
+            "guestsSkipped": "Guests have no account, so this step skips them. To leave them out, add the rule “Has an account is true” to Get customers.",
             "callSelf": "This step calls its own workflow.",
             "callTargetGone": "The called workflow was deleted. This step will be skipped.",
             "callTargetOff": "The called workflow is off. This step will be skipped until it is turned on.",
@@ -6149,7 +6243,8 @@
             "queryField": "This data can’t filter the list. Choose other data.",
             "queryValue": "A filter compares with a fixed value.",
             "queryRules": "Use 10 rules or fewer, and groups one level deep.",
-            "queryList": "Choose between 1 and 50 values."
+            "queryList": "Choose between 1 and 50 values.",
+            "segmentLoop": "A segment can’t be in itself, even through another segment."
         },
         "proMissing": {
             "steps": [
@@ -6158,11 +6253,20 @@
                 "customer_total_spend_reaches",
                 "user_logged_in",
                 "customer_logged_in",
+                "webhook_received",
                 "wait_until",
                 "resend_wc_email",
                 "update_order_meta",
                 "update_customer_meta",
                 "change_customer_role",
+                "send_http_request",
+                "send_to_zapier_make",
+                "send_slack_message",
+                "send_discord_message",
+                "send_google_chat_message",
+                "send_telegram_message",
+                "add_mailchimp_contact",
+                "add_mailchimp_tags",
                 "ab_split"
             ],
             "fields": [
@@ -6174,6 +6278,7 @@
                 "customer.registered_date",
                 "customer.role",
                 "customer.purchased_product_ids",
+                "customer.segments",
                 "customer.meta",
                 "order.discount_total",
                 "order.shipping_total",

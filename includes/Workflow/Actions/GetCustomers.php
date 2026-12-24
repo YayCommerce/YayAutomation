@@ -3,7 +3,7 @@ namespace YayMatik\Workflow\Actions;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Get customers: the customer accounts that match. */
+/** Get customers: the customers, accounts and guests, that match. */
 class GetCustomers extends GetData {
 
     public const ID = 'get_customers';
@@ -17,7 +17,7 @@ class GetCustomers extends GetData {
     }
 
     public function description(): string {
-        return __( 'Find the customer accounts that match filters, to count them or go through them.', 'yaymatik-automation-for-woocommerce' );
+        return __( 'Find customers and guests that match rules, to count them or go through them.', 'yaymatik-automation-for-woocommerce' );
     }
 
     public function icon(): string {

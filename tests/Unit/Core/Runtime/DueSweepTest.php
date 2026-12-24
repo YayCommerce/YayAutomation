@@ -51,7 +51,7 @@ final class DueSweepTest extends TestCase {
     protected function setUp(): void {
         $GLOBALS['yaymatik_test_options'] = [
             'timezone_string'                       => 'Europe/Berlin',
-            'yaymatik_db_version'                   => '15',
+            'yaymatik_db_version'                   => '20',
             // Yesterday's chain finished: no catch-up unless a test asks.
             DueSweep::SWEPT . FakeDueItems::TRIGGER => '2027-03-06',
             DueSweep::SWEPT . 'acme_points_expire'  => '2027-03-06',
@@ -328,8 +328,8 @@ final class DueSweepTest extends TestCase {
         $this->assertSame( [], $this->runs->runs );
     }
 
-    public function test_before_db_15_the_sweep_reads_nothing(): void {
-        $GLOBALS['yaymatik_test_options']['yaymatik_db_version'] = '14';
+    public function test_before_db_20_the_sweep_reads_nothing(): void {
+        $GLOBALS['yaymatik_test_options']['yaymatik_db_version'] = '19';
         $this->items( 1, '2027-03-10' );
         $this->sweep->sweep();
         $this->sweep->page( FakeDueItems::TRIGGER, '2027-03-07', '2027-03-10' );

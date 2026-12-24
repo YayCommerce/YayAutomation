@@ -20,7 +20,7 @@ final class UnsubscribeCustomerTest extends TestCase {
     protected function setUp(): void {
         $this->db                         = new FakeWpdb();
         $GLOBALS['wpdb']                  = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the store reads the global.
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
     }
 
     protected function tearDown(): void {
@@ -83,13 +83,13 @@ final class UnsubscribeCustomerTest extends TestCase {
     }
 
     public function test_not_ready_or_a_failed_write_is_unavailable_and_a_failed_read_throws(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $result                           = ( new UnsubscribeCustomer() )->run( self::scope( 'ann@x.test' ), [] );
         $this->assertTrue( $result->is_failed() && $result->is_unavailable() );
         $this->assertSame( 'Couldn’t check the customer’s email consent.', $result->message() );
         $this->assertSame( [], $this->db->calls );
 
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '14' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
         $this->db->results                = [ null, false ];
         $this->assertTrue( ( new UnsubscribeCustomer() )->run( self::scope( 'ann@x.test' ), [] )->is_unavailable(), 'the write failed' );
 

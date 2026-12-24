@@ -25,7 +25,7 @@ final class OptInTest extends TestCase {
         $this->db                         = new FakeWpdb();
         $GLOBALS['wpdb']                  = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         $GLOBALS['yaymatik_test_options'] = [
-            'yaymatik_db_version' => '14',
+            'yaymatik_db_version' => '19',
             'yaymatik_settings'   => [ 'marketing_opt_in' => true ],
         ];
         $GLOBALS['yaymatik_test_users']   = [

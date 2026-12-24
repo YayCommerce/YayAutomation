@@ -83,7 +83,7 @@ final class TriggerClaimStoreTest extends TestCase {
         $this->assertStringEndsWith( ", '2027-03-12')", $this->db->calls[0][1] );
 
         $this->assertTrue( TriggerClaimStore::claim( 3, 'user:7' ) );
-        $this->assertStringNotContainsString( 'expires_on', $this->db->calls[1][1], 'a 1.0 shaped insert, so it works while DB 15 installs' );
+        $this->assertStringNotContainsString( 'expires_on', $this->db->calls[1][1], 'a 1.0 shaped insert, so it works while DB 20 installs' );
     }
 
     public function test_a_due_key_is_one_hashed_shape_that_fits_the_subject_column(): void {

@@ -1,6 +1,8 @@
 <?php
 namespace YayMatik\Workflow\Core\Data;
 
+use YayMatik\Workflow\DataItems\CustomerData;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -23,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
  * - `conditional` bool, default true; false = display only
  * - `block`       bool, default false; a ready-made email block (HTML display), inserted on its own line
  * - `for_each`    bool, default false; a `list<entity>` field For each may run over (core's own; other plugins' lists are not sources)
- * - `query`       array, only in core's and Pro's own `define()`: how a filter reads it in SQL. `[ 'column' => name in the entity ]`, `[ 'meta' => '<custom field key>' ]`, `[ 'meta' => true ]` (the key comes from the rule), or `[ 'tags' => 'customer'|'order' ]` (the row's tag links, for entities whose `tags()` says how); optional `kind` (`unix`, `bool`), `default` (a number for a missing one), `fallback` (a declaration used when this one is blank). The SQL must equal `value()`; a field without it can't filter a Get data step
+ * - `query`       array, only in core's and Pro's own `define()`: how a filter reads it in SQL. `[ 'column' => name in the entity ]`, `[ 'meta' => '<custom field key>' ]`, `[ 'meta' => true ]` (the key comes from the rule), `[ 'tags' => 'customer'|'order' ]` (the row's tag links, for entities whose `tags()` says how), or for a list `[ 'has' => fn( string $value, Entity $entity ): [ sql, params ] ]` (a predicate per value of the rule); optional `kind` (`unix`, `bool`), `default` (a number for a missing one), `fallback` (a declaration used when this one is blank). The SQL must equal `value()`; a field without it can't filter a Get data step
  *
  * @internal Experimental: may change before Extension API v1.
  */
@@ -89,12 +91,22 @@ abstract class DataItem {
             $definitions  = (array) apply_filters( "yaymatik_data_item_{$this->id()}_fields", $defined, $this );
             $this->fields = [];
             foreach ( $definitions as $key => $definition ) {
-                // Read from `define()` only: a filter or another plugin's declaration never says how a field maps to SQL.
-                $definition['query']  = $this->declares_query() ? ( $defined[ $key ]['query'] ?? null ) : null;
+                // From `define()`; a filter or another plugin's declaration may name a custom field key, never anything else that maps to SQL.
+                $definition['query']  = $this->declares_query() ? ( $defined[ $key ]['query'] ?? $this->meta_query( $definition['query'] ?? null ) ) : null;
                 $this->fields[ $key ] = self::with_defaults( $definition );
             }
         }
         return $this->fields;
+    }
+
+    /**
+     * A query that names an account's custom field YayMatik may read, and nothing else, or null.
+     *
+     * @param mixed $query
+     */
+    private function meta_query( $query ): ?array {
+        $ok = CustomerData::ID === $this->id() && is_array( $query ) && [ 'meta' ] === array_keys( $query ) && is_string( $query['meta'] ) && '' !== $query['meta'] && ! MetaKeys::user_blocked( $query['meta'] );
+        return $ok ? $query : null;
     }
 
     /**

@@ -12,7 +12,7 @@ use YayMatik\Workflow\DataItems\OrderData;
 final class CompilerTest extends TestCase {
 
     protected function setUp(): void {
-        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '13' ];
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
     }
 
     protected function tearDown(): void {

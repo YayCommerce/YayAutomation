@@ -61,8 +61,8 @@ final class OrderEntity implements Entity {
         return new Ref( OrderData::ID, $id );
     }
 
-    public function table(): string {
-        return $this->hpos ? $this->tables['orders'] : $this->tables['posts'];
+    public function source(): array {
+        return [ '%i', [ $this->hpos ? $this->tables['orders'] : $this->tables['posts'] ] ];
     }
 
     public function id_column(): string {

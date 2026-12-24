@@ -138,7 +138,7 @@ describe('a fact key two triggers declare with different types', () => {
     const { steps, plainSummary, fieldSource } = await load();
     const summary = (block: string) => plainSummary(steps.condition.summary(config('equal', '10'), fieldSource(block)));
 
-    expect(summary('acme_paid')).toBe('Paid amount is equal to 10');
+    expect(summary('acme_paid')).toBe('Paid amount is equal to $10');
     expect(summary('other_note')).toBe('Note amount is equal to 10');
   });
 

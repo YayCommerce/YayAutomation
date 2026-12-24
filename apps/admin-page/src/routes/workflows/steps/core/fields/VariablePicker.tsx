@@ -80,6 +80,7 @@ function describe(group: VariableGroup, { trigger, steps }: VariableScope) {
  * which compare own fields only: an item's, the loop item's and its number, and comparable step outputs.
  */
 export function VariablePicker({
+  title,
   conditionalOnly = false,
   filter,
   types,
@@ -90,6 +91,8 @@ export function VariablePicker({
   focusAfterPick,
   children,
 }: {
+  /** The dialog's title; "Insert variable" by default. */
+  title?: string;
   /** Data fields usable in conditions only. */
   conditionalOnly?: boolean;
   /** Data fields it accepts (e.g. the same type as the other side of a comparison). */
@@ -293,7 +296,7 @@ export function VariablePicker({
         >
           <div className="py-3 pr-12 pl-4">
             <DialogTitle className="text-[15px] font-semibold">
-              {__('Insert variable', 'yaymatik-automation-for-woocommerce')}
+              {title ?? __('Insert variable', 'yaymatik-automation-for-woocommerce')}
             </DialogTitle>
             <DialogDescription className="sr-only">
               {__('Pick data from the workflow to use here.', 'yaymatik-automation-for-woocommerce')}

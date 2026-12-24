@@ -8,11 +8,16 @@ import { fillTemplate } from '../template';
 import type { Config } from '../types';
 import { isWpEmail, splitRecipients } from './email';
 
-/** PHP `Field::visible()`: shown unless `showIf` names another field's value it doesn't have. */
-export function isFieldVisible(field: StepFieldMeta, config: Config) {
-  if (!field.showIf) return true;
-  const wanted: unknown[] = Array.isArray(field.showIf.value) ? field.showIf.value : [field.showIf.value];
-  return wanted.includes(config[field.showIf.field] ?? null);
+/** PHP `Field::visible()` over all fields: shown unless `showIf` names a hidden field, or a value its field doesn't have. */
+export function visibleFields(fields: StepFieldMeta[], config: Config) {
+  const hidden = new Set<string>();
+  return fields.filter((field) => {
+    if (!field.showIf) return true;
+    const wanted: unknown[] = Array.isArray(field.showIf.value) ? field.showIf.value : [field.showIf.value];
+    const shown = !hidden.has(field.showIf.field) && wanted.includes(config[field.showIf.field] ?? null);
+    if (!shown) hidden.add(field.key);
+    return shown;
+  });
 }
 
 /** Stored values of a fresh step: each field's default (a notice stores nothing). */
@@ -68,11 +73,11 @@ const known = (field: StepFieldMeta, values: unknown[]) =>
   !field.options?.length || values.every((value) => field.options!.some((option) => option.value === String(value)));
 
 /**
- * Why one field's value can't be used, or null. Mirrors PHP `Field::validate()`, same messages.
+ * Why one shown field's value can't be used, or null. Mirrors PHP `Field::validate()`, same messages.
  * `stepLabel` fills the required message's `{{ step }}`.
  */
 function fieldError(field: StepFieldMeta, config: Config, stepLabel: string): string | null {
-  if (field.type === 'notice' || !isFieldVisible(field, config)) return null;
+  if (field.type === 'notice') return null;
   const value = config[field.key];
   if (isBlank(field, value)) {
     if (!field.required) return null;
@@ -88,7 +93,7 @@ function fieldError(field: StepFieldMeta, config: Config, stepLabel: string): st
       return invalid === undefined ? null : sprintf(messages.invalidEmail, invalid);
     }
     case 'select':
-      return known(field, [value]) ? null : messages.chooseOption;
+      return field.remote || known(field, [value]) ? null : messages.chooseOption;
     case 'multiselect':
       return Array.isArray(value) && known(field, value) ? null : messages.chooseOptions;
     case 'number':
@@ -117,7 +122,7 @@ export function schemaFromFields(fields: StepFieldMeta[], stepLabel: string): v.
       if (!dataset.typed) return;
       const config = dataset.value;
       let failed = false;
-      for (const field of fields) {
+      for (const field of visibleFields(fields, config)) {
         const message = fieldError(field, config, stepLabel);
         if (message) addIssue({ message, path: pathTo(config, field.key) });
         failed ||= !!message;

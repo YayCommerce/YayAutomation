@@ -1051,6 +1051,18 @@ final class RunStore {
                 if ( is_string( $key ) ) {
                     self::json_emails( $key, $found );
                 }
+                if ( RunStepStore::DETAIL === $key && is_array( $item ) ) {
+                    // Run history's request and response: whole texts, whose addresses sit inside them.
+                    array_walk_recursive(
+                        $item,
+                        function ( $text ) use ( &$found ) {
+                            if ( is_string( $text ) ) {
+                                self::text_emails( $text, $found );
+                            }
+                        }
+                    );
+                    continue;
+                }
                 self::json_emails( $item, $found );
             }
         }
@@ -1113,7 +1125,18 @@ final class RunStore {
     private static function replace_json( string $json, string $email ): string {
         // A guest's milestone run keeps the claim key made from the email.
         $found = [ (string) wp_json_encode( $email ), (string) wp_json_encode( TriggerClaimStore::email_key( $email ) ) ];
-        return str_ireplace( $found, '"[deleted]"', $json );
+        $json  = str_ireplace( $found, '"[deleted]"', $json );
+        $value = false === strpos( $json, '"' . RunStepStore::DETAIL . '"' ) ? null : json_decode( $json, true );
+        if ( ! is_array( $value ) || ! is_array( $value[ RunStepStore::DETAIL ] ?? null ) ) {
+            return $json;
+        }
+        array_walk_recursive(
+            $value[ RunStepStore::DETAIL ],
+            function ( &$text ) use ( $email ) {
+                $text = is_string( $text ) ? self::replace_text( $text, $email ) : $text;
+            }
+        );
+        return (string) wp_json_encode( $value );
     }
 
     /**
