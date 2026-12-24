@@ -4,12 +4,13 @@ What PR a built, how a run gets from a plugin's date to an email, and where to l
 
 ## Flows
 
-1. **Sweep.** At 08:00 store time Action Scheduler runs `yaymatik_due_sweep` (`Core/Runtime/DueSweep::sweep()`). It schedules tomorrow's sweep first, then for each active trigger with a `due` key it works out the due days its active workflows need today (`due_days()`): the due day for today's fire day, plus yesterday's when `yaymatik_due_swept_<trigger>` is before yesterday; a fire day counts only when its 08:00 is after the workflow's `activated_at`, and a `before` / `on` due day already past is dropped. It queues the first page, `yaymatik_due_page` [trigger, run day, first due day, '', '']. No due day → it marks the run day swept.
-2. **Page.** `DueSweep::page()` calls the plugin's `list` for one store day after the cursor, 200 items (`Extension/Run/DueList::page()`, which validates each item and writes diagnostics). It hands the items to `Dispatcher::due()`, then queues the next page 2 minutes later: the same day after the last item, else the next later due day, else it marks the run day swept (forward only). A throw, a bad cursor or a run day before yesterday ends the chain unfinished: tomorrow's sweep catches up.
+1. **Sweep.** At 08:00 store time Action Scheduler runs `yaymatik_due_sweep` (`Core/Runtime/DueSweep::sweep()`). Its run day is the last store day whose 08:00 has passed (a job run late at 00:30 sweeps the day before). It schedules tomorrow's sweep first, then for each active trigger with a `due` key it works out the due days its active workflows need today (`due_days()`): the due day for today's fire day, plus yesterday's when `yaymatik_due_swept_<trigger>` is before yesterday; a fire day counts only when its 08:00 is after the workflow's `activated_at`, and a `before` / `on` due day already past is dropped. It queues the first page, `yaymatik_due_page` [trigger, run day, first due day, '', '']. No due day → it marks the run day swept.
+2. **Page.** `DueSweep::page()` calls the plugin's `list` for one store day after the cursor, 200 items (`Extension/Run/DueList::page()`, which validates each item and writes diagnostics). It hands the items to `Dispatcher::due()`, then queues the next page 2 minutes later: the same day after the last item, else the next later due day, else it marks the run day swept (forward only). A throw or a run day before yesterday ends the chain unfinished; a full page with no next cursor, or one ending on or before its own, starts its good items first, then ends it the same way. Tomorrow's sweep catches up.
 3. **Claim and run.** `Dispatcher::due()`, per item and per workflow that takes it (same active list, Pro filter and listeners as `dispatch()`): `matches`, still ahead, then `INSERT IGNORE` the claim `due:` + sha256(trigger | item | due day) with `expires_on` (due or fire day, whichever is later, + 2). A held claim → skip. Then `start_run()` with `due_item`, `claim_key` and `due_date` in the trigger scope; a refused start (run limit, loop guard) releases the claim.
 4. **Start check.** The Worker's first slice (or a recovered or replayed run with no saved queue) calls `DueCheck::start()` → `find(item)`:
    - null → cancelled "<label> is no longer due."; claim released only if the run has no step rows.
-   - same day → goes on with the refreshed facts.
+   - same day, still ahead → goes on with the refreshed facts.
+   - same day, no longer ahead (`before` / `on`, the run starts after its day) and no step rows → cancelled "<label> is already past.", claim released. With step rows `find` alone decides: a Wait may pass the date on purpose.
    - later, new fire day after today → cancelled "<label> moved to <date>." (claim released when no rows); the sweep starts the new date.
    - later with a fire day today or earlier, or earlier and still ahead → re-key in one transaction with the scope save, then goes on; a held new key → cancelled "…moved to a date this workflow already handled."
    - earlier and past → cancelled "…moved to a day already past."
@@ -20,7 +21,7 @@ What PR a built, how a run gets from a plugin's date to an email, and where to l
 ## Files
 
 - `includes/Workflow/Core/Runtime/`: `DueTiming` (days, fire day, still ahead, expiry, 08:00), `DueSweep` (job, chain, swept marker), `DueCheck` (start check, check before an action), `Dispatcher::due()` / `listening()`, `Worker` (start check, claim release), `Executor` (check before actions, `UNAVAILABLE_BACKOFF`), `Replay` (drops `check`), `Cancellation` (releases unstarted due claims), `Cleanup` (expired claims).
-- `includes/Workflow/Core/Storage/`: `Schema` (DB 15, `trigger_claims.expires_on` + key, `due_ready()`), `TriggerClaimStore` (`due_key`, `claim(…, expires_on)`, `rekey`, `delete_expired`), `RunStore::unstarted_due_claims()`.
+- `includes/Workflow/Core/Storage/`: `Schema` (DB 20, `trigger_claims.expires_on` + key, `due_ready()`), `TriggerClaimStore` (`due_key`, `claim(…, expires_on)`, `rekey`, `delete_expired`), `RunStore::unstarted_due_claims()`.
 - `includes/Workflow/Extension/`: `Register/Declaration` (the `due` key), `Register/ExtensionTrigger` (`due()`, `test_pick()`, `test_args()`), `Run/DueList` (`page`, `find`, `first`), `Run/DueUnavailable`, `Run/Fire` (refuses due triggers), `Register/TemplateBuilder` / `TemplateCheck` (template `due`).
 - `includes/Workflow/Core/Definition/`: `GraphSchema` (keeps `data.due`), `Validator` + `Messages` (`dueRequired`).
 - Editor: `apps/admin-page/src/routes/workflows/model/due.ts`, `pages/editor/DueField.tsx`, `StepPanel.tsx`, `shared/canvas/NodeCardView.tsx`, `model/validation.ts`, `settings/HealthPanel.tsx` (`due_sweep_job`).
@@ -41,7 +42,13 @@ What PR a built, how a run gets from a plugin's date to an email, and where to l
 - An Update that raises N loses items whose new fire day already passed; an item already claimed for a due date gets nothing again, whatever N becomes.
 - A moved item whose run already ran steps ends; the new date's run may repeat a coupon or an email (PR b moves the run instead).
 - One `find` per slice of each due run that reaches an action with effects.
-- `{{ trigger.due_date }}` prints `Y-m-d`; `| date` gives the store format.
+
+## Decisions after review (Dec 24)
+
+- A condition after a Wait reads the facts as the last action check refreshed them.
+- Facts refreshed by `find` are not asked of `matches` again.
+- `{{ trigger.due_date }}` prints `Y-m-d`, as every date fact; `| date` gives the store format.
+- "Still ahead" limits the sweep and the start check of a run with no step rows, not a later action.
 
 ## "Why did no run start?" step by step
 
@@ -54,5 +61,5 @@ What PR a built, how a run gets from a plugin's date to an email, and where to l
 7. **Does the trigger's `matches` accept it** with this workflow's settings?
 8. **Is it claimed already?** One run per workflow, item and due day, ever: a test run doesn't claim, but a live run (even cancelled after a step ran) does. Claims expire two days after the later of the due and fire day.
 9. **Was the start refused?** Workflow overview: run limit refusals; the loop guard; WooCommerce → Status → Logs, source `yaymatik` ("Could not start due-date runs…", "Due-date sweep of … stopped…").
-10. **Did a run start and end at once?** Workflow runs, Cancelled: "<label> is no longer due.", "moved to …", "moved to a day already past" come from `find` at the start check or before an action.
+10. **Did a run start and end at once?** Workflow runs, Cancelled: "<label> is no longer due.", "moved to …", "moved to a day already past" come from `find` at the start check or before an action; "<label> is already past." means the run started after its day (a queue days late) with its date unchanged.
 11. **On a dev site**, reproduce with `./run.sh due-sweep --wp-env <Y-m-d>`; it prints each run it started and its status.
