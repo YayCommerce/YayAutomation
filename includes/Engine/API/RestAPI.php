@@ -498,6 +498,7 @@ class RestAPI {
                 'node_id'     => $node_id,
                 'step'        => $step->id(),
                 'config'      => $config,
+                'variables'   => array_column( Validator::variables( $graph, $node_id ), 'key' ),
             ]
         );
         if ( is_wp_error( $url ) ) {
