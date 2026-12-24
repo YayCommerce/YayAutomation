@@ -207,6 +207,17 @@ describe('a due-date trigger’s timing', () => {
     expect(choice()!.textContent).toBe('On the day');
   });
 
+  it('labels the control that is there: the days box, or the choice on the day', () => {
+    const labelled = () =>
+      container.querySelector(`#${container.querySelector('label[for^="step-due-"]')!.getAttribute('for')}`);
+    mount(onDue({ when: 'before', days: 3 }), 'trigger');
+    expect(labelled()).toBe(days());
+    act(() => root.unmount());
+    root = createRoot(container);
+    mount(onDue({ when: 'on' }), 'trigger');
+    expect(labelled()).toBe(choice());
+  });
+
   it('says what is missing under the row, not at the top', () => {
     mount(onDue(), 'trigger', 'review');
     expect(container.textContent).toContain(

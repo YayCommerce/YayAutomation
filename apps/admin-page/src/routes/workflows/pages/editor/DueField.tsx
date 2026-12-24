@@ -34,7 +34,7 @@ export function DueField({
   return (
     <ConfigField
       label={__('When', 'yaymatik-automation-for-woocommerce')}
-      htmlFor="step-due-days"
+      htmlFor={when === 'on' ? 'step-due-when' : 'step-due-days'}
       description={sprintf(
         /* translators: %s: what is due, e.g. "Reward expiry" */
         __('Counted in whole days from %s. Runs start at 8:00 store time.', 'yaymatik-automation-for-woocommerce'),
@@ -59,6 +59,7 @@ export function DueField({
         )}
         <Select value={when ?? ''} onValueChange={(next) => change(next as DueWhen, text)}>
           <SelectTrigger
+            id="step-due-when"
             className="flex-1"
             aria-label={__('Before, on or after', 'yaymatik-automation-for-woocommerce')}
             aria-invalid={showErrors && !!error && !when}
