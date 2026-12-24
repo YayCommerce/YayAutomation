@@ -57,26 +57,55 @@ Which apps to add next, and which lane each takes. Rows live in [connectors-road
 - Most apps take a pasted token. Only Google, Microsoft 365, Xero, QuickBooks, Salesforce, Zoho and the ad platforms need a sign-in through our server.
 - Google Sheets has a route without the relay: a service account. The owner pastes the key file and shares the sheet with the account's email. It takes more clicks, but it works today.
 
-## Lanes
-- **Same as Slack, Discord or Mailchimp**: a pasted token and a step shape we already have. Normal dev into develop.
-- **Different but additive**: a new family base or core piece, with nothing existing changed. Roadmap rows for Dylan.
-- **Completely different**: we don't yet know how to add it (sign-in relay, YayMatik as an MCP server). Goes to the `next` branch: [versions/next/next-board.md](../versions/next/next-board.md).
+## Connector picks
+An app goes in only if it carries store data to someone who acts on it, isn't already covered by the app's own WooCommerce plugin or by email, HTTP request or Zapier, and earns its place in the step picker. The picker lists only connected apps (CN25), so the full list lives on Integrations.
 
-## Candidates
+**Add now**
 
-| Family | Apps | Sign-in | Lane |
-|---|---|---|---|
-| Email marketing | Brevo, Klaviyo, Kit, MailerLite, ActiveCampaign, Omnisend | API key | Same (Mailchimp shape) |
-| Text messages | Twilio SMS, then Vonage, Plivo | API key | Same (chat send shape) |
-| Chat | Microsoft Teams by a Workflows webhook URL | URL | Same (chat alerts) |
-| Tasks | Trello first, then Asana, ClickUp, Linear, Jira, Monday | Pasted token | Additive: the task base. Then Same |
-| Help desk | Gorgias, Zendesk, Freshdesk, Help Scout: open a ticket | API key | Additive: the ticket base. Then Same |
-| CRM | HubSpot (private app token), Pipedrive | Token | Additive: remote fields, find or create |
-| Rows | Airtable, Notion database | Token | Additive: remote fields |
-| WhatsApp | WhatsApp Cloud API | Token | Additive: approved templates, 24-hour window |
-| Events from an app | Mailchimp unsubscribe, Klaviyo event → a trigger | URL we give | Additive: named-app triggers over incoming webhooks |
-| Sign-in apps | Google Sheets, Gmail, Xero, QuickBooks, Salesforce, Zoho, Meta and Google ad audiences | OAuth relay | Completely different → `next` |
-| AI assistants call YayMatik | MCP server or WordPress Abilities: list workflows, run one, read runs | Site key | Completely different → `next` |
+| App | Lane | Why |
+|---|---|---|
+| Brevo | Same | Popular email and SMS tool for small and European Woo stores; same shape as Mailchimp |
+| Twilio SMS | Same | Cart, shipping and back-in-stock texts; texts get read far more often than email |
+| Trello | Additive | Staff tasks (a bad review, a risky order, a refund to check); Shopify Flow ships it; the task base |
+| Asana | Same, after Trello | The other task app Shopify Flow ships |
+| Google Sheets, service account | Additive | n8n's top WooCommerce pairing; order logs and reports for staff outside wp-admin |
+| YayMatik for AI assistants | Next | Not a picker item; explore only |
+
+**Wait**
+
+| App | Why wait | What would bring it in |
+|---|---|---|
+| Klaviyo | Its WooCommerce plugin already syncs every customer and order; owners build flows inside Klaviyo | Owners asking for "add to a Klaviyo list when X" |
+| HubSpot, Pipedrive | HubSpot's WooCommerce plugin syncs contacts and deals; CRM is a B2B need; needs fields read from the app | B2B or wholesale stores asking |
+| WhatsApp | Meta business verification, approved templates, a fee per message; many owners would give up halfway | SMS shows demand, plus requests from Asia, Latin America or Europe |
+| MailerLite, Kit, ActiveCampaign, Omnisend | Each is a picker item for a small share; Omnisend has its own sync | One row per app when asked; MailerLite likely first |
+| Help desks (Zendesk, Freshdesk, Help Scout, Gorgias) | Email to the support address already opens a ticket; many help desks pull orders themselves | A need email can't cover, such as ticket priority or tags |
+| Shipment tracking (AfterShip) | A "delivered" event is the right time for a review request, but it needs app events and tracking plugins differ | A check of the tracking plugins Woo stores use; maybe an extension instead |
+| Airtable, Notion | Mostly ops-minded owners; Sheets covers "log to a table" | Sheets ships and owners ask for more |
+| ClickUp, Monday | Same base as Trello, smaller store use | Requests after Trello |
+| Microsoft Teams | Few store owners use Teams; Zapier or HTTP request covers it | B2B stores asking; cheap (a webhook URL) |
+| Meta and Google ad audiences | Real value (retarget a segment), but needs a sign-in server and ad policies | A sign-in relay server exists |
+| Events from a named app | The incoming webhook covers it | An app that sends store events, such as AfterShip |
+| Trustpilot invites | A business account and a Trustpilot app review; review request emails exist | Requests from stores on Trustpilot |
+
+**Skip**
+
+| App | Why |
+|---|---|
+| Linear, Jira | Developer tools; store staff don't work there |
+| Gmail | WordPress already sends email |
+| Xero, QuickBooks | Accounting needs a full ongoing sync, which dedicated plugins do; one-off steps leave the books wrong |
+| Salesforce, Zoho | Enterprise and sign-in only; Zapier covers them |
+| Vonage, Plivo | Twilio covers text messages; a second SMS app only crowds the picker |
+
+**High-risk order signal**: rules first (first order, billing and shipping countries differ, a high total), shipped as a template that says "worth a look", not "fraud". The payment gateway's risk score (Stripe Radar order meta) is a follow-up; the Mati judge step later.
+
+## Decisions (Dec 24)
+- 74 Lanes: same as a built app → develop; a new base or core piece → Dylan's rows; unknown how to add → `next`. — confirmed
+- 75 Google Sheets by a service account now, no sign-in relay. — confirmed
+- 76 High-risk orders: rules first as a template; the gateway risk score as a follow-up. — confirmed
+- 77 Add now: Brevo, Twilio SMS, Asana (Same); Trello, Google Sheets (Additive); AI assistants explore (Next). Others wait. — confirmed
+- 78 The step picker lists only connected apps, plus "Connect an app". — confirmed
 
 ## Worked example: a Trello card for staff
 - **1-star review → card.** Trigger: Review posted, with a condition that the rating is 2 or lower. Step: Create Trello card. The board and list come from a picker (remote lists, as Slack channels do). The title and description take merge tags (product, rating, review text, a link to the review), plus a label and a due date ("in 2 days"). Everything here exists except the Trello step.

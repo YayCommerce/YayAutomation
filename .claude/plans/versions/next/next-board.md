@@ -1,6 +1,6 @@
 # Next branch board
 
-Goal: put work that v1.1 won't ship on staging early, so other teams can give UX feedback, without touching what v1.1 ships. It holds two things: connectors we don't yet know how to add, and a first Mati starting point for Jack's v1.2.
+Goal: put work that v1.1 won't ship on staging early, so other teams can give UX feedback, without touching what v1.1 ships. It holds work we don't yet know how to add (today: YayMatik for AI assistants) and a first Mati starting point for Jack's v1.2.
 
 Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a starting point, and the MT rows stay drafts until Jack confirms them.
 
@@ -35,22 +35,18 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 ### 3. Provider on staging (decision 73, open)
 - Free tiers only (Gemini Flash free, a Groq model). A paid model only with Mike's go.
 
-### 4. Sign-in apps (CN13)
-- First decide the sign-in relay server, once for every sign-in app (decision 70, open). Then Google Sheets: add a row on an event.
-- A route without the relay exists: a Google service account (paste a key file, share the sheet). If that's chosen, Sheets moves to lane Additive and leaves `next` (decision 75, open).
-
-### 5. YayMatik for AI assistants (CN23)
+### 4. YayMatik for AI assistants (CN23)
 - Explore only: expose "list workflows, run one, read runs" through WordPress Abilities or MCP, so Claude or another assistant can use YayMatik. The deliverable is a findings note, not a feature.
 
 ## Order
-1, then 3, then 2 (the screens need the provider). 4 and 5 after the opens they hang on.
+1, then 3, then 2 (the screens need the provider). 4 any time.
 
 ## Decisions
 - 66 One long-lived `next` branch, with the lanes above. — confirmed
 - 67 Staging runs `next`, with a final check on a develop deploy before the v1.1 release. — open
 - 69 A part hooks in only by adding; core changes go to develop as their own PR. — open
-- 70 Decide the sign-in relay server before building any sign-in app. — open
+- 70 Decide the sign-in relay server before any sign-in app. — open, no app needs it now (75)
 - 71 Dev AI provider through wp-config constants, dev mode and `next` builds only. — open
 - 72 First Mati screens: Explain this failure and Draft from a prompt. — open
 - 73 Free tiers only on staging; paid with Mike's go. — open
-- 75 Google Sheets by service account (Additive) instead of waiting for the relay. — open
+- 75 Google Sheets by a service account, lane Additive, out of `next`. — confirmed
