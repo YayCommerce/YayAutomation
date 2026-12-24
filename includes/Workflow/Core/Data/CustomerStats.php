@@ -85,32 +85,44 @@ final class CustomerStats {
         if ( ! $statuses ) {
             return [ '', [] ];
         }
-        $hpos   = OrderTables::hpos();
-        $person = [];
-        $values = [];
-        if ( $user_id > 0 ) {
-            $person[] = $hpos ? 'o.customer_id = %d' : 'u.meta_value = %d';
-            $values[] = $user_id;
-        }
-        if ( '' !== $email ) {
-            $person[] = $hpos ? 'o.billing_email = %s' : 'e.meta_value = %s';
-            $values[] = $email;
-        }
-        $in     = Schema::in( count( $statuses ), '%s' );
-        $person = implode( ' OR ', $person );
-        if ( $hpos ) {
+        $in = Schema::in( count( $statuses ), '%s' );
+        if ( OrderTables::hpos() ) {
+            $person = [];
+            $values = [];
+            if ( $user_id > 0 ) {
+                $person[] = 'o.customer_id = %d';
+                $values[] = $user_id;
+            }
+            if ( '' !== $email ) {
+                $person[] = 'o.billing_email = %s';
+                $values[] = $email;
+            }
+            $person = implode( ' OR ', $person );
             return [
                 "SELECT o.id AS id, o.total_amount AS total, o.date_created_gmt AS created FROM %i o WHERE o.type = 'shop_order' AND o.status IN ({$in}) AND ({$person})",
                 array_merge( [ OrderTables::names()['orders'] ], $statuses, $values ),
             ];
         }
+        // The person's orders first, as their own list: an OR of the two meta values reads every order.
+        $mine   = [];
+        $values = [];
+        if ( $user_id > 0 ) {
+            $mine[]   = "SELECT u.post_id FROM %i u WHERE u.meta_key = '_customer_user' AND u.meta_value = %s";
+            $values[] = $wpdb->postmeta;
+            $values[] = (string) $user_id;
+        }
+        if ( '' !== $email ) {
+            $mine[]   = "SELECT e.post_id FROM %i e WHERE e.meta_key = '_billing_email' AND e.meta_value = %s";
+            $values[] = $wpdb->postmeta;
+            $values[] = $email;
+        }
+        $mine = implode( ' UNION ', $mine );
         return [
-            "SELECT p.ID AS id, CAST(t.meta_value AS DECIMAL(26,8)) AS total, p.post_date_gmt AS created FROM %i p
-            LEFT JOIN %i u ON u.post_id = p.ID AND u.meta_key = '_customer_user'
-            LEFT JOIN %i e ON e.post_id = p.ID AND e.meta_key = '_billing_email'
+            "SELECT p.ID AS id, CAST(t.meta_value AS DECIMAL(26,8)) AS total, p.post_date_gmt AS created FROM ({$mine}) mo
+            STRAIGHT_JOIN %i p ON p.ID = mo.post_id
             LEFT JOIN %i t ON t.post_id = p.ID AND t.meta_key = '_order_total'
-            WHERE p.post_type = 'shop_order' AND p.post_status IN ({$in}) AND ({$person})",
-            array_merge( [ $wpdb->posts, $wpdb->postmeta, $wpdb->postmeta, $wpdb->postmeta ], $statuses, $values ),
+            WHERE p.post_type = 'shop_order' AND p.post_status IN ({$in})",
+            array_merge( $values, [ $wpdb->posts, $wpdb->postmeta ], $statuses ),
         ];
     }
 

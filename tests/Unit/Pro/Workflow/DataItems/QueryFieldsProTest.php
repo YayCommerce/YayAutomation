@@ -73,13 +73,15 @@ final class QueryFieldsProTest extends TestCase {
             $this->rule( 'customer.last_order_date', 'not_in_last', '90', [ 'unit' => 'days' ] ),
         ];
         list( $sql, $params ) = $this->customers( $hpos )->count( [ 'rules' => $rules ] );
-        $this->assertStringContainsString( 'COALESCE(st.spent, 0) > CAST(%s AS DECIMAL(26,8))', $sql );
-        $this->assertStringContainsString( 'COALESCE(st.orders, 0) = CAST(%s AS DECIMAL(26,8))', $sql );
-        $this->assertStringContainsString( 'st.last_paid IS NOT NULL AND st.last_paid < %s', $sql );
-        // One join for the three: the stats are read once.
-        $this->assertSame( 1, substr_count( $sql, ') st ON st.id = b.id' ) );
-        $this->assertStringContainsString( $hpos ? 'JOIN %i po ON po.customer_id = p.user_id' : "JOIN %i pu ON pu.meta_key = '_customer_user' AND pu.meta_value = p.user_id", $sql );
-        $this->assertStringContainsString( $hpos ? 'po.customer_id <> p.user_id' : "COALESCE(NULLIF(pu.meta_value, ''), '0') <> p.user_id", $sql );
+        // An account's orders, plus those with its email, less those both ways.
+        $this->assertStringContainsString( '(COALESCE(so.spent, 0) + COALESCE(se.spent, 0) - COALESCE(sx.spent, 0)) > CAST(%s AS DECIMAL(26,8))', $sql );
+        $this->assertStringContainsString( '(COALESCE(so.orders, 0) + COALESCE(se.orders, 0) - COALESCE(sx.orders, 0)) = CAST(%s AS DECIMAL(26,8))', $sql );
+        $this->assertStringContainsString( 'GREATEST(COALESCE(so.last_paid, se.last_paid), COALESCE(se.last_paid, so.last_paid)) < %s', $sql );
+        // One set of joins for the three: the stats are read once.
+        $this->assertSame( 1, substr_count( $sql, ') so ON so.customer_id = b.user_id' ) );
+        $this->assertSame( 1, substr_count( $sql, ') se ON se.email = MD5(b.email)' ) );
+        $this->assertSame( 1, substr_count( $sql, ') sx ON sx.email = MD5(b.email) AND sx.customer_id = b.user_id' ) );
+        $this->assertStringContainsString( $hpos ? 'SELECT po.customer_id, po.billing_email AS email' : "LEFT JOIN %i pu ON pu.post_id = po.ID AND pu.meta_key = '_customer_user'", $sql );
         $this->assertStringContainsString( 'shop_order_refund', $sql );
         $this->assertSame( preg_match_all( '/%[sdi]/', $sql ), count( $params ) );
         $this->assertContains( '500', $params );
