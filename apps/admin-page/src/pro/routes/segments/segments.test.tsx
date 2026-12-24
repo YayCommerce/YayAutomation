@@ -110,8 +110,9 @@ describe('Segments page', () => {
     try {
       await renderAt('/segments');
       expect(container.querySelector('[role="alert"]')?.textContent).toContain('a lot of orders');
-      await act(async () => {});
-      expect(container.querySelector('tbody tr')!.textContent).toContain(new Intl.NumberFormat().format(4321));
+      await vi.waitFor(() =>
+        expect(container.querySelector('tbody tr')!.textContent).toContain(new Intl.NumberFormat().format(4321)),
+      );
     } finally {
       window.yayMatikPro.segmentsSlow = null;
     }
