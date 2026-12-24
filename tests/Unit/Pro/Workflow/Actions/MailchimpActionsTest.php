@@ -175,7 +175,7 @@ final class MailchimpActionsTest extends TestCase {
         $this->assertCount( 1, $this->sent );
     }
 
-    public function test_a_refused_key_empties_it_so_the_account_asks_for_it_again(): void {
+    public function test_a_refused_key_is_kept_and_marked(): void {
         $this->mailchimp(
             [
                 [
@@ -193,8 +193,9 @@ final class MailchimpActionsTest extends TestCase {
 
         $this->assertSame( 'failed', $result->status() );
         $this->assertStringContainsString( 'Update it', $result->message() );
-        $update = array_values( array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
-        $this->assertSame( '', $update[0][2]['secret'] ?? null );
+        // The key stays, so the next run tries it again; the account only shows "Key needs updating".
+        $this->assertSame( [], array_filter( $this->db->calls, fn( array $call ) => 'update' === $call[0] ) );
+        $this->assertCount( 1, preg_grep( '/^yaymatik_refused_account_\d+$/', array_keys( $GLOBALS['yaymatik_test_options'] ?? [] ) ) );
     }
 
     public function test_a_busy_mailchimp_is_tried_again(): void {

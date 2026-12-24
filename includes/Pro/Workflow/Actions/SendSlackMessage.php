@@ -4,6 +4,7 @@ namespace YayMatik\Pro\Workflow\Actions;
 use YayMatik\Pro\Workflow\Apps\Slack;
 use YayMatik\Pro\Workflow\Core\Http\OutgoingRequest;
 use YayMatik\Utils\SecretBox;
+use YayMatik\Workflow\Core\Apps\Accounts;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Values;
 use YayMatik\Workflow\Core\Steps\Field;
@@ -20,7 +21,7 @@ class SendSlackMessage extends SendChatMessage {
 
     public const ID = 'send_slack_message';
 
-    /** @var string The sealed token of the last request built, so a refusal empties only that token. */
+    /** @var string The sealed token of the last request built, so a refusal marks only that token. */
     private $sealed = '';
 
     public function id(): string {
@@ -156,16 +157,15 @@ class SendSlackMessage extends SendChatMessage {
         }
         $answer = json_decode( $sent['body'], true );
         if ( ! empty( $answer['ok'] ) ) {
+            Accounts::accepted( (int) $config['account'] );
             return $sent;
         }
         $code = self::error_code( $sent );
         if ( in_array( $code, Slack::TOKEN_ERRORS, true ) ) {
-            $row = AccountStore::find( (int) $config['account'] );
-            // A token saved since the request was sent stays.
-            if ( $row && $row['secret'] === $this->sealed ) {
-                // An empty secret is the account's "Re-enter the key" state.
-                AccountStore::update( $row['id'], $row['label'], $row['meta'], '' );
-            }
+            Accounts::refused( (int) $config['account'], $this->sealed );
+        } elseif ( '' !== $code ) {
+            // Any other refusal means Slack took the token.
+            Accounts::accepted( (int) $config['account'] );
         }
         $message                = Slack::error_message( $code );
         $sent['ok']             = false;

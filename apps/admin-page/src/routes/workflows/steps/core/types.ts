@@ -80,6 +80,8 @@ export interface Step {
   container: boolean;
   /** Its failures can be tried again: the editor offers Retries. */
   retryable: boolean;
+  /** Shown under Retries; '' for nothing. */
+  retryNote: string;
   /** Ends the run: no step goes under it. */
   ends: boolean;
   category?: StepMeta['category'];

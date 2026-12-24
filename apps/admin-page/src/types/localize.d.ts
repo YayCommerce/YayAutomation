@@ -118,6 +118,8 @@ export interface CatalogStepMeta extends StepMeta {
   onError: 'stop' | 'continue';
   /** A failure of this step may pass: the editor offers Retries. */
   retryable: boolean;
+  /** What a retry may do that the owner should know, shown under Retries; '' for nothing. */
+  retryNote: string;
   /** The paths out of the step with its default settings, in order; none = one unnamed path. */
   handles: { id: string; label: string }[];
   /** Its `body` handle leads to steps it runs once per item. */

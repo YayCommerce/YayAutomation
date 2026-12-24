@@ -26,20 +26,32 @@ import type { Account, AppTypeMeta } from './api/integrations.api';
 import { useAccountsQuery, useAppsQuery, useCheckAccount, useDeleteAccount } from './api/integrations.query';
 import { AppTile, okBadge, warnBadge } from './ui';
 
-const reenterTip = () =>
+const anyTip = () =>
   __(
-    'The service rejected the key, or this site moved to a new address. Paste the key again.',
+    'A service refused a key, or this site moved to a new address. Open the connection to update its key.',
     'yaymatik-automation-for-woocommerce',
   );
 
-/** The rejected key's badge and why. */
-function ReenterBadge() {
+const reenterTip = () =>
+  __(
+    'This site moved to a new address, so the saved key can’t be read. Paste the key again.',
+    'yaymatik-automation-for-woocommerce',
+  );
+
+const refusedTip = () =>
+  __(
+    'The service refused this key on the last run. Workflows keep trying it; check the key, or paste a new one.',
+    'yaymatik-automation-for-woocommerce',
+  );
+
+/** A key that needs updating, and why. */
+function ReenterBadge({ tip }: { tip: string }) {
   return (
     <span className="inline-flex items-center gap-1.5">
       <Badge variant="secondary" className={warnBadge}>
         {__('Key needs updating', 'yaymatik-automation-for-woocommerce')}
       </Badge>
-      <HelpTip content={reenterTip()} />
+      <HelpTip content={tip} />
     </span>
   );
 }
@@ -121,7 +133,7 @@ function AccountRow({
       <TableCell className="font-medium">
         <div className="flex items-center gap-2">
           {account.label}
-          {account.status === 'reenter' && <ReenterBadge />}
+          {account.status !== 'ok' && <ReenterBadge tip={account.status === 'refused' ? refusedTip() : reenterTip()} />}
         </div>
       </TableCell>
       <TableCell className="text-muted-foreground font-mono text-xs">
@@ -315,7 +327,7 @@ export default function AppDetailPage() {
               <AppTile icon={app.icon} />
               <PageTitle>{app.label}</PageTitle>
               {app.reenter > 0 ? (
-                <ReenterBadge />
+                <ReenterBadge tip={anyTip()} />
               ) : (
                 app.accounts > 0 && (
                   <Badge variant="secondary" className={okBadge}>

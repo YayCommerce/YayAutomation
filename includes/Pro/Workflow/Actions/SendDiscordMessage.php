@@ -3,6 +3,7 @@ namespace YayMatik\Pro\Workflow\Actions;
 
 use YayMatik\Pro\Workflow\Apps\Discord;
 use YayMatik\Utils\SecretBox;
+use YayMatik\Workflow\Core\Apps\Accounts;
 use YayMatik\Workflow\Core\Data\Values;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Trigger;
@@ -18,7 +19,7 @@ class SendDiscordMessage extends SendChatMessage {
     // Discord refuses a longer message with a 400.
     private const MAX = 2000;
 
-    /** @var string The sealed token of the last request built, so a refusal empties only that token. */
+    /** @var string The sealed token of the last request built, so a refusal marks only that token. */
     private $sealed = '';
 
     public function id(): string {
@@ -115,18 +116,20 @@ class SendDiscordMessage extends SendChatMessage {
      * @param array $config
      */
     public function answered( array $sent, array $config ): array {
-        if ( self::POST_URL === $config['post_with'] || $sent['ok'] || 0 === $sent['status'] ) {
+        if ( self::POST_URL === $config['post_with'] || 0 === $sent['status'] ) {
+            return $sent;
+        }
+        if ( $sent['ok'] ) {
+            Accounts::accepted( (int) $config['account'] );
             return $sent;
         }
         $answer = json_decode( $sent['body'], true );
         $code   = (int) ( $answer['code'] ?? 0 );
         if ( 401 === $sent['status'] && Discord::NEVER_ONLINE !== $code ) {
-            $row = AccountStore::find( (int) $config['account'] );
-            // A token saved since the request was sent stays.
-            if ( $row && $row['secret'] === $this->sealed ) {
-                // An empty secret is the account's "Re-enter the key" state.
-                AccountStore::update( $row['id'], $row['label'], $row['meta'], '' );
-            }
+            Accounts::refused( (int) $config['account'], $this->sealed );
+        } elseif ( 401 !== $sent['status'] && $sent['status'] < 500 ) {
+            // Any other refusal means Discord took the token.
+            Accounts::accepted( (int) $config['account'] );
         }
         $message                = Discord::error_message( $sent['status'], $code, (string) ( $answer['message'] ?? '' ) );
         $sent['message']        = $message;
