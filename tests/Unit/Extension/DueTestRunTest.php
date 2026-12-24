@@ -10,6 +10,7 @@ use YayMatik\Tests\Support\FakeWorkflows;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Extension\Run\DueList;
+use YayMatik\Workflow\Extension\Run\DueUnavailable;
 
 /** A due-date trigger's test run starts on the first item due within a year, and never claims it. */
 final class DueTestRunTest extends TestCase {
@@ -26,7 +27,7 @@ final class DueTestRunTest extends TestCase {
         unset( $GLOBALS['yaymatik_test_options'] );
     }
 
-    public function test_first_asks_for_one_item_from_today_to_a_year_ahead(): void {
+    public function test_first_asks_for_a_short_page_from_today_to_a_year_ahead(): void {
         $clock                    = new FakeClock();
         $clock->now               = 1804402800;
         $this->plugin->items['9'] = [ 'due' => '2027-04-01' ];
@@ -41,10 +42,45 @@ final class DueTestRunTest extends TestCase {
                 'from_utc' => '2027-03-06 23:00:00',
                 'to_utc'   => '2028-03-06 23:00:00',
                 'after'    => null,
-                'limit'    => 1,
+                'limit'    => DueList::TEST_PAGE,
             ],
             $this->plugin->lists[0]
         );
+    }
+
+    public function test_first_skips_a_bad_item_for_the_next_good_one(): void {
+        $clock              = new FakeClock();
+        $clock->now         = 1804402800;
+        $this->plugin->list = fn() => [
+            [
+                'id'      => 'has space',
+                'due'     => '2027-03-08',
+                'payload' => [ 'user_id' => 5 ],
+            ],
+            [
+                'id'      => '4',
+                'due'     => '2027-03-09',
+                'payload' => [ 'user_id' => 5 ],
+            ],
+        ];
+
+        $this->assertSame( '4', ( new DueList( $clock ) )->first( $this->plugin->trigger() )['id'] );
+    }
+
+    public function test_a_list_that_fails_is_not_read_as_nothing_due(): void {
+        $clock  = new FakeClock();
+        $throws = function () {
+            throw new \RuntimeException( 'The rewards database is busy.' );
+        };
+        foreach ( [ $throws, fn() => [ 'a' => [] ] ] as $list ) {
+            $this->plugin->list = $list;
+            try {
+                ( new DueList( $clock ) )->first( $this->plugin->trigger() );
+                $this->fail( 'no throw' );
+            } catch ( DueUnavailable $e ) {
+                $this->assertNotSame( '', $e->getMessage() );
+            }
+        }
     }
 
     public function test_the_trigger_offers_a_test_run_on_its_first_item_with_its_due_date(): void {
@@ -98,5 +134,9 @@ final class DueTestRunTest extends TestCase {
         $this->assertSame( RunStore::MODE_TEST, $runs->runs[ $id ]['mode'] );
         $this->assertSame( wp_date( 'Y-m-d', time() + 86400 ), $runs->runs[ $id ]['scope']['trigger']['due_date'] );
         $this->assertSame( [], $runs->claims );
+
+        $this->plugin->list_throws = new \RuntimeException( 'The rewards database is busy.' );
+        $this->assertSame( 0, $dispatcher->start_test( $workflow, 0, $refusal ) );
+        $this->assertSame( 'Couldn’t read Reward expiry: The rewards database is busy.', $refusal );
     }
 }

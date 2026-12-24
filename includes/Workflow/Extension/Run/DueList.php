@@ -32,6 +32,9 @@ final class DueList {
     /** Items per page. */
     public const LIMIT = 200;
 
+    /** Items a test run's list asks for: the first good one is taken. */
+    public const TEST_PAGE = 20;
+
     /** Seconds after which a call writes a "slow" diagnostic; PHP can't stop it. */
     private const LIST_SLOW = 10.0;
     private const FIND_SLOW = 2.0;
@@ -121,17 +124,39 @@ final class DueList {
     }
 
     /**
-     * The first item due from today to a year ahead, for a test run; null when there is none or the list fails.
+     * The first good item due from today to a year ahead, for a test run; null when there is none.
      *
      * @param ExtensionTrigger $trigger
+     * @throws DueUnavailable When `list` threw or returned what can't be read.
      */
     public function first( ExtensionTrigger $trigger ): ?array {
         $due   = (array) $trigger->due();
         $what  = 'list ' . $trigger->id();
+        $error = null;
         $today = ( new \DateTimeImmutable( '@' . $this->clock->now() ) )->setTimezone( wp_timezone() );
-        $page  = Guard::call( $trigger->module(), $what, fn() => ( $due['list'] )( self::range( $today->format( 'Y-m-d' ), $today->modify( '+' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), null, 1 ) ), fn() => [] );
-        $raw   = is_array( $page ) ? ( $page[0] ?? null ) : null;
-        return null === $raw ? null : $this->item( $trigger, $what, $raw );
+        $page  = Guard::call(
+            $trigger->module(),
+            $what,
+            fn() => ( $due['list'] )( self::range( $today->format( 'Y-m-d' ), $today->modify( '+' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), null, self::TEST_PAGE ) ),
+            function ( \Throwable $e ) use ( &$error ) {
+                $error = $e->getMessage();
+                return [];
+            }
+        );
+        if ( null !== $error ) {
+            throw new DueUnavailable( $error );
+        }
+        if ( ! is_array( $page ) || array_values( $page ) !== $page ) {
+            Diagnostics::record( $trigger->module(), $what, '"list" must return a list of items.' );
+            throw new DueUnavailable( __( 'It gave an answer that can’t be read.', 'yaymatik-automation-for-woocommerce' ) );
+        }
+        foreach ( array_slice( $page, 0, self::TEST_PAGE ) as $raw ) {
+            $item = $this->item( $trigger, $what, $raw );
+            if ( null !== $item ) {
+                return $item;
+            }
+        }
+        return null;
     }
 
     /**

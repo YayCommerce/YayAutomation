@@ -7,6 +7,7 @@ use YayMatik\Workflow\Core\Runtime\SystemClock;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
 use YayMatik\Workflow\Extension\Run\DueList;
+use YayMatik\Workflow\Extension\Run\DueUnavailable;
 use YayMatik\Workflow\Extension\Run\Guard;
 use YayMatik\Workflow\Extension\Run\RefMap;
 
@@ -62,6 +63,7 @@ final class ExtensionTrigger extends Trigger {
      * The first item due from today to a year ahead, with its due date; none: [].
      *
      * @param int $id
+     * @throws DueUnavailable When the list can't be read.
      */
     public function test_args( int $id ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- nothing is picked.
         $item = $this->due() ? ( new DueList( new SystemClock() ) )->first( $this ) : null;

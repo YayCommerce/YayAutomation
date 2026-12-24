@@ -10,6 +10,7 @@ use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Run\DueList;
+use YayMatik\Workflow\Extension\Run\DueUnavailable;
 use YayMatik\Workflow\Triggers\CalledBy;
 
 defined( 'ABSPATH' ) || exit;
@@ -448,8 +449,15 @@ final class Dispatcher {
             $refusal = __( 'The workflow has no saved version.', 'yaymatik-automation-for-woocommerce' );
             return 0;
         }
-        $args = $trigger->test_args( $picked );
-        if ( ! $args && $trigger instanceof ExtensionTrigger && $trigger->due() ) {
+        $due = $trigger instanceof ExtensionTrigger ? $trigger->due() : null;
+        try {
+            $args = $trigger->test_args( $picked );
+        } catch ( DueUnavailable $e ) {
+            /* translators: 1: what is due, e.g. "Reward expiry", 2: why its list couldn't be read */
+            $refusal = sprintf( __( 'Couldn’t read %1$s: %2$s', 'yaymatik-automation-for-woocommerce' ), (string) $due['label'], $e->getMessage() );
+            return 0;
+        }
+        if ( ! $args && $due ) {
             $refusal = __( 'Nothing is due in the next year.', 'yaymatik-automation-for-woocommerce' );
             return 0;
         }
