@@ -448,6 +448,12 @@ if ( ! function_exists( 'add_action' ) ) {
     }
 }
 
+if ( ! function_exists( 'remove_action' ) ) {
+    function remove_action( $hook_name, $callback ) {
+        return remove_filter( $hook_name, $callback );
+    }
+}
+
 if ( ! function_exists( 'do_action' ) ) {
     function do_action( $hook_name, ...$args ) {
         foreach ( $GLOBALS['yaymatik_test_filters'][ $hook_name ] ?? [] as $callback ) {

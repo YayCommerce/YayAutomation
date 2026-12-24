@@ -5,7 +5,8 @@ use PHPUnit\Framework\TestCase;
 
 /**
  * What a due-date trigger's `list` and `find` must do (docs/extension-api.md, "Due-date triggers"), for a plugin's own
- * PHPUnit: copy this file, extend it, and fill in the four methods over the plugin's real storage. Needs no YayMatik class.
+ * PHPUnit: copy this file, extend it, and fill in the four methods over the plugin's real storage (and `reporting_trigger()` when
+ * your changes fire `yaymatik_due_changed`). Needs no YayMatik class.
  */
 abstract class DueListContract extends TestCase {
 
@@ -34,6 +35,11 @@ abstract class DueListContract extends TestCase {
      * @param string $due
      */
     abstract protected function move( string $id, string $due ): void;
+
+    /** The trigger's id when `settle()` and `move()` go through your code that reports the change; null skips that check. */
+    protected function reporting_trigger(): ?string {
+        return null;
+    }
 
     /**
      * Three items on day one, one on day two, one on day three.
@@ -159,5 +165,22 @@ abstract class DueListContract extends TestCase {
         $this->assertSame( $new, ( $this->due()['find'] )( $ids[1] )['due'] ?? null );
         $this->assertNotContains( $ids[1], array_column( $this->read_day( '2031-05-01', 200 ), 'id' ) );
         $this->assertContains( $ids[1], array_column( $this->read_day( $this->day_of( $new ), 200 ), 'id' ) );
+    }
+
+    public function test_a_settled_or_moved_item_is_reported_with_the_trigger_and_its_id(): void {
+        $trigger = $this->reporting_trigger();
+        if ( null === $trigger ) {
+            $this->markTestSkipped( 'settle() and move() don\'t report: reporting_trigger() is null.' );
+        }
+        $ids      = array_column( $this->items(), 0 );
+        $reported = [];
+        $listen   = function ( ...$args ) use ( &$reported ) {
+            $reported[] = $args;
+        };
+        add_action( 'yaymatik_due_changed', $listen, 10, 5 );
+        $this->move( $ids[1], 'date' === $this->due()['type'] ? '2031-05-09' : '2031-05-09 09:00:00' );
+        $this->settle( $ids[0] );
+        remove_action( 'yaymatik_due_changed', $listen, 10 );
+        $this->assertSame( [ [ $trigger, $ids[1] ], [ $trigger, $ids[0] ] ], $reported, 'the trigger id and the item id, no date' );
     }
 }

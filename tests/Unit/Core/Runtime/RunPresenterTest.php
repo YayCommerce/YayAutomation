@@ -448,6 +448,44 @@ final class RunPresenterTest extends TestCase {
         $this->assertNull( RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0]['nextTryAt'], 'a stale marker on a finished run' );
     }
 
+    public function test_a_held_row_says_until_when_and_its_new_date_and_never_a_next_try(): void {
+        $graph                    = [
+            'nodes' => [
+                [
+                    'id'   => 'email',
+                    'data' => [
+                        'block'   => 'send_email',
+                        'retries' => 3,
+                    ],
+                ],
+            ],
+        ];
+        $row                      = self::run_row();
+        $row['trigger_id']        = 'gone_plugin_reward_expires';
+        $row['scope']['trigger']  = [ 'due_date' => '2027-03-30' ];
+        $row['position']['retry'] = [
+            'row'  => 3,
+            'hold' => true,
+        ];
+        $step                     = [ 'status' => 'waiting' ] + self::step_row();
+
+        $held = RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0];
+
+        $this->assertNull( $held['nextTryAt'] );
+        $this->assertSame(
+            [
+                'until' => '2026-10-13T08:00:00+00:00',
+                'label' => 'The due date',
+                'date'  => '2027-03-30',
+            ],
+            $held['held'],
+            'a trigger whose plugin is off and has no index entry'
+        );
+
+        $row['status'] = 'cancelled';
+        $this->assertNull( RunPresenter::detail( $row, [ $step ], $graph, self::no_items() )['steps'][0]['held'] );
+    }
+
     public function test_detail_adds_the_subject_and_steps_in_the_rest_shape_with_their_step_type(): void {
         $row                  = self::run_row();
         $row['parent_run_id'] = 7;
@@ -474,7 +512,7 @@ final class RunPresenterTest extends TestCase {
         $this->assertArrayNotHasKey( 'scope', $detail );
         $step = $detail['steps'][0];
         $this->assertSame(
-            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'handle', 'attempt', 'startedAt', 'finishedAt', 'stepType', 'handleLabel', 'retries', 'nextTryAt' ],
+            [ 'id', 'runId', 'stepId', 'iteration', 'status', 'input', 'output', 'error', 'handle', 'attempt', 'startedAt', 'finishedAt', 'stepType', 'handleLabel', 'retries', 'nextTryAt', 'held' ],
             array_keys( $step )
         );
         $this->assertSame( '19', $step['runId'] );

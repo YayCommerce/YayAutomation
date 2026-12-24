@@ -150,7 +150,10 @@ $m->trigger( 'acme_rewards_reward_expires', [
 3. A run that already finished keeps its claim on the old date, so a new date is sent again (D7 "No live run"); the requirement doesn't say.
 4. "Checked again right before the message" applies to every list and to every action with effects, also for plugins that report changes.
 5. "An upgrade-safe test per extension": YayMatik ships one contract test (`tests/Contract/DueListContract.php`, runs against the stubs and a fake clock) that each team runs in its own repo; YayMatik doesn't hold a test per extension.
-6. In PR a, a run that already ran steps ends when its date moved, instead of moving.
+6. ~~In PR a, a run that already ran steps ends when its date moved, instead of moving.~~ Removed by PR b ([due-dates-moves](due-dates-moves.md)): it moves or holds.
+7. A date moved later by 28 store days or more (fire day still to come) ends the waiting run, and a fresh run starts on the new fire day; earlier steps run again.
+8. A run that is queued or running when the report comes follows the date at its next check, or when the report job comes back (1 minute, up to 5 times).
+9. A report lost with its process is caught by the sweep and the next check, not at once.
 
 ## Checkpoints (PR a)
 

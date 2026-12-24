@@ -1,7 +1,8 @@
 <?php
 /**
  * For check-due-dates.sh, in wp-cli: phase `run` (a Reward expires workflow, 20,000 rewards, two sweeps, a hidden workflow never swept,
- * EXPLAIN), phase `cleanup`.
+ * EXPLAIN, reported changes, a held run, two requests on one locked run), phase `cleanup`, and `lock-claim` / `lock-move`, the
+ * two requests `run` starts while it holds a run row.
  *
  * @package YayMatik
  */
@@ -11,8 +12,18 @@
 require_once __DIR__ . '/check-run.php';
 require_once __DIR__ . '/lib/due-dev.php';
 
+use YayMatik\Workflow\Core\Runtime\Cancellation;
+use YayMatik\Workflow\Core\Runtime\DbRunRepository;
+use YayMatik\Workflow\Core\Runtime\DueChangeJob;
+use YayMatik\Workflow\Core\Runtime\DueChanges;
+use YayMatik\Workflow\Core\Runtime\DueFollow;
+use YayMatik\Workflow\Core\Runtime\DueMove;
 use YayMatik\Workflow\Core\Runtime\DueSweep;
 use YayMatik\Workflow\Core\Runtime\DueTiming;
+use YayMatik\Workflow\Core\Runtime\GraphSource;
+use YayMatik\Workflow\Core\Runtime\VersionGraphSource;
+use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
@@ -34,11 +45,26 @@ $ok    = function ( $pass, string $what ) use ( &$fails ) {
 };
 $table = Acme_Rewards::expiry_table();
 
+// The real code of each request, in its own process and connection, at the real time.
+if ( 'lock-claim' === $phase ) {
+    echo RunStore::claim( (int) $args[1] ) ? 'claimed' : 'not claimed', "\n";
+    return;
+}
+if ( 'lock-move' === $phase ) {
+    $trigger = StepRegistry::get( YAYMATIK_DUE_TRIGGER );
+    $item    = ( new YayMatik\Workflow\Extension\Run\DueList( new Yaymatik_Due_Clock( time() ) ) )->find( $trigger, (string) $args[2] );
+    $runs    = new DbRunRepository();
+    $follow  = new DueFollow( $runs, new VersionGraphSource(), new Yaymatik_Due_Queue( time() ), new Yaymatik_Due_Clock( time() ), [ StepRegistry::class, 'get' ] );
+    echo $follow->move( (int) $args[1], $trigger, (array) $item, false ), "\n";
+    return;
+}
+
 if ( 'cleanup' === $phase ) {
     $state = (array) get_option( CHECK_DUE_STATE, [] );
     $flows = array_map( 'intval', (array) ( $state['flows'] ?? [] ) );
     if ( $flows ) {
         $wpdb->query( 'DELETE FROM ' . Schema::table( Schema::TRIGGER_CLAIMS ) . ' WHERE workflow_id IN (' . implode( ',', $flows ) . ')' );
+        $wpdb->query( 'DELETE FROM ' . DueRunStore::table() . ' WHERE workflow_id IN (' . implode( ',', $flows ) . ')' );
         yaymatik_check_remove_runs( 0, $flows );
     }
     yaymatik_check_remove_workflows( CHECK_DUE_PREFIX );
@@ -199,5 +225,228 @@ foreach ( $plans as $what => $sql ) {
     $plan = $wpdb->get_row( $sql, ARRAY_A );
     $ok( 'expires_on' === ( $plan['key'] ?? '' ), "{$what} uses KEY expires_on: key " . ( $plan['key'] ?? 'none' ) . ', type ' . ( $plan['type'] ?? '?' ) . ', rows ' . ( $plan['rows'] ?? '?' ) );
 }
+
+// The run links the sweep wrote, looked up as a change job (any workflow) and a sweep page (its workflows) do, on KEY item. A
+// link stays with its run, so a site holds a month of them, nearly all for finished runs: 20,000 such runs and links are added
+// for the EXPLAIN (with this day's 667 alone, MySQL rightly reads the live runs first).
+for ( $batch = 0; $batch < CHECK_DUE_REWARDS / 1000; $batch++ ) {
+    $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (workflow_id, version_id, trigger_id, subject, status, started_at) SELECT %d, 0, %s, %s, %s, %s FROM ( SELECT 1 FROM %i LIMIT 1000 ) AS n', RunStore::table(), $flow, YAYMATIK_DUE_TRIGGER, 'check-due-filler', RunStore::STATUS_COMPLETED, $now, $wpdb->posts ) );
+}
+$wpdb->query( $wpdb->prepare( "INSERT INTO %i (run_id, workflow_id, item_hash, due_on) SELECT id, workflow_id, SHA2(CONCAT('filler ', id), 256), DATE_ADD(%s, INTERVAL id %% %d DAY) FROM %i WHERE subject = %s", DueRunStore::table(), CHECK_DUE_TODAY, CHECK_DUE_DAYS, RunStore::table(), 'check-due-filler' ) );
+$wpdb->query( 'ANALYZE TABLE ' . DueRunStore::table() );
+$live_hashes = array_map( fn( $id ) => DueRunStore::hash( YAYMATIK_DUE_TRIGGER, (string) $id ), $wpdb->get_col( $wpdb->prepare( "SELECT reward_id FROM {$table} WHERE expires_on = %s ORDER BY reward_id LIMIT 200", $due_day ) ) );
+$explain     = function ( array $hashes, array $workflow_ids ) use ( $wpdb ): array {
+    $sql = 'EXPLAIN SELECT d.run_id, d.workflow_id, d.item_hash, d.due_on, r.status FROM %i d INNER JOIN %i r ON r.id = d.run_id WHERE d.item_hash IN (' . implode( ',', array_fill( 0, count( $hashes ), '%s' ) ) . ')'
+        . ( $workflow_ids ? ' AND d.workflow_id IN (' . implode( ',', array_fill( 0, count( $workflow_ids ), '%d' ) ) . ')' : '' ) . " AND r.status IN ('queued','running','waiting')";
+    return array_column( (array) $wpdb->get_results( $wpdb->prepare( $sql, array_merge( [ DueRunStore::table(), RunStore::table() ], $hashes, $workflow_ids ) ), ARRAY_A ), null, 'table' );
+};
+// MySQL picks the cheaper index by count: the links by `item`, or this day's few live runs by `status` and then each link by
+// its PRIMARY key. Either way no table is read in full.
+foreach ( [
+    'the change lookup (a job, 50 rewards)'   => $explain( array_slice( $live_hashes, 0, 50 ), [] ),
+    'the report lookup (200 rewards)'         => $explain( $live_hashes, [] ),
+    'the page lookup (200 rewards, its flow)' => $explain( $live_hashes, [ $flow ] ),
+] as $what => $rows ) {
+    $d = $rows['d'] ?? [];
+    $r = $rows['r'] ?? [];
+    $ok(
+        in_array( $d['key'] ?? '', [ 'item', 'PRIMARY' ], true ) && in_array( $d['type'] ?? '', [ 'range', 'ref', 'eq_ref' ], true ) && in_array( $r['type'] ?? '', [ 'range', 'ref', 'eq_ref' ], true ),
+        sprintf( '%s reads by index: links by %s (%s, %s rows), runs by %s (%s, %s rows)', $what, $d['key'] ?? 'none', $d['type'] ?? '?', $d['rows'] ?? '?', $r['key'] ?? 'none', $r['type'] ?? '?', $r['rows'] ?? '?' )
+    );
+}
+$wpdb->query( $wpdb->prepare( 'DELETE d FROM %i d INNER JOIN %i r ON r.id = d.run_id WHERE r.subject = %s', DueRunStore::table(), RunStore::table(), 'check-due-filler' ) );
+$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE subject = %s', RunStore::table(), 'check-due-filler' ) );
+
+// 5,000 rewards changed that no run follows: the report reads only the run links, so no job and no find.
+$jobs    = [];
+$record  = function ( int $at, string $hook, array $job ) use ( &$jobs ): void {
+    $jobs[] = $job;
+};
+$changes = new DueChanges( new DbRunRepository(), new Yaymatik_Due_Clock( time() ), fn() => null, [ StepRegistry::class, 'get' ], $record );
+$quiet   = $wpdb->get_col( $wpdb->prepare( "SELECT reward_id FROM {$table} WHERE expires_on <> %s ORDER BY reward_id LIMIT 5000", $due_day ) );
+$start   = microtime( true );
+foreach ( $quiet as $reward ) {
+    $changes->report( YAYMATIK_DUE_TRIGGER, (string) $reward );
+}
+$changes->shutdown();
+$ok( 5000 === count( $quiet ) && ! $jobs, sprintf( '%d changed rewards no run follows queue %d jobs, so find runs 0 times, in %.2f s', count( $quiet ), count( $jobs ), microtime( true ) - $start ) );
+
+// Rewards of their own for a workflow with a Wait: a day no other reward is due, swept with every query logged.
+WorkflowStore::deactivate( $flow );
+$wait_graph            = $graph;
+$wait_graph['nodes'][] = [
+    'id'       => 'wait',
+    'kind'     => 'action',
+    'position' => [
+        'x' => 0,
+        'y' => 75,
+    ],
+    'data'     => [
+        'block'  => 'wait',
+        'config' => [
+            'delay' => [
+                'value' => 1,
+                'unit'  => 'days',
+            ],
+        ],
+    ],
+];
+$wait_graph['edges']   = [
+    [
+        'id'     => 'e1',
+        'source' => 'trigger',
+        'target' => 'wait',
+    ],
+    [
+        'id'     => 'e2',
+        'source' => 'wait',
+        'target' => 'email',
+    ],
+];
+$waits                 = WorkflowStore::create( CHECK_DUE_PREFIX . ' wait (temporary)', $wait_graph );
+$waits                 = is_array( $waits ) ? (int) $waits['id'] : 0;
+$state['flows'][]      = $waits;
+update_option( CHECK_DUE_STATE, $state, false );
+$ok( $waits && true === WorkflowStore::activate( $waits ), 'a before-3 workflow with a Wait activates' );
+$wait_today = DueTiming::shift( CHECK_DUE_TODAY, 40 );
+$wait_due   = DueTiming::shift( $wait_today, 3 );
+$mine       = [];
+foreach ( [ 'storm', 'hold', 'lock' ] as $name ) {
+    $wpdb->insert(
+        $wpdb->posts,
+        [
+            'post_author'   => $customer,
+            'post_title'    => 'Free shipping',
+            'post_status'   => 'publish',
+            'post_name'     => CHECK_DUE_NAME . $name,
+            'post_type'     => Acme_Rewards::REWARD,
+            'post_date_gmt' => $now,
+        ]
+    );
+    $mine[ $name ] = (int) $wpdb->insert_id;
+    $wpdb->insert(
+        $table,
+        [
+            'reward_id'  => $mine[ $name ],
+            'user_id'    => $customer,
+            'points'     => 200,
+            'expires_on' => $wait_due,
+        ]
+    );
+}
+update_option( DueSweep::SWEPT . YAYMATIK_DUE_TRIGGER, DueTiming::shift( $wait_today, -1 ), false );
+if ( ! defined( 'SAVEQUERIES' ) ) {
+    define( 'SAVEQUERIES', true );
+}
+$wpdb->queries = [];
+$runtime       = yaymatik_due_dev_runtime( yaymatik_due_dev_time( $wait_today ) );
+$started       = yaymatik_due_dev_sweep( $runtime );
+$logged        = array_column( (array) $wpdb->queries, 0 );
+$wpdb->queries = [];
+$lookups       = count( array_filter( $logged, fn( $sql ) => false !== strpos( $sql, 'FROM `' . DueRunStore::table() . '` d' ) ) );
+$page_reads    = count( array_filter( $logged, fn( $sql ) => false !== strpos( $sql, 'FROM `' . $table . '` WHERE expires_on BETWEEN' ) ) );
+$ok( 3 === count( $started ) && $page_reads > 0 && $lookups === $page_reads, sprintf( 'a sweep page reads its run links in one query: %d page(s), %d lookup(s), %d run(s) started', $page_reads, $lookups, count( $started ) ) );
+yaymatik_due_dev_run( $runtime, $started );
+$run_of = [];
+foreach ( $started as $run_id ) {
+    $run = RunStore::find( $run_id );
+    if ( $run && RunStore::STATUS_WAITING === $run['status'] ) {
+        $run_of[ array_search( (int) $run['scope']['trigger']['due_item'], $mine, true ) ] = $run_id;
+    }
+}
+$ok( 3 === count( $run_of ), 'the three runs wait on their Wait: ' . count( $run_of ) );
+$later   = DueTiming::shift( $wait_due, 2 );
+$trigger = StepRegistry::get( YAYMATIK_DUE_TRIGGER );
+$link_of = fn( int $run_id ) => (string) $wpdb->get_var( $wpdb->prepare( 'SELECT due_on FROM %i WHERE run_id = %d', DueRunStore::table(), $run_id ) );
+
+// A storm of 200 reports for one reward two days later: one job, one move.
+$wpdb->update( $table, [ 'expires_on' => $later ], [ 'reward_id' => $mine['storm'] ] );
+$jobs    = [];
+$changes = new DueChanges( new DbRunRepository(), new Yaymatik_Due_Clock( time() ), fn() => null, [ StepRegistry::class, 'get' ], $record );
+for ( $n = 0; $n < 200; $n++ ) {
+    $changes->report( YAYMATIK_DUE_TRIGGER, (string) $mine['storm'] );
+}
+$changes->shutdown();
+$storm  = $run_of['storm'] ?? 0;
+$before = (string) ( RunStore::find( $storm )['wait_until'] ?? '' );
+$job    = new DueChangeJob( new DbRunRepository(), $runtime['follow'], $runtime['clock'], [ StepRegistry::class, 'get' ], $record, [ Cancellation::class, 'due_gone' ] );
+$queued = $jobs;
+$jobs   = [];
+foreach ( $queued as $args_of ) {
+    $job->run( ...$args_of );
+}
+$after = (string) ( RunStore::find( $storm )['wait_until'] ?? '' );
+$ok(
+    1 === count( $queued ) && [ $storm ] === $runtime['queue']->moved && ! $jobs && $later === $link_of( $storm ) && strtotime( $after ) - strtotime( $before ) === 2 * DAY_IN_SECONDS,
+    sprintf( '200 reports for one reward: %d job, %d move, link on %s, Wait %s → %s', count( $queued ), count( $runtime['queue']->moved ), $link_of( $storm ), $before, $after )
+);
+
+// Two requests on one locked run, each in its own process: a Worker taking it (its wait is over) and a second move. Both wait on
+// the row this move holds; the move wins, so the Worker finds the wait pushed on and the second move finds the date already moved.
+$lock = $run_of['lock'] ?? 0;
+$wpdb->update( $table, [ 'expires_on' => $later ], [ 'reward_id' => $mine['lock'] ] );
+$wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ], [ 'id' => $lock ] );
+$children = [];
+$waited   = 0;
+$graphs   = new class( function () use ( &$children, &$waited, $lock, $mine, $wpdb ) {
+    foreach ( [ [ 'lock-claim', $lock ], [ 'lock-move', $lock, $mine['lock'] ] ] as $phase_args ) {
+        $pipes      = [];
+        // phpcs:ignore Generic.PHP.ForbiddenFunctions.Found, WordPress.PHP.DiscouragedPHPFunctions.system_calls_proc_open -- a second request needs its own process and connection.
+        $process    = proc_open(
+            array_merge( [ 'wp', 'eval-file', __FILE__ ], array_map( 'strval', $phase_args ), [ '--path=' . ABSPATH ] ),
+            [
+                1 => [ 'pipe', 'w' ],
+                2 => [ 'pipe', 'w' ],
+            ],
+            $pipes
+        );
+        $children[] = [ $process, $pipes ];
+    }
+    $until = microtime( true ) + 30;
+    while ( $waited < 2 && microtime( true ) < $until ) {
+        usleep( 200000 );
+        $waited = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM information_schema.innodb_trx WHERE trx_state = 'LOCK WAIT' AND trx_query LIKE %s", '%' . $wpdb->esc_like( RunStore::table() ) . '%' ) );
+    }
+} ) implements GraphSource {
+
+    /** @var callable */
+    private $hold;
+
+    /**
+     * @param callable $hold
+     */
+    public function __construct( callable $hold ) {
+        $this->hold = $hold;
+    }
+
+    public function graph( int $version_id ): ?array {
+        ( $this->hold )();
+        return ( new VersionGraphSource() )->graph( $version_id );
+    }
+};
+$follow   = new DueFollow( new DbRunRepository(), $graphs, new Yaymatik_Due_Queue( time() ), new Yaymatik_Due_Clock( time() ), [ StepRegistry::class, 'get' ] );
+$answer   = $follow->move( $lock, $trigger, (array) ( new YayMatik\Workflow\Extension\Run\DueList( new Yaymatik_Due_Clock( time() ) ) )->find( $trigger, (string) $mine['lock'] ), false );
+$said     = [];
+foreach ( $children as list( $process, $pipes ) ) {
+    $said[] = trim( (string) stream_get_contents( $pipes[1] ) ) . trim( (string) stream_get_contents( $pipes[2] ) );
+    proc_close( $process );
+}
+$locked = RunStore::find( $lock );
+$ok(
+    2 === $waited && DueRunStore::MOVED === $answer && [ 'not claimed', DueRunStore::SAME ] === $said && RunStore::STATUS_WAITING === ( $locked['status'] ?? '' ) && $later === $link_of( $lock ),
+    sprintf( 'a Worker taking a run and a second move both wait on its locked row (%d waiting); the move holding it wins (%s): the Worker says "%s", the second move "%s", the run is %s on %s', $waited, $answer, $said[0] ?? '?', $said[1] ?? '?', $locked['status'] ?? 'gone', $link_of( $lock ) )
+);
+
+// Unreported, the check before the email holds the run; an Update then cancels it and its claim stays, as a step ran.
+$hold = $run_of['hold'] ?? 0;
+$wpdb->update( $table, [ 'expires_on' => $later ], [ 'reward_id' => $mine['hold'] ] );
+$wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ], [ 'id' => $hold ] );
+yaymatik_due_dev_run( $runtime, [ $hold ] );
+$held = RunStore::find( $hold );
+$ok( $held && RunStore::STATUS_WAITING === $held['status'] && DueMove::HOLD === DueMove::state( $held ) && $later === $link_of( $hold ), 'the check before the email holds the run, linked to ' . $link_of( $hold ) . ': ' . ( $held ? $held['status'] . ', ' . DueMove::state( $held ) : 'none' ) );
+$key = (string) ( $held['scope']['trigger']['claim_key'] ?? '' );
+Cancellation::waiting( $waits, Cancellation::updated() );
+$claim = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE workflow_id = %d AND subject = %s', Schema::table( Schema::TRIGGER_CLAIMS ), $waits, $key ) );
+$ok( RunStore::STATUS_CANCELLED === ( RunStore::find( $hold )['status'] ?? '' ) && 1 === $claim, "an Update cancels the held run and its claim on {$later} stays: {$claim}" );
 update_option( CHECK_DUE_STATE, $state, false );
 echo $fails ? "{$fails} check(s) failed.\n" : '';

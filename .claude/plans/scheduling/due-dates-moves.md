@@ -280,7 +280,7 @@ Before CP1, build a cc93649d free and Pro zip (`./run.sh release` from a throwaw
      - earlier not ahead ends *past*;
      - TAKEN before an action ends row and run, key kept; LOST (a Cancellation between the find and the lock) acts on nothing;
      - start check with rows: gone ends, moved goes on without `READ`.
-4. **Hook, job and sweep** — Risk: 3
+4. ✅ **Hook, job and sweep** (ca248fe4) — Risk: 3
    - `DueChanges`: collect (id rule and active ids only), merge, the flush (registered due trigger, lookup, jobs of 50) at shutdown or at 500 once `init` has run, a shutdown handler that catches and logs.
    - Job `yaymatik_due_change` (one query, `find` per item, 20 s budget, find backoff 2/5/15, busy 1 min × 5).
    - `Cancellation::due_gone()`.
@@ -527,6 +527,13 @@ PR a's departures 1–5 stand. Departure 6 (PR a: a run that already ran steps e
 - CP4 (mechanical, Jack's rule): `Dispatcher::due()` takes the `DueFollow` and `DueSweep`'s constructor takes one: the existing callers in `DueSweepTest`, `DueCheckTest`, `DueActionTest`, `DueHttpRequestTest` and `dev/scripts/lib/due-dev.php` pass one. What they test is unchanged.
 - CP4: the plan's `DueChangeJobTest` and `DispatcherDueTest` are one `DueFollowTest` (one harness of waiting runs for the job and the sweep). `DueRunStoreTest` gained the lookup's SQL and its failure (planned in CP1, written with its first caller). The CP3-deferred "old date's sweep starts none" is back in `DueCheckTest`.
 - CP4 (review): an unread page lookup makes `due()` return null and the chain stop unswept, so the next sweep catches up instead of doubling runs. The early flush at 500 goes through the catching `shutdown()`, since it runs inside the plugin's `do_action()`. A throw while one item moves puts that item on the find backoff and the job goes on. `report()`'s item id defaults to null, so a one-argument call is dropped. An item both busy and failed is queued once, on the backoff. `due()`'s `moved` count is read by CP5's `due-sweep` script.
+- CP5: `Dispatcher::due()` counts only `started` and `refused`: its `moved` count had no caller but tests. `due-sweep` reads the dev queue's own `moved` list (each `reschedule()` it was given); `DueFollowTest` asserts `queue->reschedules` instead.
+- CP5: `due-changes` runs the jobs it claimed once; a job they queue again (busy, backoff) goes to the real Action Scheduler at the pretended time, for the next `due-changes`.
+- CP5: `extend` declares `[--[no-]report]`: wp-cli reads `--no-report` as `--report=false`, so `[--no-report]` was refused ("unknown --report parameter").
+- CP5: `check-due-dates`'s EXPLAIN adds 20,000 finished runs with links (a month of a site's links) and `ANALYZE TABLE` first: with only the 667 links of the checked day, 200 lookups are a third of the table. MySQL then picks by count: a job's 50 items go by `KEY item`, 200 items by the day's 669 live runs on `KEY status` and each link by its PRIMARY key. The check asserts that no table is read in full and prints both plans, instead of "uses item" for all.
+- CP5: the two-connection test runs the Worker's claim and a second move as two `wp eval-file` processes, started from inside the first move's `$build` (a `GraphSource` wrapper), and waits until `information_schema.innodb_trx` shows both in LOCK WAIT on the runs table.
+- CP5: "5,000 changed items: `find` 0 times" is checked as 0 jobs queued: `find` runs only in a job.
+- CP5: the contract's optional hook check is `reporting_trigger()` (null skips); `tests/stubs.php` gains `remove_action()`. Both core contract tests report.
 
 ## Meta
 

@@ -117,6 +117,33 @@ switch ( $phase ) {
         $acme = array_values( array_filter( HealthCheck::extensions(), fn( $row ) => 'acme_rewards' === $row['id'] ) );
         $ok( $acme && ! $acme[0]['errors'], 'register: Health check › Extensions lists Acme Rewards with no errors' );
 
+        // A changed expiry: `extend` and `use` report it through yaymatik_due_changed with the trigger and the reward only;
+        // `extend --no-report` stands for a plugin that can't.
+        $reported = [];
+        $listen   = function ( ...$hook_args ) use ( &$reported ) {
+            $reported[] = $hook_args;
+        };
+        add_action( 'yaymatik_due_changed', $listen, 1, 5 );
+        $expiring           = Acme_Rewards::instance()->give_expiring( 0, '2031-03-01' );
+        $state['rewards'][] = $expiring;
+        $said               = [];
+        foreach ( [ "extend {$expiring} 2031-03-05", "extend {$expiring} 2031-03-09 --no-report", "use {$expiring}" ] as $command ) {
+            $said[] = trim(
+                (string) WP_CLI::runcommand(
+                    "acme-rewards {$command}",
+                    [
+                        'return' => true,
+                        'launch' => false,
+                    ]
+                )
+            );
+        }
+        remove_action( 'yaymatik_due_changed', $listen, 1 );
+        $GLOBALS['wpdb']->delete( Acme_Rewards::expiry_table(), [ 'reward_id' => $expiring ] );
+        $hook  = [ 'acme_rewards_reward_expires', (string) $expiring ];
+        $lines = [ "Reward {$expiring} now expires 2031-03-05.", "Reward {$expiring} now expires 2031-03-09 (not reported).", "Reward {$expiring} used." ];
+        $ok( [ $hook, $hook ] === $reported && $lines === $said, 'due changes: extend and use fire yaymatik_due_changed( trigger, reward id ), extend --no-report doesn\'t: ' . count( $reported ) . ' report(s); ' . implode( ' ', $said ) );
+
         // 2. Run, set up here: a customer, a design, three workflows. The email is sent by the background job (phase `sent`).
         yaymatik_check_remove_workflows( CHECK_EXT_PREFIX );
         $customer = wp_insert_user(

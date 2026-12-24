@@ -559,9 +559,9 @@ final class DueFollowTest extends TestCase {
             [
                 'started' => 0,
                 'refused' => 0,
-                'moved'   => 1,
             ],
-            $this->sweep( '2027-03-12', '2027-03-09' )
+            $this->sweep( '2027-03-12', '2027-03-09' ),
+            'moved, not started'
         );
         $this->assertCount( 1, $this->runs->runs );
         $this->assertSame( gmdate( 'Y-m-d H:i:s', self::NOW + 3 * DAY_IN_SECONDS ), $this->run_of( $id )['wait_until'] );

@@ -16,7 +16,7 @@ Jack builds; Mike writes the requirements. Status: `draft | todo | doing | done`
 | SC8 | Wait until a date found in the run's data, with an offset | — | draft |
 | SC9 | No activity in N days, for any event, not only orders | SC4 | draft |
 | SC10 | Send window: messages wait for allowed hours, days and store days off | — | draft |
-| SC11 | A due date that moves or goes away moves or cancels what is waiting on it. Plan: [due-dates](due-dates.md) | SC1, SC2 | doing |
+| SC11 | A due date that moves or goes away moves or cancels what is waiting on it. Plans: [due-dates](due-dates.md) (checks, PR a), [due-dates-moves](due-dates-moves.md) (moves, PR b) | SC1, SC2 | doing |
 
 ## Requirements: SC5 and later
 

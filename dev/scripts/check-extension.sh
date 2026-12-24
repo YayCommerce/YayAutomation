@@ -1,5 +1,5 @@
 #!/bin/bash
-# Check the example extension (dev/example-extension, installed as acme-rewards): register, a run sent from a background job, plugin off / on, privacy, measures (wp-cli).
+# Check the example extension (dev/example-extension, installed as acme-rewards): register, due-date changes reported, a run sent from a background job, plugin off / on, privacy, measures (wp-cli).
 #   ./run.sh check-extension [--wp-env|--wp-env-min]
 # wp-env maps dev/example-extension to wp-content/plugins/acme-rewards (.wp-env.json; run `pnpm wp-env start` after pulling).
 # On the local site, wp-content/plugins/acme-rewards must be that folder (a symlink to it).

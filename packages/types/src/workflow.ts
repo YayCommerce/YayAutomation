@@ -408,6 +408,8 @@ export interface RunStepRow extends RunStep {
   retries: number;
   /** When the step's next try is due; null unless the run is waiting for it. */
   nextTryAt: string | null;
+  /** Held before an action because its due date moved later: until when, and the new date; null otherwise. */
+  held: { until: string | null; label: string; date: string } | null;
   /** A Call workflow row: the run it started, for people; null when it started none. */
   calledRun?: { id: string; workflowId: string | null; label: string; url: string | null } | null;
   /** A loop's first page of items; null on a loop inside an item, which reads its own by page. */

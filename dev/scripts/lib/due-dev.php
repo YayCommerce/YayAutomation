@@ -1,6 +1,6 @@
 <?php
 /**
- * Shared by due-sweep, wake-run, due-reset and check-due-dates (wp eval-file): the runtime on a fixed day, with no Action
+ * Shared by due-sweep, due-changes, wake-run, due-reset and check-due-dates (wp eval-file): the runtime on a fixed day, with no Action
  * Scheduler job, so the site's own cron never runs these runs.
  *
  * @package YayMatik
@@ -12,6 +12,7 @@ use YayMatik\Workflow\Core\Runtime\Clock;
 use YayMatik\Workflow\Core\Runtime\DbRunRepository;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\Core\Runtime\DueFollow;
+use YayMatik\Workflow\Core\Runtime\DueMove;
 use YayMatik\Workflow\Core\Runtime\DueSweep;
 use YayMatik\Workflow\Core\Runtime\Queue;
 use YayMatik\Workflow\Core\Runtime\RepositoryWorkflows;
@@ -183,10 +184,23 @@ function yaymatik_due_dev_sweep( array $runtime, float &$slowest = 0.0 ): array 
  * @param int[] $ids
  */
 function yaymatik_due_dev_run( array $runtime, array $ids ): void {
+    global $wpdb;
     $queue      = $runtime['queue'];
     $queue->now = $ids;
     while ( $queue->now ) {
-        $runtime['worker']->run( array_shift( $queue->now ) );
+        $id     = array_shift( $queue->now );
+        $before = RunStore::find( $id );
+        $runtime['worker']->run( $id );
+        $run = RunStore::find( $id );
+        if ( ! $run || RunStore::STATUS_WAITING !== $run['status'] || DueMove::WAIT !== DueMove::state( $run ) || ( $before['wait_until'] ?? null ) === $run['wait_until'] ) {
+            continue;
+        }
+        // A Wait counts from the real time(): one started here moves onto the pretended day with its real time left, rounded up to
+        // the minute, so a 1-day Wait swept on 2027-03-07 at 08:00 waits until 2027-03-08 08:00. A hold and a moved Wait already
+        // count from the pretended clock.
+        $left = max( 0, (int) strtotime( $run['wait_until'] . ' UTC' ) - time() );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- a dev script.
+        $wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', $runtime['clock']->now() + (int) ceil( $left / 60 ) * 60 ) ], [ 'id' => $id ] );
     }
 }
 
@@ -200,7 +214,40 @@ function yaymatik_due_dev_status( int $id ): string {
     if ( ! $run ) {
         return "Run {$id}: not found.";
     }
+    if ( RunStore::STATUS_WAITING === $run['status'] && ! empty( $run['wait_until'] ) ) {
+        return yaymatik_due_dev_name( $run ) . ': waiting until ' . yaymatik_due_dev_store_time( $run['wait_until'] ) . '.';
+    }
+    return yaymatik_due_dev_name( $run ) . ": {$run['status']}" . ( empty( $run['error'] ) ? '.' : ', "' . $run['error'] . '"' );
+}
+
+/**
+ * "Run 12 (reward 7): moved to 2027-03-12, waits until 2027-03-10 08:00." for a run a date move put on a new wait.
+ *
+ * @param int $id
+ */
+function yaymatik_due_dev_moved( int $id ): string {
+    $run = RunStore::find( $id );
+    if ( ! $run ) {
+        return "Run {$id}: not found.";
+    }
+    return yaymatik_due_dev_name( $run ) . ': moved to ' . ( $run['scope']['trigger']['due_date'] ?? '?' ) . ', waits until ' . yaymatik_due_dev_store_time( (string) $run['wait_until'] ) . '.';
+}
+
+/**
+ * "Run 12 (reward 7)".
+ *
+ * @param array $run
+ */
+function yaymatik_due_dev_name( array $run ): string {
     $item = $run['scope']['trigger']['due_item'] ?? '';
-    // No wait_until: a Wait counts from the real time, not from the day these scripts pretend.
-    return "Run {$id}" . ( '' === $item ? '' : " (reward {$item})" ) . ": {$run['status']}" . ( empty( $run['error'] ) ? '.' : ', "' . $run['error'] . '"' );
+    return "Run {$run['id']}" . ( '' === $item ? '' : " (reward {$item})" );
+}
+
+/**
+ * A stored GMT time in store time, `Y-m-d H:i`.
+ *
+ * @param string $gmt
+ */
+function yaymatik_due_dev_store_time( string $gmt ): string {
+    return ( new DateTimeImmutable( $gmt, new DateTimeZone( 'UTC' ) ) )->setTimezone( wp_timezone() )->format( 'Y-m-d H:i' );
 }

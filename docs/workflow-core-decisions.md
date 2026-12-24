@@ -844,7 +844,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 ## DD. Due dates
 
-**Decision.** Confirmed (Dec 22). Plan: `.claude/plans/scheduling/due-dates.md`. This part (PR a) covers the API, the sweep, claims and the checks; moving a run with its date (`yaymatik_due_changed`, `due_runs`) and yearly dates come later.
+**Decision.** Confirmed (Dec 22; moves Dec 24). Plans: `.claude/plans/scheduling/due-dates.md` (PR a: the API, the sweep, claims and the checks) and `.claude/plans/scheduling/due-dates-moves.md` (PR b: a run follows a moved date, `yaymatik_due_changed`, `due_runs`). Yearly dates come later.
 
 - **D1 API shape.** A `due` key on an extension trigger (`label`, `type`, `list`, `find`, optional `when`), not a separate list plus a generic "Date reached" trigger. Picker, `provides`, facts, `matches`, templates and `feature( triggers )` work unchanged: one trigger id per date. Both callbacks are required: `find` is what makes the checks right.
 - **D2 Before / on / after.** Whole days only. "If nothing happened" is the plugin's job: the list returns open items only, `find` returns null once settled. The timing is `data.due = { when, days }` beside `config`, never inside it: `config` keys belong to the plugin.
@@ -856,7 +856,17 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - **D11 First users.** The example plugin's reward expiry; YayLoyalty's points expiry and YayPricing's rule end are their teams' work after PR a.
 - **D12 Also.** One wait for "can't read it now": `StepResult::unavailable()` and `Executor::UNAVAILABLE_BACKOFF` (2, 5, 15 minutes) shared by consent and `find`. The start check has no row, so it saves `position.check`. A test run takes the first item due within a year and never claims. Due claims hold no personal data and aren't exported or erased. Health id `due_sweep_job`. A plugin turned off between sweep and action: its actions are Skipped.
 - **Checks (review, Dec 24).** "Still ahead" limits the sweep and the start check of a run with no step rows (the same date, no longer ahead: "<label> is already past.", claim released), not a later action: an owner may put a Wait past the date, and `find` decides. A condition after a Wait reads the facts as the last action check refreshed them; refreshed facts aren't asked of `matches` again. `{{ trigger.due_date }}` prints `Y-m-d`, as every date fact; `| date` gives the store format.
-- **D6–D8** (yearly dates, moving runs, `due_runs`) are decided in the plan and built later.
+- **D6** (yearly dates) is decided in the plan and built later.
+- **Moves (PR b; replace D7 and D8; D5's re-key is now part of the move).**
+  - *One invariant.* `due_runs.due_on` always equals the run scope's `due_date`; they change together with the claim, in one transaction. No path writes the link alone, so no "link new, scope old" state hides a move.
+  - *One move.* `DueRunStore::move( run, expect, build )` locks the runs row (`FOR UPDATE`), checks its status, lets `$build` decide on the locked row (move, end, same, leave), then writes claim, link, run and row. Lock order everywhere: runs row, `trigger_claims`, `due_runs`, `run_steps`. Two moves of one run: the second waits, then reads SAME or LOST; a Worker claim waits, then reads the new `wait_until`. It replaces `TriggerClaimStore::rekey()`: a `START TRANSACTION` inside another commits the outer one in MySQL, so the move holds its claim writes itself.
+  - *Hook.* `yaymatik_due_changed( trigger_id, item_id )`, no date: core reads it through `find`. Reports are collected with no query and no registry (a hook fired before `init` must not cache the registries), looked up at `shutdown` (and every 500 once `init` ran) in one query per 200, and queued as `yaymatik_due_change` jobs of ≤ 50 items only for items a live run follows.
+  - *By run state.* On a Wait or a hold: moved by d store days at the same wall-clock time; earlier and no longer ahead ends *past*. Queued or running: looked at again after 1 minute, 5 times. In a retry or check backoff: left to its check. Gone: every waiting run ends at once (`Cancellation::due_gone`); the claim goes only with no step rows.
+  - *Hold.* The check before an action, for a later date, holds the action row (`position.retry.hold`, the try isn't counted) until d days later, in the move's transaction, then `Queue::reschedule()`; on wake it checks again. No early send and no step twice.
+  - *Far.* d ≥ 28 store days with the new fire day still to come ends the run *moved*; the sweep starts a fresh run on the new fire day (in the same pass when it is that sweep).
+  - *Sweep.* One link lookup per page finds the live runs of its items: a waiting one is moved, a busy one left to its check; never a second run.
+  - *Start check with step rows.* A moved date goes on unsaved, so the check before the next action decides.
+  - *Waits.* `Step::moved_wait()` shifts the run's current Wait; Wait until (Pro) lands on its next allowed time. For each frames and later Waits aren't touched.
 
 **Why.**
 - Plugins know their dates; core knows time, claims and runs. A list and a find let core own "once per item and date" and "never act on a stale date" without an event from the plugin.
@@ -869,15 +879,22 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - A rolling 24 h window; a per-workflow sweep hour (later); hours or minutes before a date.
 - An `UPDATE` re-key (can't tell a held key from a failed query; reads an expired key as taken).
 - Searching `runs.scope` to find an item's runs (PR b adds `due_runs`).
+- The link row as the lock (D7): the run row is what the Worker and Cancellation take, so locking it first gives one order for all.
+- Refreshing only the link on a report (D7): a later Wait would read the new link and the old scope, and the next report would see nothing to do.
+- A date in the hook: a report could carry a stale date; `find` is the one source.
+- Holding by spending a retry: a held action would run out of tries.
 
 **Cost.**
 - 20,000 items due on one day take 100 pages, about 3 h 20 min: the last start near 11:20.
 - An Update that raises N loses items whose new fire day is already past; items already claimed for a due date get nothing again.
 - One `find` per slice of every due run that reaches an action with effects.
-- In PR a a moved item whose run already ran steps ends, and the new date's run may repeat a coupon or an email.
+- A move writes three tables in one transaction and holds the run row for a few ms.
+- Reports reach runs in the next Action Scheduler pass, not in the request; a report lost with its process waits for the sweep or the next check.
+- A run busy longer than 5 minutes runs on its old date until its next check, which holds or ends it.
+- A far move runs the earlier steps again in the fresh run.
 
 **For devs.**
-- A due trigger never fires: `yaymatik_fire` on it starts nothing. Try one with `dev/example-extension` and `./run.sh due-sweep`, `wake-run`, `due-reset`; `./run.sh check-due-dates` checks it at scale. `tests/Contract/DueListContract.php` is what another plugin's tests extend.
+- A due trigger never fires: `yaymatik_fire` on it starts nothing. Try one with `dev/example-extension` and `./run.sh due-sweep`, `due-changes`, `wake-run`, `due-reset`; `./run.sh check-due-dates` checks it at scale, and the move's locking on two connections. `tests/Contract/DueListContract.php` is what another plugin's tests extend.
 
 ## VS. v1.1 scope
 
