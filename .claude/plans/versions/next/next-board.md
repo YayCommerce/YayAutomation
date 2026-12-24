@@ -10,7 +10,7 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 - **Completely different, or Mati**: the `next` branch, as listed below.
 
 ## Branch
-- `next` is cut from develop. Each part is its own PR into `next`.
+- `next` is cut from develop (done Dec 24). Each part is its own PR into `next`.
 - After every merge into develop, develop is merged into `next`. Conflicts are fixed on `next`.
 - Nothing from `next` goes into develop before v1.1 ships. After that, each part gets its own PR into develop, or is dropped by not merging it.
 - A part hooks in only by adding a step, app, route or menu item. A change to core goes to develop as its own small PR (decision 69, open).
@@ -18,14 +18,14 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 
 ## Parts
 
-### 1. AI provider for dev (Mati base)
+### 1. AI provider for dev (Mati base): [plan](../../mati/dev-provider.md)
 - A developer picks a provider, model and key; Mati's PHP calls it through one OpenAI-compatible client. Gemini, Groq and OpenRouter all accept that format, the same providers `dev/ai-lab` uses.
 - Setup: wp-config constants, honoured only in dev mode and in `next` builds (decision 71, open). A one-page setup doc covers free keys.
 - Keys never go in the repo. On staging, Mike adds the key.
 - Free tiers may train on prompts. Staging holds fake data only, so this is fine there; never point a real store at a free tier.
 - Out: the real v1.2 route (our server or the owner's own key), the server (MT6), metering (MT7). Those are Jack's decisions.
 
-### 2. First Mati screens (decision 72, open)
+### 2. First Mati screens (decision 72, open): [plan](../../mati/first-screens.md)
 - **Explain this failure** (MT1): a button on a failed run. It sends the run's steps, the error and the workflow, and shows a plain-words reason and what to try. Read-only.
 - **Draft from a prompt** (MT3): the owner describes a workflow; Mati returns a draft that `Validator` checks, repaired once if needed (the E1 approach), and opens it in the editor as a draft. Never active.
 - Mati knows the catalog the way E1 sent it: the whole catalog in the system prompt.
@@ -35,7 +35,7 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 ### 3. Provider on staging (decision 73, open)
 - Free tiers only (Gemini Flash free, a Groq model). A paid model only with Mike's go.
 
-### 4. YayMatik for AI assistants (CN23)
+### 4. YayMatik for AI assistants (CN23): [plan](../../connectors/ai-assistants-explore.md)
 - Explore only: expose "list workflows, run one, read runs" through WordPress Abilities or MCP, so Claude or another assistant can use YayMatik. The deliverable is a findings note, not a feature.
 
 ## Order
