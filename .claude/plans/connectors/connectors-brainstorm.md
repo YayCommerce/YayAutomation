@@ -41,3 +41,47 @@ Conclusions from the UX look at n8n, Make, Shopify Flow. Rows live in [connector
 - 19 The All Access line on Integrations ships only if the YayCommerce licenses page takes an All Access key. — confirmed (auto)
 - 20 Yay plugin logos come from the YayCommerce admin shell's recommended plugins data; others use their module logo. — confirmed (auto)
 - Build plans: [accounts](accounts.md), [webhook-received](webhook-received.md), [http-request](http-request.md), [zapier-make](zapier-make.md), [chat-alerts](chat-alerts.md), [remote-lists](remote-lists.md), [slack](slack.md), [telegram](telegram.md), [mailchimp](mailchimp.md), [discord-bot](discord-bot.md).
+
+# Connector list (Dec 24)
+
+Which apps to add next, and which lane each takes. Rows live in [connectors-roadmap.md](connectors-roadmap.md).
+
+## What others show
+- **Shopify Flow** ships its own connectors for Slack, Google Sheets, Asana and Trello (tasks), and app partners add their own steps (Klaviyo and others). Its examples are store events that become a task, a row or a message for staff.
+- **n8n**, top apps paired with WooCommerce: Google Sheets, HTTP request, Gmail, OpenAI, Slack, Telegram, Airtable, Notion. Sheets is first by a wide margin.
+- **Claude connectors**: Asana, Linear, Notion, Atlassian (Jira), HubSpot, Intercom. Tasks and CRM lead. The other direction matters too: Claude reaches a store through MCP, so YayMatik could be what an assistant calls.
+
+## Insights
+- Apps come in families. Each family shares one step shape, as the chat apps share `SendChatMessage`. Building the family base is the hard part; every app after it follows the same pattern.
+- The new families need one core piece, **remote fields**: the step's fields are read from the service (HubSpot properties, Airtable columns, Notion database properties, Sheets headers). It works like remote lists, but for fields.
+- Most apps take a pasted token. Only Google, Microsoft 365, Xero, QuickBooks, Salesforce, Zoho and the ad platforms need a sign-in through our server.
+- Google Sheets has a route without the relay: a service account. The owner pastes the key file and shares the sheet with the account's email. It takes more clicks, but it works today.
+
+## Lanes
+- **Same as Slack, Discord or Mailchimp**: a pasted token and a step shape we already have. Normal dev into develop.
+- **Different but additive**: a new family base or core piece, with nothing existing changed. Roadmap rows for Dylan.
+- **Completely different**: we don't yet know how to add it (sign-in relay, YayMatik as an MCP server). Goes to the `next` branch: [versions/next/next-board.md](../versions/next/next-board.md).
+
+## Candidates
+
+| Family | Apps | Sign-in | Lane |
+|---|---|---|---|
+| Email marketing | Brevo, Klaviyo, Kit, MailerLite, ActiveCampaign, Omnisend | API key | Same (Mailchimp shape) |
+| Text messages | Twilio SMS, then Vonage, Plivo | API key | Same (chat send shape) |
+| Chat | Microsoft Teams by a Workflows webhook URL | URL | Same (chat alerts) |
+| Tasks | Trello first, then Asana, ClickUp, Linear, Jira, Monday | Pasted token | Additive: the task base. Then Same |
+| Help desk | Gorgias, Zendesk, Freshdesk, Help Scout: open a ticket | API key | Additive: the ticket base. Then Same |
+| CRM | HubSpot (private app token), Pipedrive | Token | Additive: remote fields, find or create |
+| Rows | Airtable, Notion database | Token | Additive: remote fields |
+| WhatsApp | WhatsApp Cloud API | Token | Additive: approved templates, 24-hour window |
+| Events from an app | Mailchimp unsubscribe, Klaviyo event → a trigger | URL we give | Additive: named-app triggers over incoming webhooks |
+| Sign-in apps | Google Sheets, Gmail, Xero, QuickBooks, Salesforce, Zoho, Meta and Google ad audiences | OAuth relay | Completely different → `next` |
+| AI assistants call YayMatik | MCP server or WordPress Abilities: list workflows, run one, read runs | Site key | Completely different → `next` |
+
+## Worked example: a Trello card for staff
+- **1-star review → card.** Trigger: Review posted, with a condition that the rating is 2 or lower. Step: Create Trello card. The board and list come from a picker (remote lists, as Slack channels do). The title and description take merge tags (product, rating, review text, a link to the review), plus a label and a due date ("in 2 days"). Everything here exists except the Trello step.
+- **High-risk order → card.** WooCommerce has no risk score of its own, so first we decide where the signal comes from:
+  - Rules, which work today: first order, billing and shipping countries differ, a high total, several failed payments.
+  - A risk score from the payment gateway, read from order meta (Stripe Radar, for example) once that plugin's meta is known.
+  - Later, the Mati judge step (MT11) for unclear orders.
+- Trello connects with an API key plus a token the owner makes on Trello's site, with no sign-in through our server. It is the first task app because Shopify Flow pairs it with stores, and its board and list map well to a review queue.
