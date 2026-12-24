@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { LayoutTemplate, MoreHorizontal, Plus, Send } from 'lucide-react';
+import { Info, LayoutTemplate, MoreHorizontal, Plus, Send } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { cn } from '@/lib/utils';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -67,6 +68,13 @@ export default function SegmentsPage() {
           </div>
         )}
       </div>
+
+      {window.yayMatikPro.segmentsOff && (
+        <Alert variant="muted" className="mt-6">
+          <Info />
+          <AlertDescription>{window.yayMatikPro.segmentsOff}</AlertDescription>
+        </Alert>
+      )}
 
       {error ? (
         <p className="text-destructive mt-6 text-sm">{error.message}</p>

@@ -5,4 +5,4 @@ import meta from '@test-meta';
 window.yayMatikMeta = meta as unknown as Window['yayMatikMeta'];
 
 // Pro runs licensed in the tests (PHPUnit sets the same, see tests/bootstrap.php).
-window.yayMatikPro = { licensed: true };
+window.yayMatikPro = { licensed: true, segmentsOff: null };

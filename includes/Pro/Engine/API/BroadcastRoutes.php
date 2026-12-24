@@ -4,6 +4,7 @@ namespace YayMatik\Pro\Engine\API;
 use YayMatik\Engine\API\RestAPI;
 use YayMatik\Pro\Workflow\Core\Broadcasts\BroadcastStore;
 use YayMatik\Pro\Workflow\Core\Broadcasts\Broadcasts;
+use YayMatik\Pro\Workflow\Core\Segments\Segments;
 use YayMatik\Workflow\Core\Email\TestRecipient;
 
 defined( 'ABSPATH' ) || exit;
@@ -122,6 +123,10 @@ final class BroadcastRoutes {
      * @param \WP_REST_Request $request
      */
     public static function audience( \WP_REST_Request $request ) {
+        $off = Segments::off();
+        if ( null !== $off ) {
+            return new \WP_Error( 'yaymatik_segments_off', $off, [ 'status' => 400 ] );
+        }
         $audience = Broadcasts::audience( (int) $request->get_param( 'segment' ) );
         return null === $audience
             ? new \WP_Error( 'yaymatik_segment_unreadable', __( 'This segment can’t be loaded. Open it to check its rules.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] )

@@ -101,6 +101,20 @@ describe('Segments page', () => {
     expect(container.textContent).toContain('Broadcasts');
   });
 
+  it('says why segments are off on a store with too many orders kept as posts', async () => {
+    data.segments = [
+      { ...vip, id: 3, name: 'Big spenders', templateId: 'vip', count: null, workflows: 0, broadcasts: 0 },
+    ];
+    window.yayMatikPro.segmentsOff = 'Segments are off on stores that keep more than 20,000 orders as posts.';
+    try {
+      await renderAt('/segments');
+      expect(container.querySelector('[role="alert"]')?.textContent).toContain('more than 20,000 orders');
+      expect(container.querySelector('tbody tr')!.textContent).toContain('—');
+    } finally {
+      window.yayMatikPro.segmentsOff = null;
+    }
+  });
+
   it('shows templates as text cards, a plugin’s under its name, and Use opens the editor filled in', async () => {
     data.templates = [vip, { ...vip, id: 'acme_gold', label: 'Gold members', plugin: 'Acme Rewards' }];
     const router = await renderAt('/segments/templates');

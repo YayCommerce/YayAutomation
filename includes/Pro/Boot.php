@@ -7,6 +7,7 @@ use YayMatik\Pro\Engine\API\CustomerMetaKeysRoute;
 use YayMatik\Pro\Engine\API\HookRoutes;
 use YayMatik\Pro\Engine\API\HttpRoutes;
 use YayMatik\Pro\Engine\API\SegmentRoutes;
+use YayMatik\Pro\Workflow\Core\Segments\Segments;
 use YayMatik\Pro\Engine\Privacy\ActivityData;
 use YayMatik\Pro\Frontend\SeenBeacon;
 use YayMatik\Pro\Workflow\Apps\Discord;
@@ -91,6 +92,13 @@ final class Boot {
         if ( ! wp_script_is( ScriptName::PAGE_ADMIN, 'enqueued' ) ) {
             return;
         }
-        wp_localize_script( ScriptName::PAGE_ADMIN, 'yayMatikPro', [ 'licensed' => self::$licensed ] );
+        wp_localize_script(
+            ScriptName::PAGE_ADMIN,
+            'yayMatikPro',
+            [
+                'licensed'    => self::$licensed,
+                'segmentsOff' => self::$licensed ? Segments::off() : null,
+            ]
+        );
     }
 }

@@ -11,6 +11,7 @@ use YayMatik\Workflow\Core\Query\Compiler;
 use YayMatik\Workflow\Core\Query\CustomerEntity;
 use YayMatik\Workflow\Core\Query\Entity;
 use YayMatik\Workflow\Core\Query\InvalidQuery;
+use YayMatik\Workflow\Core\Query\OrderTables;
 use YayMatik\Workflow\Core\Query\WpdbRunner;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Tags\TagsNotReady;
@@ -25,8 +26,33 @@ final class Segments {
     /** Rows the editor's preview lists. */
     public const PREVIEW_ROWS = 10;
 
+    /** Orders past which a store that keeps them as posts gets no segments: their meta isn't indexed, so reads take seconds. */
+    public const POSTS_LIMIT = 20000;
+
     /** @var int[] Segments being compiled now, to refuse one that reads itself. */
     private static $compiling = [];
+
+    /** Why segments are off on this store, or null: past `POSTS_LIMIT` orders kept as posts. */
+    public static function off(): ?string {
+        if ( OrderTables::hpos() ) {
+            return null;
+        }
+        $orders = get_transient( 'yaymatik_posts_orders' );
+        if ( false === $orders ) {
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- cached in a transient for a day.
+            $orders = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_type = %s', $wpdb->posts, 'shop_order' ) );
+            set_transient( 'yaymatik_posts_orders', $orders, DAY_IN_SECONDS );
+        }
+        if ( (int) $orders <= self::POSTS_LIMIT ) {
+            return null;
+        }
+        return sprintf(
+            /* translators: %s: a number of orders */
+            __( 'Segments are off on stores that keep more than %s orders as posts: they would take too long to count. Switch to HPOS (WooCommerce › Settings › Advanced › Features) to use them.', 'yaymatik-automation-for-woocommerce' ),
+            number_format_i18n( self::POSTS_LIMIT )
+        );
+    }
 
     /**
      * The predicate "in this segment" on customers `b`, read from `$customers`; a segment that is gone matches no one.
@@ -38,6 +64,10 @@ final class Segments {
      * @throws InvalidQuery When a segment reads itself, through others or not.
      */
     public static function has( string $id, Entity $customers, int $now ): array {
+        $off = self::off();
+        if ( null !== $off ) {
+            throw new InvalidQuery( $off ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- shown as text.
+        }
         $segment = SegmentStore::find( (int) $id );
         if ( ! $segment ) {
             return [ '1 = 0', [] ];
@@ -51,8 +81,13 @@ final class Segments {
      *
      * @param object $customer Anything with billing getters.
      * @return string[]
+     * @throws \RuntimeException When segments are off on this store.
      */
     public static function of( $customer ): array {
+        $off = self::off();
+        if ( null !== $off ) {
+            throw new \RuntimeException( $off ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- shown as text.
+        }
         $ids = [];
         if ( ! SegmentStore::all() ) {
             return $ids;
@@ -85,6 +120,9 @@ final class Segments {
      * @param array $segment
      */
     public static function count( array $segment ): ?int {
+        if ( null !== self::off() ) {
+            return null;
+        }
         try {
             list( $sql, $params ) = self::guarded( $segment['id'] ?? 0, fn() => self::compiler( CustomerEntity::current() )->count( self::query( $segment ) ) );
             return (int) ( new WpdbRunner() )->value( $sql, $params );
@@ -123,6 +161,10 @@ final class Segments {
      * @return array|\WP_Error `{ count, rows: [ { id, name, email, guest, orders, spent, last } ] }`.
      */
     public static function preview( array $criteria ) {
+        $off = self::off();
+        if ( null !== $off ) {
+            return new \WP_Error( 'yaymatik_segments_off', $off, [ 'status' => 400 ] );
+        }
         $compiler = self::compiler( CustomerEntity::current() );
         $runner   = new WpdbRunner();
         try {
