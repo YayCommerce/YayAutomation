@@ -6,6 +6,7 @@ use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Steps\Trigger;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
@@ -692,6 +693,8 @@ final class Dispatcher {
                     }
                     if ( $run_id ) {
                         ++$counts['started'];
+                        // Before its job: a move reported once the run is queued finds it. A failed link leaves it to the start check.
+                        $this->runs->link_due( $run_id, (int) $workflow['id'], DueRunStore::hash( $trigger->id(), $item['id'] ), $due_day );
                         $this->queue_run( $run_id );
                     } else {
                         ++$counts['refused'];

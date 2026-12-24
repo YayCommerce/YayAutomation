@@ -185,4 +185,14 @@ interface RunRepository {
      * @param string $subject
      */
     public function release_subject( int $workflow_id, string $subject ): void;
+
+    /**
+     * Links a due run to its item and due day; false when the write failed.
+     *
+     * @param int    $run_id
+     * @param int    $workflow_id
+     * @param string $item_hash
+     * @param string $due_on
+     */
+    public function link_due( int $run_id, int $workflow_id, string $item_hash, string $due_on ): bool;
 }

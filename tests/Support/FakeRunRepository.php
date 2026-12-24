@@ -48,6 +48,9 @@ class FakeRunRepository implements RunRepository {
     /** @var string[] Claim key => its expiry, for claims that have one. */
     public $expires = [];
 
+    /** @var array[] Run id => due link `[ workflow_id, item_hash, due_on ]`. */
+    public $links = [];
+
     /** @var int The next re-keys that fail as a failed query would. */
     public $rekey_fails = 0;
 
@@ -296,6 +299,11 @@ class FakeRunRepository implements RunRepository {
 
     public function release_subject( int $workflow_id, string $subject ): void {
         unset( $this->claims[ "{$workflow_id}|{$subject}" ], $this->claimed_at[ "{$workflow_id}|{$subject}" ], $this->expires[ "{$workflow_id}|{$subject}" ] );
+    }
+
+    public function link_due( int $run_id, int $workflow_id, string $item_hash, string $due_on ): bool {
+        $this->links[ $run_id ] = [ $workflow_id, $item_hash, $due_on ];
+        return true;
     }
 
     /**

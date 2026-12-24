@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Workflow\Core\Runtime;
 
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
@@ -104,5 +105,9 @@ final class DbRunRepository implements RunRepository {
 
     public function release_subject( int $workflow_id, string $subject ): void {
         TriggerClaimStore::release( $workflow_id, $subject );
+    }
+
+    public function link_due( int $run_id, int $workflow_id, string $item_hash, string $due_on ): bool {
+        return DueRunStore::link( $run_id, $workflow_id, $item_hash, $due_on );
     }
 }

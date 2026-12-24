@@ -509,7 +509,9 @@ PR a's departures 1–5 stand. Departure 6 (PR a: a run that already ran steps e
 
 ## Deviations
 
-(None yet.)
+- CP1: `DueRunStore::live_for_items()` waits for CP4, its first caller. The link tests went into `DueSweepTest` (its sweep fixture), not a new `DispatcherDueTest`; "a test run is never linked" is an assertion in `DueTestRunTest`.
+- CP1 (mechanical, Jack's rule of Dec 24): `SchemaTest`'s missing-tag-table test picks `tag_links` by name instead of "all but the last table"; `UninstallerTest` feeds 20 query results instead of 19 (one per table). Their assertions are unchanged.
+- CP1 (review): `delete_with_steps()` deletes links only once `Schema::due_ready()`: while DB 21 installs, the table may be missing, and a failed delete would stop Cleanup and broadcast deletes. So `RunEmailsTest`'s DELETE list stays as it was (no DB version there). `check-plugin-lifecycle` counts 16 tables.
 
 ## Meta
 

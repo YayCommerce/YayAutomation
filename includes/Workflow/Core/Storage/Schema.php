@@ -10,7 +10,7 @@ defined( 'ABSPATH' ) || exit;
 final class Schema {
 
     // Bump when a table below changes; dbDelta() then upgrades the tables on the next load.
-    private const DB_VERSION        = '20';
+    private const DB_VERSION        = '21';
     private const DB_VERSION_OPTION = 'yaymatik_db_version';
 
     /** The DB version that added the tag tables; any later one has them too. */
@@ -19,8 +19,8 @@ final class Schema {
     /** The DB version that keeps consent per channel in `unsubscribes`. */
     private const CONSENT_SINCE = 19;
 
-    /** The DB version that gives `trigger_claims` its `expires_on` column. */
-    private const DUE_SINCE = 20;
+    /** The DB version that gives `trigger_claims` its `expires_on` column and adds `due_runs`. */
+    private const DUE_SINCE = 21;
 
     /** Set while a load installs (its start time), not autoloaded; older than INSTALL_LOCK seconds = a load that died. */
     private const INSTALLING_OPTION = 'yaymatik_db_installing';
@@ -41,6 +41,7 @@ final class Schema {
     public const SLACK_THREADS     = 'slack_threads';
     public const TAGS              = 'tags';
     public const TAG_LINKS         = 'tag_links';
+    public const DUE_RUNS          = 'due_runs';
 
     /**
      * @param string $name One of the table constants.
@@ -71,7 +72,7 @@ final class Schema {
         return (int) get_option( self::DB_VERSION_OPTION ) >= self::CONSENT_SINCE;
     }
 
-    /** Whether `trigger_claims` has `expires_on` and its key. */
+    /** Whether `trigger_claims` has `expires_on` and its key, and `due_runs` is there. */
     public static function due_ready(): bool {
         return (int) get_option( self::DB_VERSION_OPTION ) >= self::DUE_SINCE;
     }
@@ -103,7 +104,7 @@ final class Schema {
         $charset = $wpdb->get_charset_collate();
         dbDelta( array_map( fn( string $columns ) => $columns . " {$charset};", self::tables() ) );
         // Without every table, keep the old version so the next load tries again.
-        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::ACCOUNTS, self::SEGMENTS, self::BROADCASTS, self::HOOKS, self::SLACK_THREADS, self::TAGS, self::TAG_LINKS ] as $name ) {
+        foreach ( [ self::WORKFLOWS, self::WORKFLOW_VERSIONS, self::RUNS, self::RUN_STEPS, self::UNSUBSCRIBES, self::CARTS, self::TRIGGER_CLAIMS, self::RUN_EMAILS, self::ACCOUNTS, self::SEGMENTS, self::BROADCASTS, self::HOOKS, self::SLACK_THREADS, self::TAGS, self::TAG_LINKS, self::DUE_RUNS ] as $name ) {
             $table = self::table( $name );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- install check, runs once per DB version.
             if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) ) !== $table ) {
@@ -177,6 +178,7 @@ final class Schema {
         $threads   = self::table( self::SLACK_THREADS );
         $tags      = self::table( self::TAGS );
         $links     = self::table( self::TAG_LINKS );
+        $due_runs  = self::table( self::DUE_RUNS );
         return [
             // `trigger_id` is the live graph's trigger. `settings` is JSON the graph doesn't hold (`runLimit`). A draft exists only once turned on (`activated_at`
             // set); never turned on, edits go to the live row in place. `hidden` 1: a broadcast's, run but never listed.
@@ -404,6 +406,15 @@ final class Schema {
                 PRIMARY KEY  (tag_id,object_type,object_id,email),
                 KEY object (object_type,object_id),
                 KEY email (object_type,email)
+            )",
+            // A live due run's item: `item_hash` = sha256( trigger id | item id ), `due_on` = the run scope's `due_date`, always written with it.
+            "CREATE TABLE {$due_runs} (
+                run_id bigint(20) unsigned NOT NULL,
+                workflow_id bigint(20) unsigned NOT NULL,
+                item_hash char(64) NOT NULL,
+                due_on date NOT NULL,
+                PRIMARY KEY  (run_id),
+                KEY item (item_hash,workflow_id)
             )",
         ];
     }
