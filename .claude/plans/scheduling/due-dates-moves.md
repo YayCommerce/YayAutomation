@@ -534,6 +534,7 @@ PR a's departures 1–5 stand. Departure 6 (PR a: a run that already ran steps e
 - CP5: the two-connection test runs the Worker's claim and a second move as two `wp eval-file` processes, started from inside the first move's `$build` (a `GraphSource` wrapper), and waits until `information_schema.innodb_trx` shows both in LOCK WAIT on the runs table.
 - CP5: "5,000 changed items: `find` 0 times" is checked as 0 jobs queued: `find` runs only in a job.
 - CP5: the contract's optional hook check is `reporting_trigger()` (null skips); `tests/stubs.php` gains `remove_action()`. Both core contract tests report.
+- Final run: `check-upgrade` gains phases `due-seed`, `due-verify` and `due-link`, run only when the "from" zip has due dates (DB 20). The throwaway site maps `dev/example-extension` as acme-rewards. The generic claim checks skip `due:` claims, which have an expiry and are checked in `due-verify` (before `verify`, whose expiry cleanup deletes them). The first 20 → 21 run failed `due-link` because the seed's reward had no customer: `find` refused it, and the start check waited on its backoff (`position.check`). The seed now uses user 1, and both runs must be on their Wait.
 
 ## Meta
 

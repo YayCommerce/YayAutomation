@@ -4,6 +4,10 @@
  *   seed                   settings and three workflows (order paid and review posted active, one inactive), on the old build
  *   events order|review|rest a paid order, an approved review, then runs the queue (a run waits, the review claim is held),
  *                          adds a tracked cart and an unsubscribe
+ *   due-seed               only from a DB 20 build, with acme-rewards active: a due-date workflow (Wait 1 day, then an email), one
+ *                          run the old build took to its Wait, one queued run with no job, both claimed with an expiry
+ *   due-verify             after the replace, before verify: `due_runs` made and empty, both runs and claims as they were
+ *   due-link               the queued run's start check links it; the run DB 20 took to its Wait stays unlinked
  *   snapshot <file>        every `yaymatik%` option, row count + checksum of each YayMatik table, YayMatik user meta
  *   verify <file> <edition> compares with the snapshot (`lite` or `pro`); the review again is refused by its claim
  *   finish                 the waiting run's time is up: it must complete, through its second condition
@@ -739,6 +743,17 @@ $snapshot = function () use ( $wpdb, $tables ): array {
     ];
 };
 
+// The due-date rows this check made, kept outside `yaymatik%` options so the snapshot doesn't see the key.
+const CHECK_UPGRADE_DUE = 'check_upgrade_due';
+$due_rows               = function () use ( $wpdb ): array {
+    $due = (array) get_option( CHECK_UPGRADE_DUE, [] );
+    $ids = array_map( 'intval', [ $due['waiting'] ?? 0, $due['queued'] ?? 0 ] );
+    return [
+        'runs'   => $wpdb->get_results( 'SELECT id, status, position, scope, wait_until FROM ' . RunStore::table() . ' WHERE id IN (' . implode( ',', $ids ) . ') ORDER BY id', ARRAY_A ),
+        'claims' => $wpdb->get_results( $wpdb->prepare( 'SELECT workflow_id, subject, claimed_at, expires_on FROM ' . Schema::table( Schema::TRIGGER_CLAIMS ) . ' WHERE workflow_id = %d ORDER BY id', (int) ( $due['flow'] ?? 0 ) ), ARRAY_A ),
+    ];
+};
+
 switch ( $phase ) {
     case 'seed':
         foreach ( WC()->mailer()->get_emails() as $wc_email ) {
@@ -870,12 +885,145 @@ switch ( $phase ) {
         }
         break;
 
+    case 'due-seed':
+        $trigger = 'acme_rewards_reward_expires';
+        $node    = fn( string $id, string $kind, int $y, string $block, $config, array $extra = [] ) => [
+            'id'       => $id,
+            'kind'     => $kind,
+            'position' => [
+                'x' => 0,
+                'y' => $y,
+            ],
+            'data'     => [
+                'block'  => $block,
+                'config' => $config,
+            ] + $extra,
+        ];
+        $flow    = WorkflowStore::create(
+            'Upgrade check: reward expires',
+            [
+                'nodes' => [
+                    $node(
+                        'trigger',
+                        'trigger',
+                        0,
+                        $trigger,
+                        (object) [],
+                        [
+                            'due' => [
+                                'when' => 'before',
+                                'days' => 3,
+                            ],
+                        ]
+                    ),
+                    $node(
+                        'wait',
+                        'action',
+                        100,
+                        'wait',
+                        [
+                            'delay' => [
+                                'value' => 1,
+                                'unit'  => 'days',
+                            ],
+                        ]
+                    ),
+                    $node(
+                        'email',
+                        'action',
+                        200,
+                        'send_email',
+                        [
+                            'to'      => 'due@upgrade.test',
+                            'subject' => 'Expires {{ trigger.due_date }}',
+                            'heading' => 'Hi',
+                            'message' => '<p>due</p>',
+                        ]
+                    ),
+                ],
+                'edges' => [
+                    [
+                        'id'     => 'e1',
+                        'source' => 'trigger',
+                        'target' => 'wait',
+                    ],
+                    [
+                        'id'     => 'e2',
+                        'source' => 'wait',
+                        'target' => 'email',
+                    ],
+                ],
+            ]
+        );
+        $flow    = is_array( $flow ) ? (int) $flow['id'] : 0;
+        $ok( $flow && true === WorkflowStore::activate( $flow ), 'Due: a Reward expires workflow activates on the DB 20 build' );
+        $version = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(id) FROM ' . Schema::table( Schema::WORKFLOW_VERSIONS ) . ' WHERE workflow_id = %d', $flow ) );
+        $due     = [ 'flow' => $flow ];
+        // Rows as the DB 20 sweep writes them: a claim with its expiry, then a queued run whose trigger scope names the item.
+        foreach ( [ 'waiting', 'queued' ] as $which ) {
+            // A customer: `find` refuses an item with no one to send to, and the start check would wait on its backoff.
+            $reward = Acme_Rewards::instance()->give_expiring( 1, '2031-01-10' );
+            $key    = \YayMatik\Workflow\Core\Storage\TriggerClaimStore::due_key( $trigger, (string) $reward, '2031-01-10' );
+            \YayMatik\Workflow\Core\Storage\TriggerClaimStore::claim( $flow, $key, 0, '2031-01-12' );
+            $wpdb->insert(
+                RunStore::table(),
+                [
+                    'workflow_id' => $flow,
+                    'version_id'  => $version,
+                    'trigger_id'  => $trigger,
+                    'status'      => RunStore::STATUS_QUEUED,
+                    'scope'       => (string) wp_json_encode(
+                        [
+                            'trigger' => [
+                                'due_item'  => (string) $reward,
+                                'due_date'  => '2031-01-10',
+                                'claim_key' => $key,
+                            ],
+                        ]
+                    ),
+                    'started_at'  => current_time( 'mysql', true ),
+                ]
+            );
+            $due[ $which ] = (int) $wpdb->insert_id;
+            $wpdb->update( RunStore::table(), [ 'root_run_id' => $due[ $which ] ], [ 'id' => $due[ $which ] ] );
+        }
+        update_option( CHECK_UPGRADE_DUE, $due, false );
+        as_enqueue_async_action( ActionSchedulerQueue::HOOK, [ $due['waiting'] ], ActionSchedulerQueue::GROUP );
+        $run_queue();
+        $waiting = RunStore::find( $due['waiting'] );
+        $ok( RunStore::STATUS_WAITING === ( $waiting['status'] ?? '' ) && [ 'wait' ] === ( $waiting['position']['queue'] ?? null ) && ! isset( $waiting['position']['check'] ), 'Due: the DB 20 build takes one run to its Wait (' . ( $waiting['status'] ?? 'no run' ) . ', ' . wp_json_encode( $waiting['position'] ?? null ) . ')' );
+        $queued = RunStore::find( $due['queued'] );
+        $steps  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d', $due['queued'] ) );
+        $ok( RunStore::STATUS_QUEUED === ( $queued['status'] ?? '' ) && 0 === $steps, "Due: the other run is still queued on the DB 20 build, no step run ({$queued['status']}, {$steps} step rows)" );
+        $ok( 2 === count( $due_rows()['claims'] ), 'Due: both runs hold a claim that expires 2031-01-12' );
+        update_option( CHECK_UPGRADE_DUE, $due + [ 'before' => $due_rows() ], false );
+        break;
+
+    case 'due-verify':
+        $links = Schema::table( Schema::DUE_RUNS );
+        $ok( $links === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $links ) ) ) && 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$links}" ), "{$links}: made, empty" );
+        $due = (array) get_option( CHECK_UPGRADE_DUE, [] );
+        $now = $due_rows();
+        $ok( $due['before']['runs'] === $now['runs'], 'Due: the waiting and the queued run are as DB 20 left them (status, place, scope, wait)' );
+        $ok( $due['before']['claims'] === $now['claims'] && [ '2031-01-12', '2031-01-12' ] === array_column( $now['claims'], 'expires_on' ), 'Due: their claims are kept, with their expiry' );
+        break;
+
+    case 'due-link':
+        $due     = (array) get_option( CHECK_UPGRADE_DUE, [] );
+        $link_of = fn( int $run_id ) => $wpdb->get_var( $wpdb->prepare( 'SELECT due_on FROM %i WHERE run_id = %d', Schema::table( Schema::DUE_RUNS ), $run_id ) );
+        as_enqueue_async_action( ActionSchedulerQueue::HOOK, [ (int) $due['queued'] ], ActionSchedulerQueue::GROUP );
+        $run_queue();
+        $queued = RunStore::find( (int) $due['queued'] );
+        $ok( RunStore::STATUS_WAITING === ( $queued['status'] ?? '' ) && [ 'wait' ] === ( $queued['position']['queue'] ?? null ) && '2031-01-10' === $link_of( (int) $due['queued'] ), 'Due: the queued DB 20 run starts on the new build, its start check links it to 2031-01-10, and it waits on its Wait (' . ( $queued['status'] ?? 'no run' ) . ', ' . wp_json_encode( $queued['position'] ?? null ) . ', ' . ( $link_of( (int) $due['queued'] ) ?? 'no link' ) . ')' );
+        $ok( null === $link_of( (int) $due['waiting'] ) && RunStore::STATUS_WAITING === ( RunStore::find( (int) $due['waiting'] )['status'] ?? '' ), 'Due: the run DB 20 took to its Wait stays unlinked and waiting' );
+        break;
+
     case 'snapshot':
         $workflows = Schema::table( Schema::WORKFLOWS );
         $source_db = (int) get_option( 'yaymatik_db_version' );
         $paid_run  = $source_db >= 10 ? ( $runs_of( (int) ( get_option( 'yaymatik_upgrade_check' )['paid'] ?? 0 ) )[0] ?? 0 ) : 0;
         $counts    = [
-            'claim_rows'  => $wpdb->get_results( 'SELECT workflow_id, subject, claimed_at FROM ' . Schema::table( Schema::TRIGGER_CLAIMS ) . ' ORDER BY id', ARRAY_A ),
+            'claim_rows'  => $wpdb->get_results( 'SELECT workflow_id, subject, claimed_at FROM ' . Schema::table( Schema::TRIGGER_CLAIMS ) . " WHERE subject NOT LIKE 'due:%' ORDER BY id", ARRAY_A ),
             'drafts'      => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$workflows} WHERE draft_version_id <> 0" ),
             'versions'    => (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Schema::table( Schema::WORKFLOW_VERSIONS ) ),
             // The DB version the site was on: a DB 8 source holds 1.0 rows, a DB 10 one holds what develop wrote.
@@ -909,11 +1057,12 @@ switch ( $phase ) {
         }
         $claims = Schema::table( Schema::TRIGGER_CLAIMS );
         $ok( null !== $wpdb->get_row( "SHOW COLUMNS FROM {$claims} LIKE 'expires_on'" ) && 1 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$claims} WHERE Key_name = 'expires_on'" ) ), 'trigger_claims: the expires_on column and its key' );
-        $claim_rows = $wpdb->get_results( "SELECT workflow_id, subject, claimed_at FROM {$claims} ORDER BY id", ARRAY_A );
+        // Due-date claims (from a DB 20 build) have an expiry: `due-verify` checks them.
+        $claim_rows = $wpdb->get_results( "SELECT workflow_id, subject, claimed_at FROM {$claims} WHERE subject NOT LIKE 'due:%' ORDER BY id", ARRAY_A );
         $ok( count( $before['claim_rows'] ) >= 3 && $before['claim_rows'] === $claim_rows, 'trigger_claims: the review, Customer inactive and milestone claims are unchanged (' . count( $claim_rows ) . ')' );
-        $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$claims} WHERE expires_on IS NOT NULL" ), 'trigger_claims: every earlier claim has no expiry' );
+        $ok( 0 === (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$claims} WHERE expires_on IS NOT NULL AND subject NOT LIKE 'due:%'" ), 'trigger_claims: every earlier claim but a due date\'s has no expiry' );
         \YayMatik\Workflow\Core\Storage\TriggerClaimStore::delete_expired( '2099-01-01', 500 );
-        $ok( $claim_rows === $wpdb->get_results( "SELECT workflow_id, subject, claimed_at FROM {$claims} ORDER BY id", ARRAY_A ), 'trigger_claims: the expiry cleanup leaves claims without an expiry' );
+        $ok( $claim_rows === $wpdb->get_results( "SELECT workflow_id, subject, claimed_at FROM {$claims} WHERE subject NOT LIKE 'due:%' ORDER BY id", ARRAY_A ), 'trigger_claims: the expiry cleanup leaves claims without an expiry' );
         $unsubs = Schema::table( Schema::UNSUBSCRIBES );
         $ok( $before['tables'][ $unsubs ]['count'] === $after['tables'][ $unsubs ]['count'], 'unsubscribes: no row added or lost' );
         $ok( 2 === count( (array) $wpdb->get_results( "SHOW INDEX FROM {$unsubs} WHERE Key_name = 'email_channel'" ) ) && ! $wpdb->get_results( "SHOW INDEX FROM {$unsubs} WHERE Key_name = 'email'" ), 'unsubscribes: unique key on email and channel; the old `email` key is gone' );
