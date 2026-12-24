@@ -112,9 +112,10 @@ final class TagRulesTest extends TestCase {
         $email                = self::links( '%s' ) . 'l.object_id = 0 AND l.email = CONVERT( b.tag_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci )';
         $this->assertStringContainsString( "( {$own} OR {$email} )", $sql );
         $this->assertStringContainsString( 'LOWER(CONVERT( a.user_email USING utf8mb4 ) COLLATE utf8mb4_unicode_520_ci) AS tag_email', $sql, 'an account: its account email, never its billing email' );
-        $this->assertStringContainsString( 'LOWER(g.billing_email) AS tag_email', $sql, 'a guest: its billing email' );
+        $this->assertStringContainsString( 'g.billing_email AS email', $sql, 'a guest: its billing email' );
+        $this->assertStringContainsString( 'LOWER(e.email) AS tag_email', $sql );
         list( $posts ) = self::where( self::compiler( new CustomerEntity( false, self::TABLES, 'wp_capabilities', [ 'wc-processing' ], [ 'wc-processing' ], fn() => 'utf8mb4_unicode_520_ci' ), new CustomerData() ), 'customer.tags', 'matches_any', [ 'vip' ] );
-        $this->assertStringContainsString( 'LOWER(ge.meta_value) AS tag_email', $posts, 'a guest on the posts store: its billing email' );
+        $this->assertStringContainsString( 'ge.meta_value AS email', $posts, 'a guest on the posts store: its billing email' );
         $this->assertSame( [ 'wp_yaymatik_tag_links', 'wp_yaymatik_tags', 'vip', 'customer', 'wp_yaymatik_tag_links', 'wp_yaymatik_tags', 'vip', 'customer' ], array_slice( $params, -8 ) );
     }
 
