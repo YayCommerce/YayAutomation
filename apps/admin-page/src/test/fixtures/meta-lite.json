@@ -2294,6 +2294,22 @@
                 "outputs": [],
                 "facts": []
             },
+            "add_brevo_contact": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Add or update Brevo contact",
+                "outputs": [],
+                "facts": []
+            },
+            "send_twilio_sms": {
+                "module": "yaymatik",
+                "plugin": "YayMatik Pro",
+                "kind": "action",
+                "label": "Send SMS (Twilio)",
+                "outputs": [],
+                "facts": []
+            },
             "ab_split": {
                 "module": "yaymatik",
                 "plugin": "YayMatik Pro",
@@ -6294,6 +6310,8 @@
                 "send_telegram_message",
                 "add_mailchimp_contact",
                 "add_mailchimp_tags",
+                "add_brevo_contact",
+                "send_twilio_sms",
                 "ab_split"
             ],
             "fields": [

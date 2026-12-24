@@ -54,8 +54,8 @@ const mailchimpForm = (id: MailchimpStepId) =>
     );
   };
 
-/** PHP `MailchimpAction::precheck()`. */
-function ConsentNote() {
+/** PHP `MailchimpAction::precheck()`, and `AddBrevoContact::run()`'s skip. */
+export function ConsentNote() {
   return (
     <Alert variant="muted">
       <Info aria-hidden />

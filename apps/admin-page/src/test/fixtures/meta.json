@@ -1397,6 +1397,67 @@
                 ],
                 "outputs": []
             },
+            "send_twilio_sms": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "customer",
+                "requires": [],
+                "label": "Send SMS (Twilio)",
+                "description": "Text the customer from your Twilio number.",
+                "icon": "message-square",
+                "summary": "Text {{ config.to }}",
+                "onError": "stop",
+                "retryable": true,
+                "retryNote": "If Twilio answers slowly, a retry may send the text twice.",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Connection",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Twilio connection.",
+                        "default": null,
+                        "app": "twilio"
+                    },
+                    {
+                        "key": "from",
+                        "type": "select",
+                        "label": "From",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a number to send from.",
+                        "remote": "numbers",
+                        "help": "Your Twilio numbers that can send SMS.",
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "to",
+                        "type": "text",
+                        "label": "To",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a phone number.",
+                        "variables": true,
+                        "help": "A number without + gets the calling code of the customer’s billing country.",
+                        "default": "{{ customer.phone }}"
+                    },
+                    {
+                        "key": "message",
+                        "type": "textarea",
+                        "label": "Message",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a message.",
+                        "variables": true,
+                        "placeholder": "Hi {{ customer.first_name }}, your order #{{ order.number }} is on its way.",
+                        "help": "Texts about an order are fine to send. Marketing texts need the customer’s consent first.",
+                        "default": ""
+                    }
+                ],
+                "outputs": []
+            },
             "add_mailchimp_contact": {
                 "kind": "action",
                 "plugin": "yaymatik",
@@ -1526,6 +1587,68 @@
                         "requiredMessage": "{{ step }} needs a tag.",
                         "help": "Existing tags stay.",
                         "default": []
+                    }
+                ],
+                "outputs": []
+            },
+            "add_brevo_contact": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "customer",
+                "requires": [],
+                "label": "Add or update Brevo contact",
+                "description": "Add the customer to a list, or update them.",
+                "icon": "user-plus",
+                "summary": "{{ config.email }} to {{ config.list }}",
+                "onError": "stop",
+                "retryable": true,
+                "retryNote": "",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "account",
+                        "type": "account",
+                        "label": "Connection",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a Brevo connection.",
+                        "default": null,
+                        "app": "brevo"
+                    },
+                    {
+                        "key": "list",
+                        "type": "select",
+                        "label": "List",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a list.",
+                        "remote": "lists",
+                        "options": [],
+                        "default": null
+                    },
+                    {
+                        "key": "email",
+                        "type": "text",
+                        "label": "Email",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs an email.",
+                        "variables": true,
+                        "default": "{{ customer.email }}"
+                    },
+                    {
+                        "key": "first_name",
+                        "type": "text",
+                        "label": "First name (FIRSTNAME)",
+                        "variables": true,
+                        "default": "{{ customer.first_name }}"
+                    },
+                    {
+                        "key": "last_name",
+                        "type": "text",
+                        "label": "Last name (LASTNAME)",
+                        "variables": true,
+                        "default": "{{ customer.last_name }}"
                     }
                 ],
                 "outputs": []

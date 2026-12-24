@@ -83,6 +83,8 @@ final class CatalogTest extends TestCase {
             'send_telegram_message'    => true,
             'add_mailchimp_contact'    => true,
             'add_mailchimp_tags'       => true,
+            'add_brevo_contact'        => true,
+            'send_twilio_sms'          => true,
             'add_order_tag'            => true,
             'remove_order_tag'         => true,
             'add_customer_tag'         => true,

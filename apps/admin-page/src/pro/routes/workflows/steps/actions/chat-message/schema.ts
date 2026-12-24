@@ -6,7 +6,11 @@ import { sealedShown } from '@/routes/workflows/steps/core/fields/widgets';
 import type { Config } from '@/routes/workflows/steps/core/types';
 
 export type ChatStepId =
-  'send_slack_message' | 'send_discord_message' | 'send_google_chat_message' | 'send_telegram_message';
+  | 'send_slack_message'
+  | 'send_discord_message'
+  | 'send_google_chat_message'
+  | 'send_telegram_message'
+  | 'send_twilio_sms';
 
 /** Its fields' checks, then PHP `SendChatMessage::validate()`'s own. */
 export const schema = (id: ChatStepId) => {

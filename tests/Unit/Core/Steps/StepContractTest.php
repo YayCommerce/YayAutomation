@@ -224,6 +224,8 @@ final class StepContractTest extends TestCase {
             'send_telegram_message'        => [ 'account' => 0 ],
             'add_mailchimp_contact'        => [ 'account' => 0 ],
             'add_mailchimp_tags'           => [ 'account' => 0 ],
+            'add_brevo_contact'            => [ 'account' => 0 ],
+            'send_twilio_sms'              => [ 'account' => 0 ],
             'wait_until'                   => [ 'hour' => '9' ],
             'interval'                     => [],
             'set_variable'                 => [ 'name' => '' ],
