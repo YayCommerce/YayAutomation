@@ -22,8 +22,8 @@ Lanes: **Same**: same shape as a built app, develop, normal dev. **Additive**: a
 | CN7 | Webhook out: send any event to Zapier or Make | — | CN1 | done |
 | CN11 | Telegram: bot token | — | CN1 | done |
 | CN12 | Discord: bot token, for more than alerts | — | CN1, CN14 | done |
-| CN9 | Brevo: add a contact to a list, update attributes | Same | CN6 | doing |
-| CN10 | Text messages by Twilio: cart, shipping, back in stock | Same | CN1 | doing |
+| CN9 | Brevo: add a contact to a list, update attributes ([#110](https://github.com/YayCommerce/YayAutomation/pull/110)) | Same | CN6 | doing |
+| CN10 | Text messages by Twilio: cart, shipping, back in stock ([#110](https://github.com/YayCommerce/YayAutomation/pull/110)) | Same | CN1 | doing |
 | CN25 | Step picker lists only apps with a connected account, plus "Connect an app" | Same | — | todo |
 | CN17 | Tasks: the task step base and Trello (board and list picker, title, description, label, due date) | Additive | CN2 | todo |
 | CN24 | Asana: create a task, on the CN17 base | Same | CN17 | todo |
