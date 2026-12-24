@@ -47,6 +47,46 @@ final class DueRunStore {
     }
 
     /**
+     * The queued, running and waiting runs linked to these items, of these workflows (null: any); null when the read failed.
+     *
+     * @param string[]   $item_hashes
+     * @param int[]|null $workflow_ids
+     */
+    public static function live_for_items( array $item_hashes, ?array $workflow_ids ): ?array {
+        global $wpdb;
+        if ( ! $item_hashes || ( null !== $workflow_ids && ! $workflow_ids ) ) {
+            return [];
+        }
+        $live      = [ RunStore::STATUS_QUEUED, RunStore::STATUS_RUNNING, RunStore::STATUS_WAITING ];
+        $workflows = null === $workflow_ids ? '' : ' AND d.workflow_id IN (' . Schema::in( count( $workflow_ids ) ) . ')';
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives one placeholder per value.
+        $rows = $wpdb->get_results(
+            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
+            $wpdb->prepare(
+                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives one placeholder per value.
+                'SELECT d.run_id, d.workflow_id, d.item_hash, d.due_on, r.status FROM %i d INNER JOIN %i r ON r.id = d.run_id WHERE d.item_hash IN (' . Schema::in( count( $item_hashes ), '%s' ) . ')' . $workflows . ' AND r.status IN (' . Schema::in( count( $live ), '%s' ) . ')',
+                array_merge( [ self::table(), RunStore::table() ], array_values( $item_hashes ), array_map( 'intval', (array) $workflow_ids ), $live )
+            ),
+            ARRAY_A
+        );
+        // On a failed query `get_results()` gives an empty array: only `last_error`, which each query resets, tells it apart.
+        if ( ! is_array( $rows ) || '' !== $wpdb->last_error ) {
+            Logger::error( 'Could not read due runs: ' . $wpdb->last_error );
+            return null;
+        }
+        return array_map(
+            fn( array $row ) => [
+                'run_id'      => (int) $row['run_id'],
+                'workflow_id' => (int) $row['workflow_id'],
+                'item_hash'   => (string) $row['item_hash'],
+                'due_on'      => (string) $row['due_on'],
+                'status'      => (string) $row['status'],
+            ],
+            $rows
+        );
+    }
+
+    /**
      * Moves a due run to its item's new date, or ends it, as `$build` decides on the run row locked for the transaction.
      *
      * @param int      $run_id

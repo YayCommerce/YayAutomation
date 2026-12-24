@@ -4,11 +4,13 @@ namespace YayMatik\Tests\Unit\Core\Runtime;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeClock;
 use YayMatik\Tests\Support\FakeDueItems;
+use YayMatik\Tests\Support\FakeGraphSource;
 use YayMatik\Tests\Support\FakeQueue;
 use YayMatik\Tests\Support\FakeRunRepository;
 use YayMatik\Tests\Support\FakeWorkflows;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
+use YayMatik\Workflow\Core\Runtime\DueFollow;
 use YayMatik\Workflow\Core\Runtime\DueSweep;
 use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Core\Runtime\Queue;
@@ -83,7 +85,8 @@ final class DueSweepTest extends TestCase {
             fn( string $id ) => $this->triggers[ $id ] ?? null,
             function ( int $at, string $hook, array $args ) {
                 $this->jobs[] = [ $at, $hook, $args ];
-            }
+            },
+            new DueFollow( $this->runs, new FakeGraphSource(), $this->queue, $this->clock, fn( string $id ) => $this->triggers[ $id ] ?? null )
         );
     }
 
@@ -311,7 +314,7 @@ final class DueSweepTest extends TestCase {
         $dispatcher = new Dispatcher( $this->runs, $queue, $this->workflows, function () {}, fn() => null, fn() => [] );
         $this->items( 2, '2027-03-10' );
         $page = ( new DueList( $this->clock ) )->page( $this->triggers[ FakeDueItems::TRIGGER ], '2027-03-10', null );
-        $dispatcher->due( $this->triggers[ FakeDueItems::TRIGGER ], $page['items'], '2027-03-10', '2027-03-07', false, self::NOW );
+        $dispatcher->due( $this->triggers[ FakeDueItems::TRIGGER ], $page['items'], '2027-03-10', '2027-03-07', false, self::NOW, new DueFollow( $this->runs, new FakeGraphSource(), $queue, $this->clock, fn() => null ) );
         $dispatcher->flush();
 
         $this->assertSame(
@@ -394,6 +397,17 @@ final class DueSweepTest extends TestCase {
         $this->assertSame( '2027-03-06', $this->swept( FakeDueItems::TRIGGER ) );
         $this->assertSame( '2027-03-07', $this->swept( 'acme_points_expire' ) );
         $this->assertCount( 1, $this->runs->runs );
+    }
+
+    public function test_a_page_whose_live_runs_cant_be_read_starts_nothing_and_leaves_the_day_unswept(): void {
+        $this->items( 1, '2027-03-10' );
+        $this->runs->live_fails = true;
+        $this->sweep->page( FakeDueItems::TRIGGER, '2027-03-07', '2027-03-10' );
+
+        $this->assertSame( [], $this->runs->runs );
+        $this->assertSame( [], $this->runs->claims );
+        $this->assertSame( [], $this->pages() );
+        $this->assertSame( '2027-03-06', $this->swept( FakeDueItems::TRIGGER ) );
     }
 
     public function test_a_page_with_no_cursor_to_go_on_from_starts_its_items_and_leaves_the_day_unswept(): void {

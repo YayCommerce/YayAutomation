@@ -193,4 +193,13 @@ interface RunRepository {
      * @param string $due_on
      */
     public function link_due( int $run_id, int $workflow_id, string $item_hash, string $due_on ): bool;
+
+    /**
+     * The queued, running and waiting due runs of these items, of these workflows (null: any); null when it couldn't be read.
+     *
+     * @param string[]   $item_hashes
+     * @param int[]|null $workflow_ids
+     * @return array[]|null `[ run_id, workflow_id, item_hash, due_on, status ]` rows.
+     */
+    public function live_due( array $item_hashes, ?array $workflow_ids ): ?array;
 }

@@ -13,6 +13,7 @@ use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
 use YayMatik\Workflow\Core\Runtime\DueCheck;
+use YayMatik\Workflow\Core\Runtime\DueFollow;
 use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Core\Runtime\Replay;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
@@ -149,10 +150,14 @@ final class DueCheckTest extends TestCase {
                 ]
             ),
         ];
-        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], $day, '2027-03-07', $catch_up, self::NOW );
+        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], $day, '2027-03-07', $catch_up, self::NOW, $this->follow() );
         $this->dispatcher->flush();
         $this->assertCount( 1, $this->runs->runs );
         return 1;
+    }
+
+    private function follow(): DueFollow {
+        return new DueFollow( $this->runs, $this->graphs, $this->queue, $this->clock, fn( string $step ) => $this->steps[ $step ] ?? null );
     }
 
     /**
@@ -273,7 +278,7 @@ final class DueCheckTest extends TestCase {
             'at'   => null,
             'args' => $this->steps[ FakeDueItems::TRIGGER ]->args( [ 'user_id' => 5 ] ),
         ];
-        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-06', '2027-03-07', false, self::NOW );
+        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-06', '2027-03-07', false, self::NOW, $this->follow() );
         $this->dispatcher->flush();
         $this->clock->now = self::NOW + 5 * DAY_IN_SECONDS;
 
@@ -339,12 +344,17 @@ final class DueCheckTest extends TestCase {
 
         $item = [
             'id'   => '1',
-            'due'  => '2027-03-20',
-            'day'  => '2027-03-20',
+            'due'  => '2027-03-10',
+            'day'  => '2027-03-10',
             'at'   => null,
             'args' => [ 'user_id' => 5 ],
         ];
-        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-20', '2027-03-17', false, self::NOW + 10 * 86400 );
+        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-10', '2027-03-07', false, self::NOW, $this->follow() );
+        $this->assertCount( 1, $this->runs->runs, 'the old date starts none: the live run is found' );
+
+        $item['due'] = '2027-03-20';
+        $item['day'] = '2027-03-20';
+        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-20', '2027-03-17', false, self::NOW + 10 * 86400, $this->follow() );
         $this->assertCount( 1, $this->runs->runs, 'the held run has the new date' );
     }
 
@@ -605,7 +615,7 @@ final class DueCheckTest extends TestCase {
             'at'   => null,
             'args' => [ 'user_id' => 5 ],
         ];
-        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-10', '2027-03-07', false, self::NOW );
+        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-10', '2027-03-07', false, self::NOW, $this->follow() );
         $this->dispatcher->flush();
         return $last + 1;
     }

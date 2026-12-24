@@ -254,7 +254,7 @@ Before CP1, build a cc93649d free and Pro zip (`./run.sh release` from a throwaw
      - start check, no step rows: a date moved to 9999-12-31 ends *moved*, claim released, for "before" and "after"; FAILED → `position.check` wait and `$run['scope']` still the old one;
      - `WaitUntilTest`: an allowed shifted time is kept, a disallowed one goes to the next allowed one, never before now, `until` rewritten;
      - the PR a re-key tests now go through `move()` with their PR a expectations.
-3. **Checks and hold** — Risk: 3
+3. ✅ **Checks and hold** (49e24ba6) — Risk: 3
    - `DueCheck::start()` with rows (Decision 7).
    - `DueCheck::before_action()` returns `move` / `hold` / `cancel`.
    - Executor:
@@ -522,6 +522,11 @@ PR a's departures 1–5 stand. Departure 6 (PR a: a run that already ran steps e
 - CP3: the two `DueCheckTest` step-row tests of the "Existing tests" table now start from a completed `a` and a second action `b`: with only a `running` row for `a`, the row reads "Interrupted." before any check. The renamed held test's "the old date's sweep starts none" needs the sweep's live-run lookup, so it moves to CP4 (the move frees the old key; only the lookup stops a second run).
 - CP3: a held run cancelled by Update keeps its claim with no code change: `Cancellation`'s claim release already reads only runs with no step rows, and a held run has some. Covered on real MySQL in `check-due-dates` (CP5). The health check needs no change: a held run has its rescheduled job.
 - CP3 (review): `RunStepStore::update()` reads 0 changed rows on an open row as done (MySQL counts changed rows), checked with a `SELECT COUNT(*)`. LOST closes the row the check started (`cancelled`, with the run's reason). A run whose pinned version has no timing ends *moved* instead of *past*. The design doc's Start check and Before an action lines describe PR b. The held row's run detail (no "Tried", no "Next try at") is CP5's `RunPresenter` work.
+- CP4: the job and the sweep share one move path, `Core/Runtime/DueFollow` (`$build` on the locked waiting row: state, same, ahead, far, the Wait's `moved_wait()` or the hold's shift; `reschedule()` after MOVED). Its `$swept` flag: in the sweep of the new fire day the far rule is d ≥ 28 alone, since that fire day is today (Decision 6's "ends that run and starts the new one in the same pass").
+- CP4: the end reasons live in `DueMove` (`gone()`, `past()`, `moved()`, `taken()`), shared by `DueCheck`, `DueFollow` and the job; `DueCheck::scope()` is public for `DueFollow`. The lookup is `RunRepository::live_due()` over `DueRunStore::live_for_items()`; it reads null on a failed query (`last_error`, since `get_results()` gives `[]`). The job takes the gone-ender as a callable (`Cancellation::due_gone` in boot) so tests run on the fake repository.
+- CP4 (mechanical, Jack's rule): `Dispatcher::due()` takes the `DueFollow` and `DueSweep`'s constructor takes one: the existing callers in `DueSweepTest`, `DueCheckTest`, `DueActionTest`, `DueHttpRequestTest` and `dev/scripts/lib/due-dev.php` pass one. What they test is unchanged.
+- CP4: the plan's `DueChangeJobTest` and `DispatcherDueTest` are one `DueFollowTest` (one harness of waiting runs for the job and the sweep). `DueRunStoreTest` gained the lookup's SQL and its failure (planned in CP1, written with its first caller). The CP3-deferred "old date's sweep starts none" is back in `DueCheckTest`.
+- CP4 (review): an unread page lookup makes `due()` return null and the chain stop unswept, so the next sweep catches up instead of doubling runs. The early flush at 500 goes through the catching `shutdown()`, since it runs inside the plugin's `do_action()`. A throw while one item moves puts that item on the find backoff and the job goes on. `report()`'s item id defaults to null, so a one-argument call is dropped. An item both busy and failed is queued once, on the backoff. `due()`'s `moved` count is read by CP5's `due-sweep` script.
 
 ## Meta
 

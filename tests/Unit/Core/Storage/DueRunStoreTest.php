@@ -75,6 +75,50 @@ final class DueRunStoreTest extends TestCase {
         }
     }
 
+    public function test_live_runs_of_items_are_read_in_one_query_on_the_item_key(): void {
+        $this->db->result = [
+            [
+                'run_id'      => '4',
+                'workflow_id' => '9',
+                'item_hash'   => 'h1',
+                'due_on'      => '2027-03-10',
+                'status'      => 'waiting',
+            ],
+        ];
+
+        $this->assertSame(
+            [
+                [
+                    'run_id'      => 4,
+                    'workflow_id' => 9,
+                    'item_hash'   => 'h1',
+                    'due_on'      => '2027-03-10',
+                    'status'      => 'waiting',
+                ],
+            ],
+            DueRunStore::live_for_items( [ 'h1', 'h2' ], [ 9, 11 ] )
+        );
+        $this->assertCount( 1, $this->db->calls );
+        $this->assertSame(
+            "SELECT d.run_id, d.workflow_id, d.item_hash, d.due_on, r.status FROM `wp_yaymatik_due_runs` d INNER JOIN `wp_yaymatik_runs` r ON r.id = d.run_id WHERE d.item_hash IN ('h1','h2') AND d.workflow_id IN (9,11) AND r.status IN ('queued','running','waiting')",
+            $this->db->last_sql()
+        );
+
+        DueRunStore::live_for_items( [ 'h1' ], null );
+        $this->assertStringNotContainsString( 'workflow_id IN', $this->db->last_sql(), 'any workflow' );
+    }
+
+    public function test_no_items_read_nothing_and_a_failed_read_is_null(): void {
+        $this->assertSame( [], DueRunStore::live_for_items( [], null ) );
+        $this->assertSame( [], DueRunStore::live_for_items( [ 'h1' ], [] ) );
+        $this->assertSame( [], $this->db->calls );
+
+        // As wpdb: an empty array, and the error.
+        $this->db->result     = [];
+        $this->db->last_error = 'gone away';
+        $this->assertNull( DueRunStore::live_for_items( [ 'h1' ], null ) );
+    }
+
     /**
      * The locked runs row: workflow 3, on `due:old` for 2027-03-10.
      *

@@ -19,6 +19,7 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
+use YayMatik\Workflow\Core\Runtime\DueFollow;
 use YayMatik\Workflow\Core\Runtime\Replay;
 use YayMatik\Workflow\Core\Runtime\Executor;
 use YayMatik\Workflow\Core\Runtime\Cancellation;
@@ -207,7 +208,7 @@ final class DueActionTest extends TestCase {
                 ]
             ),
         ];
-        $dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-10', '2027-03-07', false, self::NOW );
+        $dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-10', '2027-03-07', false, self::NOW, new DueFollow( $this->runs, $this->graphs, $this->queue, $this->clock, fn( string $step ) => $this->steps[ $step ] ?? null ) );
         $dispatcher->flush();
         return 1;
     }

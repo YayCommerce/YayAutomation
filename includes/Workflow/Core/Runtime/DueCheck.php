@@ -86,8 +86,7 @@ final class DueCheck {
             return $this->unavailable( $run, $label, $e->getMessage() );
         }
         if ( null === $item ) {
-            /* translators: %s: what is due, e.g. "Reward expiry" */
-            return $this->end( $run, $rows, sprintf( __( '%s is no longer due.', 'yaymatik-automation-for-woocommerce' ), $label ) );
+            return $this->end( $run, $rows, DueMove::gone( $label ) );
         }
         $old    = (string) ( $scope[ DueList::FACT ] ?? '' );
         $timing = $rows ? null : DueTiming::of_graph( $this->graphs->graph( (int) $run['version_id'] ) );
@@ -109,10 +108,9 @@ final class DueCheck {
             }
             return null;
         }
-        $moved = self::moved( $label, $item['day'] );
+        $moved = DueMove::moved( $label, $item['day'] );
         if ( ! DueTiming::ahead( $timing['when'], $item, $today, $now ) ) {
-            /* translators: %s: what is due, e.g. "Reward expiry" */
-            return $this->end( $run, false, sprintf( __( '%s moved to a day already past.', 'yaymatik-automation-for-woocommerce' ), $label ) );
+            return $this->end( $run, false, DueMove::past( $label ) );
         }
         $fire = DueTiming::fire_day( $timing, $item['day'] );
         // Later, with a fire day still to come: the sweep starts it then. Today or past, sending now isn't early.
@@ -123,8 +121,7 @@ final class DueCheck {
         $refreshed = self::scope( $trigger, $item, [ DueTiming::CLAIM_KEY => $key ] + $scope );
         $fields    = $this->cleared( $run );
         $base      = $run['scope'];
-        /* translators: %s: what is due, e.g. "Reward expiry" */
-        $taken = sprintf( __( '%s moved to a date this workflow already handled.', 'yaymatik-automation-for-woocommerce' ), $label );
+        $taken     = DueMove::taken( $label );
         // The Worker holds this run: nothing else moves a `running` run, so the dates compared above still stand on the locked row.
         $result = $this->runs->move_due(
             $id,
@@ -190,8 +187,7 @@ final class DueCheck {
             return [ 'result' => StepResult::unavailable( self::unreadable( $label, $e->getMessage() ) ) ];
         }
         if ( null === $item ) {
-            /* translators: %s: what is due, e.g. "Reward expiry" */
-            return [ 'cancel' => sprintf( __( '%s is no longer due.', 'yaymatik-automation-for-woocommerce' ), $label ) ];
+            return [ 'cancel' => DueMove::gone( $label ) ];
         }
         $stored = ( new Scope( [ 'trigger' => $data ], null, [] ) )->to_array()['trigger'];
         $old    = (string) ( $data[ DueList::FACT ] ?? '' );
@@ -203,15 +199,14 @@ final class DueCheck {
         $now    = $this->clock->now();
         $today  = DueTiming::today( $now );
         if ( ! $timing ) {
-            return [ 'cancel' => self::moved( $label, $item['day'] ) ];
+            return [ 'cancel' => DueMove::moved( $label, $item['day'] ) ];
         }
         if ( ! DueTiming::ahead( $timing['when'], $item, $today, $now ) ) {
-            /* translators: %s: what is due, e.g. "Reward expiry" */
-            return [ 'cancel' => sprintf( __( '%s moved to a day already past.', 'yaymatik-automation-for-woocommerce' ), $label ) ];
+            return [ 'cancel' => DueMove::past( $label ) ];
         }
         $days = DueMove::days( $old, $item['day'] );
         if ( DueMove::far( $days, $timing, $item['day'], $today ) ) {
-            return [ 'cancel' => self::moved( $label, $item['day'] ) ];
+            return [ 'cancel' => DueMove::moved( $label, $item['day'] ) ];
         }
         $hold = $days > 0;
         if ( $hold && ! $this->queue->available() ) {
@@ -255,8 +250,7 @@ final class DueCheck {
                 $scope->set_trigger_data( $moved['scope'] );
                 return $hold ? [ 'hold' => $until ] : null;
             case DueRunStore::TAKEN:
-                /* translators: %s: what is due, e.g. "Reward expiry" */
-                return [ 'cancel' => sprintf( __( '%s moved to a date this workflow already handled.', 'yaymatik-automation-for-woocommerce' ), $label ) ];
+                return [ 'cancel' => DueMove::taken( $label ) ];
             case DueRunStore::LOST:
                 // The run is no longer this Worker's: the row it just started would stay `running` on an ended run.
                 $current = $this->runs->find_run( (int) $run['id'] );
@@ -265,17 +259,6 @@ final class DueCheck {
             default:
                 return [ 'result' => StepResult::unavailable( self::unreadable( $label, __( 'Its new date couldn’t be saved.', 'yaymatik-automation-for-woocommerce' ) ) ) ];
         }
-    }
-
-    /**
-     * The reason a run ends with when its date moved later, to a day its sweep starts.
-     *
-     * @param string $label
-     * @param string $day
-     */
-    private static function moved( string $label, string $day ): string {
-        /* translators: 1: what is due, e.g. "Reward expiry", 2: its new date, Y-m-d */
-        return sprintf( __( '%1$s moved to %2$s.', 'yaymatik-automation-for-woocommerce' ), $label, $day );
     }
 
     /**
@@ -294,7 +277,7 @@ final class DueCheck {
      * @param array            $item
      * @param array            $scope
      */
-    private static function scope( ExtensionTrigger $trigger, array $item, array $scope ): array {
+    public static function scope( ExtensionTrigger $trigger, array $item, array $scope ): array {
         $args                  = $item['args'];
         $args[ DueList::FACT ] = $item['day'];
         $refs                  = $trigger->resolved_refs( $args );

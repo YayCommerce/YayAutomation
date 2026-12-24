@@ -639,12 +639,14 @@ final class Dispatcher {
      * @param string           $run_day  The store day the chain sweeps; its fire days are this day and, `$catch_up`, the day before.
      * @param bool             $catch_up Yesterday's list of this trigger didn't finish.
      * @param int              $now
-     * @return int[] `started`, `refused`.
+     * @param DueFollow        $follow
+     * @return int[]|null `started`, `refused`, `moved`; null when the page's live runs couldn't be read and it started nothing.
      */
-    public function due( ExtensionTrigger $trigger, array $items, string $due_day, string $run_day, bool $catch_up, int $now ): array {
+    public function due( ExtensionTrigger $trigger, array $items, string $due_day, string $run_day, bool $catch_up, int $now, DueFollow $follow ): ?array {
         $counts = [
             'started' => 0,
             'refused' => 0,
+            'moved'   => 0,
         ];
         try {
             $fire_days = $catch_up ? [ $run_day, DueTiming::shift( $run_day, -1 ) ] : [ $run_day ];
@@ -662,6 +664,20 @@ final class Dispatcher {
             if ( ! $takes ) {
                 return $counts;
             }
+            $hashes = [];
+            foreach ( $items as $item ) {
+                $hashes[] = DueRunStore::hash( $trigger->id(), $item['id'] );
+            }
+            $found = $this->runs->live_due( $hashes, array_map( fn( array $take ) => (int) $take[0]['id'], $takes ) );
+            if ( null === $found ) {
+                // Unread, a run already on an item would be doubled: the chain stops unswept, and the next sweep catches up.
+                return null;
+            }
+            $live = [];
+            foreach ( $found as $run ) {
+                $live[ $run['item_hash'] ][ $run['workflow_id'] ][] = $run;
+            }
+            // A workflow with a live run on the item starts none: a waiting one on another date follows this one.
             foreach ( $items as $item ) {
                 $args                  = $item['args'];
                 $args[ DueList::FACT ] = $item['day'];
@@ -677,7 +693,14 @@ final class Dispatcher {
                 ] + $refs;
                 foreach ( $takes as list( $workflow, $timing, $fire ) ) {
                     $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
-                    if ( ! DueTiming::ahead( $timing['when'], $item, $today, $now ) || ! $trigger->matches( $context, $node['data']['config'] ) ) {
+                    if ( ! DueTiming::ahead( $timing['when'], $item, $today, $now ) ) {
+                        continue;
+                    }
+                    $runs = $live[ DueRunStore::hash( $trigger->id(), $item['id'] ) ][ (int) $workflow['id'] ] ?? [];
+                    if ( $runs && ! $this->follow_live( $runs, $trigger, $item, $due_day, $follow, $counts ) ) {
+                        continue;
+                    }
+                    if ( ! $trigger->matches( $context, $node['data']['config'] ) ) {
                         continue;
                     }
                     if ( ! $this->runs->claim_subject( (int) $workflow['id'], $key, 0, DueTiming::expires( $due_day, $fire ) ) ) {
@@ -752,6 +775,28 @@ final class Dispatcher {
         } catch ( \Throwable $e ) {
             Logger::error( "Could not start workflows for {$trigger->id()}: " . $e->getMessage(), [ 'args' => self::loggable( $args ) ] );
         }
+    }
+
+    /**
+     * Moves the waiting runs already on this item to `$due_day`; true when they all ended so the item starts fresh (a far move).
+     *
+     * @param array[]          $runs Live, of one workflow.
+     * @param ExtensionTrigger $trigger
+     * @param array            $item
+     * @param string           $due_day
+     * @param DueFollow        $follow
+     * @param int[]            $counts
+     */
+    private function follow_live( array $runs, ExtensionTrigger $trigger, array $item, string $due_day, DueFollow $follow, array &$counts ): bool {
+        $ended = true;
+        foreach ( $runs as $run ) {
+            $answer = RunStore::STATUS_WAITING === $run['status'] && $run['due_on'] !== $due_day ? $follow->move( (int) $run['run_id'], $trigger, $item, true ) : DueRunStore::SAME;
+            if ( DueRunStore::MOVED === $answer ) {
+                ++$counts['moved'];
+            }
+            $ended = $ended && DueRunStore::ENDED === $answer;
+        }
+        return $ended;
     }
 
     /**

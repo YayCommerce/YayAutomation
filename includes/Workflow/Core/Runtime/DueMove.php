@@ -70,4 +70,37 @@ final class DueMove {
         $at   = ( new \DateTimeImmutable( '@' . $until ) )->setTimezone( $zone );
         return WallClock::at( $zone, DueTiming::shift( $at->format( 'Y-m-d' ), $days ), (int) $at->format( 'G' ), (int) $at->format( 'i' ) ) + (int) $at->format( 's' );
     }
+
+    /**
+     * @param string $label What is due, e.g. "Reward expiry".
+     */
+    public static function gone( string $label ): string {
+        /* translators: %s: what is due, e.g. "Reward expiry" */
+        return sprintf( __( '%s is no longer due.', 'yaymatik-automation-for-woocommerce' ), $label );
+    }
+
+    /**
+     * @param string $label
+     */
+    public static function past( string $label ): string {
+        /* translators: %s: what is due, e.g. "Reward expiry" */
+        return sprintf( __( '%s moved to a day already past.', 'yaymatik-automation-for-woocommerce' ), $label );
+    }
+
+    /**
+     * @param string $label
+     * @param string $day Its new date, `Y-m-d`.
+     */
+    public static function moved( string $label, string $day ): string {
+        /* translators: 1: what is due, e.g. "Reward expiry", 2: its new date, Y-m-d */
+        return sprintf( __( '%1$s moved to %2$s.', 'yaymatik-automation-for-woocommerce' ), $label, $day );
+    }
+
+    /**
+     * @param string $label
+     */
+    public static function taken( string $label ): string {
+        /* translators: %s: what is due, e.g. "Reward expiry" */
+        return sprintf( __( '%s moved to a date this workflow already handled.', 'yaymatik-automation-for-woocommerce' ), $label );
+    }
 }

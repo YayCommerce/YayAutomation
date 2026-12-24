@@ -160,6 +160,15 @@ final class DueList {
     }
 
     /**
+     * The id rule a plugin's item ids follow.
+     *
+     * @param string $id
+     */
+    public static function valid_id( string $id ): bool {
+        return (bool) preg_match( self::ID, $id );
+    }
+
+    /**
      * The item now, or null when it is gone or settled.
      *
      * @param ExtensionTrigger $trigger
@@ -247,7 +256,7 @@ final class DueList {
         $type = (string) ( $trigger->due()['type'] ?? self::DATE );
         $id   = is_array( $raw ) ? ( $raw['id'] ?? null ) : null;
         // An id that breaks the rule may be an email or anything long: the diagnostic doesn't repeat it.
-        $label = is_string( $id ) && preg_match( self::ID, $id ) ? $id : '?';
+        $label = is_string( $id ) && self::valid_id( $id ) ? $id : '?';
         $skip  = function ( string $why ) use ( $trigger, $what, $label ) {
             Diagnostics::record( $trigger->module(), $what, sprintf( 'Item "%s" %s; it was skipped.', $label, $why ) );
             return null;
@@ -255,7 +264,7 @@ final class DueList {
         if ( ! is_array( $raw ) ) {
             return $skip( 'is not [ id, due, payload ]' );
         }
-        if ( ! is_string( $id ) || ! preg_match( self::ID, $id ) ) {
+        if ( ! is_string( $id ) || ! self::valid_id( $id ) ) {
             return $skip( 'has an "id" that is not 1–64 letters, digits, _ . : or -' );
         }
         $day = self::day( $type, $raw['due'] ?? null );

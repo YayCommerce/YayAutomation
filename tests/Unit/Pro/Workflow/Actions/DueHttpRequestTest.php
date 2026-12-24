@@ -13,6 +13,7 @@ use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Actions\Wait;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
+use YayMatik\Workflow\Core\Runtime\DueFollow;
 use YayMatik\Workflow\Core\Runtime\Worker;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
@@ -169,7 +170,7 @@ final class DueHttpRequestTest extends TestCase {
                 ]
             ),
         ];
-        $dispatcher->due( $trigger, [ $item ], '2027-03-10', '2027-03-07', false, self::NOW );
+        $dispatcher->due( $trigger, [ $item ], '2027-03-10', '2027-03-07', false, self::NOW, new DueFollow( $this->runs, $this->graphs, $this->queue, $this->clock, fn() => null ) );
         $dispatcher->flush();
         $this->assertSame( RunStore::STATUS_WAITING, $this->work( 1 ) );
         $until            = (string) $this->runs->find_run( 1 )['wait_until'];

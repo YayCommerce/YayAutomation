@@ -51,33 +51,40 @@ final class DueSweep {
     /** @var callable fn( int $at, string $hook, array $args ): void */
     private $schedule;
 
+    /** @var DueFollow */
+    private $follow;
+
     /**
      * @param Workflows  $workflows
      * @param Clock      $clock
      * @param Dispatcher $dispatcher
      * @param callable   $steps    Finds a registered step by id.
      * @param callable   $schedule Queues an Action Scheduler action.
+     * @param DueFollow  $follow
      */
-    public function __construct( Workflows $workflows, Clock $clock, Dispatcher $dispatcher, callable $steps, callable $schedule ) {
+    public function __construct( Workflows $workflows, Clock $clock, Dispatcher $dispatcher, callable $steps, callable $schedule, DueFollow $follow ) {
         $this->workflows  = $workflows;
         $this->clock      = $clock;
         $this->dispatcher = $dispatcher;
         $this->list       = new DueList( $clock );
         $this->steps      = $steps;
         $this->schedule   = $schedule;
+        $this->follow     = $follow;
     }
 
     /** The job over the real stores; null before the Dispatcher exists. */
     public static function make(): ?self {
         $dispatcher = Runtime::dispatcher();
+        $clock      = new SystemClock();
         return $dispatcher ? new self(
             new RepositoryWorkflows(),
-            new SystemClock(),
+            $clock,
             $dispatcher,
             [ StepRegistry::class, 'get' ],
             function ( int $at, string $hook, array $args ): void {
                 as_schedule_single_action( $at, $hook, $args, ActionSchedulerQueue::GROUP );
-            }
+            },
+            new DueFollow( new DbRunRepository(), new VersionGraphSource(), new ActionSchedulerQueue(), $clock, [ StepRegistry::class, 'get' ] )
         ) : null;
     }
 
@@ -202,8 +209,8 @@ final class DueSweep {
             if ( null === $page ) {
                 return;
             }
-            $this->dispatcher->due( $trigger, $page['items'], $due_day, $run_day, $this->catches_up( $trigger_id, $run_day ), $now );
-            if ( $page['stopped'] ) {
+            $counts = $this->dispatcher->due( $trigger, $page['items'], $due_day, $run_day, $this->catches_up( $trigger_id, $run_day ), $now, $this->follow );
+            if ( null === $counts || $page['stopped'] ) {
                 return;
             }
             if ( null !== $page['after'] ) {

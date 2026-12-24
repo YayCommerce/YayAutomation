@@ -110,4 +110,8 @@ final class DbRunRepository implements RunRepository {
     public function link_due( int $run_id, int $workflow_id, string $item_hash, string $due_on ): bool {
         return DueRunStore::link( $run_id, $workflow_id, $item_hash, $due_on );
     }
+
+    public function live_due( array $item_hashes, ?array $workflow_ids ): ?array {
+        return DueRunStore::live_for_items( $item_hashes, $workflow_ids );
+    }
 }

@@ -11,6 +11,7 @@
 use YayMatik\Workflow\Core\Runtime\Clock;
 use YayMatik\Workflow\Core\Runtime\DbRunRepository;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
+use YayMatik\Workflow\Core\Runtime\DueFollow;
 use YayMatik\Workflow\Core\Runtime\DueSweep;
 use YayMatik\Workflow\Core\Runtime\Queue;
 use YayMatik\Workflow\Core\Runtime\RepositoryWorkflows;
@@ -118,7 +119,7 @@ function yaymatik_due_dev_time( string $day ): int {
  * The Dispatcher, a Worker and their queue, as if now were `$at`.
  *
  * @param int $at
- * @return array{queue: Yaymatik_Due_Queue, dispatcher: Dispatcher, worker: Worker, clock: Yaymatik_Due_Clock}
+ * @return array{queue: Yaymatik_Due_Queue, dispatcher: Dispatcher, worker: Worker, clock: Yaymatik_Due_Clock, follow: DueFollow}
  */
 function yaymatik_due_dev_runtime( int $at ): array {
     $runs      = new DbRunRepository();
@@ -128,6 +129,7 @@ function yaymatik_due_dev_runtime( int $at ): array {
     return [
         'queue'      => $queue,
         'clock'      => new Yaymatik_Due_Clock( $at ),
+        'follow'     => new DueFollow( $runs, new VersionGraphSource(), $queue, new Yaymatik_Due_Clock( $at ), [ StepRegistry::class, 'get' ] ),
         'worker'     => $worker,
         'dispatcher' => new Dispatcher(
             $runs,
@@ -160,7 +162,8 @@ function yaymatik_due_dev_sweep( array $runtime, float &$slowest = 0.0 ): array 
             if ( DueSweep::PAGE_HOOK === $hook ) {
                 $pages[] = $args;
             }
-        }
+        },
+        $runtime['follow']
     );
     $sweep->sweep();
     while ( $pages ) {

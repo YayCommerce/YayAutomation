@@ -51,6 +51,12 @@ class FakeRunRepository implements RunRepository {
     /** @var array[] Run id => due link `[ workflow_id, item_hash, due_on ]`. */
     public $links = [];
 
+    /** @var int `live_due()` calls. */
+    public $live_lookups = 0;
+
+    /** @var bool `live_due()` reads null. */
+    public $live_fails = false;
+
     /** @var int The next moves that fail as a failed query would. */
     public $move_fails = 0;
 
@@ -307,6 +313,28 @@ class FakeRunRepository implements RunRepository {
     public function link_due( int $run_id, int $workflow_id, string $item_hash, string $due_on ): bool {
         $this->links[ $run_id ] = [ $workflow_id, $item_hash, $due_on ];
         return true;
+    }
+
+    public function live_due( array $item_hashes, ?array $workflow_ids ): ?array {
+        ++$this->live_lookups;
+        if ( $this->live_fails ) {
+            return null;
+        }
+        $rows = [];
+        foreach ( $this->links as $run_id => list( $workflow_id, $hash, $due_on ) ) {
+            $status = (string) ( $this->runs[ $run_id ]['status'] ?? '' );
+            if ( in_array( $hash, $item_hashes, true ) && ( null === $workflow_ids || in_array( $workflow_id, $workflow_ids, true ) )
+                && in_array( $status, [ RunStore::STATUS_QUEUED, RunStore::STATUS_RUNNING, RunStore::STATUS_WAITING ], true ) ) {
+                $rows[] = [
+                    'run_id'      => $run_id,
+                    'workflow_id' => $workflow_id,
+                    'item_hash'   => $hash,
+                    'due_on'      => $due_on,
+                    'status'      => $status,
+                ];
+            }
+        }
+        return $rows;
     }
 
     /**
