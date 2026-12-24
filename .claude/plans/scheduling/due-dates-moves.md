@@ -236,7 +236,7 @@ Before CP1, build a cc93649d free and Pro zip (`./run.sh release` from a throwaw
      - `UninstallerTest`;
      - `DueRunStoreTest` (link upsert over a stale row; delete order; lookup by chunk; EXPLAIN shape string);
      - `DispatcherDueTest`: a started run is linked before it is queued; a refused start leaves no link; a test run has none.
-2. **Move operation, queue and shifted waits** — Risk: 3
+2. ✅ **Move operation, queue and shifted waits** (4c8b9086) — Risk: 3
    - `DueRunStore::move()` (Decision 2) replaces `TriggerClaimStore::rekey()` and `RunRepository::rekey_subject()`; `FakeRunRepository` follows.
    - `RunStepStore::set_output()` for the waiting row, inside the transaction.
    - `Queue::reschedule( int $run_id, int $at ): bool`: `ActionSchedulerQueue` does `as_unschedule_all_actions( HOOK, [ run_id ], GROUP )`, then `as_schedule_single_action()`.
@@ -518,6 +518,10 @@ PR a's departures 1–5 stand. Departure 6 (PR a: a run that already ran steps e
 - CP2 (review): `DueRunStore::end()` deletes the claim before closing the step rows, the documented lock order. `DueTiming::LAST_DAY` is private.
 - CP2: `DueMove`, `Queue::reschedule()`, `Step::moved_wait()`, `RunStepStore::update()` and `move()`'s end/same/leave/row branches have their first callers in CP3 and CP4, as the plan orders; the caller search runs again after CP5.
 - CP2: the moved-link tests (a run linked to its new day; a run with no link gets one) are in `DueCheckTest`.
+- CP3: `before_action( $run, $scope, $position, $row )` makes the earlier-ahead move and the hold itself and answers `cancel` / `result` / `lost` / `hold` / `no_queue`; the Executor turns these into outcomes and does the after-commit checks and `reschedule()` (`held()`). `wait()` and the hold share `no_queue()`.
+- CP3: the two `DueCheckTest` step-row tests of the "Existing tests" table now start from a completed `a` and a second action `b`: with only a `running` row for `a`, the row reads "Interrupted." before any check. The renamed held test's "the old date's sweep starts none" needs the sweep's live-run lookup, so it moves to CP4 (the move frees the old key; only the lookup stops a second run).
+- CP3: a held run cancelled by Update keeps its claim with no code change: `Cancellation`'s claim release already reads only runs with no step rows, and a held run has some. Covered on real MySQL in `check-due-dates` (CP5). The health check needs no change: a held run has its rescheduled job.
+- CP3 (review): `RunStepStore::update()` reads 0 changed rows on an open row as done (MySQL counts changed rows), checked with a `SELECT COUNT(*)`. LOST closes the row the check started (`cancelled`, with the run's reason). A run whose pinned version has no timing ends *moved* instead of *past*. The design doc's Start check and Before an action lines describe PR b. The held row's run detail (no "Tried", no "Next try at") is CP5's `RunPresenter` work.
 
 ## Meta
 

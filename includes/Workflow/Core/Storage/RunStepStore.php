@@ -164,7 +164,11 @@ final class RunStepStore {
                 array_merge( [ self::table() ], $values, [ $id ], self::OPEN )
             )
         );
-        // A row closed in the meantime matches none: the move must not report a wait no row is in.
+        // MySQL counts changed rows: 0 is a row already holding these values, or one closed in the meantime, which the move must not
+        // report as waiting.
+        if ( 0 === $done ) {
+            $done = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE id = %d AND status IN (' . Schema::in( count( self::OPEN ), '%s' ) . ')', array_merge( [ self::table(), $id ], self::OPEN ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %s per status.
+        }
         if ( 1 !== $done ) {
             Logger::error( 'Could not save a step: ' . ( false === $done ? $wpdb->last_error : 'not open' ), [ 'run_step_id' => $id ] );
             return false;

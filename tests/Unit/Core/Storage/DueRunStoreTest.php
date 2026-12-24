@@ -191,6 +191,21 @@ final class DueRunStoreTest extends TestCase {
         $this->assertSame( 'due:new', $saved['trigger']['claim_key'] );
     }
 
+    public function test_a_step_row_already_holding_the_values_still_moves(): void {
+        $plan = self::plan(
+            'due:new',
+            [
+                'row' => [
+                    'id'     => 11,
+                    'output' => [],
+                ],
+            ]
+        );
+
+        $this->assertSame( DueRunStore::MOVED, $this->move( [ 1, self::row(), '11', 1, 1, 0, '1', 1 ], $plan )['answer'] );
+        $this->assertStringStartsWith( 'SELECT COUNT(*) FROM `wp_yaymatik_run_steps` WHERE id = 11 AND status IN', $this->sent()[8] );
+    }
+
     public function test_a_move_on_its_own_key_writes_no_claim(): void {
         $out = $this->move( [ 1, self::row(), null, 1, 1 ], self::plan( 'due:old' ) );
 
@@ -306,7 +321,7 @@ final class DueRunStoreTest extends TestCase {
             'old claim delete' => [ [ 1, self::row(), null, 1 ], 1, false ],
             'link'             => [ [ 1, self::row(), null, 1, false ], 1, 1 ],
             'run save'         => [ [ 1, self::row(), null, 1, 1 ], false, 1 ],
-            'closed step row'  => [ [ 1, self::row(), null, 1, 1, 0 ], 1, 1 ],
+            'closed step row'  => [ [ 1, self::row(), null, 1, 1, 0, '0' ], 1, 1 ],
         ];
     }
 

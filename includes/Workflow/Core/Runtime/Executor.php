@@ -51,6 +51,15 @@ final class Executor {
     /** Outcome of an action whose due item is gone or moved: the run ends with its row. */
     private const END = 'end';
 
+    /** A check before an action held the run until its moved date: saved, it only needs its job. */
+    private const HOLD = 'hold';
+
+    /** A check before an action found the run ended by something else: nothing more is written. */
+    private const LOST = 'lost';
+
+    /** A check before an action has to hold the run, with no queue to wake it. */
+    private const NO_QUEUE = 'no_queue';
+
     /** Seconds before each next try: 1 minute, 5 minutes, 15 minutes, 1 hour, 3 hours. */
     private const BACKOFF = [ 60, 300, 900, 3600, 10800 ];
 
@@ -256,8 +265,12 @@ final class Executor {
                     return $this->cancel( $id, $position, $scope, __( 'Needs YayMatik Pro.', 'yaymatik-automation-for-woocommerce' ) );
                 }
                 if ( $reopened ) {
-                    // A replay counts its tries again from the first.
-                    $reopened['attempt'] = empty( $position['retry']['replay'] ) ? (int) $row['attempt'] + 1 : 1;
+                    // A replay counts its tries again from the first; a hold spent none.
+                    if ( ! empty( $position['retry']['replay'] ) ) {
+                        $reopened['attempt'] = 1;
+                    } else {
+                        $reopened['attempt'] = (int) $row['attempt'] + ( empty( $position['retry']['hold'] ) ? 1 : 0 );
+                    }
                     // The marker only says the step hasn't started this try: it goes before the step does, so a crash during it reads as "Interrupted".
                     if ( ! $this->runs->reopen_step( (int) $row['id'], $reopened['attempt'] ) ) {
                         throw new \RuntimeException( esc_html__( 'Could not save the step result.', 'yaymatik-automation-for-woocommerce' ) );
@@ -287,9 +300,19 @@ final class Executor {
                     $step,
                     $reopened ? null : $row,
                     $scope,
+                    $position,
                     $reopened
                 );
 
+                if ( self::HOLD === $outcome['status'] ) {
+                    return $this->held( $run, $position, $scope, $outcome );
+                }
+                if ( self::LOST === $outcome['status'] ) {
+                    return (string) $outcome['run'];
+                }
+                if ( self::NO_QUEUE === $outcome['status'] ) {
+                    return $this->no_queue( $run, $position, $scope, $outcome );
+                }
                 if ( self::RETRY === $outcome['status'] ) {
                     return $this->retry_wait( $run, $position, $scope, $outcome );
                 }
@@ -369,11 +392,26 @@ final class Executor {
      * @param mixed   $stored
      * @param array[] $edges
      * @param array[] $nodes
-     * @return array{queue: string[], frames: array[], iterations: int, retry?: array{row: int, replay?: bool}}
+     * @return array{queue: string[], frames: array[], iterations: int, retry?: array{row: int, replay?: bool, hold?: bool}}
      */
     private static function position( $stored, array $edges, array $nodes ): array {
         // The row whose next try is due, or whose replay starts: it stays until that try starts.
-        $retry = isset( $stored['retry']['row'] ) ? [ 'retry' => [ 'row' => (int) $stored['retry']['row'] ] + ( empty( $stored['retry']['replay'] ) ? [] : [ 'replay' => true ] ) ] : [];
+        $retry = isset( $stored['retry']['row'] ) ? [
+            'retry' => [ 'row' => (int) $stored['retry']['row'] ] + array_fill_keys(
+                array_keys(
+                    array_filter(
+                        array_intersect_key(
+                            $stored['retry'],
+                            [
+                                'replay' => 1,
+                                'hold'   => 1,
+                            ]
+                        )
+                    )
+                ),
+                true
+            ),
+        ] : [];
         if ( ! is_array( $stored['queue'] ?? null ) ) {
             return [
                 'queue'      => self::children( $edges, (string) ( GraphSchema::trigger( $nodes )['id'] ?? '' ) ),
@@ -641,9 +679,10 @@ final class Executor {
      * @param Step|null  $step      Null when unknown or not runnable.
      * @param array|null $row       From an earlier slice.
      * @param Scope      $scope
+     * @param array      $position
      * @param array|null $reopened  The row of a second try or replay, already reopened: the step runs on it again.
      */
-    private function outcome( array $run, array $graph, string $step_id, int $iteration, string $path, ?array $node, ?Step $step, ?array $row, Scope $scope, ?array $reopened = null ): array {
+    private function outcome( array $run, array $graph, string $step_id, int $iteration, string $path, ?array $node, ?Step $step, ?array $row, Scope $scope, array $position, ?array $reopened = null ): array {
         $run_id = (int) $run['id'];
         // A step with a row already ran: its stored result applies, so a finished step never runs twice.
         if ( $row ) {
@@ -716,10 +755,16 @@ final class Executor {
         // A test run asks an action with effects for its test instead, after the same setting checks.
         $gated = $scope->is_test() && $step instanceof Action && $step->has_effects();
         if ( ! $broken && ! $this->due_checked && $step instanceof Action && $step->has_effects() ) {
-            $due = ( new DueCheck( $this->runs, $this->graphs, $this->queue, $this->clock, $this->steps ) )->before_action( $run, $scope );
+            $due = ( new DueCheck( $this->runs, $this->graphs, $this->queue, $this->clock, $this->steps ) )->before_action( $run, $scope, $position, $row_id );
             if ( isset( $due['cancel'] ) ) {
                 $outcome        = self::result( self::END, [], $due['cancel'] );
                 $outcome['row'] = $row_id;
+                return $outcome;
+            }
+            if ( isset( $due['hold'] ) || isset( $due['lost'] ) || isset( $due['no_queue'] ) ) {
+                $outcome        = self::result( isset( $due['hold'] ) ? self::HOLD : ( isset( $due['lost'] ) ? self::LOST : self::NO_QUEUE ), [], null, (int) ( $due['hold'] ?? 0 ) );
+                $outcome['row'] = $row_id;
+                $outcome['run'] = $due['lost'] ?? null;
                 return $outcome;
             }
             $broken            = $due['result'] ?? null;
@@ -887,9 +932,7 @@ final class Executor {
         $id    = (int) $run['id'];
         $until = (int) $outcome['until'];
         if ( ! $this->queue->available() ) {
-            $error = __( 'This run can\'t wait: Action Scheduler is not available.', 'yaymatik-automation-for-woocommerce' );
-            $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_FAILED, [], $error );
-            return $this->fail( $id, $position, $scope, $error );
+            return $this->no_queue( $run, $position, $scope, $outcome );
         }
         $this->runs->save_run(
             $id,
@@ -910,6 +953,49 @@ final class Executor {
         }
         if ( ! $this->queue->enqueue( $id, $until ) ) {
             Logger::error( "Run {$id}: could not queue the end of its wait.", [ 'run_id' => $id ] );
+        }
+        return RunStore::STATUS_WAITING;
+    }
+
+    /**
+     * Fails the step and the run: with no queue, nothing would wake it.
+     *
+     * @param array $run
+     * @param array $position
+     * @param Scope $scope
+     * @param array $outcome
+     */
+    private function no_queue( array $run, array $position, Scope $scope, array $outcome ): string {
+        $error = __( 'This run can\'t wait: Action Scheduler is not available.', 'yaymatik-automation-for-woocommerce' );
+        $this->runs->finish_step( (int) $outcome['row'], RunStepStore::STATUS_FAILED, [], $error );
+        return $this->fail( (int) $run['id'], $position, $scope, $error );
+    }
+
+    /**
+     * Wakes a run the check before an action held, once it is still active: the hold itself is saved.
+     *
+     * @param array $run
+     * @param array $position
+     * @param Scope $scope
+     * @param array $outcome
+     */
+    private function held( array $run, array $position, Scope $scope, array $outcome ): string {
+        $id                = (int) $run['id'];
+        $position['retry'] = [
+            'row'  => (int) $outcome['row'],
+            'hold' => true,
+        ];
+        // Turned off or stopped while the check ran: Cancellation only finds runs already saved as waiting.
+        if ( ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
+            return $this->cancel( $id, $position, $scope, Cancellation::turned_off() );
+        }
+        $reason = self::stop_reason( $run, $this->steps );
+        if ( null !== $reason ) {
+            return $this->cancel( $id, $position, $scope, $reason );
+        }
+        // `enqueue()` would keep a later pending job, and the hold would wake late.
+        if ( ! $this->queue->reschedule( $id, (int) $outcome['until'] ) ) {
+            Logger::error( "Run {$id}: could not queue the end of its hold.", [ 'run_id' => $id ] );
         }
         return RunStore::STATUS_WAITING;
     }
