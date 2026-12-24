@@ -4,7 +4,7 @@ For the team. Claude reads the skills; this page says how they fit together.
 
 ## Flow
 
-`/wplan` writes a plan, `/wdev` builds it checkpoint by checkpoint, then one PR to `develop`.
+`/wplan` writes plans (and a screen draft for UI), `/wdev` builds one checkpoint by checkpoint, then one PR. How many plans at once, and whether one session or several build them, is each dev's choice.
 
 ## Plans
 
@@ -19,8 +19,8 @@ Claude puts open decisions in one numbered list (`/wdecide`, or type `opens?`). 
 
 ## Review cost
 
-`/wdev` reviews each checkpoint by its risk: Risk 1 `/code-review low`, Risk 2 `medium`, Risk 3 `high` and a stop for you.
+`/wdev` reviews each checkpoint by its risk: Risk 1 `/code-review low`, Risk 2 `medium`, Risk 3 `high`. It stops only when a check fails, a step can't be undone, or a high-stake decision is open.
 
 ## Your own adjustments
 
-Write them in `.claude/local/wdev.md` or `.claude/local/wplan.md` (gitignored). The skills apply them on top. Example: `Review: low at every risk.` Keep them small; propose changes that help everyone as a PR to the skill itself.
+Write them in `.claude/local/wdev.md` or `.claude/local/wplan.md` (gitignored). The skills apply them on top. Examples: `Review: low at every risk.`, `Plan three rows at a time.`, `Stop after each checkpoint for me.` Keep them small; propose changes that help everyone as a PR to the skill itself.
