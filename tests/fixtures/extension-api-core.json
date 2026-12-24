@@ -9,6 +9,19 @@
             "outputs": [],
             "tier": "pro"
         },
+        "add_brevo_contact": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "account",
+                "list",
+                "email",
+                "first_name",
+                "last_name"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
         "add_customer_tag": {
             "kind": "action",
             "category": "customer",
@@ -501,6 +514,18 @@
             "category": "flow",
             "config": [
                 "url"
+            ],
+            "outputs": [],
+            "tier": "pro"
+        },
+        "send_twilio_sms": {
+            "kind": "action",
+            "category": "customer",
+            "config": [
+                "account",
+                "from",
+                "to",
+                "message"
             ],
             "outputs": [],
             "tier": "pro"
