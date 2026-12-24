@@ -129,7 +129,7 @@ abstract class DueListContract extends TestCase {
             $this->assertSame( array_values( array_unique( $order ) ), $order, "limit {$limit}: no item twice" );
             $sorted = $read;
             // By due, then id; a numeric id as a number ("10" after "9").
-            usort( $sorted, fn( $a, $b ) => strcmp( $a['due'], $b['due'] ) ?: strnatcmp( $a['id'], $b['id'] ) );
+            usort( $sorted, fn( $a, $b ) => 0 !== strcmp( $a['due'], $b['due'] ) ? strcmp( $a['due'], $b['due'] ) : strnatcmp( $a['id'], $b['id'] ) );
             $this->assertSame( array_column( $sorted, 'id' ), array_column( $read, 'id' ), "limit {$limit}: in due, then id order" );
         }
         $this->assertSame( $this->on( $items, '2031-05-02' ), array_column( $this->read_day( '2031-05-02', 200 ), 'id' ), 'another day: its own items only' );
