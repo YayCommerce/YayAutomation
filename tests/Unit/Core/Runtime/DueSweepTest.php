@@ -14,6 +14,7 @@ use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Register\Extensions;
+use YayMatik\Workflow\Extension\Run\DueList;
 
 /** The daily sweep of due-date triggers: which days it reads, the runs and claims it makes, and where a chain stops. */
 final class DueSweepTest extends TestCase {
@@ -347,6 +348,30 @@ final class DueSweepTest extends TestCase {
         $this->assertSame( '2027-03-06', $this->swept( FakeDueItems::TRIGGER ) );
         $this->assertSame( '2027-03-07', $this->swept( 'acme_points_expire' ) );
         $this->assertCount( 1, $this->runs->runs );
+    }
+
+    public function test_a_page_with_no_cursor_to_go_on_from_starts_its_items_and_leaves_the_day_unswept(): void {
+        $this->plugin->list = function () {
+            $items = [];
+            for ( $id = 1; $id < DueList::LIMIT; $id++ ) {
+                $items[] = [
+                    'id'      => (string) $id,
+                    'due'     => '2027-03-10',
+                    'payload' => [ 'user_id' => 5 ],
+                ];
+            }
+            $items[] = [ 'payload' => [ 'user_id' => 5 ] ];
+            return $items;
+        };
+        $this->sweep->sweep();
+        $this->run_page( $this->pages()[0] );
+
+        $this->assertCount( DueList::LIMIT - 1, $this->runs->runs );
+        $this->assertCount( 1, $this->pages(), 'no next page' );
+        $this->assertSame( '2027-03-06', $this->swept( FakeDueItems::TRIGGER ), 'unfinished: tomorrow catches up' );
+
+        $this->run_page( $this->pages()[0] );
+        $this->assertCount( DueList::LIMIT - 1, $this->runs->runs, 'the same page again starts no second run' );
     }
 
     public function test_a_workflow_turned_off_between_pages_starts_nothing_more(): void {

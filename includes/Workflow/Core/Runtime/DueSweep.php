@@ -203,6 +203,9 @@ final class DueSweep {
                 return;
             }
             $this->dispatcher->due( $trigger, $page['items'], $due_day, $run_day, $this->catches_up( $trigger_id, $run_day ), $now );
+            if ( $page['stopped'] ) {
+                return;
+            }
             if ( null !== $page['after'] ) {
                 ( $this->schedule )( $now + self::NEXT_AFTER, self::PAGE_HOOK, [ $trigger_id, $run_day, $due_day, $page['after']['due'], $page['after']['id'] ] );
                 return;

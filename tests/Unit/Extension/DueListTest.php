@@ -166,32 +166,35 @@ final class DueListTest extends TestCase {
         );
     }
 
-    public function test_a_last_item_with_no_text_due_or_id_ends_the_list_unfinished(): void {
+    public function test_a_last_item_with_no_text_due_or_id_starts_the_page_then_ends_the_list_unfinished(): void {
         $no_id  = self::raw( '1' );
         $int_id = array_merge( self::raw( '1' ), [ 'id' => 7 ] );
         $no_due = self::raw( '1' );
         $no_due = array_merge( $no_due, [ 'due' => null ] );
         unset( $no_id['id'] );
         foreach ( [ $no_id, $int_id, $no_due, 'junk' ] as $last ) {
-            $this->assertNull( $this->page_of( self::full_page( $last ) ) );
+            $page = $this->page_of( self::full_page( $last ) );
+            $this->assertCount( DueList::LIMIT - 1, $page['items'] );
+            $this->assertNull( $page['after'] );
+            $this->assertTrue( $page['stopped'] );
         }
         $this->assertStringContainsString( 'has no text "due" and "id" to go on from', implode( "\n", self::diagnostics() ) );
     }
 
-    public function test_a_page_that_ends_on_its_cursor_or_before_it_ends_the_list(): void {
+    public function test_a_page_that_ends_on_its_cursor_or_before_it_starts_its_items_then_ends_the_list(): void {
         $after = [
             'due' => '2027-03-10',
             'id'  => '200',
         ];
 
-        $this->assertNull( $this->page_of( self::full_page( self::raw( '200' ) ), $after ), 'the cursor item again' );
-        $this->assertNull(
-            $this->page_of(
-                self::full_page( self::raw( '300', '2027-03-09' ) ),
-                $after
-            ),
-            'a due before the cursor'
-        );
+        $again = $this->page_of( self::full_page( self::raw( '200' ) ), $after );
+        $this->assertCount( DueList::LIMIT, $again['items'], 'the cursor item again' );
+        $this->assertNull( $again['after'] );
+        $this->assertTrue( $again['stopped'] );
+        $before = $this->page_of( self::full_page( self::raw( '300', '2027-03-09' ) ), $after );
+        $this->assertCount( DueList::LIMIT - 1, $before['items'], 'a due before the cursor, outside the day, is skipped' );
+        $this->assertNull( $before['after'] );
+        $this->assertTrue( $before['stopped'] );
         $this->assertStringContainsString( 'ended on or before the item it was asked to start after', implode( "\n", self::diagnostics() ) );
     }
 

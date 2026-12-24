@@ -54,7 +54,8 @@ final class DueList {
      * @param ExtensionTrigger $trigger
      * @param string           $day   Store date `Y-m-d`.
      * @param array|null       $after The cursor: `[ 'due', 'id' ]` of the previous page's last item, as the plugin gave them.
-     * @return array|null `[ 'items' => item[], 'after' => cursor|null ]`, `after` null when the day is done; null when the list can't go on today.
+     * @return array|null `[ 'items' => item[], 'after' => cursor|null, 'stopped' => bool ]`: `after` null when the day is done, or with
+     *                    `stopped` when no next page can be asked for (its items still start); null when the page can't be read.
      */
     public function page( ExtensionTrigger $trigger, string $day, ?array $after ): ?array {
         $due    = (array) $trigger->due();
@@ -94,29 +95,29 @@ final class DueList {
             }
             $items[] = $item;
         }
+        $done = [
+            'items'   => $items,
+            'after'   => null,
+            'stopped' => false,
+        ];
         if ( count( $page ) < self::LIMIT ) {
-            return [
-                'items' => $items,
-                'after' => null,
-            ];
+            return $done;
         }
         $last = end( $page );
         $next = is_array( $last ) && is_string( $last['due'] ?? null ) && is_string( $last['id'] ?? null ) ? [
             'due' => $last['due'],
             'id'  => $last['id'],
         ] : null;
+        // The page's good items still start; claims keep an item read twice from starting twice.
         if ( null === $next ) {
-            Diagnostics::record( $trigger->module(), $what, 'The last item of a full page has no text "due" and "id" to go on from; this list stops for today.' );
-            return null;
+            Diagnostics::record( $trigger->module(), $what, 'The last item of a full page has no text "due" and "id" to go on from; this list stops for today after this page.' );
+            return [ 'stopped' => true ] + $done;
         }
         if ( $after && ( $next === $after || strcmp( $next['due'], (string) $after['due'] ) < 0 ) ) {
-            Diagnostics::record( $trigger->module(), $what, 'A page ended on or before the item it was asked to start after; this list stops for today.' );
-            return null;
+            Diagnostics::record( $trigger->module(), $what, 'A page ended on or before the item it was asked to start after; this list stops for today after this page.' );
+            return [ 'stopped' => true ] + $done;
         }
-        return [
-            'items' => $items,
-            'after' => $next,
-        ];
+        return [ 'after' => $next ] + $done;
     }
 
     /**
