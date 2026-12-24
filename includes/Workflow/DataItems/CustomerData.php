@@ -59,6 +59,17 @@ class CustomerData extends DataItem {
         return (int) ( $customer instanceof \WC_Order ? $customer->get_customer_id() : $customer->get_id() );
     }
 
+    /**
+     * A field of the customer's account; '' for a guest or an account that's gone.
+     *
+     * @param \WC_Order|\WC_Customer|CartCustomer $customer
+     * @param string                              $field
+     */
+    private static function account( $customer, string $field ): string {
+        $user = self::user_id( $customer ) > 0 ? get_userdata( self::user_id( $customer ) ) : false;
+        return $user ? (string) $user->{$field} : '';
+    }
+
     protected function define(): array {
         return [
             'email'           => [
@@ -89,6 +100,16 @@ class CustomerData extends DataItem {
                 'label' => __( 'Customer full name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
                 'value' => fn( $customer ) => trim( $customer->get_billing_first_name() . ' ' . $customer->get_billing_last_name() ),
+            ],
+            'username'        => [
+                'label' => __( 'Customer username', 'yaymatik-automation-for-woocommerce' ),
+                'type'  => self::TYPE_STRING,
+                'value' => fn( $customer ) => self::account( $customer, 'user_login' ),
+            ],
+            'display_name'    => [
+                'label' => __( 'Customer display name', 'yaymatik-automation-for-woocommerce' ),
+                'type'  => self::TYPE_STRING,
+                'value' => fn( $customer ) => self::account( $customer, 'display_name' ),
             ],
             'phone'           => [
                 'label' => __( 'Customer phone', 'yaymatik-automation-for-woocommerce' ),
@@ -128,6 +149,8 @@ class CustomerData extends DataItem {
             'first_name'      => 'Jane',
             'last_name'       => 'Doe',
             'full_name'       => 'Jane Doe',
+            'username'        => 'janedoe',
+            'display_name'    => 'Jane Doe',
             'phone'           => '555-0100',
             'billing_country' => [
                 'value' => 'US',
