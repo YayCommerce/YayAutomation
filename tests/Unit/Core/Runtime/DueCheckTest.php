@@ -17,6 +17,7 @@ use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Core\Runtime\Replay;
 use YayMatik\Workflow\Core\Runtime\RunPresenter;
 use YayMatik\Workflow\Core\Runtime\Worker;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 
@@ -387,7 +388,7 @@ final class DueCheckTest extends TestCase {
     public function test_a_failed_move_keeps_the_old_claim_and_waits(): void {
         $id                              = $this->sweep_run();
         $this->plugin->items['1']['due'] = '2027-03-09';
-        $this->runs->rekey_fails         = 1;
+        $this->runs->move_fails          = 1;
 
         $this->assertSame( RunStore::STATUS_WAITING, $this->work( $id ) );
         $this->assertSame( [ self::key() ], array_keys( $this->runs->claims ) );
@@ -396,6 +397,64 @@ final class DueCheckTest extends TestCase {
         $this->wake( $id );
         $this->assertSame( RunStore::STATUS_COMPLETED, $this->work( $id ) );
         $this->assertSame( [ self::key( '2027-03-09' ) ], array_keys( $this->runs->claims ) );
+    }
+
+    public function test_a_failed_move_leaves_the_runs_scope_in_memory_on_the_old_date(): void {
+        $id                              = $this->sweep_run();
+        $this->plugin->items['1']['due'] = '2027-03-09';
+        $this->runs->move_fails          = 1;
+        $run                             = $this->runs->find_run( $id );
+        $run['status']                   = RunStore::STATUS_RUNNING;
+        $check                           = new DueCheck( $this->runs, $this->graphs, $this->queue, $this->clock, fn( string $step ) => $this->steps[ $step ] ?? null );
+
+        $this->assertSame( RunStore::STATUS_WAITING, $check->start( $run ) );
+        $this->assertSame( '2027-03-10', $run['scope']['trigger']['due_date'] );
+        $this->assertSame( substr( self::key(), 2 ), $run['scope']['trigger'][ DueTiming::CLAIM_KEY ] );
+        $this->assertArrayNotHasKey( DueCheck::READ, $run );
+        $this->assertSame( [ 'check' => 1 ], $this->runs->find_run( $id )['position'] );
+    }
+
+    /** @return array[] */
+    public function before_and_after(): array {
+        return [
+            'before' => [ 'before', '2027-03-10' ],
+            'after'  => [ 'after', '2027-03-04' ],
+        ];
+    }
+
+    /**
+     * @dataProvider before_and_after
+     * @param string $when
+     * @param string $day
+     */
+    public function test_a_date_moved_to_the_last_day_ends_the_run_and_frees_its_claim( string $when, string $day ): void {
+        $this->workflow(
+            [
+                'when' => $when,
+                'days' => 3,
+            ]
+        );
+        $id                              = $this->sweep_run( $day );
+        $this->plugin->items['1']['due'] = '9999-12-31';
+
+        $this->assertSame( RunStore::STATUS_CANCELLED, $this->work( $id ) );
+        $this->assertSame( 'Reward expiry moved to 9999-12-31.', $this->runs->find_run( $id )['error'] );
+        $this->assertSame( [], $this->runs->claims );
+    }
+
+    public function test_a_moved_run_is_linked_to_its_new_day_and_one_with_no_link_gets_one(): void {
+        $id                              = $this->sweep_run();
+        $this->runs->links               = [];
+        $this->plugin->items['1']['due'] = '2027-03-09';
+
+        $this->work( $id );
+        $this->assertSame( [ 9, DueRunStore::hash( FakeDueItems::TRIGGER, '1' ), '2027-03-09' ], $this->runs->links[ $id ] );
+
+        $this->runs->links  = [];
+        $id                 = $this->runs->create_run( [ 'scope' => $this->runs->find_run( $id )['scope'] ] + $this->runs->find_run( $id ) );
+        $this->runs->claims = [];
+        $this->work( $id );
+        $this->assertSame( [ 9, DueRunStore::hash( FakeDueItems::TRIGGER, '1' ), '2027-03-09' ], $this->runs->links[ $id ] ?? null, 'the same date writes a missing link' );
     }
 
     public function test_a_scope_save_that_fails_after_the_new_claim_puts_both_back(): void {

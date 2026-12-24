@@ -5,6 +5,7 @@ use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
@@ -98,7 +99,7 @@ final class DueCheck {
                 /* translators: %s: what is due, e.g. "Reward expiry" */
                 return $this->end( $run, false, sprintf( __( '%s is already past.', 'yaymatik-automation-for-woocommerce' ), $label ) );
             }
-            return $this->go_on( $run, self::scope( $trigger, $item, $scope ), (string) ( $scope[ DueTiming::CLAIM_KEY ] ?? '' ) );
+            return $this->go_on( $run, $trigger, $item, self::scope( $trigger, $item, $scope ), (string) ( $scope[ DueTiming::CLAIM_KEY ] ?? '' ) );
         }
         /* translators: 1: what is due, e.g. "Reward expiry", 2: its new date, Y-m-d */
         $moved = sprintf( __( '%1$s moved to %2$s.', 'yaymatik-automation-for-woocommerce' ), $label, $item['day'] );
@@ -114,27 +115,41 @@ final class DueCheck {
         if ( strcmp( $item['day'], $old ) > 0 && strcmp( $fire, $today ) > 0 ) {
             return $this->end( $run, false, $moved );
         }
-        $key              = TriggerClaimStore::due_key( $trigger->id(), $item['id'], $item['day'] );
-        $refreshed        = self::scope( $trigger, $item, [ DueTiming::CLAIM_KEY => $key ] + $scope );
-        $saved            = $run['scope'];
-        $saved['trigger'] = $refreshed;
-        $moved_to         = $this->runs->rekey_subject(
-            (int) $run['workflow_id'],
-            (string) ( $scope[ DueTiming::CLAIM_KEY ] ?? '' ),
-            $key,
-            DueTiming::expires( $item['day'], $fire ),
-            fn() => $this->runs->save_run( $id, [ 'scope' => $saved ] + $this->cleared( $run ) )
+        $key       = TriggerClaimStore::due_key( $trigger->id(), $item['id'], $item['day'] );
+        $refreshed = self::scope( $trigger, $item, [ DueTiming::CLAIM_KEY => $key ] + $scope );
+        $fields    = $this->cleared( $run );
+        $base      = $run['scope'];
+        /* translators: %s: what is due, e.g. "Reward expiry" */
+        $taken = sprintf( __( '%s moved to a date this workflow already handled.', 'yaymatik-automation-for-woocommerce' ), $label );
+        // The Worker holds this run: nothing else moves a `running` run, so the dates compared above still stand on the locked row.
+        $result = $this->runs->move_due(
+            $id,
+            RunStore::STATUS_RUNNING,
+            fn() => [
+                'do'        => 'move',
+                'trigger'   => $refreshed,
+                'key'       => $key,
+                'expires'   => DueTiming::expires( $item['day'], $fire ),
+                'item_hash' => DueRunStore::hash( $trigger->id(), $item['id'] ),
+                'due_on'    => $item['day'],
+                'fields'    => $fields,
+                'base'      => $base,
+                'taken'     => $taken,
+            ]
         );
-        if ( TriggerClaimStore::FAILED === $moved_to ) {
-            return $this->unavailable( $run, $label, __( 'Its new date couldn’t be saved.', 'yaymatik-automation-for-woocommerce' ) );
+        switch ( $result['answer'] ) {
+            case DueRunStore::MOVED:
+                $run['scope']['trigger'] = $result['scope'];
+                $run[ self::READ ]       = true;
+                return null;
+            case DueRunStore::TAKEN:
+                return RunStore::STATUS_CANCELLED;
+            case DueRunStore::LOST:
+                $now_run = $this->runs->find_run( $id );
+                return (string) ( $now_run['status'] ?? RunStore::STATUS_CANCELLED );
+            default:
+                return $this->unavailable( $run, $label, __( 'Its new date couldn’t be saved.', 'yaymatik-automation-for-woocommerce' ) );
         }
-        if ( TriggerClaimStore::TAKEN === $moved_to ) {
-            /* translators: %s: what is due, e.g. "Reward expiry" */
-            return $this->end( $run, false, sprintf( __( '%s moved to a date this workflow already handled.', 'yaymatik-automation-for-woocommerce' ), $label ) );
-        }
-        $run['scope']      = $saved;
-        $run[ self::READ ] = true;
-        return null;
     }
 
     /**
@@ -200,16 +215,19 @@ final class DueCheck {
     }
 
     /**
-     * Saves the refreshed scope and clears a start check's wait.
+     * Saves the refreshed scope, clears a start check's wait and writes the link a run started before it had one lacks.
      *
-     * @param array  $run
-     * @param array  $trigger_scope
-     * @param string $key
+     * @param array            $run
+     * @param ExtensionTrigger $trigger
+     * @param array            $item
+     * @param array            $trigger_scope
+     * @param string           $key
      */
-    private function go_on( array &$run, array $trigger_scope, string $key ): ?string {
+    private function go_on( array &$run, ExtensionTrigger $trigger, array $item, array $trigger_scope, string $key ): ?string {
         $saved            = $run['scope'];
         $saved['trigger'] = [ DueTiming::CLAIM_KEY => $key ] + $trigger_scope;
         $this->runs->save_run( (int) $run['id'], [ 'scope' => $saved ] + $this->cleared( $run ) );
+        $this->runs->link_due( (int) $run['id'], (int) $run['workflow_id'], DueRunStore::hash( $trigger->id(), $item['id'] ), $item['day'] );
         $run['scope']      = $saved;
         $run[ self::READ ] = true;
         return null;

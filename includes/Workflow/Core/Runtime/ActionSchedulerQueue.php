@@ -47,6 +47,19 @@ final class ActionSchedulerQueue implements Queue {
         return (bool) $job;
     }
 
+    public function reschedule( int $run_id, int $at ): bool {
+        if ( ! $this->available() || ! function_exists( 'as_unschedule_all_actions' ) ) {
+            return false;
+        }
+        try {
+            // Pending only: a job in progress can't take the run back from its new wait.
+            as_unschedule_all_actions( self::HOOK, [ $run_id ], self::GROUP );
+            return (bool) as_schedule_single_action( $at, self::HOOK, [ $run_id ], self::GROUP );
+        } catch ( \Throwable $e ) {
+            return false;
+        }
+    }
+
     public function recover( int $run_id ): bool {
         if ( ! $this->available() ) {
             return false;

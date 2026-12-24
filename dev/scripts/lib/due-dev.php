@@ -57,6 +57,9 @@ final class Yaymatik_Due_Queue implements Queue {
     /** @var int[] */
     public $now = [];
 
+    /** @var int[] Runs a date move put on a new wait: never run here, never counted as started. */
+    public $moved = [];
+
     /** @var int */
     private $at;
 
@@ -75,6 +78,11 @@ final class Yaymatik_Due_Queue implements Queue {
         if ( null === $at || $at <= $this->at ) {
             $this->now[] = $run_id;
         }
+        return true;
+    }
+
+    public function reschedule( int $run_id, int $at ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- interface signature.
+        $this->moved[] = $run_id;
         return true;
     }
 

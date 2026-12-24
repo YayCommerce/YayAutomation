@@ -16,6 +16,9 @@ final class DueTiming {
     /** The store hour the daily sweep starts runs at. */
     public const HOUR = 8;
 
+    /** The last day a store date can hold. */
+    private const LAST_DAY = '9999-12-31';
+
     /** Days a claim outlives the later of its due day and fire day: more than the sweep looks back. */
     private const CLAIM_DAYS = 2;
 
@@ -123,10 +126,13 @@ final class DueTiming {
     }
 
     /**
+     * Capped at 9999-12-31: a five-digit year sorts before any day as text, and no MySQL `date` holds it.
+     *
      * @param string $day
      * @param int    $days
      */
     public static function shift( string $day, int $days ): string {
-        return ( new \DateTimeImmutable( $day, new \DateTimeZone( 'UTC' ) ) )->modify( sprintf( '%+d days', $days ) )->format( 'Y-m-d' );
+        $shifted = ( new \DateTimeImmutable( $day, new \DateTimeZone( 'UTC' ) ) )->modify( sprintf( '%+d days', $days ) );
+        return (int) $shifted->format( 'Y' ) > 9999 ? self::LAST_DAY : $shifted->format( 'Y-m-d' );
     }
 }

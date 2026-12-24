@@ -225,7 +225,7 @@ Jack's decisions. Each says what it gains and what it costs.
 
 Before CP1, build a cc93649d free and Pro zip (`./run.sh release` from a throwaway worktree on cc93649d) for the 20 → 21 upgrade check. Build it before any code change.
 
-1. **Storage and link, DB 21** — Risk: 3
+1. ✅ **Storage and link, DB 21** (4da599c6) — Risk: 3
    - `Schema`: `DUE_RUNS` table (`run_id` PK, `workflow_id`, `item_hash` char(64), `due_on` date, `KEY item (item_hash, workflow_id)`), `DB_VERSION` 21, `DUE_SINCE` 21, the table in the install check's list.
    - `Uninstaller::TABLES` gets `due_runs`.
    - `Core/Storage/DueRunStore`: `hash( trigger, item )`, `link()`, `live_for_items( hashes, ?workflow_ids )`, deletion in `RunStore::delete_with_steps()`.
@@ -512,6 +512,12 @@ PR a's departures 1–5 stand. Departure 6 (PR a: a run that already ran steps e
 - CP1: `DueRunStore::live_for_items()` waits for CP4, its first caller. The link tests went into `DueSweepTest` (its sweep fixture), not a new `DispatcherDueTest`; "a test run is never linked" is an assertion in `DueTestRunTest`.
 - CP1 (mechanical, Jack's rule of Dec 24): `SchemaTest`'s missing-tag-table test picks `tag_links` by name instead of "all but the last table"; `UninstallerTest` feeds 20 query results instead of 19 (one per table). Their assertions are unchanged.
 - CP1 (review): `delete_with_steps()` deletes links only once `Schema::due_ready()`: while DB 21 installs, the table may be missing, and a failed delete would stop Cleanup and broadcast deletes. So `RunEmailsTest`'s DELETE list stays as it was (no DB version there). `check-plugin-lifecycle` counts 16 tables.
+- CP2: `RunStepStore::set_output()` became `update()` (status, error, output): the hold of CP3 writes the row's status in the same transaction. It writes only an open row, an open status, and reads 0 rows as a failure, so `move()` never reports a wait no row is in; it indexes emails as `finish()` does.
+- CP2: the start check's `$build` always answers `move`: the Worker holds the `running` row, so the dates it compared still stand on the locked row (SAME can't happen there).
+- CP2: `move()`'s `$build` contract (plan shapes and answers) is documented in `docs/workflow-core-design.md` in CP5, not in a long docblock (CLAUDE.md's one-line rule); the lock order is a comment in the body. The design doc's start check line already points at `DueRunStore::move()`.
+- CP2 (review): `DueRunStore::end()` deletes the claim before closing the step rows, the documented lock order. `DueTiming::LAST_DAY` is private.
+- CP2: `DueMove`, `Queue::reschedule()`, `Step::moved_wait()`, `RunStepStore::update()` and `move()`'s end/same/leave/row branches have their first callers in CP3 and CP4, as the plan orders; the caller search runs again after CP5.
+- CP2: the moved-link tests (a run linked to its new day; a run with no link gets one) are in `DueCheckTest`.
 
 ## Meta
 

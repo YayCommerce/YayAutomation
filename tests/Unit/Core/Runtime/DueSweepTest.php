@@ -301,6 +301,9 @@ final class DueSweepTest extends TestCase {
                 $this->linked[ $run_id ] = isset( $this->runs->links[ $run_id ] );
                 return true;
             }
+            public function reschedule( int $run_id, int $at ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- interface signature.
+                return true;
+            }
             public function recover( int $run_id ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- interface signature.
                 return true;
             }

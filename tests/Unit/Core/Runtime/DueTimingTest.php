@@ -134,4 +134,20 @@ final class DueTimingTest extends TestCase {
         $this->assertSame( strtotime( '2027-11-07 13:00:00 UTC' ), DueTiming::sweep_time( '2027-11-07' ) );
         $this->assertSame( '2027-11-06', DueTiming::today( (int) strtotime( '2027-11-07 03:30:00 UTC' ) ) );
     }
+
+    public function test_no_day_goes_past_9999_12_31(): void {
+        $this->assertSame( '9999-12-31', DueTiming::shift( '9999-12-31', 3 ) );
+        $this->assertSame( '9999-12-28', DueTiming::shift( '9999-12-31', -3 ) );
+        $this->assertSame(
+            '9999-12-31',
+            DueTiming::fire_day(
+                [
+                    'when' => 'after',
+                    'days' => 3,
+                ],
+                '9999-12-31'
+            )
+        );
+        $this->assertSame( '9999-12-31', DueTiming::expires( '9999-12-31', '9999-12-28' ) );
+    }
 }
