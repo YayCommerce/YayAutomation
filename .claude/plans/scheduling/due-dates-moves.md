@@ -63,6 +63,8 @@ Reasons: *gone* "Reward expiry is no longer due.", *past* "Reward expiry moved t
 | SAME | Can't happen: the caller compared dates on the same row it locked through `$build` | Can't happen, as for the start check | Nothing (a second report, or a job that came after the sweep) | Nothing |
 | LOST | Stops the slice without acting; returns the run's current status (a Cancellation got in) | Stops the slice without acting; returns the run's current status | Treated as busy: the item comes back after 1 minute, up to 5 times | Left to the run's own check; no claim, no run |
 | TAKEN | Ends *taken*; no step rows, so its key is released (PR a) | Ends row and run *taken*; key kept (it has step rows) | Ends *taken*; key kept when it has step rows | Ends *taken*; key kept when it has step rows; no new run for this workflow and item |
+| ENDED | Not asked: the Worker ends runs as today | Not asked, as for the start check | Nothing more (the end is written) | Claims and starts the new run in this sweep (far later: Decision 6) |
+| LEFT | Not asked | Not asked | Nothing: its next check decides | Nothing: no claim, no run |
 | FAILED | Waits on `UNAVAILABLE_BACKOFF` (`position.check`) | The row waits on `UNAVAILABLE_BACKOFF` (then the step's Retries) | The item is requeued on the `find` backoff (2, 5, 15 minutes), then dropped | Starts nothing and claims nothing for that workflow and item |
 
 After a rollback (FAILED), the in-memory scope stays the old one: nothing is copied into `$run['scope']` or the Executor's `Scope` until `move()` answers MOVED. Tests cover each cell that can happen (CP2 for the store, CP3 for the checks, CP4 for the job and the sweep).
@@ -71,7 +73,7 @@ After a rollback (FAILED), the in-memory scope stays the old one: nothing is cop
 
 | Live run of this workflow and item | Same date (`due_on` = due day) | Moved (earlier or later) | Far later |
 |---|---|---|---|
-| On a Wait or a hold | Nothing, no claim | Move by d (as the hook) | End *moved*, then claim and start the new run in this sweep |
+| On a Wait or a hold | Nothing, no claim | Move by d (as the hook) | End *moved* inside `move()`; only when it answers ENDED, claim and start the new run in this sweep (LOST: the old run woke first, so nothing is claimed or started) |
 | Backoff, queued or running | Nothing | Left to its own check; no second run, no claim | Same |
 | None | PR a: claim, start, link | — | — |
 
@@ -100,14 +102,19 @@ Jack's decisions. Each says what it gains and what it costs.
 - Gains: the hook, the sweep and the checks read one truth. No "link new, scope old" state can hide a move (correction c).
 - Costs: every date change, including the Worker's PR a re-key, now writes three tables in one transaction.
 
-**2. One move operation**, `DueRunStore::move( int $run_id, string $expect, callable $build ): string`.
+**2. One move operation**, `DueRunStore::move( int $run_id, string $expect, callable $build ): array` → `[ 'answer' => string, 'scope' => array ]`; `scope` (the trigger scope it wrote) only with MOVED.
 - In one transaction it does the following:
   1. `SELECT … FROM runs WHERE id = %d FOR UPDATE`.
   2. Goes on only if the locked row is in `$expect`: `waiting` for the hook and the sweep, `running` for the Worker's checks, whose own claim made it `running`.
-  3. Calls `$build( $locked_run )`, which returns the new scope, `wait_until`, the new claim key and expiry, and the waiting row's new output, or `same`.
+  3. Calls `$build( $locked_run, $steps )` (`$steps`: whether the run has step rows, read inside the transaction). `$build` decides on the locked row: the run's state, d, ahead and far are computed there, from the locked row and the item `find` or the list gave, never from a row read earlier. It returns one of:
+     - a move: the new trigger scope, `wait_until`, the new claim key and expiry, and the waiting row's new output;
+     - `same`: the locked row already has this date;
+     - `end` with a reason (*past*, *moved*): written in the same transaction (run `cancelled` with the reason, open rows closed, the link kept with the run, the claim released only with no step rows);
+     - `leave`: the run went into a retry or check backoff since the lookup.
+   Gone isn't a `$build` answer: it stays in `Cancellation`. The Worker's own checks keep ending runs the way they do today (`DueCheck::end()`, the Executor's `cancel()`); their `$build` only moves or answers `same`.
   4. Inserts the new claim (`INSERT IGNORE`), deletes the old one, `INSERT … ON DUPLICATE KEY UPDATE` the link, and saves the run through `RunStore::save()`, so `index_emails()` still runs. It writes the row output through `RunStepStore`.
-- Answers: `MOVED`, `SAME` (already this date: the second of two reports), `LOST` (no longer in `$expect`), `TAKEN`, `FAILED` (a query returned false; all rolled back).
-- `LOST` and `TAKEN` commit an empty transaction, so `Transaction::run()` logs nothing. Only `FAILED` logs "Could not move a due run to its new date". What each caller does with each answer: [move() answers](#move-answers).
+- Answers: `MOVED`, `SAME` (already this date: the second of two reports), `ENDED` (`$build` answered `end`, written), `LEFT` (`$build` answered `leave`), `LOST` (no longer in `$expect`), `TAKEN`, `FAILED` (a query returned false; all rolled back).
+- `SAME`, `LEFT`, `LOST` and `TAKEN` commit an empty transaction, so `Transaction::run()` logs nothing. Only `FAILED` logs "Could not move a due run to its new date". What each caller does with each answer: [move() answers](#move-answers).
 - **In-memory scope.** The Executor saves its whole `Scope` and position after every step (`Executor::slice()`), so a move written only to the row would be overwritten by the next save. After MOVED, the caller copies the new `due_date`, facts and `claim_key` into its in-memory scope before anything else is saved: the Worker's start check into `$run['scope']` (as PR a's re-key does), and `before_action()` into the Executor's `Scope` (`set_trigger_data()`). `move()` returns the scope it wrote, so the caller copies exactly that. After a rollback nothing is copied, and the in-memory scope stays the old one.
 - **Lock order, everywhere**: the runs row, then `trigger_claims` (new key, then old key), then `due_runs`, then `run_steps`.
   - The Worker's start-check and before-action moves lock their own `running` row first too, so no path holds a claim while it waits for a runs row.
@@ -167,7 +174,7 @@ Jack's decisions. Each says what it gains and what it costs.
   - A query that fails inside `move()` rolls everything back: the old date, no hold. The row waits on `UNAVAILABLE_BACKOFF` (FAILED in [move() answers](#move-answers)) and the next try checks again.
   - A process that dies after the check and before the hold commits leaves the old date and the action row `running`. Recovery ends that row "Interrupted." under the step's error policy (`Executor::outcome()`, the `running` case). A replay then reopens it, and the check before the action runs again.
 - Gains: no repeated coupon or email (PR a's cost) and no early send.
-- Costs: a new marker every reader of `position.retry` must know (see Also covered).
+- Costs: a new marker every reader of `position.retry` must know (see Risks for review).
 
 **6. Far moves.** A date moved later by `DueMove::FAR_DAYS` = 28 store days or more, whose new fire day is after today, ends the run *moved* instead of shifting or holding it. The claim on the old date is kept if steps ran, and the sweep starts a fresh run on the new fire day. When the sweep itself finds such a waiting run (its new fire day is in this sweep), it ends that run and starts the new one in the same pass.
 - Recorded as departure 7 from SC11 (for Mike).
@@ -281,15 +288,15 @@ Before CP1, build a cc93649d free and Pro zip (`./run.sh release` from a throwaw
    - Registered in boot; `yaymatik.php`'s deactivation list unschedules `yaymatik_due_change` (it has args, as `yaymatik_due_page`).
    - Tests:
      - `DueChangesTest`: bad id and inactive trigger ignored with no query; a hook fired before `init` doesn't touch `StepRegistry` (or `ModuleRegistry`), and 600 reports before `init` stay collected until it; a non-due trigger dropped at the flush; duplicates merged; no live run → no job and no `find`; 120 items → 3 jobs; 50 × 64-character ids under 8,000 JSON characters; flush at 500 after `init`; a throw inside the flush is logged, not thrown;
-     - `DueChangeJobTest`: each Outcomes row of the hook table; MOVED reschedules; SAME does nothing; LOST requeues the item after 1 minute (busy, ≤ 5); TAKEN ends the run, key kept with step rows; FAILED requeues on the find backoff; two jobs for one item → one move; 20 s budget requeues the rest; `find` throws → 2, 5, 15, dropped; queued item rechecked ≤ 5 times; a run that entered a Wait between rechecks is moved; a 9999-12-31 date ends *moved*;
-     - `DispatcherDueTest`: each Outcomes row of the sweep table; MOVED counts as moved, not started, and lands in no "started" list; LOST and FAILED start and claim nothing for that workflow and item; TAKEN ends the run; one lookup query per page; far later in this sweep ends the old run and starts one new run;
+     - `DueChangeJobTest`: each Outcomes row of the hook table; the sweep moves a run between the job's lookup and its lock → the job answers SAME and ends nothing; a run that went from its Wait into a backoff in between is left alone (LEFT); a run whose item is past or far is ended inside `move()` (ENDED); MOVED reschedules; SAME does nothing; LOST requeues the item after 1 minute (busy, ≤ 5); TAKEN ends the run, key kept with step rows; FAILED requeues on the find backoff; two jobs for one item → one move; 20 s budget requeues the rest; `find` throws → 2, 5, 15, dropped; queued item rechecked ≤ 5 times; a run that entered a Wait between rechecks is moved; a 9999-12-31 date ends *moved*;
+     - `DispatcherDueTest`: each Outcomes row of the sweep table; MOVED counts as moved, not started, and lands in no "started" list; LOST and FAILED start and claim nothing for that workflow and item; TAKEN ends the run; one lookup query per page; far later in this sweep ends the old run and starts one new run; far later when the old run woke first (LOST) claims and starts nothing;
      - two live runs of one item (a replayed failed run beside a new one): both move, and the second to reach a held key ends *taken*, keeping its key.
 5. **Run detail, example, scripts, docs, upgrade** — Risk: 2
    - `RunPresenter`: a held row gets `held: { until, label, date }`, never `nextTryAt`.
      - `until`: the run's `wait_until` (ISO).
      - `date`: the run scope's `due_date` (the new date the hold saved).
      - `label`: the trigger's `due.label`. When the trigger's plugin is off, it comes from `StepIndex`'s kept `facts.due_date` label, as `DueCheck::before_action()` reads it, and else "the due date".
-   - `runResults.ts`: a held row shows *"Reward expiry moved to 2027-03-30. This step waits until Mar 28, 8:00 AM so it doesn't run early, then checks the date again."* No "Tried N of M", no "Next try at".
+   - `runResults.ts`: a held row shows *"Reward expiry moved to 2027-03-30. This step waits until Mar 28, 2027 at 8:00 AM so it doesn't run early, then checks the date again."* The date and time come from `shortDayTime()`: store zone, the year when it isn't this year, "at" before the time in the site's time format. No "Tried N of M", no "Next try at".
      - With the plugin off, the line is the same, with the kept label.
      - When the run wakes with the plugin still off, the check makes the step Skipped "Can’t check Reward expiry: Acme Rewards isn’t active." (PR a), and run detail shows that instead.
      - Vitest for both; `./run.sh meta-fixture` if meta changes.
@@ -379,7 +386,7 @@ These run after CP5, in one pass, on the free edition on wp-env.
    ./run.sh due-changes --wp-env 2027-03-07
    ```
 
-   → "Reward A now expires 2027-03-12.", then "Run <A's run> (reward A): moved to 2027-03-12, waits until 2027-03-10 08:00." and "1 change job(s) run.". **Workflow runs** → A's run: the trigger data shows Reward expiry 2027-03-12, and the Wait waits until Mar 10, 8:00 AM.
+   → "Reward A now expires 2027-03-12.", then "Run <A's run> (reward A): moved to 2027-03-12, waits until 2027-03-10 08:00." and "1 change job(s) run.". **Workflow runs** → A's run: the trigger data shows Reward expiry 2027-03-12, and the Wait waits until Mar 10, 2027 at 8:00 AM.
 6. Run:
 
    ```
@@ -397,7 +404,7 @@ These run after CP5, in one pass, on the free edition on wp-env.
    ```
 
    → "Reward B expires 2027-03-28.", "1 run(s) started for 2027-03-25, 0 moved.", "Run <B's run> (reward B): waiting until 2027-03-26 08:00.", "Reward B now expires 2027-03-30 (not reported).", then "Run <B's run> (reward B): waiting until 2027-03-28 08:00.".
-8. Open B's run. The Wait is completed. Generate coupon is waiting and reads "Reward expiry moved to 2027-03-30. This step waits until Mar 28, 8:00 AM so it doesn't run early, then checks the date again." There is no "Tried … times" and no "Next try at". The trigger data shows Reward expiry 2027-03-30. **Marketing → Coupons** has only coupon 1.
+8. Open B's run. The Wait is completed. Generate coupon is waiting and reads "Reward expiry moved to 2027-03-30. This step waits until Mar 28, 2027 at 8:00 AM so it doesn't run early, then checks the date again." There is no "Tried … times" and no "Next try at". The trigger data shows Reward expiry 2027-03-30. **Marketing → Coupons** has only coupon 1.
 9. Run:
 
    ```
