@@ -107,9 +107,9 @@ final class CustomerStats {
         $mine   = [];
         $values = [];
         if ( $user_id > 0 ) {
-            $mine[]   = "SELECT u.post_id FROM %i u WHERE u.meta_key = '_customer_user' AND u.meta_value = %s";
+            $mine[]   = "SELECT u.post_id FROM %i u WHERE u.meta_key = '_customer_user' AND u.meta_value = %d";
             $values[] = $wpdb->postmeta;
-            $values[] = (string) $user_id;
+            $values[] = $user_id;
         }
         if ( '' !== $email ) {
             $mine[]   = "SELECT e.post_id FROM %i e WHERE e.meta_key = '_billing_email' AND e.meta_value = %s";

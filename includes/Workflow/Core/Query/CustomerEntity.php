@@ -152,13 +152,13 @@ final class CustomerEntity implements Entity {
             case 'paid_order_count':
             case 'total_spent':
             case 'last_order_date':
-                // A customer's paid orders are its account's plus those with its email, less those both ways. Each part is
-                // grouped before the join so the join is one keyed lookup per customer. Emails join by MD5: a derived table gets
-                // no key on a 320-character utf8mb4 column, past the temporary tables' key length.
+                // Each part is grouped before the join so the join is one keyed lookup per customer. Emails join on their first
+                // 191 characters: a derived table gets no key on a 320-character utf8mb4 column, past the temporary tables' key
+                // length, and a hash would compare bytes, not the collation.
                 list( $sql, $params ) = $this->paid_rows();
                 $q->join( 'so', "LEFT JOIN (SELECT s.customer_id, COUNT(*) AS orders, SUM(s.total) AS spent, MAX(s.created) AS last_paid FROM ({$sql}) s WHERE s.customer_id > 0 GROUP BY s.customer_id) so ON so.customer_id = b.user_id", $params );
-                $q->join( 'se', "LEFT JOIN (SELECT MD5(LOWER(s.email)) AS email, COUNT(*) AS orders, SUM(s.total) AS spent, MAX(s.created) AS last_paid FROM ({$sql}) s WHERE s.email <> '' GROUP BY MD5(LOWER(s.email))) se ON se.email = MD5(b.email)", $params );
-                $q->join( 'sx', "LEFT JOIN (SELECT MD5(LOWER(s.email)) AS email, s.customer_id, COUNT(*) AS orders, SUM(s.total) AS spent FROM ({$sql}) s WHERE s.customer_id > 0 AND s.email <> '' GROUP BY MD5(LOWER(s.email)), s.customer_id) sx ON sx.email = MD5(b.email) AND sx.customer_id = b.user_id", $params );
+                $q->join( 'se', "LEFT JOIN (SELECT LEFT(LOWER(s.email), 191) AS email, COUNT(*) AS orders, SUM(s.total) AS spent, MAX(s.created) AS last_paid FROM ({$sql}) s WHERE s.email <> '' GROUP BY LEFT(LOWER(s.email), 191)) se ON se.email = LEFT(b.email, 191)", $params );
+                $q->join( 'sx', "LEFT JOIN (SELECT LEFT(LOWER(s.email), 191) AS email, s.customer_id, COUNT(*) AS orders, SUM(s.total) AS spent FROM ({$sql}) s WHERE s.customer_id > 0 AND s.email <> '' GROUP BY LEFT(LOWER(s.email), 191), s.customer_id) sx ON sx.email = LEFT(b.email, 191) AND sx.customer_id = b.user_id", $params );
                 if ( 'last_order_date' === $name ) {
                     return self::col( 'GREATEST(COALESCE(so.last_paid, se.last_paid), COALESCE(se.last_paid, so.last_paid))', 'datetime' );
                 }
@@ -374,14 +374,14 @@ final class CustomerEntity implements Entity {
         // An account's orders and those with its emails, as `people()` reads them, as their own list joined first: an OR of the two,
         // or an IN over a UNION of its emails, reads every order.
         $user_email = '(SELECT ' . $this->as_guest_email( 'eu.user_email' ) . ' FROM %i eu WHERE eu.ID = %d)';
-        $billing    = 'SELECT ' . $this->as_guest_email( 'em.meta_value' ) . " FROM %i em WHERE em.user_id = %d AND em.meta_key = 'billing_email'";
+        $billing    = 'SELECT ' . $this->as_guest_email( 'em.meta_value' ) . " FROM %i em WHERE em.user_id = %d AND em.meta_key = 'billing_email' AND em.meta_value <> ''";
         $emails     = [ $this->tables['users'], $this->person[0], $this->tables['usermeta'], $this->person[0] ];
         if ( $this->hpos ) {
             $mine = "SELECT o1.id FROM %i o1 WHERE o1.customer_id = %d UNION SELECT o2.id FROM %i o2 WHERE o2.billing_email = {$user_email} UNION SELECT o3.id FROM %i o3 WHERE o3.billing_email IN ({$billing})";
             $more = [ $this->tables['orders'], $this->person[0], $this->tables['orders'], $emails[0], $emails[1], $this->tables['orders'], $emails[2], $emails[3] ];
         } else {
-            $mine = "SELECT m1.post_id AS id FROM %i m1 WHERE m1.meta_key = '_customer_user' AND m1.meta_value = %s UNION SELECT m2.post_id FROM %i m2 WHERE m2.meta_key = '_billing_email' AND m2.meta_value = {$user_email} UNION SELECT m3.post_id FROM %i m3 WHERE m3.meta_key = '_billing_email' AND m3.meta_value IN ({$billing})";
-            $more = [ $this->tables['postmeta'], (string) $this->person[0], $this->tables['postmeta'], $emails[0], $emails[1], $this->tables['postmeta'], $emails[2], $emails[3] ];
+            $mine = "SELECT m1.post_id AS id FROM %i m1 WHERE m1.meta_key = '_customer_user' AND m1.meta_value = %d UNION SELECT m2.post_id FROM %i m2 WHERE m2.meta_key = '_billing_email' AND m2.meta_value = {$user_email} UNION SELECT m3.post_id FROM %i m3 WHERE m3.meta_key = '_billing_email' AND m3.meta_value IN ({$billing})";
+            $more = [ $this->tables['postmeta'], $this->person[0], $this->tables['postmeta'], $emails[0], $emails[1], $this->tables['postmeta'], $emails[2], $emails[3] ];
         }
         return [ "{$select} FROM ({$mine}) mo STRAIGHT_JOIN %i po ON po.{$id} = mo.id {$rest}", array_merge( $more, [ $table ], $params ) ];
     }

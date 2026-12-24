@@ -79,8 +79,8 @@ final class QueryFieldsProTest extends TestCase {
         $this->assertStringContainsString( 'GREATEST(COALESCE(so.last_paid, se.last_paid), COALESCE(se.last_paid, so.last_paid)) < %s', $sql );
         // One set of joins for the three: the stats are read once.
         $this->assertSame( 1, substr_count( $sql, ') so ON so.customer_id = b.user_id' ) );
-        $this->assertSame( 1, substr_count( $sql, ') se ON se.email = MD5(b.email)' ) );
-        $this->assertSame( 1, substr_count( $sql, ') sx ON sx.email = MD5(b.email) AND sx.customer_id = b.user_id' ) );
+        $this->assertSame( 1, substr_count( $sql, ') se ON se.email = LEFT(b.email, 191)' ) );
+        $this->assertSame( 1, substr_count( $sql, ') sx ON sx.email = LEFT(b.email, 191) AND sx.customer_id = b.user_id' ) );
         $this->assertStringContainsString( $hpos ? 'SELECT po.customer_id, po.billing_email AS email' : "LEFT JOIN %i pu ON pu.post_id = po.ID AND pu.meta_key = '_customer_user'", $sql );
         $this->assertStringContainsString( 'shop_order_refund', $sql );
         $this->assertSame( preg_match_all( '/%[sdi]/', $sql ), count( $params ) );

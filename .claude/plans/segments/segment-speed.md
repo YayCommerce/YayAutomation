@@ -6,7 +6,7 @@ Segment count and editor preview within 1 s and broadcast audience within 5 s at
 ## Approach
 Keep working the customer list out on each read (`includes/Workflow/Core/Query/CustomerEntity.php`); change only how the SQL is shaped:
 - Guests less account emails: one GROUP BY over guest orders and account emails together (an account email holds order 0; a group with order 0 isn't a guest). It replaces a join to a derived UNION that MySQL and MariaDB can't index.
-- Order stats: total the paid orders by account and by email before joining them to the list (account's + its email's − both), not per customer through the list. Emails join by MD5, as a derived table gets no key on a 320-character utf8mb4 column.
+- Order stats: total the paid orders by account and by email before joining them to the list (account's + its email's − both), not per customer through the list. Emails join on their first 191 characters, as a derived table gets no key on a 320-character utf8mb4 column.
 - One customer (`only()`): its orders are read first as their own small list.
 - Measure with `./run.sh bench-segments --wp-env 50000` (and 200,000).
 
@@ -28,13 +28,14 @@ Dec 24, wp-env (MariaDB 12.3), 50,000 orders (median; before → after). Members
 
 | Read | HPOS | posts | Target |
 |---|---|---|---|
-| Segment count | 17.8 s → 0.39 s | 114 s → 1.2 s | 1 s |
-| Editor preview | 35.6 s → 0.70 s | 230 s → 3.4 s | 1 s |
-| Broadcast audience | 17.8 s → 0.39 s | 114 s → 1.2 s | 5 s |
-| One customer's segments (7), account / guest | 18 ms / 1.7 s → 59 / 33 ms | 1.6 / 6.0 s → 1.4 / 2.8 s | — |
+| Segment count | 17.8 s → 0.5 s | 114 s → 1.4 s | 1 s |
+| Editor preview | 35.6 s → 0.85 s (1.04 s for a segment inside a segment) | 230 s → 3.6 s | 1 s |
+| Broadcast audience | 17.8 s → 0.5 s | 114 s → 1.4 s | 5 s |
+| One customer's segments (7), account / guest | 18 ms / 1.7 s → 61 / 37 ms | 1.6 / 6.0 s → 1.4 / 2.9 s | — |
 
-- HPOS meets every target. Posts storage still misses count and preview: meta values have no index.
+- HPOS meets every target but one preview, by 40 ms. Posts storage still misses count and preview: meta values have no index.
 - The guests-less-accounts step alone: 8.8 s → 0.11 s.
+- Emails join on their first 191 characters, not a hash, so they compare by the collation as before; a hash was about 20% faster.
 
 ## Meta
 - Target branch: feature/segments-speed
