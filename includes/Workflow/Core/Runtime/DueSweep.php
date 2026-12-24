@@ -146,18 +146,22 @@ final class DueSweep {
             if ( ! Schema::due_ready() ) {
                 return;
             }
-            $now   = $this->clock->now();
-            $today = DueTiming::today( $now );
+            $now = $this->clock->now();
+            // The last day whose 08:00 has passed: a job Action Scheduler runs late, past midnight, still sweeps its own day.
+            $run_day = DueTiming::today( $now );
+            if ( DueTiming::sweep_time( $run_day ) > $now ) {
+                $run_day = DueTiming::shift( $run_day, -1 );
+            }
             foreach ( (array) $this->workflows->active_trigger_ids() as $id ) {
                 $trigger = ( $this->steps )( (string) $id );
                 if ( ! $trigger instanceof ExtensionTrigger || ! $trigger->due() ) {
                     continue;
                 }
-                $days = $this->due_days( $trigger, $today );
+                $days = $this->due_days( $trigger, $run_day );
                 if ( $days ) {
-                    ( $this->schedule )( $now, self::PAGE_HOOK, [ $trigger->id(), $today, $days[0], '', '' ] );
+                    ( $this->schedule )( $now, self::PAGE_HOOK, [ $trigger->id(), $run_day, $days[0], '', '' ] );
                 } else {
-                    self::mark_swept( $trigger->id(), $today );
+                    self::mark_swept( $trigger->id(), $run_day );
                 }
             }
         } catch ( \Throwable $e ) {

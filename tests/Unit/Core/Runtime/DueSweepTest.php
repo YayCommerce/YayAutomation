@@ -177,6 +177,45 @@ final class DueSweepTest extends TestCase {
         $this->assertSame( self::NOW, $this->jobs[0][0] );
     }
 
+    public function test_a_sweep_that_runs_before_eight_sweeps_the_day_before(): void {
+        $this->items( 1, '2027-03-10' );
+        $this->items( 1, '2027-03-11', 2 );
+        // 00:30 on Monday 2027-03-08 in Berlin: Sunday's 08:00 is the last one passed.
+        $this->clock->now = self::NOW + 16 * HOUR_IN_SECONDS + 30 * MINUTE_IN_SECONDS;
+        $this->sweep->sweep();
+
+        $this->assertSame( [ [ $this->clock->now, DueSweep::PAGE_HOOK, [ FakeDueItems::TRIGGER, '2027-03-07', '2027-03-10', '', '' ] ] ], $this->pages() );
+        $this->assertSame( strtotime( '2027-03-08 07:00:00 UTC' ), $this->jobs[0][0], 'the 08:00 job still comes today' );
+        $this->run_page( $this->pages()[0] );
+        $this->assertSame( [ '1' ], array_column( array_column( array_column( $this->runs->runs, 'scope' ), 'trigger' ), DueTiming::ITEM ) );
+        $this->assertSame( '2027-03-07', $this->swept( FakeDueItems::TRIGGER ) );
+
+        // The fake database doesn't run the marker's conditional update.
+        update_option( DueSweep::SWEPT . FakeDueItems::TRIGGER, $this->swept( FakeDueItems::TRIGGER ) );
+        $this->jobs       = [];
+        $this->clock->now = self::NOW + DAY_IN_SECONDS;
+        $this->sweep->sweep();
+        $this->assertSame( [ FakeDueItems::TRIGGER, '2027-03-08', '2027-03-11', '', '' ], $this->pages()[0][2], 'the 08:00 job sweeps the new day' );
+    }
+
+    public function test_a_sweep_before_eight_takes_the_day_befores_activations_catch_up_and_past_days(): void {
+        // Activated after Sunday's 08:00: its first fire day is Monday, which the 00:30 job doesn't sweep.
+        $this->workflow(
+            10,
+            [
+                'when' => 'before',
+                'days' => 5,
+            ],
+            '2027-03-07T09:00:00+00:00'
+        );
+        $this->workflow( 11, [ 'when' => 'on' ] );
+        update_option( DueSweep::SWEPT . FakeDueItems::TRIGGER, '2027-03-05' );
+        $this->clock->now = self::NOW + 16 * HOUR_IN_SECONDS + 30 * MINUTE_IN_SECONDS;
+
+        // Sunday and its missed Saturday: before 3 due 03-09 and 03-10; on 03-06 and 03-07 are already past at 00:30 Monday.
+        $this->assertSame( [ '2027-03-09', '2027-03-10' ], $this->sweep->due_days( $this->triggers[ FakeDueItems::TRIGGER ], '2027-03-07' ) );
+    }
+
     public function test_a_page_starts_one_run_per_item_with_a_claim_that_expires(): void {
         $this->items( 2, '2027-03-10' );
         $this->sweep->sweep();
