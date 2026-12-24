@@ -88,18 +88,23 @@ final class DueCheck {
             /* translators: %s: what is due, e.g. "Reward expiry" */
             return $this->end( $run, $rows, sprintf( __( '%s is no longer due.', 'yaymatik-automation-for-woocommerce' ), $label ) );
         }
-        $old = (string) ( $scope[ DueList::FACT ] ?? '' );
+        $old    = (string) ( $scope[ DueList::FACT ] ?? '' );
+        $timing = $rows ? null : DueTiming::of_graph( $this->graphs->graph( (int) $run['version_id'] ) );
+        $now    = $this->clock->now();
+        $today  = DueTiming::today( $now );
         if ( $item['day'] === $old ) {
+            // A run that starts days late. Once a step ran, a Wait may have passed the date on purpose, and `find` alone decides.
+            if ( $timing && ! DueTiming::ahead( $timing['when'], $item, $today, $now ) ) {
+                /* translators: %s: what is due, e.g. "Reward expiry" */
+                return $this->end( $run, false, sprintf( __( '%s is already past.', 'yaymatik-automation-for-woocommerce' ), $label ) );
+            }
             return $this->go_on( $run, self::scope( $trigger, $item, $scope ), (string) ( $scope[ DueTiming::CLAIM_KEY ] ?? '' ) );
         }
         /* translators: 1: what is due, e.g. "Reward expiry", 2: its new date, Y-m-d */
-        $moved  = sprintf( __( '%1$s moved to %2$s.', 'yaymatik-automation-for-woocommerce' ), $label, $item['day'] );
-        $timing = DueTiming::of_graph( $this->graphs->graph( (int) $run['version_id'] ) );
-        if ( $rows || ! $timing ) {
+        $moved = sprintf( __( '%1$s moved to %2$s.', 'yaymatik-automation-for-woocommerce' ), $label, $item['day'] );
+        if ( ! $timing ) {
             return $this->end( $run, $rows, $moved );
         }
-        $now   = $this->clock->now();
-        $today = DueTiming::today( $now );
         if ( ! DueTiming::ahead( $timing['when'], $item, $today, $now ) ) {
             /* translators: %s: what is due, e.g. "Reward expiry" */
             return $this->end( $run, false, sprintf( __( '%s moved to a day already past.', 'yaymatik-automation-for-woocommerce' ), $label ) );

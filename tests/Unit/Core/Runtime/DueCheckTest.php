@@ -246,6 +246,38 @@ final class DueCheckTest extends TestCase {
         $this->assertSame( [], $this->runs->claims );
     }
 
+    public function test_a_run_that_starts_after_its_unmoved_date_ends_and_frees_its_claim(): void {
+        $id               = $this->sweep_run();
+        $this->clock->now = self::NOW + 5 * DAY_IN_SECONDS;
+
+        $this->assertSame( RunStore::STATUS_CANCELLED, $this->work( $id ) );
+        $this->assertSame( 'Reward expiry is already past.', $this->runs->find_run( $id )['error'] );
+        $this->assertSame( [], $this->runs->steps( $id ), 'nothing acted' );
+        $this->assertSame( [], $this->runs->claims );
+    }
+
+    public function test_an_after_run_that_starts_late_still_goes_on(): void {
+        $this->workflow(
+            [
+                'when' => 'after',
+                'days' => 1,
+            ]
+        );
+        $this->plugin->items['1']['due'] = '2027-03-06';
+        $item                            = [
+            'id'   => '1',
+            'due'  => '2027-03-06',
+            'day'  => '2027-03-06',
+            'at'   => null,
+            'args' => $this->steps[ FakeDueItems::TRIGGER ]->args( [ 'user_id' => 5 ] ),
+        ];
+        $this->dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-06', '2027-03-07', false, self::NOW );
+        $this->dispatcher->flush();
+        $this->clock->now = self::NOW + 5 * DAY_IN_SECONDS;
+
+        $this->assertSame( RunStore::STATUS_COMPLETED, $this->work( 1 ) );
+    }
+
     public function test_a_new_date_this_workflow_already_handled_ends_the_run(): void {
         $id = $this->sweep_run();
         $this->runs->claim_subject( 9, TriggerClaimStore::due_key( FakeDueItems::TRIGGER, '1', '2027-03-09' ) );
