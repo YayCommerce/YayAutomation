@@ -33,7 +33,10 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 8 | [manual-runs](manual-runs.md) | V11.5 Manual trigger, Run now, Test run, dry run | Free | 7 | Jack | ✅ 1cf44ce |
 | 9 | [tags](tags.md) | V11.10 customer tags, order tags, Tags page, tag filters in Get data, Template 8 | Free | 4 | Jack | ✅ 5dbeba70 |
 | 9b | [consent](consent.md) | Consent per channel, opt-in mode, transactional-only workflows, the privacy follow-ups | Free | 9 | Jack | ✅ 4fbe0b28 |
-| 10 | template-registry | One template registry; V11.8 templates; backlog items | Free / Pro | 2–9 | Jack | — |
+| 10a | [template-registry](template-registry.md) | One PHP template registry for core, Pro and extension templates; a workflow keeps its template id; Activate warns when a similar workflow is active | Free / Pro | 2–9 | Jack | — |
+| 10b | claims-and-stops | Run once per order, one milestone claim key, Customer inactive stops on a new order, `customer.accepts_marketing` | Free | 10a | Jack | — |
+| 10c | steps-and-triggers | Stock triggers, Stop waiting runs, Find coupon, Order note `note` item, payment link field, insert a step between two linked steps | Free | 10a | Jack | — |
+| 10d | templates | Chain keys for Switch / For each, consent guards, core templates may leave a setup field blank; 16 templates (V11.8 and the v1.1 list) | Free / Pro | 10b, 10c | Jack | — |
 | 11 | pro-combo-templates (plan in `../ecosystem/`) | V11.9 YayMatik's part: Pro templates 19–21 (D7) on the scaffolds; asks from product teams | Pro | 10 | Jack | Adapters: YayLoyalty, YayPricing, YayWholesale done here; YayMail, YayMagic, YaySMTP by their own team |
 | 12 | release-1.1.0 | Upgrade test from 1.0, checks, build (plan 044), Lite + Pro 1.1.0 | — | all | Jack | — |
 
@@ -108,11 +111,23 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Transactional-only workflows: a workflow flag whose emails skip the marketing consent check.
 - Privacy follow-ups: test runs hold real order and customer data and are exported and erased like live runs; a Manual run's `started_by` (a staff display name) is not found by an erase by email and goes with retention (manual-runs §8). Erase blanks text Set variable values in runs linked to the person, order runs included (found by the order's billing email), and the same text in Call workflow children (`call:` runs, found through `root_run_id`; no schema change), and filter values saved in a Get data descriptor (query-get-data). The privacy index holds ref keys (`order:12`, `user:5`) so export / erase find loop rows and Get data descriptors (follow-up from loop-actions). Follow-ups from control-steps (decisions doc SV) and call-workflow (decisions doc CW).
 
-### 10 template-registry
-- One PHP registry for core, Pro and extension templates; the 8 core TS templates move to it; template graphs may hold handles and containers; a workflow keeps its template id. The admin app reads templates from the catalog only.
-- V11.8 templates: Branched post-purchase, Nth order reward (Pro), Negative review alert, Unusual quantity alert.
+### 10a template-registry
+- One PHP registry for core, Pro and extension templates: core templates are PHP chains built by `TemplateBuilder`, proved equal to the TS templates by golden files; the admin app reads templates from the catalog only.
+- A workflow keeps the id of the template it was made from; Activate warns when an active workflow on the same trigger comes from the same template or another version of it (backlog: "warn on Activate when another copy of the same template is active").
+
+### 10b claims-and-stops
+- Run once per order (`trigger_claims`); one milestone claim key for a guest who later makes an account; Customer inactive stops when the customer orders during a Wait (`stop_reason`).
+- `customer.accepts_marketing`: follows opt-in mode, for the consent guards in 10d (`customer.subscribed` is false for everyone who never ticked the box).
+
+### 10c steps-and-triggers
+- Stock triggers (low stock, out of stock, back in stock); Stop waiting runs action; Find coupon (D33); Order note added gets a `note` data item; a payment link field.
+- Insert a step between two linked steps in the editor (today "+" only shows under a path with no step; from control-steps).
+
+### 10d templates
+- Chain keys for Switch and For each in `TemplateBuilder`; consent guards in the marketing templates; a core template may leave a setup field blank.
 - Layout of steps with 3+ paths (follow-up from control-steps): a stored graph whose step has 3+ paths draws the wider card from its saved left edge (nothing re-centres on load), so template graphs with a Switch or A/B split must be laid out centred (`nodeWidth()`, children under their paths).
-- Backlog: Stop waiting runs action; Find coupon (D33); Run once per order (`trigger_claims`); Order note added gets a `note` data item; Customer inactive stops when the customer orders during a Wait (`stop_reason`); warn on Activate when another copy of the same template is active; Stock triggers (low stock, out of stock, back in stock); one milestone claim key for a guest who later makes an account; insert a step between two linked steps in the editor (today "+" only shows under a path with no step; from control-steps).
+- 16 templates. V11.8: Branched post-purchase, Nth order reward (Pro), Negative review alert, Unusual quantity alert. Failed or pending payment, signed up never bought, product how-to, second-order nudge, lapsed VIP, regular reorder, stuck in processing. Low or out of stock, run failed alert, Slack alert, new order to Zapier or Make, new customer to Mailchimp.
+- New arrival and Download not used leave 1.1, with the product published trigger and the download check they need.
 
 ### 11 pro-combo-templates (plan file: `../ecosystem/pro-combo-templates.md`)
 - YayMail, YayMagic and YaySMTP adapters are built by their own team in their repos; not in this area. The email stack's core side is done (lane A).

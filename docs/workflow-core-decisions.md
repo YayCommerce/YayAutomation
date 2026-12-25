@@ -912,6 +912,22 @@ Today errors only go to the WooCommerce log, which merchants never open.
 **For devs.**
 - A due trigger never fires: `yaymatik_fire` on it starts nothing. Try one with `dev/example-extension` and `./run.sh due-sweep`, `due-changes`, `wake-run`, `due-reset`; `./run.sh check-due-dates` checks it at scale, and the move's locking on two connections. `tests/Contract/DueListContract.php` is what another plugin's tests extend.
 
+## TR. Template registry
+
+**Decision.** Plan: `.claude/plans/v11/template-registry.md`.
+
+- **TR1 Core templates are PHP chains.** Each core template is a class whose steps are a chain, built by the same `TemplateBuilder` as other plugins' templates, and only when the catalog is sent. The admin app reads every template from the catalog; the TS definitions are gone.
+- **TR2 Golden proof.** Before the move, golden files were dumped from the TS templates of both editions; the PHP registry must reproduce them byte for byte. Texts, graphs, settings and order did not change.
+- **TR3 An endpoint, not a field.** `GET /workflows/:id/similar` answers when the Activate dialog opens. A field on the workflow would be read once and go stale when another tab activates a copy.
+- **TR4 A notice, not a block.** Two similar workflows can be what the owner wants (a copy with other conditions, or two offers to compare); the dialog names them and Activate stays enabled.
+- **TR5 The cross-sell exception.** Cross-sell versions are for different orders and run together, so another version is not named; the same template twice still is. It is `Template::runs_with_versions()`, not a group name in core.
+
+**Why.** One registry for core and other plugins' templates keeps one chain format and one check. A workflow keeps its template id, so later features (the warning first) can tell where it came from.
+
+**Rejected.** Moving the TS templates as they are (two formats, two checks). A `similar` list on each workflow in the list response. Blocking Activate. Hard-coding the cross-sell group name.
+
+**Cost.** The catalog JSON grows by about 38 KB (3.6 KB gzipped) and its build by about 0.2 ms. Workflows made before 1.1 have no template id, so they never get the warning.
+
 ## VS. v1.1 scope
 
 **Decision.** Confirmed 2026-12-08. Plans: `.claude/plans/v11/README.md`; v1.2 is the leader's list of Dec 7 (template library + extensions, connectors, segments + broadcasts, AI).

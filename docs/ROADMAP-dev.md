@@ -322,7 +322,7 @@ Twelve plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)),
   - Find coupon: an existing coupon picked in the coupon search box, with the same outputs as Generate coupon, and a coupon source for the M1.10 check (D33 in [extensions-roadmap.md](extensions-roadmap.md)) *(template-registry)*.
 - **Release** *(release-1.1.0)* — upgrade test from a Pro 1.0.0 site, checks, Lite + Pro 1.1.0.
 
-Not in 1.1: Slack message (v1.2 Connectors). Waiting runs on Update are still cancelled (design §10 P3).
+Waiting runs on Update are still cancelled (design §10 P3).
 
 ## v1.2 — Templates, connectors, segments, AI · L+
 
