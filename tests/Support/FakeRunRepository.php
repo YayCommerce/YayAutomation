@@ -4,7 +4,7 @@ namespace YayMatik\Tests\Support;
 use YayMatik\Workflow\Core\Runtime\RunRepository;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
-use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 
 /** In-memory `runs` and `run_steps`, with the same rules as the stores (claim, finished_at, root id). */
 class FakeRunRepository implements RunRepository {
@@ -48,8 +48,20 @@ class FakeRunRepository implements RunRepository {
     /** @var string[] Claim key => its expiry, for claims that have one. */
     public $expires = [];
 
-    /** @var int The next re-keys that fail as a failed query would. */
-    public $rekey_fails = 0;
+    /** @var array[] Run id => due link `[ workflow_id, item_hash, due_on ]`. */
+    public $links = [];
+
+    /** @var int `live_due()` calls. */
+    public $live_lookups = 0;
+
+    /** @var bool `live_due()` reads null. */
+    public $live_fails = false;
+
+    /** @var int The next moves that fail as a failed query would. */
+    public $move_fails = 0;
+
+    /** @var int How many move_due() calls were made. */
+    public $moves = 0;
 
     public function create_run( array $run ): int {
         $skipped           = RunStore::STATUS_SKIPPED === ( $run['status'] ?? '' );
@@ -298,30 +310,116 @@ class FakeRunRepository implements RunRepository {
         unset( $this->claims[ "{$workflow_id}|{$subject}" ], $this->claimed_at[ "{$workflow_id}|{$subject}" ], $this->expires[ "{$workflow_id}|{$subject}" ] );
     }
 
+    public function link_due( int $run_id, int $workflow_id, string $item_hash, string $due_on ): bool {
+        $this->links[ $run_id ] = [ $workflow_id, $item_hash, $due_on ];
+        return true;
+    }
+
+    public function live_due( array $item_hashes, ?array $workflow_ids ): ?array {
+        ++$this->live_lookups;
+        if ( $this->live_fails ) {
+            return null;
+        }
+        $rows = [];
+        foreach ( $this->links as $run_id => list( $workflow_id, $hash, $due_on ) ) {
+            $status = (string) ( $this->runs[ $run_id ]['status'] ?? '' );
+            if ( in_array( $hash, $item_hashes, true ) && ( null === $workflow_ids || in_array( $workflow_id, $workflow_ids, true ) )
+                && in_array( $status, [ RunStore::STATUS_QUEUED, RunStore::STATUS_RUNNING, RunStore::STATUS_WAITING ], true ) ) {
+                $rows[] = [
+                    'run_id'      => $run_id,
+                    'workflow_id' => $workflow_id,
+                    'item_hash'   => $hash,
+                    'due_on'      => $due_on,
+                    'status'      => $status,
+                ];
+            }
+        }
+        return $rows;
+    }
+
     /**
-     * Like TriggerClaimStore: the new key first, then the old one goes and `$save` runs; a failed step puts everything back.
+     * Like DueRunStore::move(): decided on the run as it is now; a failed write puts everything back.
      *
-     * @param int      $workflow_id
-     * @param string   $old_key
-     * @param string   $new_key
-     * @param string   $expires_on
-     * @param callable $save
+     * @param int      $run_id
+     * @param string   $expect
+     * @param callable $build
      */
-    public function rekey_subject( int $workflow_id, string $old_key, string $new_key, string $expires_on, callable $save ): string {
-        $kept = [ $this->claims, $this->claimed_at, $this->expires, $this->runs ];
-        if ( $this->rekey_fails ) {
-            --$this->rekey_fails;
-            return TriggerClaimStore::FAILED;
+    public function move_due( int $run_id, string $expect, callable $build ): array {
+        ++$this->moves;
+        $kept = [ $this->claims, $this->claimed_at, $this->expires, $this->runs, $this->links, $this->steps ];
+        if ( $this->move_fails ) {
+            --$this->move_fails;
+            return [ 'answer' => DueRunStore::FAILED ];
         }
-        if ( isset( $this->claims[ "{$workflow_id}|{$new_key}" ] ) ) {
-            return TriggerClaimStore::TAKEN;
+        $run = $this->runs[ $run_id ] ?? null;
+        if ( ! $run || $run['status'] !== $expect ) {
+            return [ 'answer' => DueRunStore::LOST ];
         }
-        $this->release_subject( $workflow_id, $old_key );
-        $this->claim_subject( $workflow_id, $new_key, 0, $expires_on );
-        if ( ! $save() ) {
-            list( $this->claims, $this->claimed_at, $this->expires, $this->runs ) = $kept;
-            return TriggerClaimStore::FAILED;
+        $steps = (bool) $this->steps( $run_id );
+        $plan  = $build( $run, $steps );
+        $do    = $plan['do'] ?? '';
+        if ( 'same' === $do ) {
+            return [ 'answer' => DueRunStore::SAME ];
         }
-        return TriggerClaimStore::MOVED;
+        if ( 'end' === $do ) {
+            $this->end_due( $run, $steps, (string) $plan['reason'] );
+            return [ 'answer' => DueRunStore::ENDED ];
+        }
+        if ( 'move' !== $do ) {
+            return [ 'answer' => DueRunStore::LEFT ];
+        }
+        $workflow = (int) $run['workflow_id'];
+        $old_key  = (string) ( $run['scope']['trigger']['claim_key'] ?? '' );
+        if ( $plan['key'] !== $old_key ) {
+            if ( isset( $this->claims[ "{$workflow}|{$plan['key']}" ] ) ) {
+                if ( isset( $plan['taken'] ) ) {
+                    $this->end_due( $run, $steps, (string) $plan['taken'] );
+                }
+                return [ 'answer' => DueRunStore::TAKEN ];
+            }
+            $this->release_subject( $workflow, $old_key );
+            $this->claim_subject( $workflow, (string) $plan['key'], 0, (string) $plan['expires'] );
+        }
+        $base                   = isset( $plan['base'] ) ? (array) $plan['base'] : (array) $run['scope'];
+        $base['trigger']        = (array) $plan['trigger'];
+        $this->links[ $run_id ] = [ $workflow, (string) $plan['item_hash'], (string) $plan['due_on'] ];
+        if ( ! $this->save_run( $run_id, [ 'scope' => $base ] + (array) ( $plan['fields'] ?? [] ) ) ) {
+            list( $this->claims, $this->claimed_at, $this->expires, $this->runs, $this->links, $this->steps ) = $kept;
+            return [ 'answer' => DueRunStore::FAILED ];
+        }
+        if ( isset( $plan['row'] ) ) {
+            $id = (int) $plan['row']['id'];
+            foreach ( [ 'status', 'error', 'output' ] as $key ) {
+                if ( array_key_exists( $key, $plan['row'] ) ) {
+                    $this->steps[ $id ][ $key ] = $plan['row'][ $key ];
+                }
+            }
+        }
+        return [
+            'answer' => DueRunStore::MOVED,
+            'scope'  => $base['trigger'],
+        ];
+    }
+
+    /**
+     * Like DueRunStore: cancelled with its open rows; the claim goes only when no step ran.
+     *
+     * @param array  $run
+     * @param bool   $steps
+     * @param string $reason
+     */
+    private function end_due( array $run, bool $steps, string $reason ): void {
+        $this->save_run(
+            (int) $run['id'],
+            [
+                'status'     => RunStore::STATUS_CANCELLED,
+                'error'      => $reason,
+                'wait_until' => null,
+            ]
+        );
+        $this->close_steps( (int) $run['id'], RunStepStore::STATUS_CANCELLED, $reason );
+        if ( ! $steps ) {
+            $this->release_subject( (int) $run['workflow_id'], (string) ( $run['scope']['trigger']['claim_key'] ?? '' ) );
+        }
     }
 }

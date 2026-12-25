@@ -26,6 +26,7 @@ final class YayMatik {
         \YayMatik\Workflow\Core\Cart\CartSweep::boot();
         \YayMatik\Workflow\Core\Runtime\IntervalJob::boot();
         \YayMatik\Workflow\Core\Runtime\DueSweep::boot();
+        \YayMatik\Workflow\Core\Runtime\DueChanges::boot();
         \YayMatik\Engine\Privacy\PersonalData::get_instance();
         \YayMatik\Workflow\Core\Tags\TagStore::register();
         \YayMatik\Engine\BEPages\OrderTagsBox::register();

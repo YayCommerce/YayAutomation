@@ -1,8 +1,8 @@
 <?php
 /**
- * For due-reset.sh, in wp-cli: deletes the workflows on the example's "Reward expires" trigger with their runs and jobs, the
- * coupons those runs made, the example's rewards and expiry rows, every due-date claim, the trigger's pending sweep pages, the
- * sweep's day markers and the list's diagnostics.
+ * For due-reset.sh, in wp-cli: deletes the workflows on the example's "Reward expires" trigger with their runs, run links and
+ * jobs, the coupons those runs made, the example's rewards and expiry rows, every due-date claim, the trigger's pending sweep
+ * pages and change jobs, the sweep's day markers and the list's diagnostics.
  *
  * @package YayMatik
  */
@@ -12,8 +12,10 @@
 require_once __DIR__ . '/lib/due-dev.php';
 
 use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
+use YayMatik\Workflow\Core\Runtime\DueChangeJob;
 use YayMatik\Workflow\Core\Runtime\DueSweep;
 use YayMatik\Workflow\Extension\Health\Diagnostics;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
@@ -24,6 +26,7 @@ global $wpdb;
 
 $workflows = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE trigger_id = %s', Schema::table( Schema::WORKFLOWS ), YAYMATIK_DUE_TRIGGER ) ) );
 $runs      = $workflows ? array_map( 'intval', $wpdb->get_col( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id IN (' . implode( ',', $workflows ) . ')' ) ) : [];
+$links     = $runs ? (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . DueRunStore::table() . ' WHERE run_id IN (' . implode( ',', $runs ) . ')' ) : 0;
 $coupons   = 0;
 if ( $runs ) {
     foreach ( $wpdb->get_col( 'SELECT output FROM ' . RunStepStore::table() . ' WHERE run_id IN (' . implode( ',', $runs ) . ") AND output LIKE '%\"code\"%'" ) as $output ) {
@@ -44,15 +47,17 @@ foreach ( $runs as $id ) {
 }
 RunStore::delete_with_steps( $runs );
 // A real 08:00 sweep's chain would go on starting runs after the reset.
-foreach ( as_get_scheduled_actions(
-    [
-        'hook'     => DueSweep::PAGE_HOOK,
-        'status'   => 'pending',
-        'per_page' => -1,
-    ]
-) as $action ) {
-    if ( YAYMATIK_DUE_TRIGGER === ( $action->get_args()[0] ?? '' ) ) {
-        as_unschedule_action( DueSweep::PAGE_HOOK, $action->get_args(), $action->get_group() );
+foreach ( [ DueSweep::PAGE_HOOK, DueChangeJob::HOOK ] as $hook ) {
+    foreach ( as_get_scheduled_actions(
+        [
+            'hook'     => $hook,
+            'status'   => 'pending',
+            'per_page' => -1,
+        ]
+    ) as $action ) {
+        if ( YAYMATIK_DUE_TRIGGER === ( $action->get_args()[0] ?? '' ) ) {
+            as_unschedule_action( $hook, $action->get_args(), $action->get_group() );
+        }
     }
 }
 
@@ -76,4 +81,4 @@ $kept   = array_filter( $errors, fn( $entry ) => ! in_array( $entry['callback'] 
 $noted  = count( $errors ) - count( $kept );
 update_option( Diagnostics::OPTION, $kept );
 
-printf( "Deleted %d workflow(s), %d run(s), %d coupon(s), %d reward(s), %d due-date claim(s), %d sweep marker(s), %d diagnostic(s).\n", count( $workflows ), count( $runs ), $coupons, count( $rewards ), $claims, $options, $noted );
+printf( "Deleted %d workflow(s), %d run(s), %d run link(s), %d coupon(s), %d reward(s), %d due-date claim(s), %d sweep marker(s), %d diagnostic(s).\n", count( $workflows ), count( $runs ), $links, $coupons, count( $rewards ), $claims, $options, $noted );

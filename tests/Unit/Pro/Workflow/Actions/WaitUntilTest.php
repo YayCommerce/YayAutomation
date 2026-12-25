@@ -60,4 +60,75 @@ final class WaitUntilTest extends TestCase {
             $this->assertTrue( $step->validate( $step->sanitize( [ 'time' => $time ] ) ), $time );
         }
     }
+
+    /**
+     * @param string $at Store time.
+     */
+    private static function store( string $at ): int {
+        return ( new \DateTimeImmutable( $at, wp_timezone() ) )->getTimestamp();
+    }
+
+    public function test_a_moved_wait_keeps_a_chosen_time_on_a_chosen_day(): void {
+        $step  = new WaitUntil();
+        $moved = $step->moved_wait(
+            $step->sanitize(
+                [
+                    'time'     => '09:17',
+                    'weekdays' => [ '1', '2', '3', '4', '5', '6', '7' ],
+                ]
+            ),
+            self::store( '2027-03-12 09:17' ),
+            self::store( '2027-03-08 10:00' ),
+            [
+                'until' => '2027-03-10 09:17',
+                'x'     => 1,
+            ]
+        );
+
+        $this->assertSame( self::store( '2027-03-12 09:17' ), $moved['until'] );
+        $this->assertSame(
+            [
+                'until' => '2027-03-12 09:17',
+                'x'     => 1,
+            ],
+            $moved['output'],
+            'until rewritten, the rest kept'
+        );
+    }
+
+    public function test_a_moved_wait_on_a_day_not_chosen_goes_to_the_next_chosen_one(): void {
+        $step = new WaitUntil();
+        // 2027-03-13 is a Saturday; Monday is chosen.
+        $moved = $step->moved_wait(
+            $step->sanitize(
+                [
+                    'time'     => '09:17',
+                    'weekdays' => [ '1' ],
+                ]
+            ),
+            self::store( '2027-03-13 09:17' ),
+            self::store( '2027-03-08 10:00' ),
+            []
+        );
+
+        $this->assertSame( self::store( '2027-03-15 09:17' ), $moved['until'] );
+        $this->assertSame( '2027-03-15 09:17', $moved['output']['until'] );
+    }
+
+    public function test_a_moved_wait_never_goes_before_now(): void {
+        $step  = new WaitUntil();
+        $moved = $step->moved_wait(
+            $step->sanitize(
+                [
+                    'time'     => '09:17',
+                    'weekdays' => [ '1', '2', '3', '4', '5', '6', '7' ],
+                ]
+            ),
+            self::store( '2027-03-06 09:17' ),
+            self::store( '2027-03-08 10:00' ),
+            []
+        );
+
+        $this->assertSame( self::store( '2027-03-09 09:17' ), $moved['until'] );
+    }
 }

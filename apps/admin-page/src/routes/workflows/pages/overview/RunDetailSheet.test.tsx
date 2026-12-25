@@ -89,6 +89,7 @@ const run: RunDetail = {
       handleLabel: null,
       retries: 0,
       nextTryAt: null,
+      held: null,
     },
     { ...({} as RunDetail['steps'][number]), id: '2', status: 'completed', input: {}, output: {}, stepType: null },
   ],

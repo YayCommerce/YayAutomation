@@ -1,5 +1,5 @@
 #!/bin/bash
-# Check the example extension (dev/example-extension, installed as acme-rewards): register, a run sent from a background job, plugin off / on, privacy, measures (wp-cli).
+# Check the example extension (dev/example-extension, installed as acme-rewards): register, due-date changes reported, a run sent from a background job, plugin off / on, privacy, measures (wp-cli).
 #   ./run.sh check-extension [--wp-env|--wp-env-min]
 # wp-env maps dev/example-extension to wp-content/plugins/acme-rewards (.wp-env.json; run `pnpm wp-env start` after pulling).
 # On the local site, wp-content/plugins/acme-rewards must be that folder (a symlink to it).
@@ -47,6 +47,9 @@ step "4 plugin on again" phase on
 step "4b loop" phase loop
 step "5 privacy" phase privacy
 step "6 handover" phase handover
+# Two processes: the report fires in the first one's shutdown, the second reads the job it queued.
+step "7 shutdown report" phase shutdown-report
+step "7 shutdown report queued" phase shutdown-check
 phase measures
 step "cleanup" phase cleanup
 

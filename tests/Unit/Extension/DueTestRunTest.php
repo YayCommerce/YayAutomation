@@ -134,6 +134,7 @@ final class DueTestRunTest extends TestCase {
         $this->assertSame( RunStore::MODE_TEST, $runs->runs[ $id ]['mode'] );
         $this->assertSame( wp_date( 'Y-m-d', time() + 86400 ), $runs->runs[ $id ]['scope']['trigger']['due_date'] );
         $this->assertSame( [], $runs->claims );
+        $this->assertSame( [], $runs->links, 'a test run is never linked' );
 
         $this->plugin->list_throws = new \RuntimeException( 'The rewards database is busy.' );
         $this->assertSame( 0, $dispatcher->start_test( $workflow, 0, $refusal ) );

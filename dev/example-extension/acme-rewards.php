@@ -862,7 +862,12 @@ final class Acme_Rewards_Command {
         global $wpdb;
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
         $done = $wpdb->update( Acme_Rewards::expiry_table(), [ 'used' => 1 ], [ 'reward_id' => (int) $args[0] ] );
-        $done ? WP_CLI::line( "Reward {$args[0]} used." ) : WP_CLI::error( "No unused reward {$args[0]}." );
+        if ( ! $done ) {
+            WP_CLI::error( "No unused reward {$args[0]}." );
+        }
+        // A used reward no longer expires: YayMatik ends the runs waiting on it now, not at their next step.
+        do_action( 'yaymatik_due_changed', 'acme_rewards_reward_expires', (string) $args[0] );
+        WP_CLI::line( "Reward {$args[0]} used." );
     }
 
     /**
@@ -876,9 +881,13 @@ final class Acme_Rewards_Command {
      * <day>
      * : Y-m-d.
      *
+     * [--[no-]report]
+     * : Tell YayMatik (the default). --no-report stands for a plugin that can't: its runs follow at their next check or sweep.
+     *
      * @param array $args
+     * @param array $assoc
      */
-    public function extend( array $args ) {
+    public function extend( array $args, array $assoc = [] ) {
         global $wpdb;
         list( $id, $day ) = $args;
         if ( ! self::is_day( $day ) ) {
@@ -886,7 +895,15 @@ final class Acme_Rewards_Command {
         }
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- our own table.
         $done = $wpdb->update( Acme_Rewards::expiry_table(), [ 'expires_on' => $day ], [ 'reward_id' => (int) $id ] );
-        $done ? WP_CLI::line( "Reward {$id} now expires {$day}." ) : WP_CLI::error( "No reward {$id}, or it already expires {$day}." );
+        if ( ! $done ) {
+            WP_CLI::error( "No reward {$id}, or it already expires {$day}." );
+        }
+        $report = WP_CLI\Utils\get_flag_value( $assoc, 'report', true );
+        if ( $report ) {
+            // Only the trigger and the item: YayMatik reads the new date through `find`.
+            do_action( 'yaymatik_due_changed', 'acme_rewards_reward_expires', (string) $id );
+        }
+        WP_CLI::line( "Reward {$id} now expires {$day}" . ( $report ? '' : ' (not reported)' ) . '.' );
     }
 
     /**

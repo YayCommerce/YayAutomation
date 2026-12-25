@@ -53,6 +53,16 @@ final class Cancellation {
     }
 
     /**
+     * Ends these due runs whose item is gone, if they are still waiting (a Wait, a hold, or a backoff).
+     *
+     * @param int[]  $run_ids
+     * @param string $reason
+     */
+    public static function due_gone( array $run_ids, string $reason ): int {
+        return $run_ids ? self::cancel( $run_ids, $reason ) : 0;
+    }
+
+    /**
      * @param int[]  $cart_ids
      * @param string $reason
      * @return int How many runs were cancelled.

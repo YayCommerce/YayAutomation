@@ -559,7 +559,7 @@ final class RunStore {
     }
 
     /**
-     * Steps first, so a failure in between leaves no steps without their run; index rows last, as one left over is never joined.
+     * Steps and due links first, so a failure in between leaves none without their run; index rows last, as one left over is never joined.
      *
      * @param int[] $ids
      */
@@ -571,7 +571,8 @@ final class RunStore {
         }
         $in = Schema::in( count( $ids ) );
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %d per run.
-        if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in})", array_merge( [ RunStepStore::table() ], $ids ) ) ) || false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ({$in})", array_merge( [ self::table() ], $ids ) ) ) || false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in})", array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids ) ) ) ) {
+        // While DB 21 installs, `due_runs` may not be there yet; no run is linked before it is.
+        if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in})", array_merge( [ RunStepStore::table() ], $ids ) ) ) || ( Schema::due_ready() && false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in})", array_merge( [ DueRunStore::table() ], $ids ) ) ) ) || false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ({$in})", array_merge( [ self::table() ], $ids ) ) ) || false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in})", array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids ) ) ) ) {
             Logger::error( 'Could not delete old runs: ' . $wpdb->last_error );
             return false;
         }

@@ -136,6 +136,48 @@ final class RunStepStore {
     }
 
     /**
+     * Changes an open row's status (to an open one), error or output, as a date move does inside its transaction.
+     *
+     * @param int   $id
+     * @param array $fields `status`, `error` (null clears it), `output` (array).
+     */
+    public static function update( int $id, array $fields ): bool {
+        global $wpdb;
+        if ( isset( $fields['status'] ) && ! in_array( $fields['status'], self::OPEN, true ) ) {
+            return false;
+        }
+        $row = array_intersect_key( $fields, array_flip( [ 'status', 'error' ] ) );
+        if ( isset( $fields['output'] ) ) {
+            $row['output'] = wp_json_encode( $fields['output'] );
+        }
+        if ( ! $row ) {
+            return true;
+        }
+        $sets   = implode( ', ', array_map( fn( string $column ) => null === $row[ $column ] ? "{$column} = NULL" : "{$column} = %s", array_keys( $row ) ) );
+        $values = array_values( array_filter( $row, fn( $value ) => null !== $value ) );
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- the column names are fixed above.
+        $done = $wpdb->query(
+            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
+            $wpdb->prepare(
+                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- the column names are fixed above, one %s per value.
+                'UPDATE %i SET ' . $sets . ' WHERE id = %d AND status IN (' . Schema::in( count( self::OPEN ), '%s' ) . ')',
+                array_merge( [ self::table() ], $values, [ $id ], self::OPEN )
+            )
+        );
+        // MySQL counts changed rows: 0 is a row already holding these values, or one closed in the meantime, which the move must not
+        // report as waiting.
+        if ( 0 === $done ) {
+            $done = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE id = %d AND status IN (' . Schema::in( count( self::OPEN ), '%s' ) . ')', array_merge( [ self::table(), $id ], self::OPEN ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %s per status.
+        }
+        if ( 1 !== $done ) {
+            Logger::error( 'Could not save a step: ' . ( false === $done ? $wpdb->last_error : 'not open' ), [ 'run_step_id' => $id ] );
+            return false;
+        }
+        RunStore::index_emails( array_filter( [ $row['output'] ?? null ] ), array_filter( [ $row['error'] ?? null ] ), 'SELECT run_id FROM %i WHERE id = %d', [ self::table(), $id ] );
+        return true;
+    }
+
+    /**
      * The row's next try: running, no error, not finished; its output stays.
      *
      * @param int $id

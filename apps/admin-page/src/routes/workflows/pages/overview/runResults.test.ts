@@ -22,6 +22,7 @@ const row = (over: Partial<Row>): Row => ({
   handleLabel: null,
   retries: 0,
   nextTryAt: null,
+  held: null,
   ...over,
 });
 
@@ -266,5 +267,23 @@ describe('retryNote', () => {
     });
     expect(retryNote(waiting)).toMatch(/^Tried 1 of 4 times\. Next try at .+\.$/);
     expect(stepResult(waiting, run)).toBe('Couldn’t send the email.');
+  });
+
+  it('says why a held step waits, with no try counted, also with the plugin’s kept label', () => {
+    for (const label of ['Reward expiry', 'Reward expires on']) {
+      const held = row({
+        stepType: 'send_email',
+        retries: 3,
+        status: 'waiting',
+        finishedAt: null,
+        held: { until: '2027-03-28T07:00:00+00:00', label, date: '2027-03-30' },
+      });
+      expect(stepResult(held, run)).toMatch(
+        new RegExp(
+          `^${label} moved to 2027-03-30\\. This step waits until Mar 28, 2027 at .+ so it doesn’t run early, then checks the date again\\.$`,
+        ),
+      );
+      expect(retryNote(held)).toBeUndefined();
+    }
   });
 });

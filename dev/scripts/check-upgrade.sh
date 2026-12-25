@@ -35,6 +35,7 @@ cat > "$env/.wp-env.json" <<JSON
   "plugins": ["https://downloads.wordpress.org/plugin/woocommerce.11.3.0.zip"],
   "mappings": {
     "wp-content/mu-plugins": "$repo/dev/wp/mu-plugins",
+    "wp-content/plugins/acme-rewards": "$repo/dev/example-extension",
     "wp-content/yaymatik-upgrade": "$env/work"
   },
   "config": { "WP_DEBUG_LOG": true, "WP_DEBUG_DISPLAY": false }
@@ -60,6 +61,13 @@ report "$(phase seed)"
 report "$(phase events order)"
 report "$(phase events review)"
 report "$(phase events rest)"
+# From a build with due dates (DB 20): a due-date workflow with the example extension's rewards, before the baseline below.
+due=false
+unzip -l "$from" | grep -q 'Workflow/Core/Runtime/DueSweep.php$' && due=true
+if $due; then
+  step wpenv run cli wp plugin activate acme-rewards
+  report "$(phase due-seed)"
+fi
 # The same requests on the old build first: debug.log then holds what this site logs without the new build.
 requests() {
   local jar code
@@ -90,9 +98,11 @@ active=$(wp plugin list --status=active --field=name | grep -xE "$from_folder|$t
 code=$(requests)
 [[ $code == 200 ]] && echo "PASS The YayMatik admin page loads ($code)" || { echo "FAIL The YayMatik admin page: $code"; fails=$((fails + 1)); }
 
+$due && report "$(phase due-verify)"
 out=$(phase verify wp-content/yaymatik-upgrade/before.json "$edition")
 report "$out"
 echo "Changed keys: $(sed -n 's/^CHANGED //p' <<<"$out")"
+$due && report "$(phase due-link)"
 report "$(phase opens)"
 report "$(phase finish wp-content/yaymatik-upgrade/before.json)"
 before=$(phase starts | sed -n 's/^BEFORE //p' | tr -d '\r')

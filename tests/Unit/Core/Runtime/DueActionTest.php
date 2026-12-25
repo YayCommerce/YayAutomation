@@ -19,11 +19,16 @@ use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
+use YayMatik\Workflow\Core\Runtime\DueFollow;
+use YayMatik\Workflow\Core\Runtime\Replay;
+use YayMatik\Workflow\Core\Runtime\Executor;
+use YayMatik\Workflow\Core\Runtime\Cancellation;
 use YayMatik\Workflow\Core\Runtime\DueTiming;
 use YayMatik\Workflow\Core\Runtime\Worker;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 
 /** In a due run, each action with effects asks `find` first, on its own row: gone or moved ends the run before it acts. */
@@ -62,7 +67,7 @@ final class DueActionTest extends TestCase {
     protected function setUp(): void {
         $GLOBALS['yaymatik_test_options'] = [
             'timezone_string'     => 'Europe/Berlin',
-            'yaymatik_db_version' => '20',
+            'yaymatik_db_version' => '21',
         ];
         $GLOBALS['wpdb']                  = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
         self::reset_index();
@@ -203,7 +208,7 @@ final class DueActionTest extends TestCase {
                 ]
             ),
         ];
-        $dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-10', '2027-03-07', false, self::NOW );
+        $dispatcher->due( $this->steps[ FakeDueItems::TRIGGER ], [ $item ], '2027-03-10', '2027-03-07', false, self::NOW, new DueFollow( $this->runs, $this->graphs, $this->queue, $this->clock, fn( string $step ) => $this->steps[ $step ] ?? null ) );
         $dispatcher->flush();
         return 1;
     }
@@ -271,7 +276,7 @@ final class DueActionTest extends TestCase {
         $this->assertCount( 1, $this->runs->claims, 'a run with step rows keeps its claim' );
     }
 
-    public function test_a_moved_item_cancels_the_action_with_its_new_date(): void {
+    public function test_a_moved_item_holds_the_action_until_its_new_date(): void {
         $this->workflow(
             [
                 'w' => self::wait(),
@@ -282,10 +287,154 @@ final class DueActionTest extends TestCase {
         $this->work( $id );
         $this->plugin->items['1']['due'] = '2027-03-12';
         $this->wake( $id );
+        $woke = $this->clock->now;
+
+        $this->assertSame( RunStore::STATUS_WAITING, $this->work( $id ) );
+        $run = $this->runs->find_run( $id );
+        $this->assertSame( gmdate( 'Y-m-d H:i:s', $woke + 2 * DAY_IN_SECONDS ), $run['wait_until'], 'two days later, same wall-clock time (no clock change)' );
+        $this->assertSame( [ [ $id, $woke + 2 * DAY_IN_SECONDS ] ], $this->queue->reschedules );
+        $row = $this->runs->step( $id, 'm', 0 );
+        $this->assertSame( RunStepStore::STATUS_WAITING, $row['status'] );
+        $this->assertSame(
+            [
+                'row'  => (int) $row['id'],
+                'hold' => true,
+            ],
+            $run['position']['retry']
+        );
+        $this->assertSame( [ '9|' . TriggerClaimStore::due_key( FakeDueItems::TRIGGER, '1', '2027-03-12' ) ], array_keys( $this->runs->claims ) );
+        $this->assertSame( '2027-03-12', $this->runs->links[ $id ][2] );
+        $this->assertSame( '2027-03-12', $run['scope']['trigger']['due_date'] );
+        $this->assertSame( [], $this->mailed );
+
+        $this->wake( $id );
+        $this->assertSame( RunStore::STATUS_COMPLETED, $this->work( $id ) );
+        $this->assertSame( [ '2027-03-12' ], array_column( $this->mailed, 0 ), 'sent once, with the new date' );
+        $this->assertSame( 1, (int) $this->runs->step( $id, 'm', 0 )['attempt'], 'the hold spent no try' );
+    }
+
+    /**
+     * Workflow `w` (Wait) then `m` (mail, Retries 3) then `$more`; the run waits on `w`, its item moves to `$day`, and it wakes.
+     *
+     * @param string $day
+     * @param array  $more
+     */
+    private function moved_after_the_wait( string $day, array $more = [] ): int {
+        $this->workflow(
+            [
+                'w' => self::wait(),
+                'm' => [ 'mail', [] ],
+            ] + $more
+        );
+        foreach ( $this->graphs->graphs[3]['nodes'] as $i => $node ) {
+            if ( 'm' === $node['id'] ) {
+                $this->graphs->graphs[3]['nodes'][ $i ]['data']['retries'] = 3;
+            }
+        }
+        $id = $this->sweep_run();
+        $this->work( $id );
+        $this->plugin->items['1']['due'] = $day;
+        $this->wake( $id );
+        return $id;
+    }
+
+    public function test_an_earlier_date_still_ahead_moves_before_the_action_and_the_steps_after_keep_it(): void {
+        $id = $this->moved_after_the_wait( '2027-03-09', [ 'n' => [ 'mail', [] ] ] );
+
+        $this->assertSame( RunStore::STATUS_COMPLETED, $this->work( $id ) );
+        $this->assertSame( [ '2027-03-09', '2027-03-09' ], array_column( $this->mailed, 0 ) );
+        $this->assertSame( '2027-03-09', $this->runs->find_run( $id )['scope']['trigger']['due_date'], 'the last save kept the move' );
+        $this->assertSame( '2027-03-09', $this->runs->links[ $id ][2] );
+        $this->assertSame( [ '9|' . TriggerClaimStore::due_key( FakeDueItems::TRIGGER, '1', '2027-03-09' ) ], array_keys( $this->runs->claims ) );
+        $this->assertSame( [], $this->queue->reschedules, 'a running run is never rescheduled' );
+    }
+
+    public function test_a_hold_moved_again_holds_by_the_new_days(): void {
+        $id = $this->moved_after_the_wait( '2027-03-12' );
+        $this->work( $id );
+        $this->plugin->items['1']['due'] = '2027-03-15';
+        $this->wake( $id );
+        $woke = $this->clock->now;
+
+        $this->assertSame( RunStore::STATUS_WAITING, $this->work( $id ) );
+        $this->assertSame( gmdate( 'Y-m-d H:i:s', $woke + 3 * DAY_IN_SECONDS ), $this->runs->find_run( $id )['wait_until'] );
+        $this->assertSame( [ '9|' . TriggerClaimStore::due_key( FakeDueItems::TRIGGER, '1', '2027-03-15' ) ], array_keys( $this->runs->claims ) );
+        $this->assertSame( 1, (int) $this->runs->step( $id, 'm', 0 )['attempt'] );
+        $this->assertSame( [], $this->mailed );
+    }
+
+    public function test_a_hold_with_no_queue_fails_the_run_without_acting(): void {
+        $id                     = $this->moved_after_the_wait( '2027-03-12' );
+        $this->queue->available = false;
+
+        $this->assertSame( RunStore::STATUS_FAILED, $this->work( $id ) );
+        $this->assertSame( 'This run can\'t wait: Action Scheduler is not available.', $this->runs->find_run( $id )['error'] );
+        $this->assertSame( RunStepStore::STATUS_FAILED, $this->rows( $id )['m'] );
+        $this->assertSame( [], $this->mailed );
+        $this->assertSame( [ '9|' . TriggerClaimStore::due_key( FakeDueItems::TRIGGER, '1', '2027-03-10' ) ], array_keys( $this->runs->claims ), 'nothing moved' );
+    }
+
+    public function test_a_workflow_turned_off_while_the_check_holds_cancels_the_run_and_keeps_its_claim(): void {
+        $id        = $this->moved_after_the_wait( '2027-03-12' );
+        $workflows = $this->workflows;
+        $plugin    = $this->plugin;
+        // Active while the slice starts the step, off by the time the hold is saved.
+        $plugin->find = function ( string $item_id ) use ( $plugin, $workflows ) {
+            $workflows->workflows[9]['status'] = 'inactive';
+            $plugin->find                      = null;
+            return $plugin->find( $item_id );
+        };
 
         $this->assertSame( RunStore::STATUS_CANCELLED, $this->work( $id ) );
-        $this->assertSame( 'Reward expiry moved to 2027-03-12.', $this->runs->find_run( $id )['error'] );
+        $this->assertSame( Cancellation::turned_off(), $this->runs->find_run( $id )['error'] );
         $this->assertSame( RunStepStore::STATUS_CANCELLED, $this->rows( $id )['m'] );
+        $this->assertSame( [], $this->queue->reschedules );
+        $this->assertCount( 1, $this->runs->claims, 'a run with step rows keeps its claim' );
+        $this->assertSame( [], $this->mailed );
+    }
+
+    public function test_a_failed_hold_keeps_the_old_date_and_checks_again_on_its_next_try(): void {
+        $id                     = $this->moved_after_the_wait( '2027-03-12' );
+        $woke                   = $this->clock->now;
+        $this->runs->move_fails = 1;
+
+        $this->assertSame( RunStore::STATUS_WAITING, $this->work( $id ) );
+        $run = $this->runs->find_run( $id );
+        $this->assertSame( gmdate( 'Y-m-d H:i:s', $woke + Executor::UNAVAILABLE_BACKOFF[0] ), $run['wait_until'] );
+        $this->assertArrayNotHasKey( 'hold', $run['position']['retry'] );
+        $this->assertSame( '2027-03-10', $run['scope']['trigger']['due_date'], 'the old date, in the saved scope too' );
+        $this->assertSame( 'Couldn’t check Reward expiry: Its new date couldn’t be saved.', $this->runs->step( $id, 'm', 0 )['error'] );
+        $this->assertSame( [ '9|' . TriggerClaimStore::due_key( FakeDueItems::TRIGGER, '1', '2027-03-10' ) ], array_keys( $this->runs->claims ) );
+
+        $this->wake( $id );
+        $this->assertSame( RunStore::STATUS_WAITING, $this->work( $id ) );
+        $this->assertTrue( $this->runs->find_run( $id )['position']['retry']['hold'] );
+        $this->assertSame( [], $this->mailed );
+    }
+
+    public function test_a_crash_before_the_hold_is_saved_never_acts_on_the_old_date(): void {
+        $id = $this->moved_after_the_wait( '2027-03-12' );
+        // The process died inside the check: the action's row is still `running`, the run on its old date.
+        $this->runs->start_step( $id, 'm', 0, [] );
+
+        $this->assertSame( RunStore::STATUS_FAILED, $this->work( $id ) );
+        $this->assertSame( 'Interrupted.', $this->runs->step( $id, 'm', 0 )['error'] );
+        $this->assertSame( [], $this->mailed );
+
+        $this->assertNull( ( new Replay( $this->runs, $this->graphs, $this->queue, $this->workflows ) )->run( $this->runs->find_run( $id ) ) );
+        $this->assertSame( RunStore::STATUS_WAITING, $this->work( $id ) );
+        $this->assertTrue( $this->runs->find_run( $id )['position']['retry']['hold'] );
+        $this->assertSame( [], $this->mailed );
+    }
+
+    public function test_a_date_moved_far_later_ends_row_and_run_and_keeps_the_claim(): void {
+        $id = $this->moved_after_the_wait( '2027-04-20' );
+
+        $this->assertSame( RunStore::STATUS_CANCELLED, $this->work( $id ) );
+        $this->assertSame( 'Reward expiry moved to 2027-04-20.', $this->runs->find_run( $id )['error'] );
+        $this->assertSame( RunStepStore::STATUS_CANCELLED, $this->rows( $id )['m'] );
+        $this->assertSame( [ '9|' . TriggerClaimStore::due_key( FakeDueItems::TRIGGER, '1', '2027-03-10' ) ], array_keys( $this->runs->claims ) );
+        $this->assertSame( [], $this->mailed );
     }
 
     public function test_an_email_after_a_wait_reads_the_facts_of_now(): void {
