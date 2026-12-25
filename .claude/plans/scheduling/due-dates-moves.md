@@ -291,7 +291,7 @@ Before CP1, build a cc93649d free and Pro zip (`./run.sh release` from a throwaw
      - `DueChangeJobTest`: each Outcomes row of the hook table; the sweep moves a run between the job's lookup and its lock → the job answers SAME and ends nothing; a run that went from its Wait into a backoff in between is left alone (LEFT); a run whose item is past or far is ended inside `move()` (ENDED); MOVED reschedules; SAME does nothing; LOST requeues the item after 1 minute (busy, ≤ 5); TAKEN ends the run, key kept with step rows; FAILED requeues on the find backoff; two jobs for one item → one move; 20 s budget requeues the rest; `find` throws → 2, 5, 15, dropped; queued item rechecked ≤ 5 times; a run that entered a Wait between rechecks is moved; a 9999-12-31 date ends *moved*;
      - `DispatcherDueTest`: each Outcomes row of the sweep table; MOVED counts as moved, not started, and lands in no "started" list; LOST and FAILED start and claim nothing for that workflow and item; TAKEN ends the run; one lookup query per page; far later in this sweep ends the old run and starts one new run; far later when the old run woke first (LOST) claims and starts nothing;
      - two live runs of one item (a replayed failed run beside a new one): both move, and the second to reach a held key ends *taken*, keeping its key.
-5. **Run detail, example, scripts, docs, upgrade** — Risk: 2
+5. ✅ **Run detail, example, scripts, docs, upgrade** (2a09e346) — Risk: 2
    - `RunPresenter`: a held row gets `held: { until, label, date }`, never `nextTryAt`.
      - `until`: the run's `wait_until` (ISO).
      - `date`: the run scope's `due_date` (the new date the hold saved).
@@ -359,7 +359,7 @@ These run after CP5, in one pass, on the free edition on wp-env.
    pnpm wp-env run cli wp option update yaymatik_dev_edition lite
    ```
 
-   → "Seeded. Customer login: yay-seed-customer / yay-seed-customer", then "Success: Updated 'yaymatik_dev_edition' option.".
+   → "Success: Seeded. Customer login: yay-seed-customer / yay-seed-customer", then "Success: Updated 'yaymatik_dev_edition' option.".
 2. Run:
 
    ```
@@ -404,7 +404,7 @@ These run after CP5, in one pass, on the free edition on wp-env.
    ```
 
    → "Reward B expires 2027-03-28.", "1 run(s) started for 2027-03-25, 0 moved.", "Run <B's run> (reward B): waiting until 2027-03-26 08:00.", "Reward B now expires 2027-03-30 (not reported).", then "Run <B's run> (reward B): waiting until 2027-03-28 08:00.".
-8. Open B's run. The Wait is completed. Generate coupon is waiting and reads "Reward expiry moved to 2027-03-30. This step waits until Mar 28, 2027 at 8:00 AM so it doesn't run early, then checks the date again." There is no "Tried … times" and no "Next try at". The trigger data shows Reward expiry 2027-03-30. **Marketing → Coupons** has only coupon 1.
+8. Open B's run. The Wait is completed. Generate coupon is waiting and reads "Reward expiry moved to 2027-03-30. This step waits until Mar 28, 2027 at 8:00 AM so it doesn't run early, then checks the date again." There is no "Tried … times" and no "Next try at". The trigger data shows Reward expiry 2027-03-30. In **Marketing → Coupons**, the newest coupon is coupon 1: this workflow made no other.
 9. Run:
 
    ```
@@ -421,7 +421,7 @@ These run after CP5, in one pass, on the free edition on wp-env.
     ./run.sh due-changes --wp-env 2027-04-11
     ```
 
-    → "Reward C expires 2027-04-14.", "1 run(s) started for 2027-04-11, 0 moved.", "Run <C's run> (reward C): waiting until 2027-04-12 08:00.", "Reward C used.", then "Run <C's run> (reward C): cancelled, "Reward expiry is no longer due."" and "1 change job(s) run.". In run detail the Wait is cancelled with that reason, and **Marketing → Coupons** still has only coupons 1 and 2.
+    → "Reward C expires 2027-04-14.", "1 run(s) started for 2027-04-11, 0 moved.", "Run <C's run> (reward C): waiting until 2027-04-12 08:00.", "Reward C used.", then "Run <C's run> (reward C): cancelled, "Reward expiry is no longer due."" and "1 change job(s) run.". In run detail the Wait is cancelled with that reason, and in **Marketing → Coupons** the two newest coupons are still coupons 1 and 2.
 11. Earlier, past. Run:
 
     ```
@@ -462,6 +462,7 @@ These run after CP5, in one pass, on the free edition on wp-env.
     ```
 
     → "Success: Deleted 'yaymatik_dev_edition' option.", then "Deleted 1 workflow(s), 7 run(s), 7 run link(s), 2 coupon(s), 6 reward(s), 7 due-date claim(s), 1 sweep marker(s), 0 diagnostic(s).".
+    - `due-reset` deletes every reward in the example's table: a reward left on the site before step 1 adds to the 6.
     - Runs: A, B, C, D, E (old and new), F.
     - Claims: A on 03-12 and B on 03-30 (both moved, old keys deleted), C and D kept (their Wait ran), E's old 05-10 kept plus its new 07-01, F on 08-11 (moved).
     - **Marketing → Coupons** no longer lists coupons 1 and 2.
@@ -536,6 +537,7 @@ PR a's departures 1–5 stand. Departure 6 (PR a: a run that already ran steps e
 - CP5: the contract's optional hook check is `reporting_trigger()` (null skips); `tests/stubs.php` gains `remove_action()`. Both core contract tests report.
 - Final run: `check-upgrade` gains phases `due-seed`, `due-verify` and `due-link`, run only when the "from" zip has due dates (DB 20). The throwaway site maps `dev/example-extension` as acme-rewards. The generic claim checks skip `due:` claims, which have an expiry and are checked in `due-verify` (before `verify`, whose expiry cleanup deletes them). The first 20 → 21 run failed `due-link` because the seed's reward had no customer: `find` refused it, and the start check waited on its backoff (`position.check`). The seed now uses user 1, and both runs must be on their Wait.
 - Review fix: `DueChanges` flushes at `shutdown` priority `PHP_INT_MAX`, not 10. A plugin that saves its items in its own shutdown handler (a later priority, or 10 but added after ours) fired the hook after the flush, and the report was lost with no log. `check-extension` phases `shutdown-report` / `shutdown-check` fire a report from a shutdown callback at priority 20 for an item a live run follows: 0 jobs at priority 10, 1 at `PHP_INT_MAX`. extension-api.md §5.3 says a report during shutdown is still taken. `Dispatcher`'s own shutdown flush has the same gap for `yaymatik_fire` and is left as it is.
+- Final run: every browser step's command was run on wp-env (step 3's workflow made through `WorkflowStore`; steps 5, 8 and 14 read through the run-detail REST route and `HealthCheck`). Corrected: step 1's seed line starts "Success:"; steps 8 and 10 name the newest coupons, since a site may already have others; step 15 says a reward left on the site adds to the 6.
 
 ## Meta
 
