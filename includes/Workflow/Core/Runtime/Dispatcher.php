@@ -8,7 +8,6 @@ use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
-use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Run\DueList;
 use YayMatik\Workflow\Extension\Run\DueUnavailable;
@@ -676,38 +675,47 @@ final class Dispatcher {
             foreach ( $found as $run ) {
                 $live[ $run['item_hash'] ][ $run['workflow_id'] ][] = $run;
             }
+            $type = (string) $trigger->due()['type'];
             // A workflow with a live run on the item starts none: a waiting one on another date follows this one.
             foreach ( $items as $item ) {
-                $args                  = $item['args'];
-                $args[ DueList::FACT ] = $item['day'];
-                $context               = $trigger->context( $args );
-                $refs                  = $context ? $trigger->resolved_refs( $args ) : null;
+                $args    = DueList::facts( $item ) + $item['args'];
+                $context = $trigger->context( $args );
+                $refs    = $context ? $trigger->resolved_refs( $args ) : null;
                 if ( null === $refs ) {
                     continue;
                 }
-                $key  = TriggerClaimStore::due_key( $trigger->id(), $item['id'], $due_day );
-                $refs = [
-                    DueTiming::ITEM      => $item['id'],
-                    DueTiming::CLAIM_KEY => $key,
-                ] + $refs;
                 foreach ( $takes as list( $workflow, $timing, $fire ) ) {
                     $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
                     if ( ! DueTiming::ahead( $timing['when'], $item, $today, $now ) ) {
                         continue;
                     }
                     $runs = $live[ DueRunStore::hash( $trigger->id(), $item['id'] ) ][ (int) $workflow['id'] ] ?? [];
+                    if ( DueList::YEARLY === $type ) {
+                        // Another year's run is another occurrence: it neither blocks this one nor follows it.
+                        $runs = array_filter( $runs, fn( array $run ) => 0 === strncmp( (string) $run['due_on'], $due_day, 4 ) );
+                    }
                     if ( $runs && ! $this->follow_live( $runs, $trigger, $item, $due_day, $follow ) ) {
                         continue;
                     }
                     if ( ! $trigger->matches( $context, $node['data']['config'] ) ) {
                         continue;
                     }
-                    if ( ! $this->runs->claim_subject( (int) $workflow['id'], $key, 0, DueTiming::expires( $due_day, $fire ) ) ) {
+                    list( $key, $expires ) = DueTiming::claim( $type, $trigger->id(), $item['id'], $due_day, $fire );
+                    if ( ! $this->runs->claim_subject( (int) $workflow['id'], $key, 0, $expires ) ) {
                         continue;
                     }
                     $run_id = 0;
                     try {
-                        $run_id = $this->start_run( $workflow, $trigger, $args, null, $refs );
+                        $run_id = $this->start_run(
+                            $workflow,
+                            $trigger,
+                            $args,
+                            null,
+                            [
+                                DueTiming::ITEM      => $item['id'],
+                                DueTiming::CLAIM_KEY => $key,
+                            ] + $refs
+                        );
                     } finally {
                         if ( ! $run_id ) {
                             $this->runs->release_subject( (int) $workflow['id'], $key );

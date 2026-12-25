@@ -6,7 +6,6 @@ use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\DueRunStore;
-use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Run\DueList;
@@ -80,15 +79,16 @@ final class DueCheck {
         $scope = (array) $run['scope']['trigger'];
         $label = (string) $trigger->due()['label'];
         $rows  = (bool) $this->runs->steps( $id );
+        $old   = (string) ( $scope[ DueList::FACT ] ?? '' );
         try {
-            $item = ( new DueList( $this->clock ) )->find( $trigger, (string) $scope[ DueTiming::ITEM ] );
+            $found = ( new DueList( $this->clock ) )->find( $trigger, (string) $scope[ DueTiming::ITEM ] );
         } catch ( DueUnavailable $e ) {
             return $this->unavailable( $run, $label, $e->getMessage() );
         }
+        $item = null === $found ? null : DueList::resolve( $trigger, $found, $old );
         if ( null === $item ) {
             return $this->end( $run, $rows, DueMove::gone( $label ) );
         }
-        $old    = (string) ( $scope[ DueList::FACT ] ?? '' );
         $timing = $rows ? null : DueTiming::of_graph( $this->graphs->graph( (int) $run['version_id'] ) );
         $now    = $this->clock->now();
         $today  = DueTiming::today( $now );
@@ -117,11 +117,11 @@ final class DueCheck {
         if ( strcmp( $item['day'], $old ) > 0 && strcmp( $fire, $today ) > 0 ) {
             return $this->end( $run, false, $moved );
         }
-        $key       = TriggerClaimStore::due_key( $trigger->id(), $item['id'], $item['day'] );
-        $refreshed = self::scope( $trigger, $item, [ DueTiming::CLAIM_KEY => $key ] + $scope );
-        $fields    = $this->cleared( $run );
-        $base      = $run['scope'];
-        $taken     = DueMove::taken( $label );
+        list( $key, $expires ) = DueTiming::claim( (string) $trigger->due()['type'], $trigger->id(), $item['id'], $item['day'], $fire );
+        $refreshed             = self::scope( $trigger, $item, [ DueTiming::CLAIM_KEY => $key ] + $scope );
+        $fields                = $this->cleared( $run );
+        $base                  = $run['scope'];
+        $taken                 = DueMove::taken( $label );
         // The Worker holds this run: nothing else moves a `running` run, so the dates compared above still stand on the locked row.
         $result = $this->runs->move_due(
             $id,
@@ -130,7 +130,7 @@ final class DueCheck {
                 'do'        => 'move',
                 'trigger'   => $refreshed,
                 'key'       => $key,
-                'expires'   => DueTiming::expires( $item['day'], $fire ),
+                'expires'   => $expires,
                 'item_hash' => DueRunStore::hash( $trigger->id(), $item['id'] ),
                 'due_on'    => $item['day'],
                 'fields'    => $fields,
@@ -181,16 +181,18 @@ final class DueCheck {
             ];
         }
         $label = (string) $trigger->due()['label'];
+        $type  = (string) $trigger->due()['type'];
+        $old   = (string) ( $data[ DueList::FACT ] ?? '' );
         try {
-            $item = ( new DueList( $this->clock ) )->find( $trigger, (string) $data[ DueTiming::ITEM ] );
+            $found = ( new DueList( $this->clock ) )->find( $trigger, (string) $data[ DueTiming::ITEM ] );
         } catch ( DueUnavailable $e ) {
             return [ 'result' => StepResult::unavailable( self::unreadable( $label, $e->getMessage() ) ) ];
         }
+        $item = null === $found ? null : DueList::resolve( $trigger, $found, $old );
         if ( null === $item ) {
             return [ 'cancel' => DueMove::gone( $label ) ];
         }
         $stored = ( new Scope( [ 'trigger' => $data ], null, [] ) )->to_array()['trigger'];
-        $old    = (string) ( $data[ DueList::FACT ] ?? '' );
         if ( $old === $item['day'] ) {
             $scope->set_trigger_data( self::scope( $trigger, $item, $stored ) );
             return null;
@@ -205,23 +207,24 @@ final class DueCheck {
             return [ 'cancel' => DueMove::past( $label ) ];
         }
         $days = DueMove::days( $old, $item['day'] );
-        if ( DueMove::far( $days, $timing, $item['day'], $today ) ) {
+        // A yearly run keeps its claim for the year: ended, the rest of that year's steps would never run.
+        if ( DueList::YEARLY !== $type && DueMove::far( $days, $timing, $item['day'], $today ) ) {
             return [ 'cancel' => DueMove::moved( $label, $item['day'] ) ];
         }
         $hold = $days > 0;
         if ( $hold && ! $this->queue->available() ) {
             return [ 'no_queue' => true ];
         }
-        $key   = TriggerClaimStore::due_key( $trigger->id(), $item['id'], $item['day'] );
-        $plan  = [
+        list( $key, $expires ) = DueTiming::claim( $type, $trigger->id(), $item['id'], $item['day'], DueTiming::fire_day( $timing, $item['day'] ) );
+        $plan                  = [
             'do'        => 'move',
             'trigger'   => self::scope( $trigger, $item, [ DueTiming::CLAIM_KEY => $key ] + $stored ),
             'key'       => $key,
-            'expires'   => DueTiming::expires( $item['day'], DueTiming::fire_day( $timing, $item['day'] ) ),
+            'expires'   => $expires,
             'item_hash' => DueRunStore::hash( $trigger->id(), $item['id'] ),
             'due_on'    => $item['day'],
         ];
-        $until = DueMove::shifted( $now, $days );
+        $until                 = DueMove::shifted( $now, $days );
         if ( $hold ) {
             $plan += [
                 'base'   => $scope->to_array(),
@@ -278,9 +281,7 @@ final class DueCheck {
      * @param array            $scope
      */
     public static function scope( ExtensionTrigger $trigger, array $item, array $scope ): array {
-        $args                  = $item['args'];
-        $args[ DueList::FACT ] = $item['day'];
-        $refs                  = $trigger->resolved_refs( $args );
+        $refs = $trigger->resolved_refs( DueList::facts( $item ) + $item['args'] );
         return [
             DueTiming::ITEM      => $scope[ DueTiming::ITEM ],
             DueTiming::CLAIM_KEY => $scope[ DueTiming::CLAIM_KEY ] ?? '',

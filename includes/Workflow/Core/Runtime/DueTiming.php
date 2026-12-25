@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Workflow\Core\Definition\GraphSchema;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Run\DueList;
 
 defined( 'ABSPATH' ) || exit;
@@ -95,6 +96,24 @@ final class DueTiming {
             return true;
         }
         return null === ( $item['at'] ?? null ) ? strcmp( (string) $item['day'], $today ) >= 0 : (int) $item['at'] > $now;
+    }
+
+    /**
+     * The claim of a run of `$item_id` due on `$due_day`: `[ key, expires ]`; a yearly one per year, so an edit inside it keeps it.
+     *
+     * @param string $type
+     * @param string $trigger_id
+     * @param string $item_id
+     * @param string $due_day
+     * @param string $fire_day
+     */
+    public static function claim( string $type, string $trigger_id, string $item_id, string $due_day, string $fire_day ): array {
+        if ( DueList::YEARLY !== $type ) {
+            return [ TriggerClaimStore::due_key( $trigger_id, $item_id, $due_day ), self::expires( $due_day, $fire_day ) ];
+        }
+        $year = (int) substr( $due_day, 0, 4 );
+        // A fire day is at most a year from its due day: 2 January two years on outlives it and the catch-up after it.
+        return [ TriggerClaimStore::due_key( $trigger_id, $item_id, (string) $year ), $year + 2 > 9999 ? self::LAST_DAY : sprintf( '%04d-01-02', $year + 2 ) ];
     }
 
     /**

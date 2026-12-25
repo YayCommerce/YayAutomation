@@ -150,4 +150,26 @@ final class DueTimingTest extends TestCase {
         );
         $this->assertSame( '9999-12-31', DueTiming::expires( '9999-12-31', '9999-12-28' ) );
     }
+
+    public function test_a_date_claim_hashes_its_day_and_expires_as_before(): void {
+        $this->assertSame(
+            [ 'due:018817463456ec33774221e406e54359d01aa9c4556985931f67ec6ff46366e1', '2027-03-12' ],
+            DueTiming::claim( 'date', 'acme_reward_expires', '1', '2027-03-10', '2027-03-07' )
+        );
+        $this->assertSame(
+            [ 'due:018817463456ec33774221e406e54359d01aa9c4556985931f67ec6ff46366e1', '2027-03-14' ],
+            DueTiming::claim( 'datetime', 'acme_reward_expires', '1', '2027-03-10', '2027-03-12' )
+        );
+    }
+
+    public function test_a_yearly_claim_hashes_its_year_and_expires_on_2_january_two_years_on(): void {
+        $key = 'due:187345823716086b211ade3314648e34a5cc08345c4636ac399fa3df23fd440b';
+        foreach ( [ '2027-03-07', '2027-03-10', '2027-12-30', '2028-03-09' ] as $fire ) {
+            $this->assertSame( [ $key, '2029-01-02' ], DueTiming::claim( 'yearly', 'acme_reward_expires', '1', '2027-03-10', $fire ), $fire );
+        }
+        $this->assertSame( [ $key, '2029-01-02' ], DueTiming::claim( 'yearly', 'acme_reward_expires', '1', '2027-11-20', '2027-11-17' ), 'one key for the year' );
+        $this->assertSame( '9999-12-31', DueTiming::claim( 'yearly', 'acme_reward_expires', '1', '9998-03-10', '9998-03-07' )[1] );
+        $this->assertSame( '9999-12-31', DueTiming::claim( 'yearly', 'acme_reward_expires', '1', '9999-03-10', '9999-03-07' )[1] );
+        $this->assertSame( '9999-01-02', DueTiming::claim( 'yearly', 'acme_reward_expires', '1', '9997-03-10', '9997-03-07' )[1] );
+    }
 }

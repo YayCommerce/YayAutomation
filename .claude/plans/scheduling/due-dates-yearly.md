@@ -138,7 +138,7 @@ Words as in [due-dates-moves.md](due-dates-moves.md#outcomes):
 | On a Wait | End *gone* now | Nothing | Move; Wait − d; past → now | End *past* | Move; Wait + d |
 | On a hold | End *gone* now | Nothing | Move; hold − d; past → now | End *past* | Move; hold + d |
 | Backoff | End *gone* now | Nothing | Left to its next check | Same | Same |
-| Queued or running | Left to its next check | Nothing | Back after 1 min, ≤ 5 times | Same | Same |
+| Queued or running | Left to its next check | Back after 1 min, ≤ 5 times | Same | Same | Same |
 
 Two runs of one item in different years are each resolved in their own year.
 
@@ -200,7 +200,7 @@ TAKEN can't happen inside a year: the key doesn't change. It can still happen on
 
 ## Checkpoints
 
-**CP1. Contract and DueList** — Risk: 2
+✅ **CP1. Contract and DueList** (6e33c1b7, fix c47f0e96) — Risk: 2
 - `DueList`:
   - `YEARLY` in `TYPES`, and `YEARS` = `'due_years'`;
   - `range()` by type;
@@ -353,7 +353,8 @@ Core triggers, the birthday data slot, computed dates, changing plain-date claim
 
 ## Deviations
 
-(none yet)
+- CP2: the yearly runtime tests are in one new file, `tests/Unit/Core/Runtime/DueYearlyTest.php` (sweep, start check, change job, check before an action on one fake pipeline), not spread over the six `Due*Test` files; the claim tests are in `DueTimingTest`, the yearly move in `DueRunStoreTest`. The existing files are unchanged.
+- CP2: the Outcomes cell "Queued or running × Same" reads "Nothing", but the change job, as since PR b, treats any queued or running run as busy and looks again after a minute. The test pins what the code does; the table now says so.
 
 ## Meta
 
