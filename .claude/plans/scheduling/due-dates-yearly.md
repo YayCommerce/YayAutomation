@@ -218,7 +218,7 @@ TAKEN can't happen inside a year: the key doesn't change. It can still happen on
   - `DeclarationTest`: yearly accepted with the `due_years` fact; `due_years` declared → refused; the type message. **This expectation changes:** `DeclarationTest.php:449` key text gains `"yearly"`.
   - `SurfaceTest` fixture: a new key only.
 
-**CP2. Runtime** — Risk: 3
+✅ **CP2. Runtime** (41d8cf8b, fixes e9cd1ca5, 5e930d9c) — Risk: 3
 - `DueTiming::claim( string $type, string $trigger_id, string $item_id, string $due_day, string $fire_day ): array` → `[ key, expires ]`.
 - `Dispatcher::due()` (facts, `claim()`, Y7 filter in `follow_live()`'s input).
 - `DueCheck::start()` / `before_action()` (`resolve()` on the run's `due_date`; far skipped for yearly).
@@ -355,6 +355,7 @@ Core triggers, the birthday data slot, computed dates, changing plain-date claim
 
 - CP2: the yearly runtime tests are in one new file, `tests/Unit/Core/Runtime/DueYearlyTest.php` (sweep, start check, change job, check before an action on one fake pipeline), not spread over the six `Due*Test` files; the claim tests are in `DueTimingTest`, the yearly move in `DueRunStoreTest`. The existing files are unchanged.
 - CP2: the Outcomes cell "Queued or running × Same" reads "Nothing", but the change job, as since PR b, treats any queued or running run as busy and looks again after a minute. The test pins what the code does; the table now says so.
+- CP3: `dueSummary()` reads the type from the `meta` it already gets (`stepDef.due`, which has `type`), so `NodeCardView` needs no change.
 
 ## Meta
 

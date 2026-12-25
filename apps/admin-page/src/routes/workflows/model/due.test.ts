@@ -29,6 +29,16 @@ describe('due-date timing', () => {
     expect(dueSummary(undefined, meta)).toBeNull();
   });
 
+  it('adds every year to a yearly date', () => {
+    const yearly = { label: 'Birthday', type: 'yearly', when: ['before', 'on', 'after'] as DueWhen[] };
+    expect(dueSummary({ when: 'before', days: 3 }, yearly)).toBe('3 days before Birthday, every year');
+    expect(dueSummary({ when: 'before', days: 1 }, yearly)).toBe('1 day before Birthday, every year');
+    expect(dueSummary({ when: 'after', days: 1 }, yearly)).toBe('1 day after Birthday, every year');
+    expect(dueSummary({ when: 'after', days: 14 }, yearly)).toBe('14 days after Birthday, every year');
+    expect(dueSummary({ when: 'on' }, yearly)).toBe('On the day of Birthday, every year');
+    expect(dueSummary({ when: 'on' }, { ...yearly, type: 'date' })).toBe('On the day of Birthday');
+  });
+
   it('labels the choices by the number typed', () => {
     expect(dueChoiceLabel('before', 1)).toBe('day before');
     expect(dueChoiceLabel('before', 3)).toBe('days before');

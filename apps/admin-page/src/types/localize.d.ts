@@ -131,7 +131,7 @@ export interface CatalogStepMeta extends StepMeta {
   /** Triggers: what a test run starts on; null when the trigger offers none. */
   testPick?: TestPick | null;
   /** A due-date trigger: what is due, its type, and the timings it offers, in order. */
-  due?: { label: string; type: 'date' | 'datetime'; when: DueWhen[] };
+  due?: { label: string; type: 'date' | 'datetime' | 'yearly'; when: DueWhen[] };
   /** In form order. */
   fields: StepFieldMeta[];
   outputs: StepOutputMeta[];

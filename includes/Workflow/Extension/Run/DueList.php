@@ -142,14 +142,36 @@ final class DueList {
      * @throws DueUnavailable When `list` threw or returned what can't be read.
      */
     public function first( ExtensionTrigger $trigger ): ?array {
+        $type  = (string) $trigger->due()['type'];
+        $today = ( new \DateTimeImmutable( '@' . $this->clock->now() ) )->setTimezone( wp_timezone() );
+        $day   = $today->format( 'Y-m-d' );
+        if ( self::YEARLY !== $type ) {
+            return $this->first_of( $trigger, self::range( $type, $day, $today->modify( '+' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), null, self::TEST_PAGE ), $day );
+        }
+        // A list never wraps the year: the rest of this year, then the start of next year up to today.
+        $item = $this->first_of( $trigger, self::range( $type, $day, $today->format( 'Y-12-31' ), null, self::TEST_PAGE ), $day );
+        if ( null !== $item || '01-01' === $today->format( 'm-d' ) ) {
+            return $item;
+        }
+        return $this->first_of( $trigger, self::range( $type, $today->format( 'Y-01-01' ), $today->modify( '-1 day' )->format( 'Y-m-d' ), null, self::TEST_PAGE ), ( (int) $today->format( 'Y' ) + 1 ) . '-01-01' );
+    }
+
+    /**
+     * The first good item of one test page, a yearly one on its occurrence in `$day`'s year.
+     *
+     * @param ExtensionTrigger $trigger
+     * @param array            $range
+     * @param string           $day
+     * @throws DueUnavailable When `list` threw or returned what can't be read.
+     */
+    private function first_of( ExtensionTrigger $trigger, array $range, string $day ): ?array {
         $due   = (array) $trigger->due();
         $what  = 'list ' . $trigger->id();
         $error = null;
-        $today = ( new \DateTimeImmutable( '@' . $this->clock->now() ) )->setTimezone( wp_timezone() );
         $page  = Guard::call(
             $trigger->module(),
             $what,
-            fn() => ( $due['list'] )( self::range( (string) $due['type'], $today->format( 'Y-m-d' ), $today->modify( '+' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), null, self::TEST_PAGE ) ),
+            fn() => ( $due['list'] )( $range ),
             function ( \Throwable $e ) use ( &$error ) {
                 $error = $e->getMessage();
                 return [];
@@ -164,6 +186,7 @@ final class DueList {
         }
         foreach ( array_slice( $page, 0, self::TEST_PAGE ) as $raw ) {
             $item = $this->item( $trigger, $what, $raw );
+            $item = null === $item ? null : self::resolve( $trigger, $item, $day );
             if ( null !== $item ) {
                 return $item;
             }
