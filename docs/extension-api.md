@@ -245,7 +245,7 @@ A date that comes back every year (a birthday, a membership anniversary): the pl
     'list'  => fn( array $range ) => $this->due_dates( 'member', $range ),
     'find'  => fn( string $id ) => $this->find_date( 'member', $id ),
 ],
-// list() and find() items: [ 'id' => '5', 'due' => '05-20', 'year' => 2020, 'payload' => [ 'user_id' => 5 ] ]
+// list() item: [ 'id' => '5', 'due' => '05-20', 'year' => 2020, 'payload' => [ 'user_id' => 5 ] ]; find() gives the same without 'id'
 ```
 
 - **Range.** `from`, `to` are month-days `MM-DD`, both inclusive, never across New Year; `after` and `limit` as above; no `from_utc` / `to_utc`. One index on (month-day, id) serves every page. A plugin that stores full dates needs a month-day column (or a generated one) to stay indexed; a birthday kept in user meta has no index, so every morning's list would read every user. On 28 February of a common year YayMatik asks `'02-28'` to `'02-29'`: a 29 February date falls on the 28th that year.

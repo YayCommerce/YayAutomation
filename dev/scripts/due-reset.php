@@ -25,7 +25,7 @@ use YayMatik\Workflow\Core\Storage\WorkflowStore;
 yaymatik_due_dev_only();
 global $wpdb;
 
-$workflows = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE trigger_id IN (%s, %s, %s)', Schema::table( Schema::WORKFLOWS ), ...YAYMATIK_DUE_TRIGGERS ) ) );
+$workflows = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE trigger_id IN (' . implode( ',', array_fill( 0, count( YAYMATIK_DUE_TRIGGERS ), '%s' ) ) . ')', Schema::table( Schema::WORKFLOWS ), ...YAYMATIK_DUE_TRIGGERS ) ) );
 $runs      = $workflows ? array_map( 'intval', $wpdb->get_col( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id IN (' . implode( ',', $workflows ) . ')' ) ) : [];
 $links     = $runs ? (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . DueRunStore::table() . ' WHERE run_id IN (' . implode( ',', $runs ) . ')' ) : 0;
 $coupons   = 0;

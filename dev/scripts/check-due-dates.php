@@ -84,17 +84,13 @@ if ( 'cleanup' === $phase ) {
         $wpdb->query( "DELETE FROM {$table} WHERE reward_id IN (" . implode( ',', $chunk ) . ')' );
         $wpdb->query( "DELETE FROM {$wpdb->posts} WHERE ID IN (" . implode( ',', $chunk ) . ')' );
     }
-    $option = DueSweep::SWEPT . CHECK_DUE_TRIGGER;
-    if ( array_key_exists( 'swept', $state ) && false !== $state['swept'] ) {
-        update_option( $option, $state['swept'], false );
-    } else {
-        delete_option( $option );
-    }
-    $option = DueSweep::SWEPT . CHECK_DUE_BIRTHDAY;
-    if ( array_key_exists( 'birthday_swept', $state ) && false !== $state['birthday_swept'] ) {
-        update_option( $option, $state['birthday_swept'], false );
-    } else {
-        delete_option( $option );
+    foreach ( YAYMATIK_DUE_TRIGGERS as $trigger ) {
+        $swept = $state['swept'][ $trigger ] ?? false;
+        if ( false !== $swept ) {
+            update_option( DueSweep::SWEPT . $trigger, $swept, false );
+        } else {
+            delete_option( DueSweep::SWEPT . $trigger );
+        }
     }
     $users = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE user_login LIKE %s', $wpdb->users, $wpdb->esc_like( CHECK_DUE_USERS ) . '%' ) ) );
     $dates = Acme_Rewards::dates_table();
@@ -117,20 +113,15 @@ if ( 'cleanup' === $phase ) {
 }
 
 yaymatik_due_dev_only();
-$others = array_column( WorkflowStore::active_for_trigger( CHECK_DUE_TRIGGER ), 'id' );
-if ( $others ) {
-    echo 'FAIL active workflows on Reward expires already (', implode( ', ', $others ), "): run ./run.sh due-reset first\n";
-    return;
+$state = [ 'swept' => [] ];
+foreach ( YAYMATIK_DUE_TRIGGERS as $trigger ) {
+    $others = array_column( WorkflowStore::active_for_trigger( $trigger ), 'id' );
+    if ( $others ) {
+        echo "FAIL active workflows on {$trigger} already (", implode( ', ', $others ), "): run ./run.sh due-reset first\n";
+        return;
+    }
+    $state['swept'][ $trigger ] = get_option( DueSweep::SWEPT . $trigger );
 }
-$others = array_column( WorkflowStore::active_for_trigger( CHECK_DUE_BIRTHDAY ), 'id' );
-if ( $others ) {
-    echo 'FAIL active workflows on Customer birthday already (', implode( ', ', $others ), "): run ./run.sh due-reset first\n";
-    return;
-}
-$state = [
-    'swept'          => get_option( DueSweep::SWEPT . CHECK_DUE_TRIGGER ),
-    'birthday_swept' => get_option( DueSweep::SWEPT . CHECK_DUE_BIRTHDAY ),
-];
 update_option( CHECK_DUE_STATE, $state, false );
 
 // A customer, and a before-3 workflow, activated now: every 2031 fire day is after it.

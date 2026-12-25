@@ -14,10 +14,10 @@ abstract class YearlyDueListContract extends TestCase {
     abstract protected function due(): array;
 
     /**
-     * Saves open items on these month-days, each with its base year or null for none, several on one month-day.
+     * Saves open items, each `[ 'MM-DD', ?int year ]` (null for none), several on one month-day; returns their ids in the same order.
      *
-     * @param array[] $dates `[ 'MM-DD', ?int $year ]` each.
-     * @return string[] Their ids, in the same order.
+     * @param array[] $dates
+     * @return string[]
      */
     abstract protected function make_items( array $dates ): array;
 
@@ -42,9 +42,9 @@ abstract class YearlyDueListContract extends TestCase {
     }
 
     /**
-     * Three items on 05-01, one on 05-02, one on 05-03, and 28 and 29 February.
+     * `[ id, md, year ]` of three items on 05-01, one on 05-02, one on 05-03, and 28 and 29 February.
      *
-     * @return array[] [ id, md, year ] each.
+     * @return array[]
      */
     private function items(): array {
         $dates = [ [ '05-01', null ], [ '05-01', 2020 ], [ '05-01', null ], [ '05-02', 2019 ], [ '05-03', null ], [ '02-28', null ], [ '02-29', 2016 ] ];

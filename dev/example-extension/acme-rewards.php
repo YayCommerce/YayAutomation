@@ -53,6 +53,7 @@ final class Acme_Rewards {
         add_action( 'admin_menu', [ $plugin, 'add_designer' ] );
         add_action( 'init', [ $plugin, 'install_expiry' ] );
         add_action( 'init', [ $plugin, 'install_dates' ] );
+        add_action( 'deleted_user', [ $plugin, 'forget_dates' ] );
         if ( defined( 'WP_CLI' ) && WP_CLI ) {
             WP_CLI::add_command( 'acme-rewards', Acme_Rewards_Command::class );
         }
@@ -234,7 +235,7 @@ final class Acme_Rewards {
             'acme_rewards_member_anniversary',
             [
                 'label'       => __( 'Membership anniversary', 'acme-rewards' ),
-                'description' => __( 'Starts on the day a customer joined, every year.', 'acme-rewards' ),
+                'description' => __( 'Starts a set number of days before, on or after the day a customer joined, every year.', 'acme-rewards' ),
                 'category'    => 'customer',
                 'provides'    => [ 'customer' ],
                 'due'         => [
@@ -518,10 +519,10 @@ final class Acme_Rewards {
     }
 
     /**
-     * Customers whose date of this kind falls in the month-day range, after the cursor, in (month-day, user) order.
+     * Customers whose `birthday` or `member` date falls in the month-day range, after the cursor, in (month-day, user) order.
      *
-     * @param string $kind  'birthday' or 'member'.
-     * @param array  $range `from`, `to` (MM-DD, never across New Year), `after`, `limit`.
+     * @param string $kind
+     * @param array  $range
      * @return array[]
      */
     public function due_dates( string $kind, array $range ): array {
@@ -767,6 +768,20 @@ KEY md (kind,md,user_id)
 ) {$wpdb->get_charset_collate()};"
         );
         update_option( 'acme_rewards_dates_version', self::DATES_VERSION );
+    }
+
+    /**
+     * A deleted customer has no dates: YayMatik ends their waiting runs.
+     *
+     * @param int $user_id
+     */
+    public function forget_dates( int $user_id ): void {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- our own table.
+        if ( $wpdb->delete( self::dates_table(), [ 'user_id' => $user_id ], [ '%d' ] ) ) {
+            do_action( 'yaymatik_due_changed', 'acme_rewards_birthday', (string) $user_id );
+            do_action( 'yaymatik_due_changed', 'acme_rewards_member_anniversary', (string) $user_id );
+        }
     }
 
     /**

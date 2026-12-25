@@ -844,7 +844,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 ## DD. Due dates
 
-**Decision.** Confirmed (Dec 22; moves Dec 24). Plans: `.claude/plans/scheduling/due-dates.md` (PR a: the API, the sweep, claims and the checks) `.claude/plans/scheduling/due-dates-moves.md` (PR b: a run follows a moved date, `yaymatik_due_changed`, `due_runs`) and `.claude/plans/scheduling/due-dates-yearly.md` (PR c: yearly dates, Dec 25).
+**Decision.** Confirmed (Dec 22; moves Dec 24). Plans: `.claude/plans/scheduling/due-dates.md` (PR a: the API, the sweep, claims and the checks), `.claude/plans/scheduling/due-dates-moves.md` (PR b: a run follows a moved date, `yaymatik_due_changed`, `due_runs`) and `.claude/plans/scheduling/due-dates-yearly.md` (PR c: yearly dates, Dec 25).
 
 - **D1 API shape.** A `due` key on an extension trigger (`label`, `type`, `list`, `find`, optional `when`), not a separate list plus a generic "Date reached" trigger. Picker, `provides`, facts, `matches`, templates and `feature( triggers )` work unchanged: one trigger id per date. Both callbacks are required: `find` is what makes the checks right.
 - **D2 Before / on / after.** Whole days only. "If nothing happened" is the plugin's job: the list returns open items only, `find` returns null once settled. The timing is `data.due = { when, days }` beside `config`, never inside it: `config` keys belong to the plugin.
