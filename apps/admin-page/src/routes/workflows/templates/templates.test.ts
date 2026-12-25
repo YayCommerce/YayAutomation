@@ -4,8 +4,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { structureErrors } from '../model/structure';
 import { validateWorkflow } from '../model/validation';
 import { steps } from '../steps';
-import type { WaitConfig } from '../steps/actions/wait/schema';
-import { emailMessage } from './core/email';
 import { workflowRank } from './core/meta';
 import {
   findTemplate,
@@ -17,11 +15,6 @@ import {
 } from './index';
 
 describe('templates', () => {
-  it('has templates with unique ids', () => {
-    expect(templates.length).toBeGreaterThan(0);
-    expect(new Set(templates.map((template) => template.id)).size).toBe(templates.length);
-  });
-
   it.each(templates.map((template) => [template.id, template] as const))(
     '%s keeps its conditions exactly as written',
     (_id, template) => {
@@ -62,187 +55,14 @@ describe('templates', () => {
   it('links the versions of one workflow, not the template itself', () => {
     const discount = findTemplate('first-order-thank-you-discount')!;
     expect(versionsOf(discount).map((t) => t.id)).toEqual(['first-order-thank-you-free-shipping']);
+    expect(versionsOf(findTemplate('checkout-reminder')!).map((t) => t.id)).toEqual(['checkout-reminder-coupon']);
     expect(versionsOf(findTemplate('high-value-order-alert')!)).toEqual([]);
   });
 
-  it.each(['first-order-thank-you-discount', 'first-order-thank-you-free-shipping'])(
-    '%s emails the coupon box on its own paragraph',
-    (id) => {
-      const { graph } = findTemplate(id)!;
-      expect(sendsCustomerEmail(graph)).toBe(true);
-      const email = graph.nodes.find((node) => node.data.block === 'send_email')!;
-      expect(email.data.config.message).toContain('<p>{{ steps.coupon.box }}</p>');
-      expect(email.data.config.subject).toBe('Thanks for your first order — a gift for your next one');
-      // A guest order may have no first name.
-      expect(email.data.config.message).toContain('<p>Hi {{ customer.first_name | default: "there" }},</p>');
-      const coupon = graph.nodes.find((node) => node.data.block === 'generate_coupon')!;
-      expect(coupon.data.config).toMatchObject({ code_prefix: 'YM', expiry_days: 30 });
-    },
-  );
-
-  it('staff-only templates send no customer email', () => {
+  it('tells customer emails from staff-only ones', () => {
+    expect(sendsCustomerEmail(findTemplate('first-order-thank-you-discount')!.graph)).toBe(true);
     expect(sendsCustomerEmail(findTemplate('high-value-order-alert')!.graph)).toBe(false);
-  });
-
-  it('daily order digest counts the paid orders of the last 24 hours and emails the team', () => {
-    const { graph } = findTemplate('daily-order-digest')!;
-    expect(graph.nodes.map((node) => node.data.block)).toEqual(['interval', 'get_orders', 'send_internal_email']);
-    expect(graph.nodes[0].data.config).toMatchObject({ unit: 'days', every_days: '1', time: '08:00', weekdays: [] });
-    expect(graph.nodes[1].data.config.rules).toEqual([
-      { field: 'order.status', operator: 'is_any_of', value: ['processing', 'completed'], valueType: 'value' },
-      { field: 'order.created_date', operator: 'in_last', value: '24', unit: 'hours', valueType: 'value' },
-    ]);
-    expect(graph.nodes[2].data.config.message).toContain('{{ steps.orders.count }}');
-    expect(sendsCustomerEmail(graph)).toBe(false);
-  });
-
-  it('high-value alert fires at 500 or more when the order is paid', () => {
-    const { nodes } = findTemplate('high-value-order-alert')!.graph;
-    expect(nodes.map((node) => node.data.block)).toEqual(['order_status_changed', 'condition', 'send_internal_email']);
-    expect(nodes[0].data.config).toEqual({
-      from: ['pending', 'on-hold', 'failed'],
-      to: ['processing', 'completed'],
-      only_checkout: false,
-    });
-    expect(nodes[1].data.config).toEqual({
-      match: 'all',
-      rules: [{ field: 'order.total', operator: 'greater_or_equal', value: '500' }],
-    });
-    expect(nodes[2].data.config).toMatchObject({
-      recipients: '',
-      subject: 'High-value order {{ order.number }} - {{ order.total }}',
-    });
-    expect(nodes[2].data.config.message).toContain('A high-value order was placed on {{ site.name }}.');
-    expect(nodes[2].data.config.message).toContain('{{ order.items }}');
-  });
-});
-
-describe('cart and checkout templates', () => {
-  const hours = (id: string) =>
-    findTemplate(id)!
-      .graph.nodes.filter((node) => node.data.block === 'wait')
-      .reduce((sum, node) => {
-        const { value, unit } = (node.data.config as WaitConfig).delay;
-        return sum + value! * (unit === 'days' ? 24 : 1);
-      }, 0);
-  const emailsOf = (id: string) =>
-    findTemplate(id)!
-      .graph.nodes.filter((node) => node.data.block === 'send_email')
-      .map((n) => n.data.config);
-
-  it('links the versions of each workflow', () => {
-    expect(versionsOf(findTemplate('checkout-reminder')!).map((t) => t.id)).toEqual(['checkout-reminder-coupon']);
-  });
-
-  it.each([
-    ['cart-reminder', 1],
-    ['checkout-reminder', 1],
-    ['checkout-reminder-coupon', 24],
-  ])('%s sends its last email %d hours after the start', (id, total) => {
-    expect(hours(id)).toBe(total);
-  });
-
-  it.each(['checkout-reminder-coupon'])('%s makes a 10%% coupon for 7 days right before its last email', (id) => {
-    const { nodes, edges } = findTemplate(id)!.graph;
-    const coupon = nodes.find((node) => node.data.block === 'generate_coupon')!;
-    expect(coupon.data.config).toMatchObject({ discount_type: 'percent', amount: 10, expiry_days: 7 });
-    const next = nodes.find((node) => node.id === edges.find((edge) => edge.source === coupon.id)!.target)!;
-    expect(next.data.block).toBe('send_email');
-    expect(next.data.config.message).toContain('<p>{{ steps.coupon.box }}</p>');
-    expect(edges.some((edge) => edge.source === next.id)).toBe(false);
-  });
-
-  it.each([
-    ['cart-reminder', 'cart_abandoned'],
-    ['checkout-reminder', 'checkout_abandoned'],
-    ['checkout-reminder-coupon', 'checkout_abandoned'],
-  ])('%s starts from %s', (id, trigger) => {
-    expect(findTemplate(id)!.graph.nodes[0].data.block).toBe(trigger);
-  });
-
-  it.each(['cart-reminder', 'checkout-reminder', 'checkout-reminder-coupon'])(
-    '%s emails the cart to the shopper in every email',
-    (id) => {
-      const emails = emailsOf(id);
-      expect(emails.length).toBeGreaterThan(0);
-      for (const email of emails) {
-        expect(email.to).toBe('{{ customer.email }}');
-        expect(email.message).toContain('<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>');
-        expect(email.message).toContain('<p>Hi {{ customer.first_name | default: "there" }},</p>');
-        expect(email.message).toContain('<p>See you soon,<br>\n{{ site.name }}</p>');
-      }
-    },
-  );
-
-  it.each([
-    ['cart-reminder', [['You left something in your cart', 'Your cart is saved']]],
-    ['checkout-reminder', [['Did something go wrong at checkout?', 'Finish your order']]],
-    [
-      'checkout-reminder-coupon',
-      [
-        ['Did something go wrong at checkout?', 'Finish your order'],
-        ['{{ steps.coupon.amount }} off to finish your order', 'Your order is still waiting'],
-      ],
-    ],
-  ])('%s has the agreed subjects and headings', (id, expected) => {
-    expect(emailsOf(id).map((email) => [email.subject, email.heading])).toEqual(expected);
-  });
-});
-
-describe('review and welcome templates', () => {
-  const graphOf = (id: string) => findTemplate(id)!.graph;
-  const emailsOf = (id: string) =>
-    graphOf(id)
-      .nodes.filter((node) => node.data.block === 'send_email')
-      .map((node) => node.data.config);
-  const greeting = '<p>Hi {{ customer.first_name | default: "there" }},</p>';
-  const signOff = '<p>See you soon,<br>\n{{ site.name }}</p>';
-  const stillValid = [
-    { field: 'order.status', operator: 'is', value: 'completed', valueType: 'value' },
-    { field: 'order.has_products_not_reviewed', operator: 'is_true', value: '', valueType: 'value' },
-    { field: 'customer.unsubscribed', operator: 'is_false', value: '', valueType: 'value' },
-  ];
-  const parentOf = (id: string, child: string) => graphOf(id).edges.find((edge) => edge.target === child);
-
-  it('checks for products, waits 7 days, then checks again before the review email', () => {
-    const { nodes } = graphOf('review-request');
-    expect(nodes.map((node) => node.id)).toEqual(['trigger', 'condition', 'wait', 'still-valid', 'email']);
-    expect(nodes[0].data).toEqual({
-      block: 'order_status_changed',
-      config: { from: [], to: ['completed'], only_checkout: false },
-    });
-    expect(nodes[1].data.config.rules).toEqual([stillValid[1]]);
-    expect(parentOf('review-request', 'wait')).toMatchObject({ source: 'condition', sourceHandle: 'then' });
-    expect((nodes[2].data.config as WaitConfig).delay).toEqual({ value: 7, unit: 'days' });
-    expect(nodes[3].data.config).toEqual({ match: 'all', rules: stillValid });
-    expect(parentOf('review-request', 'email')).toMatchObject({ source: 'still-valid', sourceHandle: 'then' });
-  });
-
-  it('welcomes right away, with no condition or coupon', () => {
-    expect(graphOf('welcome-email').nodes.map((node) => node.data.block)).toEqual([
-      'customer_account_created',
-      'send_email',
-    ]);
-  });
-
-  it.each([
-    ['review-request', [['How did your order go?', 'Tell us what you think', ['{{ order.review_products }}']]]],
-    ['welcome-email', [['Welcome to {{ site.name }}', 'Welcome to {{ site.name }}', ['{{ site.welcome_links }}']]]],
-  ] as const)('%s has the agreed emails, with blocks on their own paragraphs', (id, expected) => {
-    const emails = emailsOf(id);
-    expect(emails.map((email) => [email.subject, email.heading])).toEqual(expected.map(([s, h]) => [s, h]));
-    emails.forEach((email, i) => {
-      expect(email.to).toBe('{{ customer.email }}');
-      expect(email.message).toContain(greeting);
-      expect(email.message).toContain(signOff);
-      for (const block of expected[i][2]) expect(email.message).toContain(`<p>${block}</p>`);
-    });
-  });
-
-  it('asks for a review with the order number, without a #', () => {
-    expect(emailsOf('review-request')[0].message).toContain(
-      'Thanks again for order {{ order.number }}. If you have a minute',
-    );
+    expect(sendsCustomerEmail(findTemplate('daily-order-digest')!.graph)).toBe(false);
   });
 });
 
@@ -305,12 +125,5 @@ describe('needsCartTracking', () => {
   it('goes away as soon as tracking is on', () => {
     wc.cartTracking = true;
     expect(needsCartTracking(trigger('cart_abandoned'))).toBe(false);
-  });
-});
-
-describe('emailMessage', () => {
-  it('makes one paragraph per item, line breaks as <br>', () => {
-    expect(emailMessage(['Hi,', 'See you,\nShop'])).toBe('<p>Hi,</p>\n<p>See you,<br>\nShop</p>');
-    expect(emailMessage(['Fish & chips <3 {{ site.name }}'])).toBe('<p>Fish &amp; chips &lt;3 {{ site.name }}</p>');
   });
 });

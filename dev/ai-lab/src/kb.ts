@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { kbSource } from './wp.ts';
 
@@ -31,26 +31,16 @@ export const key = (e: { type: string; id: string }) => `${e.type}:${e.id}`;
 
 const PLUGIN_IDS = ['yayloyalty', 'yaywholesale', 'yaypricing', 'yaysmtp', 'yaymail', 'yaymagic'];
 
-// Core templates live in the admin app's TS files, which import UI code; the lab reads their id, name and description as text.
-function coreTemplates(): Entry[] {
-  const apps = new URL('../../../apps/admin-page/src/', import.meta.url);
-  const dirs: [string, 'free' | 'pro'][] = [
-    ['routes/workflows/templates/', 'free'],
-    ['pro/routes/workflows/templates/', 'pro'],
-  ];
-  return dirs.flatMap(([dir, edition]) =>
-    readdirSync(new URL(dir, apps)).flatMap((name) => {
-      const file = new URL(`${dir}${name}/index.ts`, apps);
-      if (!existsSync(file)) return [];
-      const text = readFileSync(file, 'utf8');
-      const found = text.matchAll(/id: '([^']+)',\s*(?:category: '[^']+',\s*)?name: __\(\s*'([^']+)'[\s\S]*?description: __\(\s*'((?:[^'\\]|\\.)+)'/g);
-      return [...found].map(([, id, title, purpose]) => ({ type: 'template' as const, id, name: title, purpose: purpose.replace(/\\'/g, "'"), plugin: 'yaymatik', edition, related: '' }));
-    }),
-  );
+// YayMatik Pro's template ids, read from its template classes as check-lite-zip.sh reads them.
+function proTemplateIds(): Set<string> {
+  const dir = new URL('../../../includes/Pro/Workflow/Templates/', import.meta.url);
+  const files = readdirSync(dir, { recursive: true, encoding: 'utf8' }).filter((name) => name.endsWith('.php'));
+  return new Set(files.flatMap((name) => [...readFileSync(new URL(name, dir), 'utf8').matchAll(/const ID = '([a-z0-9-]+)'/g)].map(([, id]) => id)));
 }
 
 export function buildKb(): Kb {
   const src = kbSource();
+  const pro = proTemplateIds();
   const extra = JSON.parse(readFileSync(new URL('../kb-extra.json', import.meta.url), 'utf8')) as Extra;
   const entries: Entry[] = [
     ...src.plugins.map((p) => ({ type: 'plugin' as const, id: p.id, name: p.label, purpose: p.description, plugin: p.id, edition: '' as const, related: '' })),
@@ -66,8 +56,7 @@ export function buildKb(): Kb {
       edition: src.pro_fields.includes(f.key) ? ('pro' as const) : ('free' as const),
       related: '',
     })),
-    ...coreTemplates(),
-    ...src.templates.map((t) => ({ type: 'template' as const, id: t.id, name: t.name, purpose: t.description, plugin: t.plugin, edition: 'free' as const, related: '' })),
+    ...src.templates.map((t) => ({ type: 'template' as const, id: t.id, name: t.name, purpose: t.description, plugin: t.plugin || 'yaymatik', edition: pro.has(t.id) ? ('pro' as const) : ('free' as const), related: '' })),
     ...extra.templates.map((t) => ({ type: 'template' as const, ...t })),
   ];
   for (const e of entries) e.related ||= extra.related[e.id] ?? '';

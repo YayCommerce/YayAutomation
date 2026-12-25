@@ -66,7 +66,7 @@ final class Declaration {
     private const TEMPLATE_KEYS = [ 'label', 'description', 'library_category', 'workflow', 'created', 'before', 'steps' ];
 
     /** Browse templates' categories (TS `TemplateCategory`). */
-    private const TEMPLATE_CATEGORIES = [ 'recover_carts', 'post_purchase', 'customer_lifecycle', 'alerts' ];
+    public const TEMPLATE_CATEGORIES = [ 'recover_carts', 'post_purchase', 'customer_lifecycle', 'alerts' ];
 
     /** Field type => whether its third argument (`options`, `units` or `text`) is required. */
     private const FIELD_TYPES = [

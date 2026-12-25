@@ -17,6 +17,7 @@ import { visibleFields } from '../routes/workflows/steps/core/fields/catalogSche
 import { stepIcons } from '../routes/workflows/steps/core/icons';
 import { templatePaths } from '../routes/workflows/steps/core/template';
 import { templates } from '../routes/workflows/templates';
+import { workflowRank } from '../routes/workflows/templates/core/meta';
 
 const php = window.yayMatikMeta.automation;
 const phpStepIds = Object.keys(php.steps) as StepId[];
@@ -165,6 +166,12 @@ describe('PHP ↔ TS parity', () => {
 
   describe.each(templates.map((template) => [template.id, template] as const))('template %s', (_id, template) => {
     const dataKeys = phpDataKeys;
+
+    it.skipIf(template.plugin)('has a "Most popular" rank for its workflow', () => {
+      // No rank yet: it sorts after the ranked workflows, as it always has.
+      if (template.workflow === 'login_no_cart') return;
+      expect(workflowRank[template.workflow], template.workflow).toBeDefined();
+    });
 
     it('uses only step ids in the catalog', () => {
       for (const { data } of template.graph.nodes) {
