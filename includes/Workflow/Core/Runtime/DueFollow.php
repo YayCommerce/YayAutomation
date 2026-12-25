@@ -104,8 +104,8 @@ final class DueFollow {
                 'reason' => DueMove::past( $label ),
             ];
         }
-        $days   = DueMove::days( $old, $item['day'] );
-        $type   = (string) $trigger->due()['type'];
+        $days = DueMove::days( $old, $item['day'] );
+        $type = (string) $trigger->due()['type'];
         // A yearly run keeps its claim for the year: ended, the rest of that year's steps would never run.
         if ( DueList::YEARLY !== $type && ( $swept ? $days >= DueMove::FAR_DAYS : DueMove::far( $days, $timing, $item['day'], $today ) ) ) {
             return [
