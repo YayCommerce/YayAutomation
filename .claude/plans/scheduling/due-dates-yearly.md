@@ -238,7 +238,7 @@ TAKEN can't happen inside a year: the key doesn't change. It can still happen on
   - D-c6 both ways.
 - No `date` / `datetime` test expectation changes: the existing `Due*Test` files run unchanged.
 
-**CP3. Editor and test run** — Risk: 2
+✅ **CP3. Editor and test run** (f472e992) — Risk: 2
 - `DueList::first()` for yearly (Y11, D-c3).
 - `due.ts` `dueSummary()` takes `type` and gives "3 days before Birthday, every year", "1 day after Birthday, every year" and "On the day of Birthday, every year": whole sentences, `_n` for days.
 - `localize.d.ts` `type: 'date' | 'datetime' | 'yearly'`; `NodeCardView` passes it.

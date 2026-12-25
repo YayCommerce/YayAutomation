@@ -1,7 +1,8 @@
 <?php
 /**
  * For check-due-dates.sh, in wp-cli: phase `run` (a Reward expires workflow, 20,000 rewards, two sweeps, a hidden workflow never swept,
- * EXPLAIN, reported changes, a held run, two requests on one locked run), phase `cleanup`, and `lock-claim` / `lock-move`, the
+ * EXPLAIN, reported changes, a held run, two requests on one locked run; then Customer birthday: 20,000 users, sweeps this year and
+ * next, EXPLAIN, and three yearly follow-ups), phase `cleanup`, and `lock-claim` / `lock-move`, the
  * two requests `run` starts while it holds a run row.
  *
  * @package YayMatik
@@ -28,11 +29,16 @@ use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
+const CHECK_DUE_TRIGGER = YAYMATIK_DUE_TRIGGERS[0];
 const CHECK_DUE_PREFIX  = 'Check due dates:';
 const CHECK_DUE_STATE   = 'yaymatik_check_due_dates';
 const CHECK_DUE_NAME    = 'check-due-dates-';
 const CHECK_DUE_REWARDS = 20000;
 const CHECK_DUE_DAYS    = 30;
+// The yearly part: Customer birthday, bulk users by this login prefix, a fake today far from the browser steps' dates too.
+const CHECK_DUE_BIRTHDAY = YAYMATIK_DUE_TRIGGERS[1];
+const CHECK_DUE_USERS    = 'check-due-y-';
+const CHECK_DUE_Y_TODAY  = '2031-03-07';
 // Far from the browser steps' 2027 dates.
 const CHECK_DUE_TODAY = '2031-01-01';
 
@@ -51,7 +57,7 @@ if ( 'lock-claim' === $phase ) {
     return;
 }
 if ( 'lock-move' === $phase ) {
-    $trigger = StepRegistry::get( YAYMATIK_DUE_TRIGGER );
+    $trigger = StepRegistry::get( CHECK_DUE_TRIGGER );
     $item    = ( new YayMatik\Workflow\Extension\Run\DueList( new Yaymatik_Due_Clock( time() ) ) )->find( $trigger, (string) $args[2] );
     $runs    = new DbRunRepository();
     $follow  = new DueFollow( $runs, new VersionGraphSource(), new Yaymatik_Due_Queue( time() ), new Yaymatik_Due_Clock( time() ), [ StepRegistry::class, 'get' ] );
@@ -78,12 +84,29 @@ if ( 'cleanup' === $phase ) {
         $wpdb->query( "DELETE FROM {$table} WHERE reward_id IN (" . implode( ',', $chunk ) . ')' );
         $wpdb->query( "DELETE FROM {$wpdb->posts} WHERE ID IN (" . implode( ',', $chunk ) . ')' );
     }
-    $option = DueSweep::SWEPT . YAYMATIK_DUE_TRIGGER;
+    $option = DueSweep::SWEPT . CHECK_DUE_TRIGGER;
     if ( array_key_exists( 'swept', $state ) && false !== $state['swept'] ) {
         update_option( $option, $state['swept'], false );
     } else {
         delete_option( $option );
     }
+    $option = DueSweep::SWEPT . CHECK_DUE_BIRTHDAY;
+    if ( array_key_exists( 'birthday_swept', $state ) && false !== $state['birthday_swept'] ) {
+        update_option( $option, $state['birthday_swept'], false );
+    } else {
+        delete_option( $option );
+    }
+    $users = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT ID FROM %i WHERE user_login LIKE %s', $wpdb->users, $wpdb->esc_like( CHECK_DUE_USERS ) . '%' ) ) );
+    $dates = Acme_Rewards::dates_table();
+    $known = (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $dates ) );
+    foreach ( array_chunk( $users, 1000 ) as $chunk ) {
+        if ( $known ) {
+            $wpdb->query( "DELETE FROM {$dates} WHERE user_id IN (" . implode( ',', $chunk ) . ')' );
+        }
+        $wpdb->query( "DELETE FROM {$wpdb->usermeta} WHERE user_id IN (" . implode( ',', $chunk ) . ')' );
+        $wpdb->query( "DELETE FROM {$wpdb->users} WHERE ID IN (" . implode( ',', $chunk ) . ')' );
+    }
+    echo 'Cleaned up ', count( $users ), " users.\n";
     if ( ! empty( $state['customer'] ) ) {
         require_once ABSPATH . 'wp-admin/includes/user.php';
         wp_delete_user( (int) $state['customer'] );
@@ -94,12 +117,20 @@ if ( 'cleanup' === $phase ) {
 }
 
 yaymatik_due_dev_only();
-$others = array_column( WorkflowStore::active_for_trigger( YAYMATIK_DUE_TRIGGER ), 'id' );
+$others = array_column( WorkflowStore::active_for_trigger( CHECK_DUE_TRIGGER ), 'id' );
 if ( $others ) {
     echo 'FAIL active workflows on Reward expires already (', implode( ', ', $others ), "): run ./run.sh due-reset first\n";
     return;
 }
-$state = [ 'swept' => get_option( DueSweep::SWEPT . YAYMATIK_DUE_TRIGGER ) ];
+$others = array_column( WorkflowStore::active_for_trigger( CHECK_DUE_BIRTHDAY ), 'id' );
+if ( $others ) {
+    echo 'FAIL active workflows on Customer birthday already (', implode( ', ', $others ), "): run ./run.sh due-reset first\n";
+    return;
+}
+$state = [
+    'swept'          => get_option( DueSweep::SWEPT . CHECK_DUE_TRIGGER ),
+    'birthday_swept' => get_option( DueSweep::SWEPT . CHECK_DUE_BIRTHDAY ),
+];
 update_option( CHECK_DUE_STATE, $state, false );
 
 // A customer, and a before-3 workflow, activated now: every 2031 fire day is after it.
@@ -122,7 +153,7 @@ $graph             = [
                 'y' => 0,
             ],
             'data'     => [
-                'block'  => YAYMATIK_DUE_TRIGGER,
+                'block'  => CHECK_DUE_TRIGGER,
                 'config' => (object) [],
                 'due'    => [
                     'when' => 'before',
@@ -187,7 +218,7 @@ $due     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} 
 $ok( $due > 600, sprintf( '%d rewards over %d days written in %.1f s; %d expire %s', CHECK_DUE_REWARDS, CHECK_DUE_DAYS, microtime( true ) - $start, $due, $due_day ) );
 
 // The sweep of the fake today, yesterday's done (else it catches up on it too): the chain's pages back to back, each timed.
-update_option( DueSweep::SWEPT . YAYMATIK_DUE_TRIGGER, DueTiming::shift( CHECK_DUE_TODAY, -1 ), false );
+update_option( DueSweep::SWEPT . CHECK_DUE_TRIGGER, DueTiming::shift( CHECK_DUE_TODAY, -1 ), false );
 $runtime = yaymatik_due_dev_runtime( yaymatik_due_dev_time( CHECK_DUE_TODAY ) );
 $slowest = 0.0;
 $start   = microtime( true );
@@ -199,7 +230,7 @@ $ok( $slowest < 1.0, sprintf( 'the slowest page (200 rewards) took %.2f s, under
 $expiry = DueTiming::shift( $due_day, 2 );
 $claims = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE workflow_id = %d AND subject LIKE %s AND expires_on = %s', Schema::table( Schema::TRIGGER_CLAIMS ), $flow, 'due:%', $expiry ) );
 $ok( $claims === $due, "each run holds a due-date claim that expires {$expiry}: {$claims}" );
-$ok( CHECK_DUE_TODAY === get_option( DueSweep::SWEPT . YAYMATIK_DUE_TRIGGER ), 'the finished chain marks ' . CHECK_DUE_TODAY . ' swept' );
+$ok( CHECK_DUE_TODAY === get_option( DueSweep::SWEPT . CHECK_DUE_TRIGGER ), 'the finished chain marks ' . CHECK_DUE_TODAY . ' swept' );
 
 // A broadcast's workflow is hidden: active on the same trigger, it is never swept, so it holds no claim and starts no run.
 $hidden          = WorkflowStore::create( CHECK_DUE_PREFIX . ' hidden (temporary)', $graph, true );
@@ -230,11 +261,11 @@ foreach ( $plans as $what => $sql ) {
 // link stays with its run, so a site holds a month of them, nearly all for finished runs: 20,000 such runs and links are added
 // for the EXPLAIN (with this day's 667 alone, MySQL rightly reads the live runs first).
 for ( $batch = 0; $batch < CHECK_DUE_REWARDS / 1000; $batch++ ) {
-    $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (workflow_id, version_id, trigger_id, subject, status, started_at) SELECT %d, 0, %s, %s, %s, %s FROM ( SELECT 1 FROM %i LIMIT 1000 ) AS n', RunStore::table(), $flow, YAYMATIK_DUE_TRIGGER, 'check-due-filler', RunStore::STATUS_COMPLETED, $now, $wpdb->posts ) );
+    $wpdb->query( $wpdb->prepare( 'INSERT INTO %i (workflow_id, version_id, trigger_id, subject, status, started_at) SELECT %d, 0, %s, %s, %s, %s FROM ( SELECT 1 FROM %i LIMIT 1000 ) AS n', RunStore::table(), $flow, CHECK_DUE_TRIGGER, 'check-due-filler', RunStore::STATUS_COMPLETED, $now, $wpdb->posts ) );
 }
 $wpdb->query( $wpdb->prepare( "INSERT INTO %i (run_id, workflow_id, item_hash, due_on) SELECT id, workflow_id, SHA2(CONCAT('filler ', id), 256), DATE_ADD(%s, INTERVAL id %% %d DAY) FROM %i WHERE subject = %s", DueRunStore::table(), CHECK_DUE_TODAY, CHECK_DUE_DAYS, RunStore::table(), 'check-due-filler' ) );
 $wpdb->query( 'ANALYZE TABLE ' . DueRunStore::table() );
-$live_hashes = array_map( fn( $id ) => DueRunStore::hash( YAYMATIK_DUE_TRIGGER, (string) $id ), $wpdb->get_col( $wpdb->prepare( "SELECT reward_id FROM {$table} WHERE expires_on = %s ORDER BY reward_id LIMIT 200", $due_day ) ) );
+$live_hashes = array_map( fn( $id ) => DueRunStore::hash( CHECK_DUE_TRIGGER, (string) $id ), $wpdb->get_col( $wpdb->prepare( "SELECT reward_id FROM {$table} WHERE expires_on = %s ORDER BY reward_id LIMIT 200", $due_day ) ) );
 $explain     = function ( array $hashes, array $workflow_ids ) use ( $wpdb ): array {
     $sql = 'EXPLAIN SELECT d.run_id, d.workflow_id, d.item_hash, d.due_on, r.status FROM %i d INNER JOIN %i r ON r.id = d.run_id WHERE d.item_hash IN (' . implode( ',', array_fill( 0, count( $hashes ), '%s' ) ) . ')'
         . ( $workflow_ids ? ' AND d.workflow_id IN (' . implode( ',', array_fill( 0, count( $workflow_ids ), '%d' ) ) . ')' : '' ) . " AND r.status IN ('queued','running','waiting')";
@@ -266,7 +297,7 @@ $changes = new DueChanges( new DbRunRepository(), new Yaymatik_Due_Clock( time()
 $quiet   = $wpdb->get_col( $wpdb->prepare( "SELECT reward_id FROM {$table} WHERE expires_on <> %s ORDER BY reward_id LIMIT 5000", $due_day ) );
 $start   = microtime( true );
 foreach ( $quiet as $reward ) {
-    $changes->report( YAYMATIK_DUE_TRIGGER, (string) $reward );
+    $changes->report( CHECK_DUE_TRIGGER, (string) $reward );
 }
 $changes->shutdown();
 $ok( 5000 === count( $quiet ) && ! $jobs, sprintf( '%d changed rewards no run follows queue %d jobs, so find runs 0 times, in %.2f s', count( $quiet ), count( $jobs ), microtime( true ) - $start ) );
@@ -334,7 +365,7 @@ foreach ( [ 'storm', 'hold', 'lock' ] as $name ) {
         ]
     );
 }
-update_option( DueSweep::SWEPT . YAYMATIK_DUE_TRIGGER, DueTiming::shift( $wait_today, -1 ), false );
+update_option( DueSweep::SWEPT . CHECK_DUE_TRIGGER, DueTiming::shift( $wait_today, -1 ), false );
 if ( ! defined( 'SAVEQUERIES' ) ) {
     define( 'SAVEQUERIES', true );
 }
@@ -356,7 +387,7 @@ foreach ( $started as $run_id ) {
 }
 $ok( 3 === count( $run_of ), 'the three runs wait on their Wait: ' . count( $run_of ) );
 $later   = DueTiming::shift( $wait_due, 2 );
-$trigger = StepRegistry::get( YAYMATIK_DUE_TRIGGER );
+$trigger = StepRegistry::get( CHECK_DUE_TRIGGER );
 $link_of = fn( int $run_id ) => (string) $wpdb->get_var( $wpdb->prepare( 'SELECT due_on FROM %i WHERE run_id = %d', DueRunStore::table(), $run_id ) );
 
 // A storm of 200 reports for one reward two days later: one job, one move.
@@ -364,7 +395,7 @@ $wpdb->update( $table, [ 'expires_on' => $later ], [ 'reward_id' => $mine['storm
 $jobs    = [];
 $changes = new DueChanges( new DbRunRepository(), new Yaymatik_Due_Clock( time() ), fn() => null, [ StepRegistry::class, 'get' ], $record );
 for ( $n = 0; $n < 200; $n++ ) {
-    $changes->report( YAYMATIK_DUE_TRIGGER, (string) $mine['storm'] );
+    $changes->report( CHECK_DUE_TRIGGER, (string) $mine['storm'] );
 }
 $changes->shutdown();
 $storm  = $run_of['storm'] ?? 0;
@@ -448,5 +479,142 @@ $key = (string) ( $held['scope']['trigger']['claim_key'] ?? '' );
 Cancellation::waiting( $waits, Cancellation::updated() );
 $claim = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE workflow_id = %d AND subject = %s', Schema::table( Schema::TRIGGER_CLAIMS ), $waits, $key ) );
 $ok( RunStore::STATUS_CANCELLED === ( RunStore::find( $hold )['status'] ?? '' ) && 1 === $claim, "an Update cancels the held run and its claim on {$later} stays: {$claim}" );
+update_option( CHECK_DUE_STATE, $state, false );
+WorkflowStore::deactivate( $waits );
+
+// Yearly: 20,000 customers with a birthday over 30 month-days in turn, written in bulk, and a before-3 Customer birthday workflow.
+$acme = Acme_Rewards::instance();
+$acme->install_dates();
+$dates = Acme_Rewards::dates_table();
+$start = microtime( true );
+for ( $batch = 0; $batch < CHECK_DUE_REWARDS / 1000; $batch++ ) {
+    $values = [];
+    for ( $n = 0; $n < 1000; $n++ ) {
+        $login    = CHECK_DUE_USERS . ( $batch * 1000 + $n );
+        $values[] = $wpdb->prepare( "(%s, '', %s, %s, %s, %s)", $login, $login, $login . '@example.test', $now, $login );
+    }
+    $wpdb->query( "INSERT INTO {$wpdb->users} (user_login, user_pass, user_nicename, user_email, user_registered, display_name) VALUES " . implode( ',', $values ) );
+}
+$wpdb->query(
+    $wpdb->prepare(
+        "INSERT INTO {$dates} (kind, user_id, md, since_year) SELECT 'birthday', ID, DATE_FORMAT(DATE_ADD('2031-03-01', INTERVAL ( CAST( SUBSTRING( user_login, %d ) AS UNSIGNED ) %% %d ) DAY), '%%m-%%d'), NULL FROM {$wpdb->users} WHERE user_login LIKE %s",
+        strlen( CHECK_DUE_USERS ) + 1,
+        CHECK_DUE_DAYS,
+        $wpdb->esc_like( CHECK_DUE_USERS ) . '%'
+    )
+);
+$y_due_day = DueTiming::shift( CHECK_DUE_Y_TODAY, 3 );
+$y_md      = substr( $y_due_day, 5 );
+$y_due     = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$dates} WHERE kind = 'birthday' AND md = %s", $y_md ) );
+$ok( $y_due > 600, sprintf( '%d customers with a birthday over %d month-days written in %.1f s; %d on %s', CHECK_DUE_REWARDS, CHECK_DUE_DAYS, microtime( true ) - $start, $y_due, $y_md ) );
+
+$y_graph                                   = $graph;
+$y_graph['nodes'][0]['data']['block']      = CHECK_DUE_BIRTHDAY;
+$birthday                                  = WorkflowStore::create( CHECK_DUE_PREFIX . ' birthday before 3 (temporary)', $y_graph );
+$birthday                                  = is_array( $birthday ) ? (int) $birthday['id'] : 0;
+$state['flows'][]                          = $birthday;
+update_option( CHECK_DUE_STATE, $state, false );
+$ok( $birthday && true === WorkflowStore::activate( $birthday ), 'a before-3 workflow on Customer birthday activates' );
+
+$y_sweep = function ( string $day ) use ( $wpdb, $birthday ): array {
+    update_option( DueSweep::SWEPT . CHECK_DUE_BIRTHDAY, DueTiming::shift( $day, -1 ), false );
+    $runtime = yaymatik_due_dev_runtime( yaymatik_due_dev_time( $day ) );
+    $slowest = 0.0;
+    $start   = microtime( true );
+    $started = yaymatik_due_dev_sweep( $runtime, $slowest );
+    return [ $started, $slowest, microtime( true ) - $start, $runtime ];
+};
+$y_runs = fn( string $due_day ) => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE workflow_id = %d AND JSON_UNQUOTE(JSON_EXTRACT(scope, '$.trigger.due_date')) = %s", RunStore::table(), $birthday, $due_day ) );
+list( $started, $slowest, $took ) = $y_sweep( CHECK_DUE_Y_TODAY );
+$ok( count( $started ) === $y_due && $y_runs( $y_due_day ) === $y_due, sprintf( 'the sweep of %s starts one run per birthday on %s: %d runs, in %.1f s', CHECK_DUE_Y_TODAY, $y_md, $y_runs( $y_due_day ), $took ) );
+$ok( $slowest < 1.0, sprintf( 'the slowest yearly page (200 customers) took %.2f s, under 1 s', $slowest ) );
+$y_claims = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE workflow_id = %d AND subject LIKE %s AND expires_on = %s', Schema::table( Schema::TRIGGER_CLAIMS ), $birthday, 'due:%', '2033-01-02' ) );
+$ok( $y_claims === $y_due, "each yearly run holds a claim that expires 2033-01-02, 2 January two years on: {$y_claims}" );
+list( $again ) = $y_sweep( CHECK_DUE_Y_TODAY );
+$ok( ! $again, 'a second yearly sweep of the same day starts none: ' . count( $again ) );
+// The run limit counts real hours: last year's runs, started a moment ago, are dated back a year.
+$wpdb->query( $wpdb->prepare( 'UPDATE %i SET started_at = DATE_SUB(started_at, INTERVAL 1 YEAR) WHERE workflow_id = %d', RunStore::table(), $birthday ) );
+$next_year = DueTiming::shift( CHECK_DUE_Y_TODAY, 366 );
+list( $next )      = $y_sweep( $next_year );
+$ok( count( $next ) === $y_due && $y_runs( '2032-03-10' ) === $y_due, sprintf( 'the same day next year (%s) starts one per birthday again, beside last year’s runs: %d', $next_year, count( $next ) ) );
+
+$last = $wpdb->get_row( $wpdb->prepare( "SELECT user_id, md FROM {$dates} WHERE kind = 'birthday' AND md = %s ORDER BY user_id LIMIT 199, 1", $y_md ), ARRAY_A );
+$plan = $wpdb->get_row( $wpdb->prepare( 'EXPLAIN SELECT user_id, md, since_year FROM %i WHERE kind = %s AND md BETWEEN %s AND %s AND ( md > %s OR ( md = %s AND user_id > %d ) ) ORDER BY md, user_id LIMIT 200', $dates, 'birthday', $y_md, $y_md, $y_md, $y_md, (int) $last['user_id'] ), ARRAY_A );
+$ok( 'md' === ( $plan['key'] ?? '' ), 'the birthday list uses KEY md: key ' . ( $plan['key'] ?? 'none' ) . ', type ' . ( $plan['type'] ?? '?' ) . ', rows ' . ( $plan['rows'] ?? '?' ) );
+WorkflowStore::deactivate( $birthday );
+
+// Yearly follow-ups on a Wait workflow, each customer on a month-day no bulk customer has.
+$y_wait                             = $wait_graph;
+$y_wait['nodes'][0]['data']['block'] = CHECK_DUE_BIRTHDAY;
+$y_waits                            = WorkflowStore::create( CHECK_DUE_PREFIX . ' birthday wait (temporary)', $y_wait );
+$y_waits                            = is_array( $y_waits ) ? (int) $y_waits['id'] : 0;
+$state['flows'][]                   = $y_waits;
+update_option( CHECK_DUE_STATE, $state, false );
+$ok( $y_waits && true === WorkflowStore::activate( $y_waits ), 'a before-3 Customer birthday workflow with a Wait activates' );
+$person = function ( string $name, string $md ) use ( $wpdb, $acme, $now ): int {
+    $wpdb->insert(
+        $wpdb->users,
+        [
+            'user_login'      => CHECK_DUE_USERS . $name,
+            'user_email'      => CHECK_DUE_USERS . $name . '@example.test',
+            'user_registered' => $now,
+        ]
+    );
+    $id = (int) $wpdb->insert_id;
+    $acme->save_date( 'birthday', $id, $md, null );
+    return $id;
+};
+$run_of_person = function ( int $user, array $started ): int {
+    foreach ( $started as $run_id ) {
+        $run = RunStore::find( $run_id );
+        if ( $run && (string) $user === (string) ( $run['scope']['trigger']['due_item'] ?? '' ) ) {
+            return (int) $run_id;
+        }
+    }
+    return 0;
+};
+$y_link = fn( int $run_id ) => (string) $wpdb->get_var( $wpdb->prepare( 'SELECT due_on FROM %i WHERE run_id = %d', DueRunStore::table(), $run_id ) );
+$y_key  = fn( int $run_id ) => $wpdb->get_results( $wpdb->prepare( 'SELECT subject, expires_on FROM %i WHERE workflow_id = %d AND subject = %s', Schema::table( Schema::TRIGGER_CLAIMS ), $y_waits, (string) ( RunStore::find( $run_id )['scope']['trigger']['claim_key'] ?? '' ) ), ARRAY_A );
+
+// (a) Edited after its run completed: the sweep of the new fire day starts none.
+$a                          = $person( 'a', '06-10' );
+list( $started, , , $rt )  = $y_sweep( '2031-06-07' );
+$a_run                      = $run_of_person( $a, $started );
+yaymatik_due_dev_run( $rt, [ $a_run ] );
+$wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ], [ 'id' => $a_run ] );
+yaymatik_due_dev_run( yaymatik_due_dev_runtime( yaymatik_due_dev_time( '2031-06-08' ) ), [ $a_run ] );
+$acme->save_date( 'birthday', $a, '06-20', null );
+list( $after_edit ) = $y_sweep( '2031-06-17' );
+$ok( RunStore::STATUS_COMPLETED === ( RunStore::find( $a_run )['status'] ?? '' ) && ! $after_edit, 'a birthday edited after its run completed: the sweep of the new fire day starts none: ' . count( $after_edit ) );
+
+// (b) A waiting run moved 60 days inside the year: still waiting, the same claim row, linked to the new day.
+$b                         = $person( 'b', '07-10' );
+list( $started, , , $rt ) = $y_sweep( '2031-07-07' );
+$b_run                     = $run_of_person( $b, $started );
+yaymatik_due_dev_run( $rt, [ $b_run ] );
+$claim_before = $y_key( $b_run );
+$acme->save_date( 'birthday', $b, '09-08', null );
+$b_job = new DueChangeJob( new DbRunRepository(), $rt['follow'], $rt['clock'], [ StepRegistry::class, 'get' ], function () {}, [ Cancellation::class, 'due_gone' ] );
+$b_job->run( CHECK_DUE_BIRTHDAY, [ (string) $b ], 0, 0 );
+$b_now = RunStore::find( $b_run );
+$ok(
+    RunStore::STATUS_WAITING === ( $b_now['status'] ?? '' ) && 1 === count( $claim_before ) && $claim_before === $y_key( $b_run ) && '2033-01-02' === ( $claim_before[0]['expires_on'] ?? '' ) && '2031-09-08' === $y_link( $b_run ),
+    sprintf( 'a waiting run moved 60 days inside its year still waits (%s), on one claim row with the same key and expiry (%s), linked to %s', $b_now['status'] ?? 'gone', $claim_before[0]['expires_on'] ?? 'none', $y_link( $b_run ) )
+);
+
+// (c) Last year's waiting run: this year's sweep neither moves nor ends it, and starts one new run.
+$c                         = $person( 'c', '08-10' );
+list( $started, , , $rt ) = $y_sweep( '2031-08-07' );
+$c_run                     = $run_of_person( $c, $started );
+yaymatik_due_dev_run( $rt, [ $c_run ] );
+$wpdb->update( RunStore::table(), [ 'wait_until' => '2032-12-01 07:00:00' ], [ 'id' => $c_run ] );
+list( $started ) = $y_sweep( '2032-08-07' );
+$c_new           = $run_of_person( $c, $started );
+$c_old           = RunStore::find( $c_run );
+$ok(
+    $c_new && RunStore::STATUS_WAITING === ( $c_old['status'] ?? '' ) && '2032-12-01 07:00:00' === ( $c_old['wait_until'] ?? '' ) && '2031-08-10' === $y_link( $c_run ) && '2032-08-10' === $y_link( $c_new ),
+    sprintf( 'last year’s waiting run stays %s on %s; this year’s sweep starts run %d on %s', $c_old['status'] ?? 'gone', $y_link( $c_run ), $c_new, $c_new ? $y_link( $c_new ) : 'none' )
+);
+WorkflowStore::deactivate( $y_waits );
 update_option( CHECK_DUE_STATE, $state, false );
 echo $fails ? "{$fails} check(s) failed.\n" : '';

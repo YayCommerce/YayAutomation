@@ -21,7 +21,8 @@ use YayMatik\Workflow\Core\Runtime\Worker;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Storage\RunStore;
 
-const YAYMATIK_DUE_TRIGGER = 'acme_rewards_reward_expires';
+/** The example's due-date triggers: Reward expires, then the two yearly ones. */
+const YAYMATIK_DUE_TRIGGERS = [ 'acme_rewards_reward_expires', 'acme_rewards_birthday', 'acme_rewards_member_anniversary' ];
 
 /** The time is fixed; the slice budget counts real seconds. */
 final class Yaymatik_Due_Clock implements Clock {
@@ -234,13 +235,14 @@ function yaymatik_due_dev_moved( int $id ): string {
 }
 
 /**
- * "Run 12 (reward 7)".
+ * "Run 12 (reward 7)", or "Run 12 (customer 5)" on a yearly trigger.
  *
  * @param array $run
  */
 function yaymatik_due_dev_name( array $run ): string {
     $item = $run['scope']['trigger']['due_item'] ?? '';
-    return "Run {$run['id']}" . ( '' === $item ? '' : " (reward {$item})" );
+    $what = YAYMATIK_DUE_TRIGGERS[0] === ( $run['trigger_id'] ?? '' ) ? 'reward' : 'customer';
+    return "Run {$run['id']}" . ( '' === $item ? '' : " ({$what} {$item})" );
 }
 
 /**

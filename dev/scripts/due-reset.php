@@ -1,8 +1,9 @@
 <?php
 /**
- * For due-reset.sh, in wp-cli: deletes the workflows on the example's "Reward expires" trigger with their runs, run links and
- * jobs, the coupons those runs made, the example's rewards and expiry rows, every due-date claim, the trigger's pending sweep
- * pages and change jobs, the sweep's day markers and the list's diagnostics.
+ * For due-reset.sh, in wp-cli: deletes the workflows on the example's due-date triggers (Reward expires, Customer birthday,
+ * Membership anniversary) with their runs, run links and jobs, the coupons those runs made, the example's rewards, expiry rows
+ * and customer dates, every due-date claim, the triggers' pending sweep pages and change jobs, the sweep's day markers and the
+ * lists' diagnostics.
  *
  * @package YayMatik
  */
@@ -24,7 +25,7 @@ use YayMatik\Workflow\Core\Storage\WorkflowStore;
 yaymatik_due_dev_only();
 global $wpdb;
 
-$workflows = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE trigger_id = %s', Schema::table( Schema::WORKFLOWS ), YAYMATIK_DUE_TRIGGER ) ) );
+$workflows = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE trigger_id IN (%s, %s, %s)', Schema::table( Schema::WORKFLOWS ), ...YAYMATIK_DUE_TRIGGERS ) ) );
 $runs      = $workflows ? array_map( 'intval', $wpdb->get_col( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id IN (' . implode( ',', $workflows ) . ')' ) ) : [];
 $links     = $runs ? (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . DueRunStore::table() . ' WHERE run_id IN (' . implode( ',', $runs ) . ')' ) : 0;
 $coupons   = 0;
@@ -55,7 +56,7 @@ foreach ( [ DueSweep::PAGE_HOOK, DueChangeJob::HOOK ] as $hook ) {
             'per_page' => -1,
         ]
     ) as $action ) {
-        if ( YAYMATIK_DUE_TRIGGER === ( $action->get_args()[0] ?? '' ) ) {
+        if ( in_array( $action->get_args()[0] ?? '', YAYMATIK_DUE_TRIGGERS, true ) ) {
             as_unschedule_action( $hook, $action->get_args(), $action->get_group() );
         }
     }
@@ -69,16 +70,21 @@ foreach ( $rewards as $id ) {
 if ( $rewards ) {
     $wpdb->query( "DELETE FROM {$table}" );
 }
+$dates = Acme_Rewards::dates_table();
+$dates = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $dates ) ) ? (int) $wpdb->query( "DELETE FROM {$dates}" ) : 0;
 $claims  = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE subject LIKE %s', Schema::table( Schema::TRIGGER_CLAIMS ), 'due:%' ) );
 $options = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'yaymatik_due_swept_' ) . '%' ) );
 wp_cache_flush();
 delete_option( Acme_Rewards::FIND_FAILS );
-// The diagnostics of the reward list and find (FIND_FAILS makes find throw), so Health check › Extensions is clean again. Keyed
-// by module and callback: Diagnostics::record() finds an entry by its key.
-$ours   = [ 'list ' . YAYMATIK_DUE_TRIGGER, 'find ' . YAYMATIK_DUE_TRIGGER, 'list ' . YAYMATIK_DUE_TRIGGER . ' slow', 'find ' . YAYMATIK_DUE_TRIGGER . ' slow' ];
+// The diagnostics of the lists and finds (FIND_FAILS makes the reward find throw), so Health check › Extensions is clean again.
+// Keyed by module and callback: Diagnostics::record() finds an entry by its key.
+$ours = [];
+foreach ( YAYMATIK_DUE_TRIGGERS as $trigger_id ) {
+    array_push( $ours, "list {$trigger_id}", "find {$trigger_id}", "list {$trigger_id} slow", "find {$trigger_id} slow" );
+}
 $errors = (array) get_option( Diagnostics::OPTION, [] );
 $kept   = array_filter( $errors, fn( $entry ) => ! in_array( $entry['callback'] ?? '', $ours, true ) );
 $noted  = count( $errors ) - count( $kept );
 update_option( Diagnostics::OPTION, $kept );
 
-printf( "Deleted %d workflow(s), %d run(s), %d run link(s), %d coupon(s), %d reward(s), %d due-date claim(s), %d sweep marker(s), %d diagnostic(s).\n", count( $workflows ), count( $runs ), $links, $coupons, count( $rewards ), $claims, $options, $noted );
+printf( "Deleted %d workflow(s), %d run(s), %d run link(s), %d coupon(s), %d reward(s), %d customer date(s), %d due-date claim(s), %d sweep marker(s), %d diagnostic(s).\n", count( $workflows ), count( $runs ), $links, $coupons, count( $rewards ), $dates, $claims, $options, $noted );
