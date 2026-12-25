@@ -1,0 +1,2535 @@
+[
+  {
+    "id": "cart-reminder",
+    "name": "Cart reminder",
+    "description": "An hour after a cart is abandoned, email the shopper their cart. Stops as soon as they order.",
+    "category": "recover_carts",
+    "workflow": "abandoned_cart",
+    "createdAt": "2026-11-02",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "cart_abandoned",
+            "config": {}
+          }
+        },
+        {
+          "id": "wait-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 1,
+                "unit": "hours"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 340
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "You left something in your cart",
+              "heading": "Your cart is saved",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>We saved the items you left at {{ site.name }}:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-wait-1",
+          "source": "trigger",
+          "target": "wait-1"
+        },
+        {
+          "id": "e-wait-1-email-1",
+          "source": "wait-1",
+          "target": "email-1"
+        }
+      ]
+    }
+  },
+  {
+    "id": "checkout-reminder",
+    "name": "Checkout reminder",
+    "description": "An hour after a checkout is abandoned, email the shopper the order they started. Stops as soon as they order.",
+    "category": "recover_carts",
+    "workflow": "abandoned_checkout",
+    "createdAt": "2026-11-02",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "checkout_abandoned",
+            "config": {}
+          }
+        },
+        {
+          "id": "wait-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 1,
+                "unit": "hours"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 340
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Did something go wrong at checkout?",
+              "heading": "Finish your order",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>You were almost done. Your order isn’t placed yet, and your items are saved:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>If something went wrong, reply to this email and we’ll help.</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-wait-1",
+          "source": "trigger",
+          "target": "wait-1"
+        },
+        {
+          "id": "e-wait-1-email-1",
+          "source": "wait-1",
+          "target": "email-1"
+        }
+      ]
+    }
+  },
+  {
+    "id": "checkout-reminder-coupon",
+    "name": "Checkout reminder + coupon",
+    "description": "A reminder after 1 hour, then a 10% off coupon valid for 7 days after 1 day. Stops as soon as they order.",
+    "category": "recover_carts",
+    "workflow": "abandoned_checkout",
+    "createdAt": "2026-11-02",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "checkout_abandoned",
+            "config": {}
+          }
+        },
+        {
+          "id": "wait-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 1,
+                "unit": "hours"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 340
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Did something go wrong at checkout?",
+              "heading": "Finish your order",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>You were almost done. Your order isn’t placed yet, and your items are saved:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>If something went wrong, reply to this email and we’ll help.</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        },
+        {
+          "id": "wait-2",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 510
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 23,
+                "unit": "hours"
+              }
+            }
+          }
+        },
+        {
+          "id": "coupon",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 680
+          },
+          "data": {
+            "block": "generate_coupon",
+            "config": {
+              "discount_type": "percent",
+              "amount": 10,
+              "expiry_days": 7,
+              "minimum_spend": null,
+              "individual_use": false,
+              "limit_to_customer": true,
+              "code_prefix": "YM"
+            }
+          }
+        },
+        {
+          "id": "email-2",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 850
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "{{ steps.coupon.amount }} off to finish your order",
+              "heading": "Your order is still waiting",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Use this coupon for {{ steps.coupon.amount }} off your order:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-wait-1",
+          "source": "trigger",
+          "target": "wait-1"
+        },
+        {
+          "id": "e-wait-1-email-1",
+          "source": "wait-1",
+          "target": "email-1"
+        },
+        {
+          "id": "e-email-1-wait-2",
+          "source": "email-1",
+          "target": "wait-2"
+        },
+        {
+          "id": "e-wait-2-coupon",
+          "source": "wait-2",
+          "target": "coupon"
+        },
+        {
+          "id": "e-coupon-email-2",
+          "source": "coupon",
+          "target": "email-2"
+        }
+      ]
+    }
+  },
+  {
+    "id": "high-value-order-alert",
+    "name": "High-value order alert",
+    "description": "Email the store team when an order of an amount you choose or more is paid, so big orders get attention fast.",
+    "category": "alerts",
+    "workflow": "high_value_order_alert",
+    "createdAt": "2026-09-28",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "order_status_changed",
+            "config": {
+              "from": [
+                "pending",
+                "on-hold",
+                "failed"
+              ],
+              "to": [
+                "processing",
+                "completed"
+              ],
+              "only_checkout": false
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.total",
+                  "operator": "greater_or_equal",
+                  "value": "500"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "send_internal_email",
+            "config": {
+              "recipients": "",
+              "subject": "High-value order {{ order.number }} - {{ order.total }}",
+              "message": "A high-value order was placed on {{ site.name }}.\n\nOrder: {{ order.number }}\nTotal: {{ order.total }}\nCustomer: {{ customer.first_name }} {{ customer.last_name }} ({{ customer.email }})\n\nItems:\n{{ order.items }}"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-email",
+          "source": "condition",
+          "target": "email",
+          "sourceHandle": "then"
+        }
+      ]
+    }
+  },
+  {
+    "id": "first-order-thank-you-discount",
+    "name": "First-order thank-you: % off next order",
+    "description": "Thank customers when their first order is completed, with a 10% off coupon for their next order, valid for 30 days.",
+    "category": "post_purchase",
+    "workflow": "first_order_thank_you",
+    "createdAt": "2026-10-07",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "order_status_changed",
+            "config": {
+              "from": [],
+              "to": [
+                "completed"
+              ],
+              "only_checkout": false
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "customer.is_first_order",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "coupon",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "generate_coupon",
+            "config": {
+              "discount_type": "percent",
+              "amount": 10,
+              "expiry_days": 30,
+              "minimum_spend": null,
+              "individual_use": false,
+              "limit_to_customer": true,
+              "code_prefix": "YM"
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Thanks for your first order — a gift for your next one",
+              "heading": "Thanks for shopping with us",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thank you for your first order with {{ site.name }}. We hope you love it!</p>\n<p>As a thank you, here is {{ steps.coupon.amount }} off your next order:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>Enter the code at checkout to use it.</p>\n<p>See you again soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-coupon",
+          "source": "condition",
+          "target": "coupon",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-coupon-email",
+          "source": "coupon",
+          "target": "email"
+        }
+      ]
+    }
+  },
+  {
+    "id": "first-order-thank-you-free-shipping",
+    "name": "First-order thank-you: free shipping",
+    "description": "Thank customers when their first order is completed, with a free shipping coupon for their next order, valid for 30 days.",
+    "category": "post_purchase",
+    "workflow": "first_order_thank_you",
+    "createdAt": "2026-10-07",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "order_status_changed",
+            "config": {
+              "from": [],
+              "to": [
+                "completed"
+              ],
+              "only_checkout": false
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "customer.is_first_order",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "coupon",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "generate_coupon",
+            "config": {
+              "discount_type": "free_shipping",
+              "amount": null,
+              "expiry_days": 30,
+              "minimum_spend": null,
+              "individual_use": false,
+              "limit_to_customer": true,
+              "code_prefix": "YM"
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Thanks for your first order — a gift for your next one",
+              "heading": "Thanks for shopping with us",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thank you for your first order with {{ site.name }}. We hope you love it!</p>\n<p>As a thank you, your next order ships free:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>Enter the code at checkout to use it.</p>\n<p>See you again soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-coupon",
+          "source": "condition",
+          "target": "coupon",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-coupon-email",
+          "source": "coupon",
+          "target": "email"
+        }
+      ]
+    }
+  },
+  {
+    "id": "review-request",
+    "name": "Review request",
+    "description": "7 days after an order is completed, ask for a review of each product the customer hasn’t reviewed yet.",
+    "category": "post_purchase",
+    "workflow": "review_request",
+    "createdAt": "2026-11-03",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "order_status_changed",
+            "config": {
+              "from": [],
+              "to": [
+                "completed"
+              ],
+              "only_checkout": false
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.has_products_not_reviewed",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "wait",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 7,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "still-valid",
+          "kind": "condition",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.status",
+                  "operator": "is",
+                  "value": "completed",
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.has_products_not_reviewed",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -400,
+            "y": 680
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "How did your order go?",
+              "heading": "Tell us what you think",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thanks again for order {{ order.number }}. If you have a minute, tell other shoppers what you think:</p>\n<p>{{ order.review_products }}</p>\n<p>It takes a minute and helps a lot.</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-wait",
+          "source": "condition",
+          "target": "wait",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-wait-still-valid",
+          "source": "wait",
+          "target": "still-valid"
+        },
+        {
+          "id": "e-still-valid-email",
+          "source": "still-valid",
+          "target": "email",
+          "sourceHandle": "then"
+        }
+      ]
+    }
+  },
+  {
+    "id": "welcome-email",
+    "name": "Welcome email",
+    "description": "When a customer creates an account, welcome them with links to their account and the shop.",
+    "category": "customer_lifecycle",
+    "workflow": "welcome",
+    "createdAt": "2026-11-03",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "customer_account_created",
+            "config": {}
+          }
+        },
+        {
+          "id": "email-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Welcome to {{ site.name }}",
+              "heading": "Welcome to {{ site.name }}",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Your account is ready. You can track orders, save addresses and check out faster next time.</p>\n<p>{{ site.welcome_links }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-email-1",
+          "source": "trigger",
+          "target": "email-1"
+        }
+      ]
+    }
+  },
+  {
+    "id": "daily-order-digest",
+    "name": "Daily order digest",
+    "description": "Every morning, email the store team how many orders came in over the last 24 hours and what they added up to.",
+    "category": "alerts",
+    "workflow": "daily_order_digest",
+    "createdAt": "2026-12-14",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "interval",
+            "config": {
+              "unit": "days",
+              "every_minutes": "15",
+              "every_hours": "1",
+              "every_days": "1",
+              "time": "08:00",
+              "weekdays": []
+            }
+          }
+        },
+        {
+          "id": "orders",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "get_orders",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.status",
+                  "operator": "is_any_of",
+                  "value": [
+                    "processing",
+                    "completed"
+                  ],
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.created_date",
+                  "operator": "in_last",
+                  "value": "24",
+                  "unit": "hours",
+                  "valueType": "value"
+                }
+              ],
+              "sort": "desc"
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 340
+          },
+          "data": {
+            "block": "send_internal_email",
+            "config": {
+              "recipients": "",
+              "subject": "Orders in the last 24 hours on {{ site.name }}",
+              "message": "{{ steps.orders.count }} orders, {{ steps.orders.total }} in the last 24 hours."
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-orders",
+          "source": "trigger",
+          "target": "orders"
+        },
+        {
+          "id": "e-orders-email",
+          "source": "orders",
+          "target": "email"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cart-series",
+    "name": "Cart 3-email series",
+    "description": "Three reminders with the shopper’s cart: after 1 hour, 1 day and 3 days. Stops as soon as they order.",
+    "category": "recover_carts",
+    "workflow": "abandoned_cart",
+    "createdAt": "2026-11-02",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "cart_abandoned",
+            "config": {}
+          }
+        },
+        {
+          "id": "wait-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 1,
+                "unit": "hours"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 340
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "You left something in your cart",
+              "heading": "Your cart is saved",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>We saved the items you left at {{ site.name }}:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        },
+        {
+          "id": "wait-2",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 510
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 23,
+                "unit": "hours"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-2",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 680
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Still thinking it over?",
+              "heading": "Your cart is waiting",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Your cart is still saved. Pick up where you left off:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        },
+        {
+          "id": "wait-3",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 850
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 2,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-3",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 1020
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Last reminder about your cart",
+              "heading": "Your cart is still here",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>This is our last reminder. Your items are one click away:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-wait-1",
+          "source": "trigger",
+          "target": "wait-1"
+        },
+        {
+          "id": "e-wait-1-email-1",
+          "source": "wait-1",
+          "target": "email-1"
+        },
+        {
+          "id": "e-email-1-wait-2",
+          "source": "email-1",
+          "target": "wait-2"
+        },
+        {
+          "id": "e-wait-2-email-2",
+          "source": "wait-2",
+          "target": "email-2"
+        },
+        {
+          "id": "e-email-2-wait-3",
+          "source": "email-2",
+          "target": "wait-3"
+        },
+        {
+          "id": "e-wait-3-email-3",
+          "source": "wait-3",
+          "target": "email-3"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cart-series-coupon",
+    "name": "Cart 3-email series + coupon",
+    "description": "Three reminders with the shopper’s cart; the last adds a 10% off coupon valid for 7 days. Stops as soon as they order.",
+    "category": "recover_carts",
+    "workflow": "abandoned_cart",
+    "createdAt": "2026-11-02",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "cart_abandoned",
+            "config": {}
+          }
+        },
+        {
+          "id": "wait-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 1,
+                "unit": "hours"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 340
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "You left something in your cart",
+              "heading": "Your cart is saved",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>We saved the items you left at {{ site.name }}:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        },
+        {
+          "id": "wait-2",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 510
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 23,
+                "unit": "hours"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-2",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 680
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Still thinking it over?",
+              "heading": "Your cart is waiting",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Your cart is still saved. Pick up where you left off:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        },
+        {
+          "id": "wait-3",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 850
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 2,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "coupon",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 1020
+          },
+          "data": {
+            "block": "generate_coupon",
+            "config": {
+              "discount_type": "percent",
+              "amount": 10,
+              "expiry_days": 7,
+              "minimum_spend": null,
+              "individual_use": false,
+              "limit_to_customer": true,
+              "code_prefix": "YM"
+            }
+          }
+        },
+        {
+          "id": "email-3",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 1190
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "{{ steps.coupon.amount }} off the cart you left",
+              "heading": "A little something to help you decide",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Use this coupon for {{ steps.coupon.amount }} off your order:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-wait-1",
+          "source": "trigger",
+          "target": "wait-1"
+        },
+        {
+          "id": "e-wait-1-email-1",
+          "source": "wait-1",
+          "target": "email-1"
+        },
+        {
+          "id": "e-email-1-wait-2",
+          "source": "email-1",
+          "target": "wait-2"
+        },
+        {
+          "id": "e-wait-2-email-2",
+          "source": "wait-2",
+          "target": "email-2"
+        },
+        {
+          "id": "e-email-2-wait-3",
+          "source": "email-2",
+          "target": "wait-3"
+        },
+        {
+          "id": "e-wait-3-coupon",
+          "source": "wait-3",
+          "target": "coupon"
+        },
+        {
+          "id": "e-coupon-email-3",
+          "source": "coupon",
+          "target": "email-3"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cross-sell-first-time-buyers",
+    "name": "Cross-sell to first-time buyers",
+    "description": "7 days after a first order is completed, suggest products that go well with what the customer bought.",
+    "category": "post_purchase",
+    "workflow": "cross_sell_upsell",
+    "createdAt": "2026-10-07",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "order_status_changed",
+            "config": {
+              "from": [],
+              "to": [
+                "completed"
+              ],
+              "only_checkout": false
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "customer.paid_order_count",
+                  "operator": "equal",
+                  "value": "1",
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.has_cross_sells",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "wait",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 7,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "still-valid",
+          "kind": "condition",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.status",
+                  "operator": "is",
+                  "value": "completed",
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.has_cross_sells",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -400,
+            "y": 680
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Picked for you, {{ customer.first_name }}",
+              "heading": "You might also like",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thanks again for your order {{ order.number }}. These go well with what you bought:</p>\n<p>{{ order.cross_sell_products }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-wait",
+          "source": "condition",
+          "target": "wait",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-wait-still-valid",
+          "source": "wait",
+          "target": "still-valid"
+        },
+        {
+          "id": "e-still-valid-email",
+          "source": "still-valid",
+          "target": "email",
+          "sourceHandle": "then"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cross-sell-repeat-buyers",
+    "name": "Cross-sell to repeat buyers",
+    "description": "7 days after a returning customer’s order is completed, suggest products that go well with what they bought.",
+    "category": "post_purchase",
+    "workflow": "cross_sell_upsell",
+    "createdAt": "2026-10-07",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "order_status_changed",
+            "config": {
+              "from": [],
+              "to": [
+                "completed"
+              ],
+              "only_checkout": false
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "customer.paid_order_count",
+                  "operator": "greater_than",
+                  "value": "1",
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.has_cross_sells",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "wait",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 7,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "still-valid",
+          "kind": "condition",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.status",
+                  "operator": "is",
+                  "value": "completed",
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.has_cross_sells",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -400,
+            "y": 680
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Picked for you, {{ customer.first_name }}",
+              "heading": "You might also like",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thanks again for your order {{ order.number }}. These go well with what you bought:</p>\n<p>{{ order.cross_sell_products }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-wait",
+          "source": "condition",
+          "target": "wait",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-wait-still-valid",
+          "source": "wait",
+          "target": "still-valid"
+        },
+        {
+          "id": "e-still-valid-email",
+          "source": "still-valid",
+          "target": "email",
+          "sourceHandle": "then"
+        }
+      ]
+    }
+  },
+  {
+    "id": "cross-sell-coupon",
+    "name": "Cross-sell with a coupon",
+    "description": "14 days after an order is completed, suggest products that go well with it, with a 10% off coupon valid for 14 days.",
+    "category": "post_purchase",
+    "workflow": "cross_sell_upsell",
+    "createdAt": "2026-10-07",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "order_status_changed",
+            "config": {
+              "from": [],
+              "to": [
+                "completed"
+              ],
+              "only_checkout": false
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.has_cross_sells",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "wait",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 14,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "still-valid",
+          "kind": "condition",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.status",
+                  "operator": "is",
+                  "value": "completed",
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.has_cross_sells",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "coupon",
+          "kind": "action",
+          "position": {
+            "x": -400,
+            "y": 680
+          },
+          "data": {
+            "block": "generate_coupon",
+            "config": {
+              "discount_type": "percent",
+              "amount": 10,
+              "expiry_days": 14,
+              "minimum_spend": null,
+              "individual_use": false,
+              "limit_to_customer": true,
+              "code_prefix": "YM"
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -400,
+            "y": 850
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Picked for you, {{ customer.first_name }}",
+              "heading": "You might also like",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thanks again for your order {{ order.number }}. These go well with what you bought:</p>\n<p>{{ order.cross_sell_products }}</p>\n<p>Use this coupon for {{ steps.coupon.amount }} off your next order:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-wait",
+          "source": "condition",
+          "target": "wait",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-wait-still-valid",
+          "source": "wait",
+          "target": "still-valid"
+        },
+        {
+          "id": "e-still-valid-coupon",
+          "source": "still-valid",
+          "target": "coupon",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-coupon-email",
+          "source": "coupon",
+          "target": "email"
+        }
+      ]
+    }
+  },
+  {
+    "id": "upsell-after-30-days",
+    "name": "Upsell after 30 days",
+    "description": "30 days after an order is completed, suggest upgrades to what the customer bought, with a 15% off coupon valid for 14 days.",
+    "category": "post_purchase",
+    "workflow": "cross_sell_upsell",
+    "createdAt": "2026-10-07",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "order_status_changed",
+            "config": {
+              "from": [],
+              "to": [
+                "completed"
+              ],
+              "only_checkout": false
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.has_upsells",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "wait",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 30,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "still-valid",
+          "kind": "condition",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.status",
+                  "operator": "is",
+                  "value": "completed",
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.has_upsells",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "coupon",
+          "kind": "action",
+          "position": {
+            "x": -400,
+            "y": 680
+          },
+          "data": {
+            "block": "generate_coupon",
+            "config": {
+              "discount_type": "percent",
+              "amount": 15,
+              "expiry_days": 14,
+              "minimum_spend": null,
+              "individual_use": false,
+              "limit_to_customer": true,
+              "code_prefix": "YM"
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -400,
+            "y": 850
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Ready for an upgrade, {{ customer.first_name }}?",
+              "heading": "Upgrade what you love",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>It’s been a month since your order {{ order.number }}. Here are a few upgrades you might like:</p>\n<p>{{ order.upsell_products }}</p>\n<p>Use this coupon for {{ steps.coupon.amount }} off your next order:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-wait",
+          "source": "condition",
+          "target": "wait",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-wait-still-valid",
+          "source": "wait",
+          "target": "still-valid"
+        },
+        {
+          "id": "e-still-valid-coupon",
+          "source": "still-valid",
+          "target": "coupon",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-coupon-email",
+          "source": "coupon",
+          "target": "email"
+        }
+      ]
+    }
+  },
+  {
+    "id": "review-request-reminder",
+    "name": "Review request + reminder",
+    "description": "7 days after an order is completed, ask for a review of each product; a week later, remind once about the ones still not reviewed.",
+    "category": "post_purchase",
+    "workflow": "review_request",
+    "createdAt": "2026-11-03",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "order_status_changed",
+            "config": {
+              "from": [],
+              "to": [
+                "completed"
+              ],
+              "only_checkout": false
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.has_products_not_reviewed",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "wait",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 7,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "still-valid",
+          "kind": "condition",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.status",
+                  "operator": "is",
+                  "value": "completed",
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.has_products_not_reviewed",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -400,
+            "y": 680
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "How did your order go?",
+              "heading": "Tell us what you think",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thanks again for order {{ order.number }}. If you have a minute, tell other shoppers what you think:</p>\n<p>{{ order.review_products }}</p>\n<p>It takes a minute and helps a lot.</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        },
+        {
+          "id": "wait-2",
+          "kind": "action",
+          "position": {
+            "x": -400,
+            "y": 850
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 7,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "still-valid-2",
+          "kind": "condition",
+          "position": {
+            "x": -400,
+            "y": 1020
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "order.status",
+                  "operator": "is",
+                  "value": "completed",
+                  "valueType": "value"
+                },
+                {
+                  "field": "order.has_products_not_reviewed",
+                  "operator": "is_true",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "email-2",
+          "kind": "action",
+          "position": {
+            "x": -600,
+            "y": 1190
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "A quick review?",
+              "heading": "Still have a minute?",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>You haven’t reviewed these yet:</p>\n<p>{{ order.review_products }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-wait",
+          "source": "condition",
+          "target": "wait",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-wait-still-valid",
+          "source": "wait",
+          "target": "still-valid"
+        },
+        {
+          "id": "e-still-valid-email",
+          "source": "still-valid",
+          "target": "email",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-email-wait-2",
+          "source": "email",
+          "target": "wait-2"
+        },
+        {
+          "id": "e-wait-2-still-valid-2",
+          "source": "wait-2",
+          "target": "still-valid-2"
+        },
+        {
+          "id": "e-still-valid-2-email-2",
+          "source": "still-valid-2",
+          "target": "email-2",
+          "sourceHandle": "then"
+        }
+      ]
+    }
+  },
+  {
+    "id": "welcome-series",
+    "name": "Welcome 3-email series",
+    "description": "Three emails after a customer creates an account: a welcome right away, new products after 3 days, an offer to help after 7 days.",
+    "category": "customer_lifecycle",
+    "workflow": "welcome",
+    "createdAt": "2026-11-03",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "customer_account_created",
+            "config": {}
+          }
+        },
+        {
+          "id": "email-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Welcome to {{ site.name }}",
+              "heading": "Welcome to {{ site.name }}",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Your account is ready. You can track orders, save addresses and check out faster next time.</p>\n<p>{{ site.welcome_links }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        },
+        {
+          "id": "wait-1",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 340
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 3,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-2",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 510
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "New in the shop",
+              "heading": "New in the shop",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Here’s what just arrived at {{ site.name }}:</p>\n<p>{{ site.new_products }}</p>\n<p>{{ site.shop_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        },
+        {
+          "id": "wait-2",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 680
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 4,
+                "unit": "days"
+              }
+            }
+          }
+        },
+        {
+          "id": "email-3",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 850
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Anything we can help with?",
+              "heading": "Anything we can help with?",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Reply to this email if you have a question. Your orders and addresses are in your account:</p>\n<p>{{ site.account_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-email-1",
+          "source": "trigger",
+          "target": "email-1"
+        },
+        {
+          "id": "e-email-1-wait-1",
+          "source": "email-1",
+          "target": "wait-1"
+        },
+        {
+          "id": "e-wait-1-email-2",
+          "source": "wait-1",
+          "target": "email-2"
+        },
+        {
+          "id": "e-email-2-wait-2",
+          "source": "email-2",
+          "target": "wait-2"
+        },
+        {
+          "id": "e-wait-2-email-3",
+          "source": "wait-2",
+          "target": "email-3"
+        }
+      ]
+    }
+  },
+  {
+    "id": "win-back-discount",
+    "name": "Win-back + discount",
+    "description": "When a customer hasn’t ordered for 90 days, send a 15% off coupon, valid for 14 days.",
+    "category": "customer_lifecycle",
+    "workflow": "win_back",
+    "createdAt": "2026-11-03",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "customer_inactive",
+            "config": {
+              "days": 90
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "coupon",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "generate_coupon",
+            "config": {
+              "discount_type": "percent",
+              "amount": 15,
+              "expiry_days": 14,
+              "minimum_spend": null,
+              "individual_use": false,
+              "limit_to_customer": true,
+              "code_prefix": "YM"
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "We miss you at {{ site.name }}",
+              "heading": "It’s been a while",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>It’s been a while since your last order. Here’s {{ steps.coupon.amount }} off your next one:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>{{ site.shop_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-coupon",
+          "source": "condition",
+          "target": "coupon",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-coupon-email",
+          "source": "coupon",
+          "target": "email"
+        }
+      ]
+    }
+  },
+  {
+    "id": "win-back-free-shipping",
+    "name": "Win-back + free shipping",
+    "description": "When a customer hasn’t ordered for 90 days, send a free shipping coupon, valid for 14 days.",
+    "category": "customer_lifecycle",
+    "workflow": "win_back",
+    "createdAt": "2026-11-03",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "customer_inactive",
+            "config": {
+              "days": 90
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "all",
+              "rules": [
+                {
+                  "field": "customer.unsubscribed",
+                  "operator": "is_false",
+                  "value": "",
+                  "valueType": "value"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "coupon",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 340
+          },
+          "data": {
+            "block": "generate_coupon",
+            "config": {
+              "discount_type": "free_shipping",
+              "amount": null,
+              "expiry_days": 14,
+              "minimum_spend": null,
+              "individual_use": false,
+              "limit_to_customer": true,
+              "code_prefix": "YM"
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "We miss you at {{ site.name }}",
+              "heading": "It’s been a while",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>It’s been a while since your last order. Here’s free shipping on your next order:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>{{ site.shop_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-condition",
+          "source": "trigger",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-coupon",
+          "source": "condition",
+          "target": "coupon",
+          "sourceHandle": "then"
+        },
+        {
+          "id": "e-coupon-email",
+          "source": "coupon",
+          "target": "email"
+        }
+      ]
+    }
+  },
+  {
+    "id": "login-no-cart",
+    "name": "Logged in, nothing added to cart",
+    "description": "When a customer logs in and adds nothing to the cart within an hour, send a reminder with a link to the shop. Once a week at most.",
+    "category": "customer_lifecycle",
+    "workflow": "login_no_cart",
+    "createdAt": "2026-11-18",
+    "graph": {
+      "nodes": [
+        {
+          "id": "trigger",
+          "kind": "trigger",
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "data": {
+            "block": "customer_logged_in",
+            "config": {
+              "when": [
+                "sign_in",
+                "return"
+              ],
+              "days": 7
+            }
+          }
+        },
+        {
+          "id": "wait",
+          "kind": "action",
+          "position": {
+            "x": 0,
+            "y": 170
+          },
+          "data": {
+            "block": "wait",
+            "config": {
+              "delay": {
+                "value": 1,
+                "unit": "hours"
+              }
+            }
+          }
+        },
+        {
+          "id": "condition",
+          "kind": "condition",
+          "position": {
+            "x": 0,
+            "y": 340
+          },
+          "data": {
+            "block": "condition",
+            "config": {
+              "match": "any",
+              "rules": [
+                {
+                  "field": "customer.last_added_to_cart",
+                  "operator": "is_not_set",
+                  "value": "",
+                  "valueType": "value"
+                },
+                {
+                  "field": "customer.last_added_to_cart",
+                  "operator": "before",
+                  "value": "trigger.time",
+                  "valueType": "variable"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "id": "email",
+          "kind": "action",
+          "position": {
+            "x": -200,
+            "y": 510
+          },
+          "data": {
+            "block": "send_email",
+            "config": {
+              "to": "{{ customer.email }}",
+              "subject": "Still looking around, {{ customer.first_name | default: \"there\" }}?",
+              "heading": "Good to see you again",
+              "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thanks for stopping by {{ site.name }}. Your favorites are a click away:</p>\n<p>{{ site.shop_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+            }
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "e-trigger-wait",
+          "source": "trigger",
+          "target": "wait"
+        },
+        {
+          "id": "e-wait-condition",
+          "source": "wait",
+          "target": "condition"
+        },
+        {
+          "id": "e-condition-email",
+          "source": "condition",
+          "target": "email",
+          "sourceHandle": "then"
+        }
+      ]
+    }
+  }
+]
