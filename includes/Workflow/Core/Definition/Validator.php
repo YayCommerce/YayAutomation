@@ -18,6 +18,7 @@ use YayMatik\Workflow\Core\Steps\Container;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Core\Templates\TemplateRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Utils\Logger;
 use YayMatik\Workflow\Extension\Health\StepIndex;
@@ -34,8 +35,8 @@ final class Validator {
     /**
      * New workflow from the POST body; `status` is ignored, it's created inactive.
      *
-     * @param mixed $input { name?, graph? }.
-     * @return array|\WP_Error [ 'name' => string, 'graph' => array ]
+     * @param mixed $input { name?, graph?, template? }.
+     * @return array|\WP_Error [ 'name' => string, 'graph' => array, 'template' => string|null ]
      */
     public static function prepare_new( $input ) {
         $input = is_array( $input ) ? $input : [];
@@ -44,8 +45,10 @@ final class Validator {
             return $graph;
         }
         return [
-            'name'  => array_key_exists( 'name', $input ) ? self::prepare_name( $input['name'] ) : __( 'New workflow', 'yaymatik-automation-for-woocommerce' ),
-            'graph' => $graph,
+            'name'     => array_key_exists( 'name', $input ) ? self::prepare_name( $input['name'] ) : __( 'New workflow', 'yaymatik-automation-for-woocommerce' ),
+            'graph'    => $graph,
+            // Any other id (a stale tab, a template that is hidden now) is dropped: the draft is still created.
+            'template' => is_string( $input['template'] ?? null ) && null !== TemplateRegistry::group( $input['template'] ) ? $input['template'] : null,
         ];
     }
 

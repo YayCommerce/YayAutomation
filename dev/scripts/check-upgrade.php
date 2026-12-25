@@ -30,6 +30,8 @@
  *                          without a loop still notes the trigger's order
  *   limit / limit-check    item limit 10 and an order of 12 items: the loop stops at 10 with its note, the run completes
  *   manual                 the 1.0 paid workflow test-runs on its order without moving its stats; a new Manual workflow runs now
+ *   template               the inactive 1.0 workflow opens with settings.template null, activates, and its similar list is [];
+ *                          deactivated again
  *   interval / interval-check  an active Interval workflow has exactly one pending tick action; after the plugin was deactivated and
  *                          activated again, still exactly one; the workflow is deleted at the end of the check
  * Prints PASS / FAIL lines. Run through check-upgrade.sh.
@@ -1112,9 +1114,10 @@ switch ( $phase ) {
                 ],
                 'replaces'      => [],
                 'transactional' => false,
+                'template'      => null,
             ] !== $flow['settings']
         );
-        $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit, replaces no feature and is not transactional-only' );
+        $ok( ! $no_limit, 'workflows: every 1.0 workflow reads as no run limit, replaces no feature, is not transactional-only and has no template id' );
         // A Lite→Pro update turns the Pro steps the Lite catalog listed as inactive or missing into live ones; a field's help is copy.
         $lost_paths = array_values( array_filter( $gains( $before['catalog'], json_decode( (string) wp_json_encode( \YayMatik\Workflow\Core\Definition\Catalog::to_client() ), true ) ), fn( string $path ) => ! preg_match( '#^/(inactiveSteps|proMissing)/|/help$#', $path ) ) );
         $ok( ! $lost_paths, 'Catalog: the new build only adds to the 1.0 catalog' . ( $lost_paths ? ' (changed: ' . implode( ', ', array_slice( $lost_paths, 0, 8 ) ) . ')' : '' ) );
@@ -1902,6 +1905,22 @@ switch ( $phase ) {
         }
         WorkflowStore::deactivate( $manual_id );
         WorkflowStore::delete( $manual_id );
+        break;
+
+    case 'template':
+        // The inactive 1.0 workflow has no template id: it opens, activates beside the active one on the same trigger, and Activate
+        // names nothing. Deactivated again, so the later phases see it off.
+        wp_set_current_user( 1 );
+        $flow   = (int) get_option( 'yaymatik_upgrade_check' )['inactive'];
+        $opened = rest_do_request( new WP_REST_Request( 'GET', "/yaymatik/v1/workflows/{$flow}" ) );
+        $ok( 200 === $opened->get_status() && array_key_exists( 'template', $opened->get_data()['settings'] ) && null === $opened->get_data()['settings']['template'], 'Template: a 1.0 workflow opens with settings.template null' );
+        $done = rest_do_request( new WP_REST_Request( 'POST', "/yaymatik/v1/workflows/{$flow}/activate" ) );
+        $ok( 200 === $done->get_status() && 'active' === WorkflowStore::find( $flow )['status'], 'Template: it activates (' . $done->get_status() . ')' );
+        $similar = rest_do_request( new WP_REST_Request( 'GET', "/yaymatik/v1/workflows/{$flow}/similar" ) );
+        $ok( 200 === $similar->get_status() && [] === $similar->get_data(), 'Template: its similar list is [] (' . wp_json_encode( $similar->get_data() ) . ')' );
+        if ( 200 === $done->get_status() ) {
+            WorkflowStore::deactivate( $flow );
+        }
         break;
 
     case 'call-check':

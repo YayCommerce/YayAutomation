@@ -21,6 +21,11 @@ abstract class CrossSellTemplate extends Template {
         return '2026-10-07';
     }
 
+    /** Each version is for different orders (first-time buyers, repeat buyers, upsells). */
+    public function runs_with_versions(): bool {
+        return true;
+    }
+
     /**
      * @param array[]    $audience    Who the template is for, checked before waiting.
      * @param array      $suggestions "Has cross-sells / upsells", checked before and after waiting.

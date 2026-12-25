@@ -21,6 +21,7 @@ use YayMatik\Workflow\Core\Runtime\VersionGraphSource;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
+use YayMatik\Workflow\Core\Templates\SimilarWorkflows;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Triggers\Manual;
@@ -128,6 +129,16 @@ class RestAPI {
             [
                 'methods'             => \WP_REST_Server::DELETABLE,
                 'callback'            => [ $this, 'discard_draft' ],
+                'permission_callback' => [ $this, 'can_manage' ],
+            ]
+        );
+
+        register_rest_route(
+            self::REST_NAMESPACE,
+            '/workflows/(?P<id>\d+)/similar',
+            [
+                'methods'             => \WP_REST_Server::READABLE,
+                'callback'            => [ $this, 'similar_workflows' ],
                 'permission_callback' => [ $this, 'can_manage' ],
             ]
         );
@@ -583,7 +594,7 @@ class RestAPI {
         if ( is_wp_error( $workflow ) ) {
             return $workflow;
         }
-        $created = WorkflowStore::create( $workflow['name'], $workflow['graph'] );
+        $created = WorkflowStore::create( $workflow['name'], $workflow['graph'], false, $workflow['template'] );
         if ( is_wp_error( $created ) ) {
             return $created;
         }
@@ -831,6 +842,16 @@ class RestAPI {
                 fn( int $id ) => WorkflowStore::save_draft( $id, null )
             )
         );
+    }
+
+    /**
+     * Active workflows doing the same job, `[ { id, name } ]`: the Activate dialog's notice.
+     *
+     * @param \WP_REST_Request $request
+     */
+    public function similar_workflows( \WP_REST_Request $request ) {
+        $workflow = WorkflowStore::find( (int) $request['id'] );
+        return $workflow ? rest_ensure_response( SimilarWorkflows::of( $workflow ) ) : $this->not_found();
     }
 
     /**

@@ -28,4 +28,9 @@ abstract class Template {
 
     /** The chain in `TemplateBuilder`'s format, the trigger first. */
     abstract public function steps(): array;
+
+    /** Its versions may all be active together without a warning. */
+    public function runs_with_versions(): bool {
+        return false;
+    }
 }

@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { Workflow, WorkflowHandover } from '@yaymatik/types';
-import { ChevronDown, Pencil, Trash2 } from 'lucide-react';
+import { ChevronDown, Pencil, Trash2, TriangleAlert } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -35,7 +36,12 @@ import { Label } from '@/components/ui/label';
 import { toast } from '@/components/ui/sonner';
 import { FieldDialog } from '@/components/widget/FieldDialog';
 import { ApiError } from '../../api/workflow.api';
-import { useDeleteWorkflowMutation, useUpdateWorkflowMutation, workflowKeys } from '../../api/workflow.query';
+import {
+  useDeleteWorkflowMutation,
+  useSimilarWorkflowsQuery,
+  useUpdateWorkflowMutation,
+  workflowKeys,
+} from '../../api/workflow.query';
 import { deleteNotes } from '../../model/deleteNotes';
 import { messages } from '../../model/messages';
 import type { ActivateOptions } from './useActivateWorkflow';
@@ -261,12 +267,14 @@ export function ConfirmDialog({
 
 /** `hasDraft`: Activate makes the saved content live, so say the draft changes aren't included. */
 export function ActivateDialog({
+  workflowId,
   name,
   hasDraft,
   handovers = [],
   onConfirm,
   ...props
 }: Omit<ConfirmProps, 'onConfirm'> & {
+  workflowId: string;
   name: string;
   hasDraft?: boolean;
   handovers?: WorkflowHandover[];
@@ -284,6 +292,9 @@ export function ActivateDialog({
   const giveBack = offers
     .filter((offer) => offer.handedOver && declined.includes(offer.feature))
     .map((offer) => offer.feature);
+  // Only an answer fetched since this opening: while it loads, or if it fails, no notice, and Activate still works.
+  const similar = useSimilarWorkflowsQuery(workflowId, !!props.open);
+  const others = similar.isFetching ? [] : (similar.data ?? []);
   return (
     <ConfirmDialog
       {...props}
@@ -311,6 +322,23 @@ export function ActivateDialog({
       }
       confirmLabel={__('Activate', 'yaymatik-automation-for-woocommerce')}
     >
+      {others.length > 0 && (
+        <Alert variant="muted">
+          <TriangleAlert aria-hidden />
+          <AlertDescription className="text-foreground">
+            {sprintf(
+              /* translators: %s: workflow names in quotes */
+              _n(
+                '%s is already active and does a similar job. Both can run for the same event, so people may get two messages.',
+                '%s are already active and do a similar job. They can all run for the same event, so people may get several messages.',
+                others.length,
+                'yaymatik-automation-for-woocommerce',
+              ),
+              others.map((other) => `“${other.name}”`).join(', '),
+            )}
+          </AlertDescription>
+        </Alert>
+      )}
       {offers.map((offer) => (
         <HandOverChoice
           key={offer.feature}

@@ -216,15 +216,16 @@ final class WorkflowStore {
     /**
      * New inactive workflow.
      *
-     * @param string $name
-     * @param array  $graph
-     * @param bool   $hidden A broadcast's: left out of every list, count and trigger lookup.
+     * @param string      $name
+     * @param array       $graph
+     * @param bool        $hidden   A broadcast's: left out of every list, count and trigger lookup.
+     * @param string|null $template The library template it is made from.
      * @return array|\WP_Error
      */
-    public static function create( string $name, array $graph, bool $hidden = false ) {
+    public static function create( string $name, array $graph, bool $hidden = false, ?string $template = null ) {
         $id    = 0;
         $saved = self::transaction(
-            function () use ( $name, $graph, $hidden, &$id ) {
+            function () use ( $name, $graph, $hidden, $template, &$id ) {
                 global $wpdb;
                 $time = current_time( 'mysql', true );
                 $ok   = $wpdb->insert(
@@ -236,8 +237,8 @@ final class WorkflowStore {
                         'hidden'     => $hidden ? 1 : 0,
                         'created_at' => $time,
                         'updated_at' => $time,
-                    ],
-                    [ '%s', '%s', '%s', '%d', '%s', '%s' ]
+                    ] + ( null === $template ? [] : [ 'settings' => (string) wp_json_encode( [ 'template' => $template ] ) ] ),
+                    array_merge( [ '%s', '%s', '%s', '%d', '%s', '%s' ], null === $template ? [] : [ '%s' ] )
                 );
                 if ( ! $ok ) {
                     return false;

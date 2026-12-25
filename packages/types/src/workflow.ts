@@ -102,6 +102,8 @@ export interface WorkflowSettings {
   replaces: string[];
   /** Emails every customer, unsubscribed or not, with no unsubscribe link. Never with a cart trigger. */
   transactional: boolean;
+  /** The library template it was made from; null for one made from scratch, or before 1.1. */
+  template: string | null;
 }
 
 /** A plugin's own automation this workflow sends too, or was handed. */

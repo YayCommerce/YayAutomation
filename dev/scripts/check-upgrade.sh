@@ -145,6 +145,8 @@ report "$(phase call)"
 report "$(phase call-check)"
 # A test run of a 1.0 workflow and a Run now saved after the update.
 report "$(phase manual)"
+# A 1.0 workflow has no template id: it opens, activates and Activate names nothing.
+report "$(phase template)"
 # The run limit on a 1.0 workflow, last: it refuses the next start of the paid workflow.
 report "$(phase runlimit)"
 report "$(phase runlimit-check)"

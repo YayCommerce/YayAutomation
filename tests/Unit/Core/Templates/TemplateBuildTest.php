@@ -5,14 +5,17 @@ use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\SpyTemplate;
 use YayMatik\Tests\Support\SpyTemplateModule;
 use YayMatik\Workflow\Core\Data\DataRegistry;
+use YayMatik\Workflow\Core\Definition\GraphSchema;
+use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
+use YayMatik\Workflow\Core\Templates\SimilarWorkflows;
 use YayMatik\Workflow\Core\Templates\TemplateRegistry;
 use YayMatik\Workflow\Extension\Health\StepIndex;
 use YayMatik\Workflow\ModuleRegistry;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 
-/** A core template's chain is built only when the catalog is sent: never by a registry rebuild or the step index. */
+/** A core template's chain is built only when the catalog is sent: never by a registry rebuild, create or the Activate warning. */
 final class TemplateBuildTest extends TestCase {
 
     private const STATE = [
@@ -68,6 +71,21 @@ final class TemplateBuildTest extends TestCase {
         // A rebuild: modules() also refreshes the step index.
         $this->assertArrayHasKey( 'spy', ModuleRegistry::modules() );
         StepRegistry::all();
+        $this->assertSame(
+            [
+                'workflow' => 'spy',
+                'together' => false,
+            ],
+            TemplateRegistry::group( SpyTemplate::ID )
+        );
+        $this->assertSame( SpyTemplate::ID, Validator::prepare_new( [ 'template' => SpyTemplate::ID ] )['template'] );
+        $workflow = [
+            'id'       => '1',
+            'status'   => 'active',
+            'settings' => [ 'template' => SpyTemplate::ID ],
+            'graph'    => GraphSchema::blank(),
+        ];
+        $this->assertSame( [ '2' ], array_column( SimilarWorkflows::among( $workflow, [ [ 'id' => '2' ] + $workflow ] ), 'id' ) );
         $this->assertSame( 0, SpyTemplate::$built );
 
         $this->assertContains( SpyTemplate::ID, array_column( TemplateRegistry::to_client(), 'id' ) );

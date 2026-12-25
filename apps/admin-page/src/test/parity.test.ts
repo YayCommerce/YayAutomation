@@ -168,7 +168,7 @@ describe('PHP ↔ TS parity', () => {
     const dataKeys = phpDataKeys;
 
     it.skipIf(template.plugin)('has a "Most popular" rank for its workflow', () => {
-      // No rank yet: it sorts after the ranked workflows, as it always has.
+      // Unranked: sorts after the ranked workflows.
       if (template.workflow === 'login_no_cart') return;
       expect(workflowRank[template.workflow], template.workflow).toBeDefined();
     });

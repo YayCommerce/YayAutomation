@@ -130,6 +130,7 @@ function RowDialogs({
         onOpenChange={closeOnDismiss}
         onConfirm={(choice) => void activate(choice).finally(onClose)}
         pending={pending}
+        workflowId={workflow.id}
         name={workflow.name}
         handovers={workflow.handovers}
         hasDraft={!!workflow.draft}

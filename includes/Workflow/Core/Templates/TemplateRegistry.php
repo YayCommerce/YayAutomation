@@ -44,6 +44,34 @@ final class TemplateRegistry {
     }
 
     /**
+     * The workflow of a template id a module lists and doesn't hide, and whether its versions run together, without building it; else null.
+     *
+     * @param string $id
+     * @return array{workflow: string, together: bool}|null
+     */
+    public static function group( string $id ): ?array {
+        $modules = ModuleRegistry::modules();
+        foreach ( self::templates( $modules ) as $template ) {
+            if ( $template->id() === $id ) {
+                return [
+                    'workflow' => $template->workflow(),
+                    'together' => $template->runs_with_versions(),
+                ];
+            }
+        }
+        foreach ( $modules as $module ) {
+            if ( ! $module instanceof ExtensionModule || ! isset( $module->templates()[ $id ] ) ) {
+                continue;
+            }
+            return isset( StepIndex::hidden_templates()[ $id ] ) ? null : [
+                'workflow' => $module->templates()[ $id ]['workflow'],
+                'together' => false,
+            ];
+        }
+        return null;
+    }
+
+    /**
      * @param Module[] $modules
      * @return Template[]
      */

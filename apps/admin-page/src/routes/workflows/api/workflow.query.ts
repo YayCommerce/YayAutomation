@@ -14,6 +14,7 @@ import {
   getWorkflow,
   handOverFeature,
   listRuns,
+  listSimilarWorkflows,
   listVersions,
   listWorkflows,
   lookupTestSubject,
@@ -30,6 +31,7 @@ export const workflowKeys = {
   list: () => [...workflowKeys.all, 'list'] as const,
   detail: (id: string) => [...workflowKeys.all, 'detail', id] as const,
   versions: (id: string) => [...workflowKeys.all, 'versions', id] as const,
+  similar: (id: string) => [...workflowKeys.all, 'similar', id] as const,
   versionsPage: (id: string, page: number) => [...workflowKeys.versions(id), page] as const,
   runs: (id: string) => [...workflowKeys.all, 'runs', id] as const,
   runsPage: (id: string, page: number, statuses: RunStatus[], mode?: RunMode) =>
@@ -62,6 +64,20 @@ export function useWorkflowQuery(id: string) {
     initialData: () => queryClient.getQueryData<Workflow[]>(workflowKeys.list())?.find((w) => w.id === id),
     initialDataUpdatedAt: () => queryClient.getQueryState(workflowKeys.list())?.dataUpdatedAt,
     retry: retryUnlessNotFound,
+  });
+}
+
+/** Read on each opening of the Activate dialog, never from the cache: another tab may have activated one since. */
+export function useSimilarWorkflowsQuery(id: string, open: boolean) {
+  return useQuery({
+    queryKey: workflowKeys.similar(id),
+    queryFn: () => listSimilarWorkflows(id),
+    enabled: open,
+    staleTime: 0,
+    gcTime: 0,
+    // A refetch hides the notice while it runs, and a failed read should show none at once, not after retries.
+    refetchOnWindowFocus: false,
+    retry: false,
   });
 }
 
@@ -186,7 +202,7 @@ function useWorkflowMutation<V extends { id?: string }>(
   });
 }
 
-type CreateVariables = Partial<Pick<Workflow, 'name' | 'graph'>> & { id?: never };
+type CreateVariables = Partial<Pick<Workflow, 'name' | 'graph'>> & { template?: string; id?: never };
 
 export const useCreateWorkflowMutation = (callbacks?: MutationCallbacks) =>
   useWorkflowMutation<CreateVariables>(createWorkflow, callbacks);
