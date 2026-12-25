@@ -70,8 +70,38 @@ const welcome: WorkflowTemplate = {
   },
 };
 
+/** Core steps only; Acme's data in the condition, or in the email's text. */
+const readsAcme = (rule: string, message: string): WorkflowTemplate => ({
+  ...welcome,
+  id: 'acme_rewards_big_spender',
+  graph: {
+    nodes: [
+      { id: 'trigger', kind: 'trigger', position: { x: 0, y: 0 }, data: { block: 'order_paid', config: {} } },
+      {
+        id: 'check',
+        kind: 'condition',
+        position: { x: 0, y: 170 },
+        data: {
+          block: 'condition',
+          config: { match: 'all', rules: [{ field: rule, operator: 'greater_than', value: '100' }] },
+        },
+      },
+      {
+        id: 'alert',
+        kind: 'action',
+        position: { x: -200, y: 340 },
+        data: { block: 'send_internal_email', config: { recipients: '', subject: 'Big spender', message } },
+      },
+    ],
+    edges: [
+      { id: 'e-trigger-check', source: 'trigger', target: 'check' },
+      { id: 'e-check-alert', source: 'check', target: 'alert', sourceHandle: 'then' },
+    ],
+  },
+});
+
 /** Loads the app's modules with Acme in the meta. */
-async function withAcme() {
+async function withAcme(template = welcome) {
   vi.resetModules();
   const { automation } = meta;
   window.yayMatikMeta = {
@@ -83,7 +113,24 @@ async function withAcme() {
         { id: 'acme_rewards', label: 'Acme Rewards', description: '', active: true, logo: 'https://x.test/logo.svg' },
       ],
       steps: { ...automation.steps, acme_rewards_send_email: emailStep },
-      templates: [welcome],
+      data: automation.data.map((item) =>
+        item.id === 'order'
+          ? {
+              ...item,
+              fields: [
+                ...item.fields,
+                {
+                  key: 'order.acme_rewards_points',
+                  label: 'Points',
+                  type: 'number',
+                  valueType: 'number',
+                  conditional: false,
+                },
+              ],
+            }
+          : item,
+      ),
+      templates: [template],
     },
   } as unknown as Window['yayMatikMeta'];
   return {
@@ -146,6 +193,20 @@ describe('another plugin’s templates', () => {
     act(() => acme.querySelector<HTMLButtonElement>('[role="checkbox"]')!.click());
     expect(cards().map((a) => a.getAttribute('href'))).toEqual([`/workflows/templates/${welcome.id}`]);
     view.unmount();
+  });
+
+  it.each([
+    ['a condition', readsAcme('order.acme_rewards_points', '<p>Hi</p>')],
+    ['a merge tag', readsAcme('order.total', '<p>{{ order.acme_rewards_points | default: "0" }} points</p>')],
+  ])('need the plugin whose data %s reads, though every step is core’s', async (_, template) => {
+    const { templates } = await withAcme(template);
+    expect(templates.pluginsOf(template.graph)).toEqual(['woocommerce', 'yaymatik', 'acme_rewards']);
+  });
+
+  it('don’t need a plugin they read nothing of', async () => {
+    const template = readsAcme('order.total', '<p>{{ order.number }}</p>');
+    const { templates } = await withAcme(template);
+    expect(templates.pluginsOf(template.graph)).toEqual(['woocommerce', 'yaymatik']);
   });
 
   it('list the plugin’s lines and the steps to set up under Before you start', async () => {

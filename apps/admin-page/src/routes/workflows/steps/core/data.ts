@@ -31,15 +31,28 @@ const facts = new Map<string, Map<string, DataField>>([
   ...Object.entries(meta.steps).map(([id, step]) => [id, new Map((step?.facts ?? []).map((f) => [f.key, f]))]),
 ] as [string, Map<string, DataField>][]);
 
+/** The module whose id starts a data key's item or field; the longest one wins, '' when none does. */
+function ownerOf(key: string, modules: string[]): string {
+  const [item = '', field = ''] = key.split('.');
+  return modules
+    .filter((module) => item.startsWith(`${module}_`) || field.startsWith(`${module}_`))
+    .reduce((longest, module) => (module.length > longest.length ? module : longest), '');
+}
+
+const activeModules = meta.plugins.map((plugin) => plugin.id);
+
 /** The plugin, off now, that declared a data key's item or field. Mirrors PHP `StepIndex::inactive_plugin()`. */
 export function inactivePlugin(key: string): string | null {
   if (fields.has(key)) return null;
-  const [item = '', field = ''] = key.split('.');
-  // The longest module id that starts the item or field wins, active modules included.
-  const owner = [...Object.keys(meta.inactivePlugins), ...meta.plugins.map((plugin) => plugin.id)]
-    .filter((module) => item.startsWith(`${module}_`) || field.startsWith(`${module}_`))
-    .reduce((longest, module) => (module.length > longest.length ? module : longest), '');
-  return meta.inactivePlugins[owner] ?? null;
+  // Active modules included: an off module's id may start an active one's.
+  return meta.inactivePlugins[ownerOf(key, [...Object.keys(meta.inactivePlugins), ...activeModules])] ?? null;
+}
+
+/** The id of the plugin that added the field a rule or merge-tag path reads; undefined for core's and unknown ones. */
+export function pluginOfPath(path: string): string | undefined {
+  // A rule may read a field merge tags can't.
+  const key = (fieldByKey(path) ?? fieldByPath(path))?.key;
+  return key ? ownerOf(key, activeModules) || undefined : undefined;
 }
 
 /** A trigger's facts that depend on its settings (Called by workflow's inputs); null = the ones its catalog entry lists. */
