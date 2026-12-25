@@ -118,14 +118,18 @@ switch ( $phase ) {
             ] === ( $reminder[0]['graph']['nodes'][0]['data']['due'] ?? null ),
             'register: template acme_rewards_expiry_reminder is offered, starting 3 days before'
         );
-        foreach ( [ 'acme_rewards_birthday' => 'Birthday', 'acme_rewards_member_anniversary' => 'Membership anniversary' ] as $id => $label ) {
+        foreach ( [
+            'acme_rewards_birthday'           => 'Birthday',
+            'acme_rewards_member_anniversary' => 'Membership anniversary',
+        ] as $id => $label ) {
             $yearly = $catalog['steps'][ $id ] ?? [];
+            $y_due  = $yearly['due'] ?? null;
             $ok(
                 [
                     'label' => $label,
                     'type'  => 'yearly',
                     'when'  => [ 'before', 'on', 'after' ],
-                ] === ( $yearly['due'] ?? null ) && [ 'trigger.due_date', 'trigger.due_years' ] === array_values( array_intersect( array_column( (array) ( $yearly['facts'] ?? [] ), 'key' ), [ 'trigger.due_date', 'trigger.due_years' ] ) ),
+                ] === $y_due && [ 'trigger.due_date', 'trigger.due_years' ] === array_values( array_intersect( array_column( (array) ( $yearly['facts'] ?? [] ), 'key' ), [ 'trigger.due_date', 'trigger.due_years' ] ) ),
                 "register: the yearly trigger {$id} is in the catalog with type yearly and the core facts trigger.due_date and trigger.due_years"
             );
         }
@@ -747,7 +751,7 @@ switch ( $phase ) {
         }
         update_option( DueSweep::SWEPT . 'acme_rewards_member_anniversary', '2031-05-19', false );
         $started = yaymatik_due_dev_sweep( yaymatik_due_dev_runtime( yaymatik_due_dev_time( '2031-05-20' ) ) );
-        $mine    = array_values( array_filter( $started, fn( $id ) => (string) $person === (string) ( RunStore::find( $id )['scope']['trigger']['due_item'] ?? '' ) ) );
+        $mine    = array_values( array_filter( $started, fn( $id ) => (string) ( RunStore::find( $id )['scope']['trigger']['due_item'] ?? '' ) === (string) $person ) );
         $trigger = $mine ? (array) RunStore::find( $mine[0] )['scope']['trigger'] : [];
         $ok( 1 === count( $mine ) && '2031-05-20' === ( $trigger['due_date'] ?? '' ) && 11 === ( $trigger['due_years'] ?? null ), 'yearly: the sweep of 2031-05-20 starts the anniversary run with trigger.due_date ' . ( $trigger['due_date'] ?? 'none' ) . ' and trigger.due_years ' . wp_json_encode( $trigger['due_years'] ?? null ) );
 

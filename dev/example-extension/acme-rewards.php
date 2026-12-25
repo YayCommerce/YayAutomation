@@ -777,7 +777,7 @@ KEY md (kind,md,user_id)
      */
     public function forget_dates( int $user_id ): void {
         global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- our own table.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- our own table.
         if ( $wpdb->delete( self::dates_table(), [ 'user_id' => $user_id ], [ '%d' ] ) ) {
             do_action( 'yaymatik_due_changed', 'acme_rewards_birthday', (string) $user_id );
             do_action( 'yaymatik_due_changed', 'acme_rewards_member_anniversary', (string) $user_id );
@@ -795,7 +795,7 @@ KEY md (kind,md,user_id)
     public function save_date( string $kind, int $user_id, string $md, ?int $year ): bool {
         global $wpdb;
         $this->install_dates();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- our own table.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- our own table.
         return false !== $wpdb->replace(
             self::dates_table(),
             [

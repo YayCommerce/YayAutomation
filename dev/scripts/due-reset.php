@@ -25,6 +25,7 @@ use YayMatik\Workflow\Core\Storage\WorkflowStore;
 yaymatik_due_dev_only();
 global $wpdb;
 
+// phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- one %s per trigger, built from the same list.
 $workflows = array_map( 'intval', $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE trigger_id IN (' . implode( ',', array_fill( 0, count( YAYMATIK_DUE_TRIGGERS ), '%s' ) ) . ')', Schema::table( Schema::WORKFLOWS ), ...YAYMATIK_DUE_TRIGGERS ) ) );
 $runs      = $workflows ? array_map( 'intval', $wpdb->get_col( 'SELECT id FROM ' . RunStore::table() . ' WHERE workflow_id IN (' . implode( ',', $workflows ) . ')' ) ) : [];
 $links     = $runs ? (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . DueRunStore::table() . ' WHERE run_id IN (' . implode( ',', $runs ) . ')' ) : 0;
@@ -70,8 +71,8 @@ foreach ( $rewards as $id ) {
 if ( $rewards ) {
     $wpdb->query( "DELETE FROM {$table}" );
 }
-$dates = Acme_Rewards::dates_table();
-$dates = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $dates ) ) ? (int) $wpdb->query( "DELETE FROM {$dates}" ) : 0;
+$dates   = Acme_Rewards::dates_table();
+$dates   = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $dates ) ) ? (int) $wpdb->query( "DELETE FROM {$dates}" ) : 0;
 $claims  = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE subject LIKE %s', Schema::table( Schema::TRIGGER_CLAIMS ), 'due:%' ) );
 $options = (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s', $wpdb->options, $wpdb->esc_like( 'yaymatik_due_swept_' ) . '%' ) );
 wp_cache_flush();

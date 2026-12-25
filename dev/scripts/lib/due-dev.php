@@ -241,7 +241,7 @@ function yaymatik_due_dev_moved( int $id ): string {
  */
 function yaymatik_due_dev_name( array $run ): string {
     $item = $run['scope']['trigger']['due_item'] ?? '';
-    $what = YAYMATIK_DUE_TRIGGERS[0] === ( $run['trigger_id'] ?? '' ) ? 'reward' : 'customer';
+    $what = ( $run['trigger_id'] ?? '' ) === YAYMATIK_DUE_TRIGGERS[0] ? 'reward' : 'customer';
     return "Run {$run['id']}" . ( '' === $item ? '' : " ({$what} {$item})" );
 }
 
