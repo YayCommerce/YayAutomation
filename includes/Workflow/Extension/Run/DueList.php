@@ -236,12 +236,11 @@ final class DueList {
     }
 
     /**
-     * The item on its occurrence in the year of `$day`, with `day` and `years`; null when that is before its base year's first
-     * anniversary. A `date` or `datetime` item is already dated.
+     * A yearly item on its occurrence in `$day`'s year, with `day` and `years`; null before its first anniversary.
      *
      * @param ExtensionTrigger $trigger
-     * @param array            $item From `page()` or `find()`.
-     * @param string           $day  Any store day `Y-m-d` of the occurrence year.
+     * @param array            $item
+     * @param string           $day
      */
     public static function resolve( ExtensionTrigger $trigger, array $item, string $day ): ?array {
         if ( self::YEARLY !== ( $trigger->due()['type'] ?? null ) ) {
@@ -302,8 +301,7 @@ final class DueList {
 
     /**
      * A checked item: `id`, `due` as given, `day` (store date), `at` (Unix time of a `datetime` due, else null) and `args`
-     * (the payload mapped as `yaymatik_fire`'s); null, with a diagnostic, when it can't be used. A `yearly` item has `md` and
-     * `year` (int or null) instead of `day`.
+     * (the payload mapped as `yaymatik_fire`'s); null, with a diagnostic, when it can't be used. Yearly: `md`, `year`, no `day`.
      *
      * @param ExtensionTrigger $trigger
      * @param string           $what
