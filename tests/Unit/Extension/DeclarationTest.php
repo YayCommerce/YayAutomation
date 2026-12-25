@@ -446,7 +446,7 @@ final class DeclarationTest extends TestCase {
         $cases = [
             '"due" must be [ label, type, list, find ].' => 'soon',
             '"due" needs a "label".'                     => [ 'label' => ' ' ] + self::due(),
-            '"due" "type" must be "date" or "datetime".' => [ 'type' => 'time' ] + self::due(),
+            '"due" "type" must be "date", "datetime" or "yearly".' => [ 'type' => 'time' ] + self::due(),
             '"due" "list" must be a callable.'           => [ 'list' => 'nope' ] + self::due(),
             '"due" "find" must be a callable.'           => array_diff_key( self::due(), [ 'find' => 1 ] ),
             '"due" "when" must be a list of "before", "on" and "after".' => [ 'when' => [ 'during' ] ] + self::due(),
@@ -470,5 +470,28 @@ final class DeclarationTest extends TestCase {
 
         $this->assertNull( self::due_trigger( self::due(), [ 'facts' => $facts ] ) );
         $this->assertStringStartsWith( '"due_date" is the due date YayMatik adds', self::last_refusal() );
+    }
+
+    public function test_a_yearly_trigger_gets_a_core_years_fact(): void {
+        $trigger = self::due_trigger( [ 'type' => 'yearly' ] + self::due() );
+
+        $this->assertSame( 'yearly', $trigger->client_meta()['due']['type'] );
+        $this->assertTrue( $trigger->facts()['due_years']['value_type']->is( 'number' ) );
+        $this->assertSame( 'Years', $trigger->facts()['due_years']['label'] );
+        $this->assertContains( 'trigger.due_years', array_column( $trigger->client_meta()['facts'], 'key' ) );
+        $this->assertArrayNotHasKey( 'due_years', self::due_trigger( self::due() )->facts(), 'a date trigger has none' );
+    }
+
+    public function test_a_yearly_trigger_cant_declare_a_due_years_fact(): void {
+        $facts = [
+            'due_years' => [
+                'label' => 'Years',
+                'type'  => 'number',
+            ],
+        ];
+
+        $this->assertNull( self::due_trigger( [ 'type' => 'yearly' ] + self::due(), [ 'facts' => $facts ] ) );
+        $this->assertSame( '"due_years" is the number of years YayMatik adds to a yearly trigger; use another fact key.', self::last_refusal() );
+        $this->assertNotNull( self::due_trigger( self::due(), [ 'facts' => $facts ] ), 'a date trigger may' );
     }
 }

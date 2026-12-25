@@ -48,6 +48,7 @@ final class SurfaceTest extends TestCase {
         $keys['field_types'] = array_keys( self::constant( \YayMatik\Workflow\Extension\Register\Declaration::class, 'FIELD_TYPES' ) );
         $keys['type_names']  = array_keys( self::constant( \YayMatik\Workflow\Extension\Register\FieldAdapter::class, 'CONDITION_TYPES' ) );
         $keys['fact_types']  = \YayMatik\Workflow\Extension\Register\FieldAdapter::SCALAR_TYPES;
+        $keys['due_types']   = \YayMatik\Workflow\Extension\Run\DueList::TYPES;
         return $surface + [ 'keys' => $keys ];
     }
 

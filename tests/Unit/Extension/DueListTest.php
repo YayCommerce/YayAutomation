@@ -332,4 +332,193 @@ final class DueListTest extends TestCase {
         $this->assertStringNotContainsString( 'xxxx', $messages );
         $this->assertStringContainsString( 'Item "?" has an "id" that is not', $messages );
     }
+
+    /**
+     * A yearly item as a plugin gives it; `$year` false leaves the key out.
+     *
+     * @param string         $id
+     * @param string         $due
+     * @param int|null|false $year
+     */
+    private static function yearly( string $id, string $due = '03-10', $year = false ): array {
+        return [
+            'id'      => $id,
+            'due'     => $due,
+            'payload' => [ 'user_id' => 5 ],
+        ] + ( false === $year ? [] : [ 'year' => $year ] );
+    }
+
+    /**
+     * A yearly page of `$items` for a store day.
+     *
+     * @param array  $items
+     * @param string $day
+     */
+    private function yearly_page( array $items, string $day = '2027-03-10' ): ?array {
+        $this->plugin->list = fn() => $items;
+        return $this->due->page( $this->plugin->trigger( 'yearly' ), $day, null );
+    }
+
+    public function test_a_yearly_range_is_the_month_day_with_no_utc_keys(): void {
+        $this->plugin->items = [ '7' => [ 'due' => '03-10' ] ];
+        $page                = $this->due->page( $this->plugin->trigger( 'yearly' ), '2027-03-10', null );
+
+        $this->assertSame(
+            [
+                'from'  => '03-10',
+                'to'    => '03-10',
+                'after' => null,
+                'limit' => 200,
+            ],
+            $this->plugin->lists[0]
+        );
+        $this->assertSame( '2027-03-10', $page['items'][0]['day'], 'resolved in the swept day’s year' );
+        $this->assertNull( $page['items'][0]['years'] );
+        $this->assertSame( '03-10', $page['items'][0]['md'] );
+    }
+
+    public function test_28_february_asks_to_29_february_only_in_a_common_year(): void {
+        $this->plugin->items = [
+            '1' => [ 'due' => '02-28' ],
+            '2' => [ 'due' => '02-29' ],
+        ];
+        $trigger             = $this->plugin->trigger( 'yearly' );
+
+        $common = $this->due->page( $trigger, '2027-02-28', null );
+        $leap   = $this->due->page( $trigger, '2028-02-28', null );
+        $leap29 = $this->due->page( $trigger, '2028-02-29', null );
+
+        $this->assertSame( [ '02-28', '02-29' ], [ $this->plugin->lists[0]['from'], $this->plugin->lists[0]['to'] ] );
+        $this->assertSame( [ '2027-02-28', '2027-02-28' ], array_column( $common['items'], 'day' ), 'both on the 28th' );
+        $this->assertSame( [ '02-28', '02-28' ], [ $this->plugin->lists[1]['from'], $this->plugin->lists[1]['to'] ] );
+        $this->assertSame( [ '1' ], array_column( $leap['items'], 'id' ) );
+        $this->assertSame( [ '02-29', '02-29' ], [ $this->plugin->lists[2]['from'], $this->plugin->lists[2]['to'] ] );
+        $this->assertSame( [ '2028-02-29' ], array_column( $leap29['items'], 'day' ) );
+        $this->assertSame( [], self::diagnostics() );
+    }
+
+    public function test_a_bad_yearly_due_or_year_is_skipped_with_a_diagnostic(): void {
+        $page = $this->yearly_page(
+            [
+                self::yearly( '1', '2-3' ),
+                self::yearly( '2', '13-01' ),
+                self::yearly( '3', '02-30' ),
+                self::yearly( '4', '2027-03-10' ),
+                self::yearly( '5', "03-10\n" ),
+                self::yearly( '6', '03-10', '1990' ),
+                self::yearly( '7', '03-10', 0 ),
+                self::yearly( '8', '03-10', 10000 ),
+                self::yearly( '9', '03-10', 1.5 ),
+                self::yearly( '10' ),
+            ]
+        );
+
+        $this->assertSame( [ '10' ], array_column( $page['items'], 'id' ) );
+        $messages = self::diagnostics();
+        foreach ( [ '1', '2', '3', '4', '5' ] as $id ) {
+            $this->assertContains( "Item \"{$id}\" has a \"due\" that is not a month and day, MM-DD; it was skipped.", $messages );
+        }
+        foreach ( [ '6', '7', '8', '9' ] as $id ) {
+            $this->assertContains( "Item \"{$id}\" has a \"year\" that is not a whole number from 1 to 9999; it was skipped.", $messages );
+        }
+        $this->assertCount( 9, $messages );
+    }
+
+    public function test_a_yearly_year_gives_the_years_and_is_not_due_before_its_first_anniversary(): void {
+        $page = $this->yearly_page(
+            [
+                self::yearly( '1', '03-10', 2020 ),
+                self::yearly( '2', '03-10', null ),
+                self::yearly( '3' ),
+                self::yearly( '4', '03-10', 2027 ),
+                self::yearly( '5', '03-10', 2030 ),
+                self::yearly( '6', '03-10', 2026 ),
+            ]
+        );
+
+        $this->assertSame( [ '1', '2', '3', '6' ], array_column( $page['items'], 'id' ) );
+        $this->assertSame( [ 7, null, null, 1 ], array_column( $page['items'], 'years' ) );
+        $this->assertSame( [], self::diagnostics(), 'not yet due is no mistake' );
+        $this->assertSame(
+            [
+                'due_date'  => '2027-03-10',
+                'due_years' => 7,
+            ],
+            DueList::facts( $page['items'][0] )
+        );
+        $this->assertSame( [ 'due_date' => '2027-03-10' ], DueList::facts( $page['items'][1] ), 'no year: no years fact' );
+    }
+
+    public function test_a_yearly_item_off_the_day_is_skipped_with_a_diagnostic(): void {
+        $page = $this->yearly_page( [ self::yearly( '1', '03-11' ), self::yearly( '2' ) ] );
+
+        $this->assertSame( [ '2' ], array_column( $page['items'], 'id' ) );
+        $this->assertContains( 'Item "1" is due on 2027-03-11, outside the range asked for; it was skipped.', self::diagnostics() );
+    }
+
+    public function test_a_payload_due_years_is_dropped_for_cores_own_on_a_yearly_trigger(): void {
+        $item = self::yearly( '1' );
+        $item['payload'] += [
+            'due_years' => 99,
+            'due_date'  => 'soon',
+        ];
+
+        $page = $this->yearly_page( [ $item ] );
+
+        $this->assertArrayNotHasKey( 'due_years', $page['items'][0]['args'] );
+        $this->assertArrayNotHasKey( 'due_date', $page['items'][0]['args'] );
+    }
+
+    public function test_a_yearly_cursor_goes_back_as_the_plugin_gave_it(): void {
+        $this->plugin->items = [];
+        for ( $i = 1; $i <= 201; $i++ ) {
+            $this->plugin->items[ (string) $i ] = [ 'due' => '03-10' ];
+        }
+        $trigger = $this->plugin->trigger( 'yearly' );
+
+        $first  = $this->due->page( $trigger, '2027-03-10', null );
+        $second = $this->due->page( $trigger, '2027-03-10', $first['after'] );
+
+        $this->assertSame(
+            [
+                'due' => '03-10',
+                'id'  => '200',
+            ],
+            $first['after']
+        );
+        $this->assertSame( $first['after'], $this->plugin->lists[1]['after'] );
+        $this->assertSame( [ '201' ], array_column( $second['items'], 'id' ) );
+    }
+
+    public function test_find_gives_a_yearly_item_unresolved_and_resolve_dates_it_in_a_year(): void {
+        $this->plugin->items = [
+            '7' => [
+                'due'  => '02-29',
+                'year' => 2020,
+            ],
+        ];
+        $trigger             = $this->plugin->trigger( 'yearly' );
+
+        $item = $this->due->find( $trigger, '7' );
+
+        $this->assertArrayNotHasKey( 'day', $item );
+        $this->assertSame( [ '02-29', 2020 ], [ $item['md'], $item['year'] ] );
+        $this->assertSame( '2027-02-28', DueList::resolve( $trigger, $item, '2027-12-31' )['day'] );
+        $this->assertSame( 7, DueList::resolve( $trigger, $item, '2027-01-01' )['years'] );
+        $this->assertSame( '2028-02-29', DueList::resolve( $trigger, $item, '2028-06-01' )['day'] );
+        $this->assertNull( DueList::resolve( $trigger, $item, '2020-02-29' ), 'its base year' );
+    }
+
+    public function test_resolve_leaves_a_date_or_datetime_item_as_it_is(): void {
+        $this->plugin->items = [ '7' => [ 'due' => '2027-03-12' ] ];
+        $date                = $this->plugin->trigger();
+        $item                = $this->due->find( $date, '7' );
+
+        $this->assertSame( $item, DueList::resolve( $date, $item, '2030-01-01' ) );
+        $this->plugin->items = [ '7' => [ 'due' => '2027-03-12 10:00:00' ] ];
+        $datetime            = $this->plugin->trigger( 'datetime' );
+        $item                = $this->due->find( $datetime, '7' );
+        $this->assertSame( $item, DueList::resolve( $datetime, $item, '2030-01-01' ) );
+        $this->assertSame( [ 'due_date' => '2027-03-12' ], DueList::facts( $item ) );
+    }
 }

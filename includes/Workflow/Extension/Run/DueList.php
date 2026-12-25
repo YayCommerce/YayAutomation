@@ -21,10 +21,14 @@ final class DueList {
 
     public const DATE     = 'date';
     public const DATETIME = 'datetime';
-    public const TYPES    = [ self::DATE, self::DATETIME ];
+    public const YEARLY   = 'yearly';
+    public const TYPES    = [ self::DATE, self::DATETIME, self::YEARLY ];
 
     /** The core fact every run of a due-date trigger holds: the store day of the item's due date. */
     public const FACT = 'due_date';
+
+    /** The core fact of a yearly item with a base year: the years since it. */
+    public const YEARS = 'due_years';
 
     /** The most days before or after. */
     public const MAX_DAYS = 365;
@@ -40,6 +44,9 @@ final class DueList {
     private const FIND_SLOW = 2.0;
 
     private const ID = '/^[A-Za-z0-9_.:-]{1,64}$/';
+
+    /** `D`: a bare `$` would also take a trailing newline. */
+    private const MONTH_DAY = '/^\d{2}-\d{2}$/D';
 
     /** @var Clock */
     private $clock;
@@ -68,7 +75,7 @@ final class DueList {
         $page   = Guard::call(
             $trigger->module(),
             $what,
-            fn() => ( $due['list'] )( self::range( $day, $day, $after, self::LIMIT ) ),
+            fn() => ( $due['list'] )( self::range( (string) $due['type'], $day, $day, $after, self::LIMIT ) ),
             function () use ( &$failed ) {
                 $failed = true;
                 return [];
@@ -89,6 +96,11 @@ final class DueList {
         $items = [];
         foreach ( $page as $raw ) {
             $item = $this->item( $trigger, $what, $raw );
+            if ( null === $item ) {
+                continue;
+            }
+            // Before its base year's next occurrence, a yearly item isn't due yet: not a plugin mistake.
+            $item = self::resolve( $trigger, $item, $day );
             if ( null === $item ) {
                 continue;
             }
@@ -137,7 +149,7 @@ final class DueList {
         $page  = Guard::call(
             $trigger->module(),
             $what,
-            fn() => ( $due['list'] )( self::range( $today->format( 'Y-m-d' ), $today->modify( '+' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), null, self::TEST_PAGE ) ),
+            fn() => ( $due['list'] )( self::range( (string) $due['type'], $today->format( 'Y-m-d' ), $today->modify( '+' . self::MAX_DAYS . ' days' )->format( 'Y-m-d' ), null, self::TEST_PAGE ) ),
             function ( \Throwable $e ) use ( &$error ) {
                 $error = $e->getMessage();
                 return [];
@@ -173,7 +185,7 @@ final class DueList {
      *
      * @param ExtensionTrigger $trigger
      * @param string           $id
-     * @return array|null An item, as `page()` gives them.
+     * @return array|null An item, as `page()` gives them; a yearly one unresolved, for `resolve()`.
      * @throws DueUnavailable When `find` threw or returned what can't be read.
      */
     public function find( ExtensionTrigger $trigger, string $id ): ?array {
@@ -224,14 +236,58 @@ final class DueList {
     }
 
     /**
-     * `list`'s range for store days `$from` to `$to`.
+     * The item on its occurrence in the year of `$day`, with `day` and `years`; null when that is before its base year's first
+     * anniversary. A `date` or `datetime` item is already dated.
      *
+     * @param ExtensionTrigger $trigger
+     * @param array            $item From `page()` or `find()`.
+     * @param string           $day  Any store day `Y-m-d` of the occurrence year.
+     */
+    public static function resolve( ExtensionTrigger $trigger, array $item, string $day ): ?array {
+        if ( self::YEARLY !== ( $trigger->due()['type'] ?? null ) ) {
+            return $item;
+        }
+        $year  = (int) substr( $day, 0, 4 );
+        $years = null === $item['year'] ? null : $year - $item['year'];
+        if ( null !== $years && $years < 1 ) {
+            return null;
+        }
+        $md = '02-29' === $item['md'] && ! checkdate( 2, 29, $year ) ? '02-28' : $item['md'];
+        return [
+            'day'   => sprintf( '%04d-%s', $year, $md ),
+            'years' => $years,
+        ] + $item;
+    }
+
+    /**
+     * The core facts of a dated item: its due date, and the years of a yearly one with a base year.
+     *
+     * @param array $item
+     */
+    public static function facts( array $item ): array {
+        return [ self::FACT => $item['day'] ] + ( isset( $item['years'] ) ? [ self::YEARS => $item['years'] ] : [] );
+    }
+
+    /**
+     * `list`'s range for store days `$from` to `$to`; for `yearly`, their month-days, `$to` in the same year.
+     *
+     * @param string     $type
      * @param string     $from
      * @param string     $to
      * @param array|null $after
      * @param int        $limit
      */
-    private static function range( string $from, string $to, ?array $after, int $limit ): array {
+    private static function range( string $type, string $from, string $to, ?array $after, int $limit ): array {
+        if ( self::YEARLY === $type ) {
+            $md = substr( $to, 5 );
+            return [
+                'from'  => substr( $from, 5 ),
+                // A 29 February item falls on the 28th in a common year.
+                'to'    => '02-28' === $md && ! checkdate( 2, 29, (int) substr( $to, 0, 4 ) ) ? '02-29' : $md,
+                'after' => $after,
+                'limit' => $limit,
+            ];
+        }
         $zone = wp_timezone();
         $utc  = new \DateTimeZone( 'UTC' );
         return [
@@ -246,7 +302,8 @@ final class DueList {
 
     /**
      * A checked item: `id`, `due` as given, `day` (store date), `at` (Unix time of a `datetime` due, else null) and `args`
-     * (the payload mapped as `yaymatik_fire`'s); null, with a diagnostic, when it can't be used.
+     * (the payload mapped as `yaymatik_fire`'s); null, with a diagnostic, when it can't be used. A `yearly` item has `md` and
+     * `year` (int or null) instead of `day`.
      *
      * @param ExtensionTrigger $trigger
      * @param string           $what
@@ -267,19 +324,40 @@ final class DueList {
         if ( ! is_string( $id ) || ! self::valid_id( $id ) ) {
             return $skip( 'has an "id" that is not 1–64 letters, digits, _ . : or -' );
         }
-        $day = self::day( $type, $raw['due'] ?? null );
-        if ( null === $day ) {
+        $yearly = self::YEARLY === $type;
+        $day    = $yearly ? null : self::day( $type, $raw['due'] ?? null );
+        if ( $yearly && ! self::month_day( $raw['due'] ?? null ) ) {
+            return $skip( 'has a "due" that is not a month and day, MM-DD' );
+        }
+        if ( ! $yearly && null === $day ) {
             return $skip( self::DATE === $type ? 'has a "due" that is not a date, Y-m-d' : 'has a "due" that is not a UTC time, Y-m-d H:i:s' );
+        }
+        $year = $raw['year'] ?? null;
+        if ( $yearly && null !== $year && ( ! is_int( $year ) || $year < 1 || $year > 9999 ) ) {
+            return $skip( 'has a "year" that is not a whole number from 1 to 9999' );
         }
         if ( ! is_array( $raw['payload'] ?? null ) ) {
             return $skip( 'has no "payload" array' );
         }
         $payload = $raw['payload'];
-        // The due date is core's fact, set from `due`.
+        // The due date and years are core's facts, set from `due` and `year`.
         unset( $payload[ self::FACT ] );
+        if ( $yearly ) {
+            unset( $payload[ self::YEARS ] );
+        }
         $args = $trigger->args( $payload );
         if ( null === $args ) {
             return $skip( 'has a payload without what the trigger provides' );
+        }
+        if ( $yearly ) {
+            return [
+                'id'   => $id,
+                'due'  => $raw['due'],
+                'md'   => $raw['due'],
+                'year' => $year,
+                'at'   => null,
+                'args' => $args,
+            ];
         }
         return [
             'id'   => $id,
@@ -288,6 +366,15 @@ final class DueList {
             'at'   => self::DATETIME === $type ? (int) strtotime( $raw['due'] . ' UTC' ) : null,
             'args' => $args,
         ];
+    }
+
+    /**
+     * Whether a due value is `MM-DD` of a real day; 29 February counts.
+     *
+     * @param mixed $due
+     */
+    private static function month_day( $due ): bool {
+        return is_string( $due ) && preg_match( self::MONTH_DAY, $due ) && checkdate( (int) substr( $due, 0, 2 ), (int) substr( $due, 3 ), 2000 );
     }
 
     /**

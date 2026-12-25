@@ -9,7 +9,7 @@ final class FakeDueItems {
 
     public const TRIGGER = 'acme_reward_expires';
 
-    /** @var array[] Item id => [ 'due' => string, 'user_id' => int ]; listed in (due, id) order, ids compared as numbers. */
+    /** @var array[] Item id => [ 'due' => string, 'user_id' => int, 'year' => ?int ]; listed in (due, id) order, ids compared as numbers. */
     public $items = [];
 
     /** @var array[] The ranges `list` was called with. */
@@ -126,6 +126,6 @@ final class FakeDueItems {
                 'user_id' => $this->items[ $id ]['user_id'] ?? 5,
                 'points'  => $this->items[ $id ]['points'] ?? 100,
             ],
-        ];
+        ] + array_intersect_key( $this->items[ $id ], [ 'year' => true ] );
     }
 }

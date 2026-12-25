@@ -137,6 +137,9 @@ final class Declaration {
         if ( null === $error && isset( $args['due'] ) ) {
             $error = self::due_error( $args['due'] ) ?? ( isset( $facts[ DueList::FACT ] ) ? '"' . DueList::FACT . '" is the due date YayMatik adds to a due-date trigger; use another fact key.' : null );
         }
+        if ( null === $error && DueList::YEARLY === ( $args['due']['type'] ?? null ) && isset( $facts[ DueList::YEARS ] ) ) {
+            $error = '"' . DueList::YEARS . '" is the number of years YayMatik adds to a yearly trigger; use another fact key.';
+        }
         $fields = null === $error ? self::settings( $module->id(), $args['settings'] ?? [] ) : null;
         if ( null !== $error || is_string( $fields ) ) {
             self::refuse( $module->id(), $what, $error ?? $fields );
@@ -161,6 +164,16 @@ final class Declaration {
                     'type'  => 'date',
                 ]
             );
+            if ( DueList::YEARLY === $args['due']['type'] ) {
+                $facts[ DueList::YEARS ] = FieldAdapter::fact(
+                    $module->id(),
+                    DueList::YEARS,
+                    [
+                        'label' => __( 'Years', 'yaymatik-automation-for-woocommerce' ),
+                        'type'  => 'number',
+                    ]
+                );
+            }
         }
         return [
             'settings' => $fields,
@@ -182,7 +195,7 @@ final class Declaration {
             return '"due" needs a "label".';
         }
         if ( ! in_array( $due['type'] ?? null, DueList::TYPES, true ) ) {
-            return '"due" "type" must be "date" or "datetime".';
+            return '"due" "type" must be "date", "datetime" or "yearly".';
         }
         foreach ( [ 'list', 'find' ] as $key ) {
             if ( ! is_callable( $due[ $key ] ?? null ) ) {
