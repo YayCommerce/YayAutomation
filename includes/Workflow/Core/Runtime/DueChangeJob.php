@@ -96,17 +96,21 @@ final class DueChangeJob {
                 break;
             }
             try {
-                $item = $list->find( $trigger, $id );
+                $found = $list->find( $trigger, $id );
             } catch ( DueUnavailable $e ) {
                 $failed[] = $id;
                 continue;
             }
-            if ( null === $item ) {
-                $waiting = array_filter( $by_item[ $id ], fn( array $run ) => RunStore::STATUS_WAITING === $run['status'] );
-                ( $this->gone )( array_column( $waiting, 'run_id' ), DueMove::gone( (string) $trigger->due()['label'] ) );
-                continue;
-            }
+            $gone = [];
             foreach ( $by_item[ $id ] as $run ) {
+                // A yearly item's runs of different years each follow their own occurrence.
+                $item = null === $found ? null : DueList::resolve( $trigger, $found, (string) $run['due_on'] );
+                if ( null === $item ) {
+                    if ( RunStore::STATUS_WAITING === $run['status'] ) {
+                        $gone[] = $run['run_id'];
+                    }
+                    continue;
+                }
                 try {
                     $answer = RunStore::STATUS_WAITING === $run['status'] ? $this->follow->move( $run['run_id'], $trigger, $item, false ) : DueRunStore::LOST;
                 } catch ( \Throwable $e ) {
@@ -119,6 +123,9 @@ final class DueChangeJob {
                 } elseif ( DueRunStore::FAILED === $answer ) {
                     $failed[] = $id;
                 }
+            }
+            if ( $gone ) {
+                ( $this->gone )( $gone, DueMove::gone( (string) $trigger->due()['label'] ) );
             }
         }
         $failed = array_values( array_unique( $failed ) );

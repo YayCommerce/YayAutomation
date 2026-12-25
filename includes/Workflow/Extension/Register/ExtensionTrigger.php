@@ -67,7 +67,7 @@ final class ExtensionTrigger extends Trigger {
      */
     public function test_args( int $id ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- nothing is picked.
         $item = $this->due() ? ( new DueList( new SystemClock() ) )->first( $this ) : null;
-        return $item ? [ DueList::FACT => $item['day'] ] + $item['args'] : [];
+        return $item ? DueList::facts( $item ) + $item['args'] : [];
     }
 
     public function provides(): array {

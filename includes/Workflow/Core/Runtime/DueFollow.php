@@ -7,7 +7,6 @@ use YayMatik\Workflow\Core\Steps\Step;
 use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
-use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Run\DueList;
 
@@ -106,25 +105,27 @@ final class DueFollow {
             ];
         }
         $days = DueMove::days( $old, $item['day'] );
-        if ( $swept ? $days >= DueMove::FAR_DAYS : DueMove::far( $days, $timing, $item['day'], $today ) ) {
+        $type = (string) $trigger->due()['type'];
+        // A yearly run keeps its claim for the year: ended, the rest of that year's steps would never run.
+        if ( DueList::YEARLY !== $type && ( $swept ? $days >= DueMove::FAR_DAYS : DueMove::far( $days, $timing, $item['day'], $today ) ) ) {
             return [
                 'do'     => 'end',
                 'reason' => DueMove::moved( $label, $item['day'] ),
             ];
         }
-        $shifted = DueMove::shifted( $at, $days );
-        $until   = max( $shifted, $now );
-        $key     = TriggerClaimStore::due_key( $trigger->id(), $item['id'], $item['day'] );
-        $plan    = [
+        $shifted               = DueMove::shifted( $at, $days );
+        $until                 = max( $shifted, $now );
+        list( $key, $expires ) = DueTiming::claim( $type, $trigger->id(), $item['id'], $item['day'], DueTiming::fire_day( $timing, $item['day'] ) );
+        $plan                  = [
             'do'        => 'move',
             'trigger'   => DueCheck::scope( $trigger, $item, [ DueTiming::CLAIM_KEY => $key ] + (array) ( $run['scope']['trigger'] ?? [] ) ),
             'key'       => $key,
-            'expires'   => DueTiming::expires( $item['day'], DueTiming::fire_day( $timing, $item['day'] ) ),
+            'expires'   => $expires,
             'item_hash' => DueRunStore::hash( $trigger->id(), $item['id'] ),
             'due_on'    => $item['day'],
             'taken'     => DueMove::taken( $label ),
         ];
-        $row     = DueMove::WAIT === $state ? $this->waiting_row( (int) $run['id'] ) : null;
+        $row                   = DueMove::WAIT === $state ? $this->waiting_row( (int) $run['id'] ) : null;
         if ( $row ) {
             $wait        = $this->moved_wait( $graph, $row, $shifted, $now );
             $until       = $wait['until'];

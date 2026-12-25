@@ -140,4 +140,105 @@ final class DueTestRunTest extends TestCase {
         $this->assertSame( 0, $dispatcher->start_test( $workflow, 0, $refusal ) );
         $this->assertSame( 'Couldn’t read Reward expiry: The rewards database is busy.', $refusal );
     }
+
+    /**
+     * A clock at 08:00 store time on `$day`.
+     *
+     * @param string $day
+     */
+    private static function clock( string $day ): FakeClock {
+        $clock      = new FakeClock();
+        $clock->now = (int) strtotime( $day . ' 08:00:00 Europe/Berlin' );
+        return $clock;
+    }
+
+    public function test_a_yearly_test_run_asks_the_rest_of_the_year_first_and_shows_this_years_date(): void {
+        $this->plugin->items['9'] = [ 'due' => '04-01' ];
+        $this->plugin->items['8'] = [ 'due' => '01-15' ];
+
+        $item = ( new DueList( self::clock( '2027-03-07' ) ) )->first( $this->plugin->trigger( 'yearly' ) );
+
+        $this->assertSame( [ '9', '2027-04-01' ], [ $item['id'], $item['day'] ] );
+        $this->assertSame(
+            [
+                'from'  => '03-07',
+                'to'    => '12-31',
+                'after' => null,
+                'limit' => DueList::TEST_PAGE,
+            ],
+            $this->plugin->lists[0]
+        );
+        $this->assertCount( 1, $this->plugin->lists, 'a good item: one call' );
+    }
+
+    public function test_a_quiet_rest_of_the_year_asks_from_1_january_to_yesterday_on_next_years_date(): void {
+        $this->plugin->items['8'] = [
+            'due'  => '01-15',
+            'year' => 2027,
+        ];
+
+        $item = ( new DueList( self::clock( '2027-03-01' ) ) )->first( $this->plugin->trigger( 'yearly' ) );
+
+        $this->assertSame( [ '01-01', '02-29' ], [ $this->plugin->lists[1]['from'], $this->plugin->lists[1]['to'] ], 'yesterday, 28 February of a common year' );
+        $this->assertSame( [ '8', '2028-01-15', 1 ], [ $item['id'], $item['day'], $item['years'] ], 'joined earlier this year: next year, 1 year' );
+    }
+
+    public function test_on_1_january_one_call_covers_the_year(): void {
+        $this->assertNull( ( new DueList( self::clock( '2027-01-01' ) ) )->first( $this->plugin->trigger( 'yearly' ) ) );
+        $this->assertSame( [ '01-01', '12-31' ], [ $this->plugin->lists[0]['from'], $this->plugin->lists[0]['to'] ] );
+        $this->assertCount( 1, $this->plugin->lists );
+    }
+
+    public function test_a_base_of_today_or_still_ahead_this_year_is_not_due_yet(): void {
+        $this->plugin->items['7'] = [
+            'due'  => '03-07',
+            'year' => 2027,
+        ];
+        $this->plugin->items['6'] = [
+            'due'  => '05-01',
+            'year' => 2027,
+        ];
+
+        $recorded = new \ReflectionProperty( \YayMatik\Workflow\Extension\Health\Diagnostics::class, 'recorded' );
+        $recorded->setAccessible( true );
+        $recorded->setValue( null, [] );
+
+        $this->assertNull( ( new DueList( self::clock( '2027-03-07' ) ) )->first( $this->plugin->trigger( 'yearly' ) ) );
+        $this->assertCount( 2, $this->plugin->lists );
+        $this->assertSame( [], array_column( \YayMatik\Workflow\Extension\Health\Diagnostics::recorded(), 'message' ), 'no mistake' );
+    }
+
+    public function test_a_yearly_list_that_fails_on_either_call_is_not_read_as_nothing_due(): void {
+        $calls              = 0;
+        $this->plugin->list = function () use ( &$calls ) {
+            if ( ++$calls > 1 ) {
+                throw new \RuntimeException( 'The rewards database is busy.' );
+            }
+            return [];
+        };
+        try {
+            ( new DueList( self::clock( '2027-03-07' ) ) )->first( $this->plugin->trigger( 'yearly' ) );
+            $this->fail( 'no throw' );
+        } catch ( DueUnavailable $e ) {
+            $this->assertSame( 'The rewards database is busy.', $e->getMessage() );
+        }
+        $this->assertSame( 2, $calls );
+
+        $this->plugin->list = fn() => 'nothing';
+        $this->expectException( DueUnavailable::class );
+        ( new DueList( self::clock( '2027-03-07' ) ) )->first( $this->plugin->trigger( 'yearly' ) );
+    }
+
+    public function test_a_yearly_test_run_has_its_due_date_and_years(): void {
+        $day                      = wp_date( 'm-d', time() + 5 * 86400 );
+        $year                     = (int) wp_date( 'Y', time() + 5 * 86400 );
+        $this->plugin->items['9'] = [
+            'due'  => $day,
+            'year' => $year - 7,
+        ];
+        $args                     = $this->plugin->trigger( 'yearly' )->test_args( 0 );
+
+        $this->assertSame( $year . '-' . $day, $args['due_date'] );
+        $this->assertSame( 7, $args['due_years'] );
+    }
 }

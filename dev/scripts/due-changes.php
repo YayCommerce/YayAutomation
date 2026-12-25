@@ -1,6 +1,6 @@
 <?php
 /**
- * For due-changes.sh, in wp-cli: the example trigger's pending change jobs, run as if today were the day at 08:00 store time.
+ * For due-changes.sh, in wp-cli: the example triggers' pending change jobs, run as if today were the day at 08:00 store time.
  *
  * @package YayMatik
  */
@@ -28,7 +28,7 @@ foreach ( as_get_scheduled_actions(
         'per_page' => -1,
     ]
 ) as $action_id => $action ) {
-    if ( YAYMATIK_DUE_TRIGGER === ( $action->get_args()[0] ?? '' ) ) {
+    if ( in_array( $action->get_args()[0] ?? '', YAYMATIK_DUE_TRIGGERS, true ) ) {
         ActionScheduler::store()->mark_complete( $action_id );
         $jobs[] = $action->get_args();
     }
@@ -46,7 +46,7 @@ $job     = new DueChangeJob(
 );
 $waiting = [];
 foreach ( $jobs as $job_args ) {
-    $hashes = array_map( fn( $id ) => DueRunStore::hash( YAYMATIK_DUE_TRIGGER, (string) $id ), (array) ( $job_args[1] ?? [] ) );
+    $hashes = array_map( fn( $id ) => DueRunStore::hash( (string) $job_args[0], (string) $id ), (array) ( $job_args[1] ?? [] ) );
     foreach ( (array) DueRunStore::live_for_items( $hashes, null ) as $run ) {
         if ( RunStore::STATUS_WAITING === $run['status'] ) {
             $waiting[] = (int) $run['run_id'];

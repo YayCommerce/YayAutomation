@@ -4,7 +4,10 @@
 # (a hidden broadcast-style workflow on the same trigger included),
 # EXPLAIN on both expires_on keys and the run-link lookups, then reported changes (5,000 no run follows: no job; a storm of 200 for
 # one: one job, one move), a sweep page's one link lookup, a held run an Update cancels keeping its claim, and a Worker claim and
-# a second move both waiting on a run row a move holds (two wp-cli processes). Needs dev/example-extension as acme-rewards.
+# a second move both waiting on a run row a move holds (two wp-cli processes). Then yearly: 20,000 users with a birthday over 30
+# month-days on "Customer birthday", one run per birthday due, claims to 2 January two years on, none on a second sweep, one per
+# birthday again next year, EXPLAIN on KEY md, and three follow-ups (an edit after the run, a 60-day move inside the year, last
+# year's waiting run). Needs dev/example-extension as acme-rewards.
 # Removes what it made, also after a failure.
 #   ./run.sh check-due-dates [--wp-env|--wp-env-min]
 cd "$(dirname "$0")/../.." || exit 1

@@ -21,15 +21,47 @@ export function dueChoiceLabel(when: DueWhen, days: number): string {
     : _n('day after', 'days after', days, 'yaymatik-automation-for-woocommerce');
 }
 
-/** The card's line: "3 days before Reward expiry"; null until the timing is set. */
-export function dueSummary(due: DueSetting | undefined, meta: { label: string; when: DueWhen[] }): string | null {
+/** The card's line: "3 days before Reward expiry", ", every year" for a yearly date; null until the timing is set. */
+export function dueSummary(
+  due: DueSetting | undefined,
+  meta: { label: string; type?: string; when: DueWhen[] },
+): string | null {
   const timing = dueTiming(due, meta.when);
   if (!timing) return null;
+  const yearly = meta.type === 'yearly';
   if (timing.when === 'on') {
-    /* translators: %s: what is due, e.g. "Reward expiry" */
-    return sprintf(__('On the day of %s', 'yaymatik-automation-for-woocommerce'), meta.label);
+    return yearly
+      ? /* translators: %s: what is due, e.g. "Birthday" */
+        sprintf(__('On the day of %s, every year', 'yaymatik-automation-for-woocommerce'), meta.label)
+      : /* translators: %s: what is due, e.g. "Reward expiry" */
+        sprintf(__('On the day of %s', 'yaymatik-automation-for-woocommerce'), meta.label);
   }
   const days = timing.days!;
+  if (yearly) {
+    return timing.when === 'before'
+      ? sprintf(
+          /* translators: 1: number of days, 2: what is due, e.g. "Birthday" */
+          _n(
+            '%1$d day before %2$s, every year',
+            '%1$d days before %2$s, every year',
+            days,
+            'yaymatik-automation-for-woocommerce',
+          ),
+          days,
+          meta.label,
+        )
+      : sprintf(
+          /* translators: 1: number of days, 2: what is due, e.g. "Birthday" */
+          _n(
+            '%1$d day after %2$s, every year',
+            '%1$d days after %2$s, every year',
+            days,
+            'yaymatik-automation-for-woocommerce',
+          ),
+          days,
+          meta.label,
+        );
+  }
   return timing.when === 'before'
     ? sprintf(
         /* translators: 1: number of days, 2: what is due, e.g. "Reward expiry" */
