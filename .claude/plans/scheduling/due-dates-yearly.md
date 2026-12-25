@@ -248,7 +248,7 @@ TAKEN can't happen inside a year: the key doesn't change. It can still happen on
 - `./run.sh meta-fixture`: no diff expected (no core step or message changes).
 - `tests/fixtures/due-timings.json` unchanged: a timing doesn't depend on the type.
 
-**CP4. Example, scripts, checks, docs, upgrade** — Risk: 2
+✅ **CP4. Example, scripts, checks, docs, upgrade** (2b79031a, fixes 3a5ea02e, d2e2a669, c438c777) — Risk: 2
 - Example (`dev/example-extension/acme-rewards.php`, D-c4):
   - triggers `acme_rewards_birthday` ("Customer birthday", due label "Birthday", no `year`) and `acme_rewards_member_anniversary` ("Membership anniversary", due label "Membership anniversary", `year` = `since_year`);
   - `provides: [ 'customer' ]`; item id = user id;
@@ -334,7 +334,7 @@ ywake() { ./run.sh wake-run --wp-env "$@" }
     ./run.sh due-reset --wp-env
     yw user delete yay-leap --yes
     ```
-    → "Deleted 2 workflow(s), 5 run(s), 4 run link(s), 3 coupon(s), 0 reward(s), 3 customer date(s), 4 due-date claim(s), 2 sweep marker(s), 0 diagnostic(s)." and "Success: Removed user <L>".
+    → "Deleted 2 workflow(s), 5 run(s), 4 run link(s), 3 coupon(s), 0 reward(s), 3 customer date(s), 4 due-date claim(s), 2 sweep marker(s), 0 diagnostic(s)." and "Success: Removed user <L> from <site URL>.".
     - Runs: LEAP, A, M, B and the test run (never linked).
     - Claims: LEAP 2027, A 2027, B 2028, M 2027.
     - A reward or sweep marker left on the site before step 1 adds to the counts.
@@ -356,6 +356,8 @@ Core triggers, the birthday data slot, computed dates, changing plain-date claim
 - CP2: the yearly runtime tests are in one new file, `tests/Unit/Core/Runtime/DueYearlyTest.php` (sweep, start check, change job, check before an action on one fake pipeline), not spread over the six `Due*Test` files; the claim tests are in `DueTimingTest`, the yearly move in `DueRunStoreTest`. The existing files are unchanged.
 - CP2: the Outcomes cell "Queued or running × Same" reads "Nothing", but the change job, as since PR b, treats any queued or running run as busy and looks again after a minute. The test pins what the code does; the table now says so.
 - CP3: `dueSummary()` reads the type from the `meta` it already gets (`stepDef.due`, which has `type`), so `NodeCardView` needs no change.
+- CP4 review: the example plugin also deletes a deleted customer's dates and reports them (`forget_dates()` on `deleted_user`), so a gone customer's runs end; `check-extension`'s yearly phase refuses to run beside another active due-date workflow, as `check-due-dates` does for all three triggers.
+- Browser steps dry-run on wp-env (Dec 25): every output as written; step 16's wp-cli line reads "Removed user <L> from <site URL>." (wording corrected).
 
 ## Meta
 
