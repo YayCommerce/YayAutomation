@@ -259,9 +259,16 @@ final class DueRunStoreTest extends TestCase {
     }
 
     public function test_a_yearly_move_inside_its_year_keeps_its_claim_row(): void {
-        list( $key ) = DueTiming::claim( 'yearly', 'acme_reward_expires', '1', '2027-03-10', '2027-03-07' );
-        $row         = self::row( 'waiting' );
-        $row['scope'] = (string) wp_json_encode( [ 'trigger' => [ 'claim_key' => $key, 'due_date' => '2027-03-10' ] ] );
+        list( $key )       = DueTiming::claim( 'yearly', 'acme_reward_expires', '1', '2027-03-10', '2027-03-07' );
+        $row               = self::row( 'waiting' );
+        $row['scope']      = (string) wp_json_encode(
+            [
+                'trigger' => [
+                    'claim_key' => $key,
+                    'due_date'  => '2027-03-10',
+                ],
+            ]
+        );
         $this->db->results = [ 1, $row, null, 1, 1 ];
 
         $out = DueRunStore::move( 7, 'waiting', fn() => self::plan( DueTiming::claim( 'yearly', 'acme_reward_expires', '1', '2027-05-09', '2027-05-06' )[0], [ 'due_on' => '2027-05-09' ] ) );

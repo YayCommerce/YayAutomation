@@ -142,15 +142,16 @@ final class DueYearlyTest extends TestCase {
                 'config' => [],
             ],
         ];
-        $edges = [];
-        for ( $i = 1; $i < count( $nodes ); $i++ ) {
+        $edges   = [];
+        $count   = count( $nodes );
+        for ( $i = 1; $i < $count; $i++ ) {
             $edges[] = [
                 'source'       => $nodes[ $i - 1 ]['id'],
                 'target'       => $nodes[ $i ]['id'],
                 'sourceHandle' => null,
             ];
         }
-        $graph                            = [
+        $graph                             = [
             'nodes' => $nodes,
             'edges' => $edges,
         ];
@@ -236,7 +237,7 @@ final class DueYearlyTest extends TestCase {
      * @param int $id
      */
     private function work( int $id ): ?string {
-        $worker = new Worker(
+        $worker        = new Worker(
             $this->runs,
             $this->graphs,
             $this->queue,
@@ -247,8 +248,8 @@ final class DueYearlyTest extends TestCase {
         );
         $this->working = $id;
         $status        = $worker->run( $id );
-        $run    = $this->runs->find_run( $id );
-        $wait   = $this->waits[ (int) $run['workflow_id'] ] ?? 0;
+        $run           = $this->runs->find_run( $id );
+        $wait          = $this->waits[ (int) $run['workflow_id'] ] ?? 0;
         if ( RunStore::STATUS_WAITING === $status && $wait && ! isset( $run['position']['retry'] ) && ! isset( $run['position']['check'] ) && RunStepStore::STATUS_WAITING === ( $this->runs->step( $id, 'w', 0 )['status'] ?? '' ) && empty( $run['pinned'] ) ) {
             // The Wait counts from the real time(): pinned to the fake clock once.
             $this->runs->runs[ $id ]['wait_until'] = gmdate( 'Y-m-d H:i:s', $this->clock->now + $wait * DAY_IN_SECONDS );
@@ -359,7 +360,7 @@ final class DueYearlyTest extends TestCase {
         list( $old ) = $this->sweep( '2027-03-10' );
         $this->assertSame( RunStore::STATUS_WAITING, $this->run_of( $old )['status'] );
         // 365 days end on 2028-03-09 (leap year): a Wait until or a held step waits past the next occurrence.
-        $until                                 = '2028-03-20 07:00:00';
+        $until                                  = '2028-03-20 07:00:00';
         $this->runs->runs[ $old ]['wait_until'] = $until;
 
         $started = $this->sweep( '2028-03-10' );
@@ -471,7 +472,7 @@ final class DueYearlyTest extends TestCase {
     public function test_the_job_leaves_a_backoff_and_a_busy_run_to_their_check_and_ends_a_gone_backoff(): void {
         $this->workflow( 'before', 3, 1 );
         $this->item( '03-10' );
-        list( $backoff ) = $this->sweep( '2027-03-07', false, false );
+        list( $backoff )           = $this->sweep( '2027-03-07', false, false );
         $this->plugin->find_throws = new \RuntimeException( 'API down' );
         $this->assertSame( RunStore::STATUS_WAITING, $this->work( $backoff ) );
         $this->plugin->find_throws = null;
@@ -538,13 +539,13 @@ final class DueYearlyTest extends TestCase {
 
     public function test_the_start_check_without_step_rows_follows_each_column(): void {
         $cases = [
-            'gone'                     => [ null, '2027-03-07', RunStore::STATUS_CANCELLED, 'Reward expiry is no longer due.', [] ],
-            'same'                     => [ '03-10', '2027-03-07', RunStore::STATUS_COMPLETED, null, [ '2027-03-10' ] ],
-            'same, past'               => [ '03-10', '2027-03-11', RunStore::STATUS_CANCELLED, 'Reward expiry is already past.', [] ],
-            'earlier, ahead'           => [ '03-09', '2027-03-07', RunStore::STATUS_COMPLETED, null, [ '2027-03-09' ] ],
-            'earlier, not ahead'       => [ '03-06', '2027-03-07', RunStore::STATUS_CANCELLED, 'Reward expiry moved to a day already past.', [] ],
-            'later, fire day to come'  => [ '03-20', '2027-03-07', RunStore::STATUS_CANCELLED, 'Reward expiry moved to 2027-03-20.', [] ],
-            'later, fire day today'    => [ '03-11', '2027-03-08', RunStore::STATUS_COMPLETED, null, [ '2027-03-11' ] ],
+            'gone'                    => [ null, '2027-03-07', RunStore::STATUS_CANCELLED, 'Reward expiry is no longer due.', [] ],
+            'same'                    => [ '03-10', '2027-03-07', RunStore::STATUS_COMPLETED, null, [ '2027-03-10' ] ],
+            'same, past'              => [ '03-10', '2027-03-11', RunStore::STATUS_CANCELLED, 'Reward expiry is already past.', [] ],
+            'earlier, ahead'          => [ '03-09', '2027-03-07', RunStore::STATUS_COMPLETED, null, [ '2027-03-09' ] ],
+            'earlier, not ahead'      => [ '03-06', '2027-03-07', RunStore::STATUS_CANCELLED, 'Reward expiry moved to a day already past.', [] ],
+            'later, fire day to come' => [ '03-20', '2027-03-07', RunStore::STATUS_CANCELLED, 'Reward expiry moved to 2027-03-20.', [] ],
+            'later, fire day today'   => [ '03-11', '2027-03-08', RunStore::STATUS_COMPLETED, null, [ '2027-03-11' ] ],
         ];
         foreach ( $cases as $case => list( $md, $day, $status, $error, $sent ) ) {
             $this->setUp();

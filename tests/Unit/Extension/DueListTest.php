@@ -457,7 +457,7 @@ final class DueListTest extends TestCase {
     }
 
     public function test_a_payload_due_years_is_dropped_for_cores_own_on_a_yearly_trigger(): void {
-        $item = self::yearly( '1' );
+        $item             = self::yearly( '1' );
         $item['payload'] += [
             'due_years' => 99,
             'due_date'  => 'soon',
