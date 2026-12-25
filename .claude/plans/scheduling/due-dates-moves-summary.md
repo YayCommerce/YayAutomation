@@ -118,3 +118,9 @@ What PR b built: a waiting run follows its item's date when the date moves or th
    - Logs (source `yaymatik`): "Could not queue due-date changes", "Could not read due runs", "could not follow its due date".
 9. **Two runs for one item.** Check `due_runs` for both run ids. A run with no link (a crash between start and link) gets one at its start check. The sweep skips an item with a live linked run of the same workflow.
 10. **On a dev site**, reproduce with `wp acme-rewards extend <id> <Y-m-d> [--no-report]`, then `./run.sh due-changes --wp-env <Y-m-d>` or `./run.sh due-sweep --wp-env <Y-m-d>`. Both print each run's move or end.
+
+Browser test (Jack, Dec 25, wp-env, Pro): the 15 browser steps of the plan pass. The free edition can't be opened on wp-env; Lite is covered by PHPUnit Lite, `check-edition` and the free `check-upgrade` runs.
+
+## Follow-ups
+
+- `yaymatik_fire` has the gap `yaymatik_due_changed` had: `Dispatcher::flush()` runs at `shutdown` priority 10, so an event a plugin fires later in shutdown (a later priority, or 10 but added after ours) is lost with no log. Not fixed here.

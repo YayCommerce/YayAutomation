@@ -343,7 +343,7 @@ Before CP1, build a cc93649d free and Pro zip (`./run.sh release` from a throwaw
 
 ## Browser steps for Jack
 
-These run after CP5, in one pass, on the free edition on wp-env.
+These run after CP5, in one pass, on Pro on wp-env. The free edition can't be opened on wp-env (admin-shell sends the page to Licenses when `yaymatik_dev_edition` is `lite`); Lite is covered by PHPUnit Lite, `check-edition` and the free `check-upgrade` runs.
 
 - The dev scripts run as if today were the given date, at 08:00 store time, and queue no Action Scheduler job for a run.
 - A Wait a script starts counts from the pretended clock: a 1-day Wait swept on 2027-03-07 waits until 2027-03-08 08:00.
@@ -356,10 +356,9 @@ These run after CP5, in one pass, on the free edition on wp-env.
 
    ```
    ./run.sh seed --wp-env
-   pnpm wp-env run cli wp option update yaymatik_dev_edition lite
    ```
 
-   → "Success: Seeded. Customer login: yay-seed-customer / yay-seed-customer", then "Success: Updated 'yaymatik_dev_edition' option.".
+   → "Success: Seeded. Customer login: yay-seed-customer / yay-seed-customer".
 2. Run:
 
    ```
@@ -457,11 +456,10 @@ These run after CP5, in one pass, on the free edition on wp-env.
 15. Run:
 
     ```
-    pnpm wp-env run cli wp option delete yaymatik_dev_edition
     ./run.sh due-reset --wp-env
     ```
 
-    → "Success: Deleted 'yaymatik_dev_edition' option.", then "Deleted 1 workflow(s), 7 run(s), 7 run link(s), 2 coupon(s), 6 reward(s), 7 due-date claim(s), 1 sweep marker(s), 0 diagnostic(s).".
+    → "Deleted 1 workflow(s), 7 run(s), 7 run link(s), 2 coupon(s), 6 reward(s), 7 due-date claim(s), 1 sweep marker(s), 0 diagnostic(s).".
     - `due-reset` deletes every reward in the example's table: a reward left on the site before step 1 adds to the 6.
     - Runs: A, B, C, D, E (old and new), F.
     - Claims: A on 03-12 and B on 03-30 (both moved, old keys deleted), C and D kept (their Wait ran), E's old 05-10 kept plus its new 07-01, F on 08-11 (moved).
@@ -538,6 +536,7 @@ PR a's departures 1–5 stand. Departure 6 (PR a: a run that already ran steps e
 - Final run: `check-upgrade` gains phases `due-seed`, `due-verify` and `due-link`, run only when the "from" zip has due dates (DB 20). The throwaway site maps `dev/example-extension` as acme-rewards. The generic claim checks skip `due:` claims, which have an expiry and are checked in `due-verify` (before `verify`, whose expiry cleanup deletes them). The first 20 → 21 run failed `due-link` because the seed's reward had no customer: `find` refused it, and the start check waited on its backoff (`position.check`). The seed now uses user 1, and both runs must be on their Wait.
 - Review fix: `DueChanges` flushes at `shutdown` priority `PHP_INT_MAX`, not 10. A plugin that saves its items in its own shutdown handler (a later priority, or 10 but added after ours) fired the hook after the flush, and the report was lost with no log. `check-extension` phases `shutdown-report` / `shutdown-check` fire a report from a shutdown callback at priority 20 for an item a live run follows: 0 jobs at priority 10, 1 at `PHP_INT_MAX`. extension-api.md §5.3 says a report during shutdown is still taken. `Dispatcher`'s own shutdown flush has the same gap for `yaymatik_fire` and is left as it is.
 - Final run: every browser step's command was run on wp-env (step 3's workflow made through `WorkflowStore`; steps 5, 8 and 14 read through the run-detail REST route and `HealthCheck`). Corrected: step 1's seed line starts "Success:"; steps 8 and 10 name the newest coupons, since a site may already have others; step 15 says a reward left on the site adds to the 6.
+- Browser test (Jack, Dec 25): run on Pro, not the free edition. Free can't be opened on wp-env (admin-shell's `PluginSubmenu::redirect_to_licenses()` with `yaymatik_dev_edition=lite`, as in control-steps), so steps 1 and 15 lose the edition option commands. Lite is covered by PHPUnit Lite, `check-edition` and the free `check-upgrade` runs.
 
 ## Meta
 
