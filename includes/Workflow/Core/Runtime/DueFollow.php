@@ -50,7 +50,7 @@ final class DueFollow {
      *
      * @param int              $run_id
      * @param ExtensionTrigger $trigger
-     * @param array            $item  From `DueList`, resolved in the run's year.
+     * @param array            $item  From `DueList`.
      * @param bool             $swept The sweep of the new fire day: a far move ends the run for that sweep to start it again.
      */
     public function move( int $run_id, ExtensionTrigger $trigger, array $item, bool $swept ): string {
@@ -105,9 +105,9 @@ final class DueFollow {
             ];
         }
         $days   = DueMove::days( $old, $item['day'] );
-        $yearly = DueList::YEARLY === $trigger->due()['type'];
+        $type   = (string) $trigger->due()['type'];
         // A yearly run keeps its claim for the year: ended, the rest of that year's steps would never run.
-        if ( ! $yearly && ( $swept ? $days >= DueMove::FAR_DAYS : DueMove::far( $days, $timing, $item['day'], $today ) ) ) {
+        if ( DueList::YEARLY !== $type && ( $swept ? $days >= DueMove::FAR_DAYS : DueMove::far( $days, $timing, $item['day'], $today ) ) ) {
             return [
                 'do'     => 'end',
                 'reason' => DueMove::moved( $label, $item['day'] ),
@@ -115,7 +115,7 @@ final class DueFollow {
         }
         $shifted               = DueMove::shifted( $at, $days );
         $until                 = max( $shifted, $now );
-        list( $key, $expires ) = DueTiming::claim( (string) $trigger->due()['type'], $trigger->id(), $item['id'], $item['day'], DueTiming::fire_day( $timing, $item['day'] ) );
+        list( $key, $expires ) = DueTiming::claim( $type, $trigger->id(), $item['id'], $item['day'], DueTiming::fire_day( $timing, $item['day'] ) );
         $plan                  = [
             'do'        => 'move',
             'trigger'   => DueCheck::scope( $trigger, $item, [ DueTiming::CLAIM_KEY => $key ] + (array) ( $run['scope']['trigger'] ?? [] ) ),

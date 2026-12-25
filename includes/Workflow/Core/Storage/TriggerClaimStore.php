@@ -62,7 +62,7 @@ final class TriggerClaimStore {
      *
      * @param string $trigger_id
      * @param string $item_id
-     * @param string $due_day Store date `Y-m-d`.
+     * @param string $due_day Store date `Y-m-d`, or the year `YYYY` of a yearly item.
      */
     public static function due_key( string $trigger_id, string $item_id, string $due_day ): string {
         return 'due:' . hash( 'sha256', $trigger_id . '|' . $item_id . '|' . $due_day );

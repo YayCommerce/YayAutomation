@@ -630,7 +630,7 @@ final class Dispatcher {
     /**
      * Starts the runs one page of a due-date trigger's items needs: for each listening workflow whose fire day for
      * `$due_day` is the run day (or the day before, `$catch_up`), was swept after it was activated, and whose item is still ahead.
-     * Each (workflow, item, due day) is claimed once, with an expiry; a start that is refused gives its claim back.
+     * Each (workflow, item, due day) is claimed once, a yearly item once a year, with an expiry; a start that is refused gives its claim back.
      *
      * @param ExtensionTrigger $trigger
      * @param array[]          $items    From `DueList::page()`, due on `$due_day`.
