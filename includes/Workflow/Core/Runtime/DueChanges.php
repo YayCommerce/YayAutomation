@@ -67,7 +67,8 @@ final class DueChanges {
         };
         $changes  = new self( new DbRunRepository(), new SystemClock(), [ WorkflowStore::class, 'active_trigger_ids' ], [ StepRegistry::class, 'get' ], $schedule );
         add_action( self::HOOK, [ $changes, 'report' ], 10, 2 );
-        add_action( 'shutdown', [ $changes, 'shutdown' ] );
+        // Last: a plugin that saves its items in its own shutdown handler reports after ours would have flushed, and that report would be lost.
+        add_action( 'shutdown', [ $changes, 'shutdown' ], PHP_INT_MAX );
         add_action(
             DueChangeJob::HOOK,
             function ( $trigger_id, $ids, $find_tries = 0, $busy_tries = 0 ) use ( $schedule ) {

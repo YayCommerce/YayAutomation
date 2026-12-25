@@ -535,6 +535,7 @@ PR a's departures 1–5 stand. Departure 6 (PR a: a run that already ran steps e
 - CP5: "5,000 changed items: `find` 0 times" is checked as 0 jobs queued: `find` runs only in a job.
 - CP5: the contract's optional hook check is `reporting_trigger()` (null skips); `tests/stubs.php` gains `remove_action()`. Both core contract tests report.
 - Final run: `check-upgrade` gains phases `due-seed`, `due-verify` and `due-link`, run only when the "from" zip has due dates (DB 20). The throwaway site maps `dev/example-extension` as acme-rewards. The generic claim checks skip `due:` claims, which have an expiry and are checked in `due-verify` (before `verify`, whose expiry cleanup deletes them). The first 20 → 21 run failed `due-link` because the seed's reward had no customer: `find` refused it, and the start check waited on its backoff (`position.check`). The seed now uses user 1, and both runs must be on their Wait.
+- Review fix: `DueChanges` flushes at `shutdown` priority `PHP_INT_MAX`, not 10. A plugin that saves its items in its own shutdown handler (a later priority, or 10 but added after ours) fired the hook after the flush, and the report was lost with no log. `check-extension` phases `shutdown-report` / `shutdown-check` fire a report from a shutdown callback at priority 20 for an item a live run follows: 0 jobs at priority 10, 1 at `PHP_INT_MAX`. extension-api.md §5.3 says a report during shutdown is still taken. `Dispatcher`'s own shutdown flush has the same gap for `yaymatik_fire` and is left as it is.
 
 ## Meta
 

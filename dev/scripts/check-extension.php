@@ -12,8 +12,10 @@ require_once __DIR__ . '/check-run.php';
 use YayMatik\Engine\Privacy\PersonalData;
 use YayMatik\Extension\YayMatik;
 use YayMatik\Workflow\Core\Definition\Catalog;
+use YayMatik\Workflow\Core\Runtime\DueChangeJob;
 use YayMatik\Workflow\Core\Runtime\HealthCheck;
 use YayMatik\Workflow\Core\Runtime\Runtime;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
@@ -528,6 +530,109 @@ switch ( $phase ) {
         echo 'MEASURE example plugin: ', (int) $lines, ' lines in ', count( glob( $dir . '/*.php' ) ), ' PHP files (', count( explode( "\n", $register[1] ?? '' ) ), " lines in register())\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo 'MEASURE public API used: hooks yaymatik_register, yaymatik_fire; methods ', implode( ', ', array_keys( $calls ) ), ' (', count( $calls ), ")\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         echo 'MEASURE declaration keys used in register(): ', count( array_unique( $keys[1] ) ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+        break;
+
+    case 'shutdown-report':
+        // A plugin that saves its items in its own shutdown handler reports after most of WordPress's: at priority 20 here.
+        $flow = WorkflowStore::create(
+            CHECK_EXT_PREFIX . ' reported at shutdown (temporary)',
+            [
+                'nodes' => [
+                    [
+                        'id'       => 'trigger',
+                        'kind'     => 'trigger',
+                        'position' => [
+                            'x' => 0,
+                            'y' => 0,
+                        ],
+                        'data'     => [
+                            'block'  => 'acme_rewards_reward_expires',
+                            'config' => (object) [],
+                            'due'    => [
+                                'when' => 'before',
+                                'days' => 3,
+                            ],
+                        ],
+                    ],
+                    [
+                        'id'       => 'wait',
+                        'kind'     => 'action',
+                        'position' => [
+                            'x' => 0,
+                            'y' => 100,
+                        ],
+                        'data'     => [
+                            'block'  => 'wait',
+                            'config' => [
+                                'delay' => [
+                                    'value' => 1,
+                                    'unit'  => 'days',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'edges' => [
+                    [
+                        'id'     => 'e1',
+                        'source' => 'trigger',
+                        'target' => 'wait',
+                    ],
+                ],
+            ]
+        );
+        $flow = is_array( $flow ) ? (int) $flow['id'] : 0;
+        $ok( $flow && true === WorkflowStore::activate( $flow ), 'shutdown report: a Reward expires workflow activates' );
+        $reward = Acme_Rewards::instance()->give_expiring( 1, '2031-03-01' );
+        $GLOBALS['wpdb']->insert(
+            RunStore::table(),
+            [
+                'workflow_id' => $flow,
+                'version_id'  => 0,
+                'trigger_id'  => 'acme_rewards_reward_expires',
+                'status'      => RunStore::STATUS_WAITING,
+                'wait_until'  => '2031-02-26 08:00:00',
+                'started_at'  => current_time( 'mysql', true ),
+            ]
+        );
+        $run = (int) $GLOBALS['wpdb']->insert_id;
+        $ok( $run && DueRunStore::link( $run, $flow, DueRunStore::hash( 'acme_rewards_reward_expires', (string) $reward ), '2031-03-01' ), 'shutdown report: a waiting run is linked to the reward' );
+        $state['shutdown'] = [
+            'flow'   => $flow,
+            'run'    => $run,
+            'reward' => $reward,
+        ];
+        add_action(
+            'shutdown',
+            function () use ( $reward ) {
+                do_action( 'yaymatik_due_changed', 'acme_rewards_reward_expires', (string) $reward );
+            },
+            20
+        );
+        break;
+
+    case 'shutdown-check':
+        $mine = (array) ( $state['shutdown'] ?? [] );
+        $jobs = array_values(
+            array_filter(
+                as_get_scheduled_actions(
+                    [
+                        'hook'     => DueChangeJob::HOOK,
+                        'status'   => 'pending',
+                        'per_page' => -1,
+                    ]
+                ),
+                fn( $action ) => 'acme_rewards_reward_expires' === ( $action->get_args()[0] ?? '' ) && in_array( (string) ( $mine['reward'] ?? '' ), (array) ( $action->get_args()[1] ?? [] ), true )
+            )
+        );
+        $ok( 1 === count( $jobs ), 'shutdown report: a report fired from a shutdown callback at priority 20 queues one change job (' . count( $jobs ) . ')' );
+        foreach ( $jobs as $action ) {
+            as_unschedule_action( DueChangeJob::HOOK, $action->get_args(), $action->get_group() );
+        }
+        RunStore::delete_with_steps( [ (int) ( $mine['run'] ?? 0 ) ] );
+        $GLOBALS['wpdb']->delete( Acme_Rewards::expiry_table(), [ 'reward_id' => (int) ( $mine['reward'] ?? 0 ) ] );
+        wp_delete_post( (int) ( $mine['reward'] ?? 0 ), true );
+        unset( $state['shutdown'] );
         break;
 
     case 'cleanup':

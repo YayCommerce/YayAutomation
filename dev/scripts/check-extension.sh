@@ -47,6 +47,9 @@ step "4 plugin on again" phase on
 step "4b loop" phase loop
 step "5 privacy" phase privacy
 step "6 handover" phase handover
+# Two processes: the report fires in the first one's shutdown, the second reads the job it queued.
+step "7 shutdown report" phase shutdown-report
+step "7 shutdown report queued" phase shutdown-check
 phase measures
 step "cleanup" phase cleanup
 
