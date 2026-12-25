@@ -7,13 +7,13 @@ What PR c built: a due trigger whose date comes back every year (a birthday, a m
 1. **Declare.** A trigger's `due` has `type` `yearly`. `Declaration` refuses a yearly trigger that declares the fact key `due_years` and adds the fact `due_years` (number, "Years") to it.
 2. **List.** The sweep asks `list` for a month-day range: `from`, `to` are `MM-DD`, inclusive, never across New Year, with `after` and `limit` as for dates and no UTC keys. On 28 February of a common year the range ends at `02-29`.
    - Each item is `[ id, due => 'MM-DD', year => ?int, args ]`. `DueList` checks the month-day and the year (1 to 9999, or null or absent) and keeps the item unresolved: `md`, `year`, no `day`.
-   - `DueList::page()` resolves each item in the swept due day's year (`DueList::resolve()`; 29 February → 28 February in a common year). An item whose `due_years` would be below 1 is skipped with no diagnostic. An item that resolves to another day gets the usual "not due on" diagnostic.
+   - `DueList::page()` resolves each item in the swept due day's year (`DueList::resolve()`; 29 February → 28 February in a common year). An item whose `due_years` would be below 1 is skipped with no diagnostic. An item that resolves to another day gets the usual "outside the range asked for" diagnostic.
 3. **Start.** `Dispatcher::due()` as for dates, with three differences:
    - the claim comes from `DueTiming::claim()`: `due:` + sha256( trigger | item | `YYYY` ), expiring on 2 January of the year + 2 (capped at 9999-12-31);
    - the live-run lookup keeps only runs whose `due_on` is in the swept year, so a waiting run of last year neither blocks nor moves this year's run;
    - the run's trigger data gets `due_date` (the occurrence, `Y-m-d`) and, with a `year`, `due_years`.
 4. **Checks.** Every `find` caller (start check, check before an action, change job, `DueFollow`) resolves the answer in the year of the run's own `due_date`, never today's. A run started for 2027 and checked in 2028 still reads its 2027 occurrence. The far rule (28 days) is skipped for yearly runs: a moved run waits for the new day however far it moved.
-5. **Move.** A date edited inside the year moves a waiting run as in PR b. The claim key stays the same (same year), so only the expiry, link and scope change. A date edited across New Year changes the key.
+5. **Move.** A date edited inside the year moves a waiting run as in PR b. The claim key and its expiry stay the same; only the link, the scope and the wait change. A run always resolves in its own `due_date`'s year, so its key never changes; the other year's occurrence gets its own claim from its own sweep.
 6. **Test run.** `DueList::first()` asks today to `12-31` in this year's occurrence. If no good item comes back, and today isn't 1 January, it asks `01-01` to yesterday in next year's occurrence. At most two `list` calls.
 7. **Editor.** The trigger card reads "3 days before Birthday, every year", "On the day of Birthday, every year" or "1 day after Birthday, every year" (`model/due.ts` `dueSummary()` reads `type` from the trigger meta).
 

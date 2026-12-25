@@ -313,8 +313,8 @@ ywake() { ./run.sh wake-run --wp-env "$@" }
    1. YayMatik → **New workflow** → **Choose a trigger** → search "birthday" → pick **Customer birthday**.
    2. **When**: type 3, choose "days before". The card reads "3 days before Birthday, every year".
    3. Under the trigger add **Wait** (1 day), then **Generate coupon** (any amount), then **Send email**. In its message, **Insert variable** → Birthday, and the coupon's Coupon code.
-   4. **Save** → **Activate**.
-5. **Test run** → **Run test**. The run detail reads "Test run — nothing was sent or changed". The trigger data shows Birthday 2027-02-28: yay-leap's 29 February, the first birthday after today, in a common year.
+   4. **Activate**.
+5. **Test run**. The run detail reads "Test run — nothing was sent or changed". The trigger data shows Birthday 2027-02-28: yay-leap's 29 February, the first birthday after today, in a common year.
 6. 29 February in 2027: `ysweep 2027-02-25; LEAP=$R` → "1 run(s) started for 2027-02-25, 0 moved.", "Run <LEAP> (customer <L>): waiting until 2027-02-26 08:00.". Then `ywake $LEAP 2027-02-26` → "Run <LEAP> (customer <L>): completed.". **Workflow runs** → that run: Birthday 2027-02-28; the email shows it and a coupon code (coupon 1).
 7. 3 days before: `ysweep 2027-03-07; A=$R` → "1 run(s) started for 2027-03-07, 0 moved.", "Run <A> (customer <C>): waiting until 2027-03-08 08:00.". `ywake $A 2027-03-08` → "Run <A> (customer <C>): completed."; the email shows 2027-03-10 (coupon 2).
 8. A second sweep: `ysweep 2027-03-07` → "0 run(s) started for 2027-03-07, 0 moved.".
@@ -323,7 +323,7 @@ ywake() { ./run.sh wake-run --wp-env "$@" }
     1. **New workflow** → **Choose a trigger** → search "anniversary" → pick **Membership anniversary**.
     2. **When**: "On the day". The card reads "On the day of Membership anniversary, every year".
     3. Add **Send email**; in its subject, **Insert variable** → Years.
-    4. **Save** → **Activate**.
+    4. **Activate**.
 11. `ysweep 2027-05-20; M=$R` → "1 run(s) started for 2027-05-20, 0 moved.", "Run <M> (customer <C>): completed.". Run detail: trigger data Membership anniversary 2027-05-20, Years 7; the email subject shows 7.
 12. Next year: `ysweep 2028-03-17; B=$R` → "1 run(s) started for 2028-03-17, 0 moved.", "Run <B> (customer <C>): waiting until 2028-03-18 08:00.".
 13. Edited by 42 days while waiting: `yw acme-rewards birthday yay-seed-customer 05-01` → "Customer <C> has a birthday on 05-01.". `ychanges 2028-03-17` → "Run <B> (customer <C>): moved to 2028-05-01, waits until 2028-04-29 08:00.", "1 change job(s) run.". In run detail the trigger data shows Birthday 2028-05-01, and the Wait waits until Apr 29, 2028 at 8:00 AM. A date run would have ended here.
@@ -358,6 +358,7 @@ Core triggers, the birthday data slot, computed dates, changing plain-date claim
 - CP3: `dueSummary()` reads the type from the `meta` it already gets (`stepDef.due`, which has `type`), so `NodeCardView` needs no change.
 - CP4 review: the example plugin also deletes a deleted customer's dates and reports them (`forget_dates()` on `deleted_user`), so a gone customer's runs end; `check-extension`'s yearly phase refuses to run beside another active due-date workflow, as `check-due-dates` does for all three triggers.
 - Browser steps dry-run on wp-env (Dec 25): every output as written; step 16's wp-cli line reads "Removed user <L> from <site URL>." (wording corrected).
+- Browser test passed on Dec 25, 2026: steps 1–16, on Pro (wp-env).
 
 ## Meta
 
