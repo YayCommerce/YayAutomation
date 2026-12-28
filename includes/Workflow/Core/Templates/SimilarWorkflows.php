@@ -29,7 +29,7 @@ final class SimilarWorkflows {
     }
 
     /**
-     * Active candidates on the same live trigger from the same template, or another version of it unless versions run together.
+     * Active candidates on the same live trigger from the same template, or another version of it unless versions run together; by name.
      *
      * @param array   $workflow
      * @param array[] $candidates
@@ -42,7 +42,7 @@ final class SimilarWorkflows {
         }
         $group   = TemplateRegistry::group( $template );
         $trigger = self::trigger( $workflow );
-        return array_values(
+        $similar = array_values(
             array_filter(
                 $candidates,
                 function ( array $other ) use ( $workflow, $template, $group, $trigger ): bool {
@@ -61,6 +61,8 @@ final class SimilarWorkflows {
                 }
             )
         );
+        usort( $similar, fn( array $a, array $b ): int => [ strtolower( $a['name'] ), (int) $a['id'] ] <=> [ strtolower( $b['name'] ), (int) $b['id'] ] );
+        return $similar;
     }
 
     /**

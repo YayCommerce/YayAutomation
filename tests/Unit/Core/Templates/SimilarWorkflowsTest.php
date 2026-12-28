@@ -82,6 +82,21 @@ final class SimilarWorkflowsTest extends TestCase {
         $this->assertSame( [ '2' ], self::named( 'acme_gone', [ self::workflow( '2', 'acme_gone' ), self::workflow( '3', 'first-order-thank-you-discount' ), self::workflow( '4', 'acme_other' ) ] ) );
     }
 
+    public function test_named_by_name_ignoring_case_then_by_id(): void {
+        $named = static fn( string $id, string $name ): array => [ 'name' => $name ] + self::workflow( $id, 'first-order-thank-you-discount' );
+        $this->assertSame(
+            [ '3', '2', '4' ],
+            self::named(
+                'first-order-thank-you-free-shipping',
+                [
+                    $named( '4', 'Thanks, free shipping' ),
+                    $named( '2', 'Thanks, free shipping' ),
+                    $named( '3', 'thanks, % off' ),
+                ]
+            )
+        );
+    }
+
     public function test_the_workflow_itself_never_counts(): void {
         $this->assertSame( [], SimilarWorkflows::among( self::workflow( '1', 'review-request' ), [ self::workflow( '1', 'review-request' ) ] ) );
     }

@@ -1,7 +1,7 @@
 <?php
 /**
  * Template ids on a real site (wp-cli). `main`: create from a catalog id and a junk one, every PUT and action keeps the
- * id, Activate's similar list for versions, versions that run together and copies; prints `INFO acme=<id>`, a workflow
+ * id, Activate's similar list for versions (by name), versions that run together and copies; prints `INFO acme=<id>`, a workflow
  * from the acme template. `acme-off <id>`: with acme-rewards off, that workflow opens and its similar list is `[]`.
  * `cleanup`: removes the workflows. check-templates.sh runs them. Prints PASS / FAIL lines.
  *
@@ -112,6 +112,10 @@ try {
             $shipping = $use( 'first-order-thank-you-free-shipping', 'first-order free shipping' );
             $ok( [ $first ] === $similar( $shipping ), 'two first-order versions: the active one is named' );
             $ok( [] === $similar( $first ), 'the inactive free-shipping version is not named' );
+            // Activated last, free shipping comes first in update order; by name, "discount" goes first.
+            $ok( $activate( $shipping ), 'first-order free shipping is active' );
+            $third = $use( 'first-order-thank-you-discount', 'first-order discount copy' );
+            $ok( [ $first, $shipping ] === $similar( $third ), 'two active first-order versions: named by name, not by last update' );
 
             $cross = $use( 'cross-sell-first-time-buyers', 'cross-sell first-time' );
             $ok( $activate( $cross ), 'cross-sell first-time buyers is active' );
