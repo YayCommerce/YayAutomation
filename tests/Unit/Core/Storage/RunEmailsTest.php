@@ -42,7 +42,7 @@ final class RunEmailsTest extends TestCase {
      */
     private function indexed( array $json, array $text = [] ): array {
         $this->db->calls = [];
-        RunStore::index_emails( $json, $text, 'SELECT %d AS run_id', [ 1 ] );
+        RunStore::index_emails( RunStore::emails_in( $json, $text ), [ 1 ] );
         $sql = $this->index_sql();
         if ( '' === $sql ) {
             return [];
@@ -99,21 +99,30 @@ final class RunEmailsTest extends TestCase {
                         'scope'       => [ 'to' => 'a@x.test' ],
                     ]
                 ),
-                'SELECT 1 AS run_id',
+                '1',
             ],
-            'save'           => [ fn() => RunStore::save( 5, [ 'error' => 'Bounced: a@x.test' ] ), 'SELECT id AS run_id FROM `wp_yaymatik_runs` WHERE id = 5' ],
-            'cancel_waiting' => [ fn() => RunStore::cancel_waiting( [ 4, 5 ], 'Erased a@x.test' ), "SELECT id AS run_id FROM `wp_yaymatik_runs` WHERE id IN (4,5) AND status = 'cancelled' AND error = 'Erased a@x.test'" ],
-            'start'          => [ fn() => RunStepStore::start( 7, 'n1', [ 'to' => 'a@x.test' ] ), 'SELECT id AS run_id FROM `wp_yaymatik_runs` WHERE id = 7' ],
-            'finish'         => [ fn() => RunStepStore::finish( 3, RunStepStore::STATUS_FAILED, [], 'Bounced: a@x.test' ), 'SELECT run_id FROM `wp_yaymatik_run_steps` WHERE id = 3' ],
-            'close_open'     => [ fn() => RunStepStore::close_open( 7, RunStepStore::STATUS_CANCELLED, 'Erased a@x.test' ), 'SELECT id AS run_id FROM `wp_yaymatik_runs` WHERE id = 7' ],
-            'steps cancel'   => [ fn() => RunStepStore::cancel_waiting( [ 4 ], 'Erased a@x.test' ), "SELECT DISTINCT run_id FROM `wp_yaymatik_run_steps` WHERE run_id IN (4) AND status = 'cancelled' AND error = 'Erased a@x.test'" ],
+            'save'           => [ fn() => RunStore::save( 5, [ 'error' => 'Bounced: a@x.test' ] ), '5' ],
+            'cancel_waiting' => [ fn() => RunStore::cancel_waiting( [ 4, 5 ], 'Erased a@x.test' ), '4,5', "SELECT id FROM `wp_yaymatik_runs` WHERE id IN (4,5) AND status = 'cancelled' AND error = 'Erased a@x.test'" ],
+            'start'          => [ fn() => RunStepStore::start( 7, 'n1', [ 'to' => 'a@x.test' ] ), '7' ],
+            'finish'         => [ fn() => RunStepStore::finish( 3, RunStepStore::STATUS_FAILED, [], 'Bounced: a@x.test' ), '7', 'SELECT run_id FROM `wp_yaymatik_run_steps` WHERE id = 3' ],
+            'close_open'     => [ fn() => RunStepStore::close_open( 7, RunStepStore::STATUS_CANCELLED, 'Erased a@x.test' ), '7' ],
+            'steps cancel'   => [ fn() => RunStepStore::cancel_waiting( [ 4 ], 'Erased a@x.test' ), '4', "SELECT DISTINCT run_id FROM `wp_yaymatik_run_steps` WHERE run_id IN (4) AND status = 'cancelled' AND error = 'Erased a@x.test'" ],
         ];
-        foreach ( $writes as $name => list( $write, $runs ) ) {
-            $this->db         = new FakeWpdb();
-            $this->db->result = 1;
-            $GLOBALS['wpdb']  = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
+        foreach ( $writes as $name => $case ) {
+            list( $write, $run_ids ) = $case;
+            $this->db                = new FakeWpdb();
+            $this->db->result        = 1;
+            // The run lookups answer with the ids the index then names.
+            $this->db->results = isset( $case[2] ) ? [ 1, array_map( 'intval', explode( ',', $run_ids ) ) ] : [];
+            if ( 'finish' === $name ) {
+                $this->db->results = [ '7' ];
+            }
+            $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- no WordPress here.
             $write();
-            $this->assertSame( "INSERT IGNORE INTO `wp_yaymatik_run_emails` (run_id, email) SELECT r.run_id, e.email FROM ({$runs}) r CROSS JOIN (SELECT 'a@x.test' AS email) e", $this->index_sql(), $name );
+            $this->assertSame( "INSERT IGNORE INTO `wp_yaymatik_run_emails` (run_id, email) SELECT r.id, e.email FROM `wp_yaymatik_runs` r CROSS JOIN (SELECT 'a@x.test' AS email) e WHERE r.id IN ({$run_ids})", $this->index_sql(), $name );
+            if ( isset( $case[2] ) ) {
+                $this->assertContains( $case[2], array_column( $this->db->calls, 1 ), $name );
+            }
         }
 
         $this->db->calls = [];
@@ -140,7 +149,8 @@ final class RunEmailsTest extends TestCase {
     }
 
     public function test_an_index_failure_is_logged_and_the_write_stands(): void {
-        $this->db->result = false;
+        $this->db->results = [ '7' ];
+        $this->db->result  = false;
         $this->assertTrue( RunStepStore::finish( 3, RunStepStore::STATUS_COMPLETED, [ 'to' => 'a@x.test' ] ) );
         $this->assertStringContainsString( "Could not index a run's emails", (string) file_get_contents( $this->log ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 
@@ -176,20 +186,44 @@ final class RunEmailsTest extends TestCase {
         $this->assertStringContainsString( "Could not index a run's emails: Gone away", (string) file_get_contents( $this->log ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
     }
 
-    public function test_lookups_join_the_index_and_the_subjects(): void {
+    public function test_lookups_collect_run_ids_from_the_index_and_the_subjects(): void {
         $key   = 'email:' . hash( 'sha256', 'bob@x.test' );
-        $about = "(SELECT run_id AS id FROM `wp_yaymatik_run_emails` WHERE email IN ('bob@x.test', '{$key}') UNION SELECT id FROM `wp_yaymatik_runs` WHERE subject IN ('cart:4','order:9')%s) m";
+        $index = "SELECT run_id FROM `wp_yaymatik_run_emails` WHERE email IN ('bob@x.test', '{$key}')";
 
-        $this->db->result = [];
+        $this->db->results = [ [ '5', '3' ], [ '3', '8' ] ];
+        $this->db->result  = [];
         RunStore::for_export( 'bob@x.test', [ 'cart:4', 'order:9' ], 20, 40 );
-        $this->assertSame( 'SELECT r.id, r.status, r.started_at, w.name AS workflow_name FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, '' ) . ' ON m.id = r.id LEFT JOIN `wp_yaymatik_workflows` w ON w.id = r.workflow_id ORDER BY r.id LIMIT 20 OFFSET 40', $this->db->last_sql() );
+        $this->assertSame(
+            [
+                $index,
+                "SELECT id FROM `wp_yaymatik_runs` WHERE subject IN ('cart:4','order:9')",
+                'SELECT r.id, r.status, r.started_at, w.name AS workflow_name FROM `wp_yaymatik_runs` r LEFT JOIN `wp_yaymatik_workflows` w ON w.id = r.workflow_id WHERE r.id IN (3,5,8) ORDER BY r.id LIMIT 20 OFFSET 40',
+            ],
+            array_column( $this->db->calls, 1 )
+        );
 
+        $this->db->calls   = [];
+        $this->db->results = [ [ '5' ], [] ];
         RunStore::ids_mentioning( 'bob@x.test', [ 'cart:4', 'order:9' ], 20 );
-        $this->assertSame( 'SELECT r.id, r.status FROM `wp_yaymatik_runs` r INNER JOIN ' . sprintf( $about, " AND status = 'waiting'" ) . " ON m.id = r.id WHERE r.status NOT IN ('queued','running') ORDER BY r.id LIMIT 20", $this->db->last_sql() );
+        $this->assertSame(
+            [
+                $index,
+                "SELECT id FROM `wp_yaymatik_runs` WHERE subject IN ('cart:4','order:9') AND status = 'waiting'",
+                "SELECT id, status FROM `wp_yaymatik_runs` WHERE id IN (5) AND status NOT IN ('queued','running') ORDER BY id LIMIT 20",
+            ],
+            array_column( $this->db->calls, 1 )
+        );
 
-        $this->db->result = null;
+        $this->db->calls   = [];
+        $this->db->results = [ [ '6' ] ];
+        $this->db->result  = null;
         $this->assertFalse( RunStore::in_progress_mentioning( 'bob@x.test', [] ) );
-        $this->assertSame( "SELECT r.id FROM `wp_yaymatik_runs` r INNER JOIN (SELECT run_id AS id FROM `wp_yaymatik_run_emails` WHERE email IN ('bob@x.test', '{$key}')) m ON m.id = r.id WHERE r.status IN ('queued','running') LIMIT 1", $this->db->last_sql() );
+        $this->assertSame( [ $index, "SELECT id FROM `wp_yaymatik_runs` WHERE id IN (6) AND status IN ('queued','running') LIMIT 1" ], array_column( $this->db->calls, 1 ) );
+
+        $this->db->calls   = [];
+        $this->db->results = [ [] ];
+        $this->assertSame( [], RunStore::ids_mentioning( 'nobody@x.test', [], 20 ) );
+        $this->assertCount( 1, $this->db->calls );
     }
 
     public function test_erase_removes_the_persons_index_rows_except_where_it_failed(): void {

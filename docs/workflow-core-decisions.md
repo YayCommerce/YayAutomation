@@ -500,7 +500,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - The old lookup was a LIKE / REGEXP over every run and every step's JSON, on every export or erase page. At 200k runs it took about 5.5 s per page; the index takes about 4 ms (plan 033 bench).
 - Plain normalized emails, not an HMAC. A hash needs a secret, and a lost or changed secret would make erase quietly find nothing. The rows hold what the runs already hold, and erase removes them with the run's data.
 - The extractor matches what erase replaces (`replace_json()`, `replace_text()`): a whole JSON string, and in text the same boundaries. So the index never finds less than erase would scrub. `check-privacy-index` compares it with the old scan.
-- Index rows are written with INSERT IGNORE in one statement per write. Writes to an existing row select its run from `runs` or `run_steps`, so a run that isn't there gets no row; `create()` indexes the id it just inserted.
+- Index rows are written with INSERT IGNORE in one statement per write, for run ids the caller passes. The statement joins `runs`, so a run that isn't there gets no row. A step write looks up its run id first, and only when its values hold an email.
 - An indexing failure is logged and the run goes on: a privacy lookup is less important than the customer's email going out. `check-privacy-index` catches a gap.
 
 **Rejected.**
@@ -512,6 +512,23 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Values are cut to 190 characters, so two addresses that share their first 190 characters find each other's runs. Erase still only replaces the exact address, and keeps the index link of an address that long.
 - An overwritten value leaves its row until an erase finds the run and removes it.
 - No backfill: before v1.0, dev data is reset (`./run.sh reset-data`) after deploy.
+
+## SQ. SQL readable where it runs
+
+**Decision.** Every query is a literal string at the `$wpdb->prepare()` call. Only an `IN (…)` list is built there, written inline as `implode( ',', array_fill( 0, count( $ids ), '%d' ) )`. No SQL in variables, helpers or arguments. A store has one method per real use, with its WHERE written out, not a generic filter. No `phpcs:ignore` or `phpcs:disable` for the prepared-SQL checks.
+
+**Why.**
+- WordPress.org's review flagged `{$filter}` and `Schema::in()`: its scanner can't see that they only add placeholders, and the ignore comments that hid them read as hiding something.
+- WordPress coding standards know the inline `array_fill` pattern, so the checks pass without an exception.
+- Gate 8 of `check-wporg.sh` runs those checks on the zip with every ignore left out.
+
+**Rejected.**
+- A placeholder helper (`Schema::in()`): shorter lines, but each call needed three ignore codes.
+- A generic `list( $args )` filter: one caller, and a WHERE built from pieces.
+
+**Cost.**
+- Longer lines, and near-duplicate SELECTs where two methods differ only in their WHERE.
+- Lookups that used a subquery passed as SQL now collect ids first: one more small query on the privacy, cancel and step-error paths.
 
 ## EX. Extension API v1
 

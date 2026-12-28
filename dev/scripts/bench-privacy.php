@@ -135,7 +135,7 @@ foreach ( $sizes as $size ) {
         'in_progress_mentioning'   => [ fn() => RunStore::in_progress_mentioning( BENCH_HEAVY, $subjects ), fn() => yaymatik_old_in_progress_mentioning( BENCH_HEAVY, $subjects ) ],
         'waiting_ids_for_subjects' => [
             fn() => RunStore::waiting_ids_for_subjects( $subjects ),
-            fn() => $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i IGNORE INDEX (subject) WHERE status = %s AND subject IN (' . Schema::in( count( $subjects ), '%s' ) . ')', array_merge( [ $runs_table, RunStore::STATUS_WAITING ], $subjects ) ) ),
+            fn() => $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i IGNORE INDEX (subject) WHERE status = %s AND subject IN (' . implode( ',', array_fill( 0, count( $subjects ), '%s' ) ) . ')', array_merge( [ $runs_table, RunStore::STATUS_WAITING ], $subjects ) ) ),
         ],
     ];
     echo "\n## {$size} runs (" . count( $subjects ) . " runs of the measured shopper)\n\n";

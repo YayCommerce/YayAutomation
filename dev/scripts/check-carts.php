@@ -356,15 +356,15 @@ $bodies[] = $post( 'origin@example.test', [ 'HTTP_ORIGIN' => 'https://evil.examp
 $ok( $old === $row( $c1 )['updated_at'], 'Origin of another site: refused, row unchanged' );
 $same = [ 'HTTP_SEC_FETCH_SITE' => 'same-origin' ];
 delete_transient( 'yaymatik_log_bad_nonce' );
-$bodies[] = $post( 'nononce@example.test', $same, '' );
+$refused[] = $post( 'nononce@example.test', $same, '' );
 $ok( $old === $row( $c1 )['updated_at'] && false !== get_transient( 'yaymatik_log_bad_nonce' ), 'no nonce: refused and logged, row unchanged' );
-$bodies[] = $post( 'badnonce@example.test', $same, 'bad' );
+$refused[] = $post( 'badnonce@example.test', $same, 'bad' );
 $ok( $old === $row( $c1 )['updated_at'], 'wrong nonce: refused, row unchanged' );
 // Another guest's nonce: a guest's nonce belongs to their cart session.
 $guest( $prefix . 'c1-other' );
 $other = wp_create_nonce( 'yaymatik_capture_email' );
 $guest( $c1 );
-$bodies[] = $post( 'othersession@example.test', $same, $other );
+$refused[] = $post( 'othersession@example.test', $same, $other );
 $ok( $old === $row( $c1 )['updated_at'] && wp_create_nonce( 'yaymatik_capture_email' ) !== $other, "another guest's nonce: refused, row unchanged" );
 $logged = 0;
 $count  = function ( $message ) use ( &$logged ) {
@@ -395,7 +395,8 @@ wp_set_current_user( $r1 );
 $bodies[] = $post( 'loggedin@example.test' );
 $ok( $row( (string) $r1 ) === $registered && $old === $row( $c1 )['updated_at'], 'logged in: refused, no row changed' );
 wp_set_current_user( 0 );
-$ok( [ '{"success":true}' ] === array_values( array_unique( $bodies ) ) && 11 === count( $bodies ), 'classic endpoint: the same body for new, registered, invalid, cross-site, other origin, no / wrong / another guest\'s nonce, capture off, tracking off, logged in' );
+$ok( [ '{"success":true}' ] === array_values( array_unique( $bodies ) ) && 8 === count( $bodies ), 'classic endpoint: the same body for new, registered, invalid, cross-site, other origin, capture off, tracking off, logged in' );
+$ok( [ '{"success":false}' ] === array_values( array_unique( $refused ) ) && 3 === count( $refused ), 'classic endpoint: an error for no, wrong or another guest\'s nonce' );
 
 $d = 'dee.' . wp_rand( 1000, 9999 ) . '@example.test';
 foreach ( [ 'c2', 'c3', 'c4', 'c5' ] as $name ) {
@@ -743,7 +744,7 @@ $new_run  = function ( array $run, array $steps = [] ) use ( $wpdb, $runs_table,
         $wpdb->update( $runs_table, [ 'root_run_id' => $id ], [ 'id' => $id ] );
     }
     // Written past the stores, so indexed here as they would.
-    RunStore::index_emails( [ $run['scope'] ?? '{}' ], array_filter( [ $run['error'] ?? null ] ), 'SELECT %d AS run_id', [ $id ] );
+    RunStore::index_emails( RunStore::emails_in( [ $run['scope'] ?? '{}' ], array_filter( [ $run['error'] ?? null ] ) ), [ $id ] );
     foreach ( $steps as $step ) {
         $wpdb->insert(
             $steps_table,
@@ -754,7 +755,7 @@ $new_run  = function ( array $run, array $steps = [] ) use ( $wpdb, $runs_table,
                 'started_at' => $old,
             ]
         );
-        RunStore::index_emails( array_filter( [ $step['input'] ?? null, $step['output'] ?? null ] ), array_filter( [ $step['error'] ?? null ] ), 'SELECT %d AS run_id', [ $id ] );
+        RunStore::index_emails( RunStore::emails_in( array_filter( [ $step['input'] ?? null, $step['output'] ?? null ] ), array_filter( [ $step['error'] ?? null ] ) ), [ $id ] );
     }
     return $id;
 };
@@ -1381,12 +1382,7 @@ $ok(
     in_array(
         $skip,
         array_column(
-            RunStore::list(
-                [
-                    'workflow_id' => $cart_flow,
-                    'status'      => 'skipped',
-                ]
-            ),
+            RunStore::workflow_page( $cart_flow, [ 'skipped' ], 1 ),
             'id'
         ),
         true
