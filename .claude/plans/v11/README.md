@@ -34,7 +34,7 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 9 | [tags](tags.md) | V11.10 customer tags, order tags, Tags page, tag filters in Get data, Template 8 | Free | 4 | Jack | ✅ 5dbeba70 |
 | 9b | [consent](consent.md) | Consent per channel, opt-in mode, transactional-only workflows, the privacy follow-ups | Free | 9 | Jack | ✅ 4fbe0b28 |
 | 10a | [template-registry](template-registry.md) | One PHP template registry for core, Pro and extension templates; a workflow keeps its template id; Activate warns when a similar workflow is active | Free / Pro | 2–9 | Jack | — |
-| 10b | claims-and-stops | Run once per order, one milestone claim key, Customer inactive stops on a new order, `customer.accepts_marketing` | Free | 10a | Jack | — |
+| 10b | claims-and-stops | Run once per order, one milestone claim key, Customer inactive stops on a new order, `customer.accepts_marketing` | Free / Pro | 10a | Jack | — |
 | 10c | steps-and-triggers | Stock triggers, Stop waiting runs, Find coupon, Order note `note` item, payment link field, insert a step between two linked steps | Free | 10a | Jack | — |
 | 10d | templates | Chain keys for Switch / For each, consent guards, core templates may leave a setup field blank; 16 templates (V11.8 and the v1.1 list) | Free / Pro | 10b, 10c | Jack | — |
 | 11 | pro-combo-templates (plan in `../ecosystem/`) | V11.9 YayMatik's part: Pro templates 19–21 (D7) on the scaffolds; asks from product teams | Pro | 10 | Jack | Adapters: YayLoyalty, YayPricing, YayWholesale done here; YayMail, YayMagic, YaySMTP by their own team |

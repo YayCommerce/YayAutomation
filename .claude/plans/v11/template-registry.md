@@ -155,6 +155,8 @@ Everything in 10b–10d. Chain keys for Switch / For each. Any content, wording 
 - CP4: `docs/workflow-core-decisions.md` VS5 still says Slack moves to v1.2 (board D4 put it in 1.1); not in this plan's doc list, left and reported.
 - CP3, mechanical: check-upgrade's `verify` expects `'template' => null` in a 1.0 workflow's settings (it failed in all three runs before); check-run-limit's "a new workflow reads settings with no limit, typed" and "broken JSON reads as no limit" likewise.
 - CP3: check-upgrade's `template` phase activates the inactive 1.0 workflow and deactivates it again in the same phase, before `runlimit` (which stays last).
+- Review fix: `SimilarWorkflows::among()` (so `of()`) sorts by name ignoring case, then by id; it came in `active_for_trigger()`'s order (last update first), so step 8 named free shipping before % off. New PHPUnit case `test_named_by_name_ignoring_case_then_by_id`; check-templates activates free shipping after % off and checks a third copy names them by name.
+- Review fix: no test failed when Use template stopped sending `template` (only an ESLint warning). New `UseTemplate.test.tsx`: Use template on the preview posts the template's id with its name and graph (`useCreateDraft` not mocked; `createWorkflow` is).
 
 ## Jack's browser steps (Pro on wp-env, http://localhost:8910/wp-admin, one pass)
 
