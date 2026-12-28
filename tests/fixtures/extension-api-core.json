@@ -708,6 +708,7 @@
             "customer.meta": "pro",
             "customer.unsubscribed": "lite",
             "customer.subscribed": "lite",
+            "customer.accepts_marketing": "lite",
             "customer.tags": "lite"
         },
         "order": {

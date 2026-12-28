@@ -5828,6 +5828,14 @@
                         "conditional": true
                     },
                     {
+                        "key": "customer.accepts_marketing",
+                        "label": "Customer can receive marketing emails",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true,
+                        "help": "No when they unsubscribed. With \"Only email customers who opted in\" on, yes only for customers who opted in; with it off, yes for everyone else."
+                    },
+                    {
                         "key": "customer.tags",
                         "label": "Customer tags",
                         "type": "list",

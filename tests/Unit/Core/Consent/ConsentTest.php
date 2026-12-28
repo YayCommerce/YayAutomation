@@ -83,6 +83,40 @@ final class ConsentTest extends TestCase {
         ];
     }
 
+    public function consent_cases(): array {
+        return [
+            'off, no record'    => [ false, null, true ],
+            'off, opted in'     => [ false, 'subscribed', true ],
+            'off, unsubscribed' => [ false, 'unsubscribed', false ],
+            'on, no record'     => [ true, null, false ],
+            'on, opted in'      => [ true, 'subscribed', true ],
+            'on, unsubscribed'  => [ true, 'unsubscribed', false ],
+        ];
+    }
+
+    /**
+     * One rule: conditions, email delivery and cart reminders agree.
+     *
+     * @dataProvider consent_cases
+     * @param bool        $opt_in
+     * @param string|null $status
+     * @param bool        $accepts
+     */
+    public function test_delivery_and_cart_blocks_agree_with_accepts_marketing( bool $opt_in, ?string $status, bool $accepts ): void {
+        $this->assertSame( $accepts, Consent::accepts_marketing( $status, $opt_in ) );
+        $this->assertSame( $accepts, null === Consent::delivery_block( $status, $opt_in ) );
+
+        $GLOBALS['yaymatik_test_options']['yaymatik_settings'] = [ 'marketing_opt_in' => $opt_in ];
+        $this->reset_settings();
+        $this->db->results = [ null === $status ? [] : [ [ 'status' => $status ] ] ];
+        try {
+            $this->assertSame( $accepts, null === Consent::marketing_block( 'ann@x.test' ) );
+        } finally {
+            unset( $GLOBALS['yaymatik_test_options']['yaymatik_settings'] );
+            $this->reset_settings();
+        }
+    }
+
     private function reset_settings(): void {
         $built = new \ReflectionProperty( Settings::class, 'all' );
         $built->setAccessible( true );

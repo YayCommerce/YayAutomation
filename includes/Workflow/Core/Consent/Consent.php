@@ -18,10 +18,12 @@ final class Consent {
      * @param bool        $opt_in Opt-in mode applies: it's on and the recipient is the run's customer.
      */
     public static function delivery_block( ?string $status, bool $opt_in ): ?string {
-        if ( ConsentStore::UNSUBSCRIBED === $status ) {
-            return __( 'The customer unsubscribed from these emails.', 'yaymatik-automation-for-woocommerce' );
+        if ( self::accepts_marketing( $status, $opt_in ) ) {
+            return null;
         }
-        return $opt_in && ConsentStore::SUBSCRIBED !== $status ? __( 'The customer hasn’t opted in to marketing emails.', 'yaymatik-automation-for-woocommerce' ) : null;
+        return ConsentStore::UNSUBSCRIBED === $status
+            ? __( 'The customer unsubscribed from these emails.', 'yaymatik-automation-for-woocommerce' )
+            : __( 'The customer hasn’t opted in to marketing emails.', 'yaymatik-automation-for-woocommerce' );
     }
 
     /**
@@ -32,10 +34,20 @@ final class Consent {
      */
     public static function marketing_block( string $email ): ?string {
         $status = ConsentStore::status( $email );
-        if ( ConsentStore::UNSUBSCRIBED === $status ) {
-            return Cancellation::unsubscribed();
+        if ( self::accepts_marketing( $status, OptIn::on() ) ) {
+            return null;
         }
-        return OptIn::on() && ConsentStore::SUBSCRIBED !== $status ? __( 'The shopper hasn’t opted in to marketing emails.', 'yaymatik-automation-for-woocommerce' ) : null;
+        return ConsentStore::UNSUBSCRIBED === $status ? Cancellation::unsubscribed() : __( 'The shopper hasn’t opted in to marketing emails.', 'yaymatik-automation-for-woocommerce' );
+    }
+
+    /**
+     * Whether marketing email may reach an address: not unsubscribed, and opted in while opt-in mode applies.
+     *
+     * @param string|null $status `ConsentStore::status()` of the address.
+     * @param bool        $opt_in
+     */
+    public static function accepts_marketing( ?string $status, bool $opt_in ): bool {
+        return ConsentStore::UNSUBSCRIBED !== $status && ( ! $opt_in || ConsentStore::SUBSCRIBED === $status );
     }
 
     /**
