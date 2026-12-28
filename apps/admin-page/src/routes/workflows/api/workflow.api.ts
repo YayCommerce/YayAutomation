@@ -64,6 +64,10 @@ export async function request<T>(response: ResponsePromise): Promise<T> {
 
 export const listWorkflows = () => request<Workflow[]>(api.get('workflows'));
 
+/** Active workflows made from the same template, or another version of it, with the same trigger. */
+export const listSimilarWorkflows = (id: string) =>
+  request<Pick<Workflow, 'id' | 'name'>[]>(api.get(`workflows/${id}/similar`));
+
 /**
  * Workflow ids are post ids. A non-numeric id can't exist and wouldn't match the REST route, so
  * answer "not found" here instead of showing WordPress's generic "no route" error.
@@ -75,7 +79,8 @@ export const getWorkflow = (id: string) =>
 
 /** New inactive workflow. Issues are allowed. */
 /** Without a name and graph the server creates a blank "New workflow" with an unchosen trigger. */
-export const createWorkflow = (workflow: Partial<Pick<Workflow, 'name' | 'graph'>> = {}) =>
+/** `template`: the library template's id, kept only for a template a module lists and doesn't hide. */
+export const createWorkflow = (workflow: Partial<Pick<Workflow, 'name' | 'graph'>> & { template?: string } = {}) =>
   request<Workflow>(api.post('workflows', { json: workflow }));
 
 /**

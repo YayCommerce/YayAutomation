@@ -105,7 +105,7 @@ function TemplatePreview() {
           size="sm"
           loading={isCreating}
           disabled={isCreating}
-          onClick={() => createDraft(template.name, template.graph, missingPlugins(template))}
+          onClick={() => createDraft(template.name, template.graph, missingPlugins(template), template.id)}
         >
           {useLabel}
         </LoadingButton>

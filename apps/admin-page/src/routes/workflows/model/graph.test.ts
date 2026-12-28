@@ -1,7 +1,7 @@
 import type { WorkflowGraph } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 
-import highValueOrderAlert from '../templates/high-value-order-alert';
+import { findTemplate } from '../templates';
 import {
   addNode,
   BRANCH_OFFSET,
@@ -20,6 +20,8 @@ import {
   updateNodeConfig,
   updateNodeRetries,
 } from './graph';
+
+const highValueOrderAlert = findTemplate('high-value-order-alert')!;
 
 const base = (): WorkflowGraph => structuredClone(highValueOrderAlert.graph);
 

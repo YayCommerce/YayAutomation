@@ -9,6 +9,15 @@ use YayMatik\Workflow\Actions\Wait;
 use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Conditions\SwitchCases;
 use YayMatik\Workflow\DataItems\SiteData;
+use YayMatik\Workflow\Templates\AbandonedCart\CartReminder;
+use YayMatik\Workflow\Templates\AbandonedCheckout\CheckoutReminder;
+use YayMatik\Workflow\Templates\AbandonedCheckout\CheckoutReminderCoupon;
+use YayMatik\Workflow\Templates\DailyOrderDigest\DailyOrderDigest;
+use YayMatik\Workflow\Templates\FirstOrderThankYou\FirstOrderDiscount;
+use YayMatik\Workflow\Templates\FirstOrderThankYou\FirstOrderFreeShipping;
+use YayMatik\Workflow\Templates\HighValueOrderAlert\HighValueOrderAlert;
+use YayMatik\Workflow\Templates\ReviewRequest\ReviewRequest;
+use YayMatik\Workflow\Templates\Welcome\WelcomeEmail;
 use YayMatik\Workflow\Triggers\CalledBy;
 use YayMatik\Workflow\Triggers\Interval;
 use YayMatik\Workflow\Triggers\Manual;
@@ -54,5 +63,9 @@ class YayMatikModule extends Module {
 
     public function data_items(): array {
         return [ SiteData::class ];
+    }
+
+    public function template_classes(): array {
+        return [ CartReminder::class, CheckoutReminder::class, CheckoutReminderCoupon::class, HighValueOrderAlert::class, FirstOrderDiscount::class, FirstOrderFreeShipping::class, ReviewRequest::class, WelcomeEmail::class, DailyOrderDigest::class ];
     }
 }

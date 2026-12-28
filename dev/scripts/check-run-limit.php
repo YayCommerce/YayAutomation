@@ -125,6 +125,7 @@ try {
             ],
             'replaces'      => [],
             'transactional' => false,
+            'template'      => null,
         ] === $before['settings'],
         'a new workflow reads settings with no limit, typed'
     );
@@ -173,6 +174,7 @@ try {
             ],
             'replaces'      => [],
             'transactional' => false,
+            'template'      => null,
         ] === $broken['settings'],
         'broken JSON reads as no limit'
     );

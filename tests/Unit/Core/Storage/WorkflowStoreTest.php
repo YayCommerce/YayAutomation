@@ -101,7 +101,7 @@ final class WorkflowStoreTest extends TestCase {
             $this->db->result = [ self::row( [ 'settings' => $column ] ) ];
             $settings         = WorkflowStore::find( 7 )['settings'];
 
-            $this->assertSame( [ 'runLimit', 'replaces', 'transactional' ], array_keys( $settings ) );
+            $this->assertSame( [ 'runLimit', 'replaces', 'transactional', 'template' ], array_keys( $settings ) );
             $this->assertSame( [ 'perHour', 'perDay' ], array_keys( $settings['runLimit'] ) );
             $this->assertStringContainsString( '"settings":{"runLimit":{"perHour"', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
             $this->assertStringNotContainsString( '"settings":[]', (string) wp_json_encode( WorkflowStore::find( 7 ) ) );
@@ -121,6 +121,7 @@ final class WorkflowStoreTest extends TestCase {
                 ],
                 'replaces'      => [],
                 'transactional' => false,
+                'template'      => null,
             ],
             WorkflowStore::find( 7 )['settings']
         );

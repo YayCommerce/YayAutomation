@@ -240,7 +240,7 @@ declare global {
         always: string[];
         /** PHP `Core\Definition\Messages::all()`. Same as `model/messages.ts`. */
         messages: Record<string, string>;
-        /** PHP `Catalog::templates()`: active plugins' templates, built and checked on the server. */
+        /** PHP `TemplateRegistry::to_client()`: core templates, then active plugins', built on the server. */
         templates: WorkflowTemplate[];
         /** WooCommerce's sender. `fromName` is plain text, may be blank. */
         email: { fromLine: string; fromName: string; fromAddress: string };

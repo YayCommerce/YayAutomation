@@ -1,6 +1,6 @@
 <?php
 /**
- * The real catalog in the shape the E2 knowledge base needs: steps, data fields, extension templates, plugins and Pro names.
+ * The real catalog in the shape the E2 knowledge base needs: steps, data fields, templates, plugins and Pro names.
  *
  * @package YayMatik
  */

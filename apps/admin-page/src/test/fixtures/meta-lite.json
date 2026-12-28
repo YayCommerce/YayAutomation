@@ -6345,7 +6345,882 @@
                 "variables"
             ]
         },
-        "templates": [],
+        "templates": [
+            {
+                "id": "cart-reminder",
+                "name": "Cart reminder",
+                "description": "An hour after a cart is abandoned, email the shopper their cart. Stops as soon as they order.",
+                "category": "recover_carts",
+                "workflow": "abandoned_cart",
+                "createdAt": "2026-11-02",
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": "trigger",
+                            "kind": "trigger",
+                            "position": {
+                                "x": 0,
+                                "y": 0
+                            },
+                            "data": {
+                                "block": "cart_abandoned",
+                                "config": {}
+                            }
+                        },
+                        {
+                            "id": "wait-1",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 170
+                            },
+                            "data": {
+                                "block": "wait",
+                                "config": {
+                                    "delay": {
+                                        "value": 1,
+                                        "unit": "hours"
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "id": "email-1",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 340
+                            },
+                            "data": {
+                                "block": "send_email",
+                                "config": {
+                                    "to": "{{ customer.email }}",
+                                    "subject": "You left something in your cart",
+                                    "heading": "Your cart is saved",
+                                    "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>We saved the items you left at {{ site.name }}:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+                                }
+                            }
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "id": "e-trigger-wait-1",
+                            "source": "trigger",
+                            "target": "wait-1"
+                        },
+                        {
+                            "id": "e-wait-1-email-1",
+                            "source": "wait-1",
+                            "target": "email-1"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "checkout-reminder",
+                "name": "Checkout reminder",
+                "description": "An hour after a checkout is abandoned, email the shopper the order they started. Stops as soon as they order.",
+                "category": "recover_carts",
+                "workflow": "abandoned_checkout",
+                "createdAt": "2026-11-02",
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": "trigger",
+                            "kind": "trigger",
+                            "position": {
+                                "x": 0,
+                                "y": 0
+                            },
+                            "data": {
+                                "block": "checkout_abandoned",
+                                "config": {}
+                            }
+                        },
+                        {
+                            "id": "wait-1",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 170
+                            },
+                            "data": {
+                                "block": "wait",
+                                "config": {
+                                    "delay": {
+                                        "value": 1,
+                                        "unit": "hours"
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "id": "email-1",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 340
+                            },
+                            "data": {
+                                "block": "send_email",
+                                "config": {
+                                    "to": "{{ customer.email }}",
+                                    "subject": "Did something go wrong at checkout?",
+                                    "heading": "Finish your order",
+                                    "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>You were almost done. Your order isn’t placed yet, and your items are saved:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>If something went wrong, reply to this email and we’ll help.</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+                                }
+                            }
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "id": "e-trigger-wait-1",
+                            "source": "trigger",
+                            "target": "wait-1"
+                        },
+                        {
+                            "id": "e-wait-1-email-1",
+                            "source": "wait-1",
+                            "target": "email-1"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "checkout-reminder-coupon",
+                "name": "Checkout reminder + coupon",
+                "description": "A reminder after 1 hour, then a 10% off coupon valid for 7 days after 1 day. Stops as soon as they order.",
+                "category": "recover_carts",
+                "workflow": "abandoned_checkout",
+                "createdAt": "2026-11-02",
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": "trigger",
+                            "kind": "trigger",
+                            "position": {
+                                "x": 0,
+                                "y": 0
+                            },
+                            "data": {
+                                "block": "checkout_abandoned",
+                                "config": {}
+                            }
+                        },
+                        {
+                            "id": "wait-1",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 170
+                            },
+                            "data": {
+                                "block": "wait",
+                                "config": {
+                                    "delay": {
+                                        "value": 1,
+                                        "unit": "hours"
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "id": "email-1",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 340
+                            },
+                            "data": {
+                                "block": "send_email",
+                                "config": {
+                                    "to": "{{ customer.email }}",
+                                    "subject": "Did something go wrong at checkout?",
+                                    "heading": "Finish your order",
+                                    "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>You were almost done. Your order isn’t placed yet, and your items are saved:</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>If something went wrong, reply to this email and we’ll help.</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+                                }
+                            }
+                        },
+                        {
+                            "id": "wait-2",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 510
+                            },
+                            "data": {
+                                "block": "wait",
+                                "config": {
+                                    "delay": {
+                                        "value": 23,
+                                        "unit": "hours"
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "id": "coupon",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 680
+                            },
+                            "data": {
+                                "block": "generate_coupon",
+                                "config": {
+                                    "discount_type": "percent",
+                                    "amount": 10,
+                                    "expiry_days": 7,
+                                    "minimum_spend": null,
+                                    "individual_use": false,
+                                    "limit_to_customer": true,
+                                    "code_prefix": "YM"
+                                }
+                            }
+                        },
+                        {
+                            "id": "email-2",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 850
+                            },
+                            "data": {
+                                "block": "send_email",
+                                "config": {
+                                    "to": "{{ customer.email }}",
+                                    "subject": "{{ steps.coupon.amount }} off to finish your order",
+                                    "heading": "Your order is still waiting",
+                                    "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Use this coupon for {{ steps.coupon.amount }} off your order:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>{{ cart.items }}</p>\n<p>{{ cart.restore_button }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+                                }
+                            }
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "id": "e-trigger-wait-1",
+                            "source": "trigger",
+                            "target": "wait-1"
+                        },
+                        {
+                            "id": "e-wait-1-email-1",
+                            "source": "wait-1",
+                            "target": "email-1"
+                        },
+                        {
+                            "id": "e-email-1-wait-2",
+                            "source": "email-1",
+                            "target": "wait-2"
+                        },
+                        {
+                            "id": "e-wait-2-coupon",
+                            "source": "wait-2",
+                            "target": "coupon"
+                        },
+                        {
+                            "id": "e-coupon-email-2",
+                            "source": "coupon",
+                            "target": "email-2"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "high-value-order-alert",
+                "name": "High-value order alert",
+                "description": "Email the store team when an order of an amount you choose or more is paid, so big orders get attention fast.",
+                "category": "alerts",
+                "workflow": "high_value_order_alert",
+                "createdAt": "2026-09-28",
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": "trigger",
+                            "kind": "trigger",
+                            "position": {
+                                "x": 0,
+                                "y": 0
+                            },
+                            "data": {
+                                "block": "order_status_changed",
+                                "config": {
+                                    "from": [
+                                        "pending",
+                                        "on-hold",
+                                        "failed"
+                                    ],
+                                    "to": [
+                                        "processing",
+                                        "completed"
+                                    ],
+                                    "only_checkout": false
+                                }
+                            }
+                        },
+                        {
+                            "id": "condition",
+                            "kind": "condition",
+                            "position": {
+                                "x": 0,
+                                "y": 170
+                            },
+                            "data": {
+                                "block": "condition",
+                                "config": {
+                                    "match": "all",
+                                    "rules": [
+                                        {
+                                            "field": "order.total",
+                                            "operator": "greater_or_equal",
+                                            "value": "500"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "id": "email",
+                            "kind": "action",
+                            "position": {
+                                "x": -200,
+                                "y": 340
+                            },
+                            "data": {
+                                "block": "send_internal_email",
+                                "config": {
+                                    "recipients": "",
+                                    "subject": "High-value order {{ order.number }} - {{ order.total }}",
+                                    "message": "A high-value order was placed on {{ site.name }}.\n\nOrder: {{ order.number }}\nTotal: {{ order.total }}\nCustomer: {{ customer.first_name }} {{ customer.last_name }} ({{ customer.email }})\n\nItems:\n{{ order.items }}"
+                                }
+                            }
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "id": "e-trigger-condition",
+                            "source": "trigger",
+                            "target": "condition"
+                        },
+                        {
+                            "id": "e-condition-email",
+                            "source": "condition",
+                            "target": "email",
+                            "sourceHandle": "then"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "first-order-thank-you-discount",
+                "name": "First-order thank-you: % off next order",
+                "description": "Thank customers when their first order is completed, with a 10% off coupon for their next order, valid for 30 days.",
+                "category": "post_purchase",
+                "workflow": "first_order_thank_you",
+                "createdAt": "2026-10-07",
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": "trigger",
+                            "kind": "trigger",
+                            "position": {
+                                "x": 0,
+                                "y": 0
+                            },
+                            "data": {
+                                "block": "order_status_changed",
+                                "config": {
+                                    "from": [],
+                                    "to": [
+                                        "completed"
+                                    ],
+                                    "only_checkout": false
+                                }
+                            }
+                        },
+                        {
+                            "id": "condition",
+                            "kind": "condition",
+                            "position": {
+                                "x": 0,
+                                "y": 170
+                            },
+                            "data": {
+                                "block": "condition",
+                                "config": {
+                                    "match": "all",
+                                    "rules": [
+                                        {
+                                            "field": "customer.is_first_order",
+                                            "operator": "is_true",
+                                            "value": "",
+                                            "valueType": "value"
+                                        },
+                                        {
+                                            "field": "customer.unsubscribed",
+                                            "operator": "is_false",
+                                            "value": "",
+                                            "valueType": "value"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "id": "coupon",
+                            "kind": "action",
+                            "position": {
+                                "x": -200,
+                                "y": 340
+                            },
+                            "data": {
+                                "block": "generate_coupon",
+                                "config": {
+                                    "discount_type": "percent",
+                                    "amount": 10,
+                                    "expiry_days": 30,
+                                    "minimum_spend": null,
+                                    "individual_use": false,
+                                    "limit_to_customer": true,
+                                    "code_prefix": "YM"
+                                }
+                            }
+                        },
+                        {
+                            "id": "email",
+                            "kind": "action",
+                            "position": {
+                                "x": -200,
+                                "y": 510
+                            },
+                            "data": {
+                                "block": "send_email",
+                                "config": {
+                                    "to": "{{ customer.email }}",
+                                    "subject": "Thanks for your first order — a gift for your next one",
+                                    "heading": "Thanks for shopping with us",
+                                    "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thank you for your first order with {{ site.name }}. We hope you love it!</p>\n<p>As a thank you, here is {{ steps.coupon.amount }} off your next order:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>Enter the code at checkout to use it.</p>\n<p>See you again soon,<br>\n{{ site.name }}</p>"
+                                }
+                            }
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "id": "e-trigger-condition",
+                            "source": "trigger",
+                            "target": "condition"
+                        },
+                        {
+                            "id": "e-condition-coupon",
+                            "source": "condition",
+                            "target": "coupon",
+                            "sourceHandle": "then"
+                        },
+                        {
+                            "id": "e-coupon-email",
+                            "source": "coupon",
+                            "target": "email"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "first-order-thank-you-free-shipping",
+                "name": "First-order thank-you: free shipping",
+                "description": "Thank customers when their first order is completed, with a free shipping coupon for their next order, valid for 30 days.",
+                "category": "post_purchase",
+                "workflow": "first_order_thank_you",
+                "createdAt": "2026-10-07",
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": "trigger",
+                            "kind": "trigger",
+                            "position": {
+                                "x": 0,
+                                "y": 0
+                            },
+                            "data": {
+                                "block": "order_status_changed",
+                                "config": {
+                                    "from": [],
+                                    "to": [
+                                        "completed"
+                                    ],
+                                    "only_checkout": false
+                                }
+                            }
+                        },
+                        {
+                            "id": "condition",
+                            "kind": "condition",
+                            "position": {
+                                "x": 0,
+                                "y": 170
+                            },
+                            "data": {
+                                "block": "condition",
+                                "config": {
+                                    "match": "all",
+                                    "rules": [
+                                        {
+                                            "field": "customer.is_first_order",
+                                            "operator": "is_true",
+                                            "value": "",
+                                            "valueType": "value"
+                                        },
+                                        {
+                                            "field": "customer.unsubscribed",
+                                            "operator": "is_false",
+                                            "value": "",
+                                            "valueType": "value"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "id": "coupon",
+                            "kind": "action",
+                            "position": {
+                                "x": -200,
+                                "y": 340
+                            },
+                            "data": {
+                                "block": "generate_coupon",
+                                "config": {
+                                    "discount_type": "free_shipping",
+                                    "amount": null,
+                                    "expiry_days": 30,
+                                    "minimum_spend": null,
+                                    "individual_use": false,
+                                    "limit_to_customer": true,
+                                    "code_prefix": "YM"
+                                }
+                            }
+                        },
+                        {
+                            "id": "email",
+                            "kind": "action",
+                            "position": {
+                                "x": -200,
+                                "y": 510
+                            },
+                            "data": {
+                                "block": "send_email",
+                                "config": {
+                                    "to": "{{ customer.email }}",
+                                    "subject": "Thanks for your first order — a gift for your next one",
+                                    "heading": "Thanks for shopping with us",
+                                    "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thank you for your first order with {{ site.name }}. We hope you love it!</p>\n<p>As a thank you, your next order ships free:</p>\n<p>{{ steps.coupon.box }}</p>\n<p>Enter the code at checkout to use it.</p>\n<p>See you again soon,<br>\n{{ site.name }}</p>"
+                                }
+                            }
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "id": "e-trigger-condition",
+                            "source": "trigger",
+                            "target": "condition"
+                        },
+                        {
+                            "id": "e-condition-coupon",
+                            "source": "condition",
+                            "target": "coupon",
+                            "sourceHandle": "then"
+                        },
+                        {
+                            "id": "e-coupon-email",
+                            "source": "coupon",
+                            "target": "email"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "review-request",
+                "name": "Review request",
+                "description": "7 days after an order is completed, ask for a review of each product the customer hasn’t reviewed yet.",
+                "category": "post_purchase",
+                "workflow": "review_request",
+                "createdAt": "2026-11-03",
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": "trigger",
+                            "kind": "trigger",
+                            "position": {
+                                "x": 0,
+                                "y": 0
+                            },
+                            "data": {
+                                "block": "order_status_changed",
+                                "config": {
+                                    "from": [],
+                                    "to": [
+                                        "completed"
+                                    ],
+                                    "only_checkout": false
+                                }
+                            }
+                        },
+                        {
+                            "id": "condition",
+                            "kind": "condition",
+                            "position": {
+                                "x": 0,
+                                "y": 170
+                            },
+                            "data": {
+                                "block": "condition",
+                                "config": {
+                                    "match": "all",
+                                    "rules": [
+                                        {
+                                            "field": "order.has_products_not_reviewed",
+                                            "operator": "is_true",
+                                            "value": "",
+                                            "valueType": "value"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "id": "wait",
+                            "kind": "action",
+                            "position": {
+                                "x": -200,
+                                "y": 340
+                            },
+                            "data": {
+                                "block": "wait",
+                                "config": {
+                                    "delay": {
+                                        "value": 7,
+                                        "unit": "days"
+                                    }
+                                }
+                            }
+                        },
+                        {
+                            "id": "still-valid",
+                            "kind": "condition",
+                            "position": {
+                                "x": -200,
+                                "y": 510
+                            },
+                            "data": {
+                                "block": "condition",
+                                "config": {
+                                    "match": "all",
+                                    "rules": [
+                                        {
+                                            "field": "order.status",
+                                            "operator": "is",
+                                            "value": "completed",
+                                            "valueType": "value"
+                                        },
+                                        {
+                                            "field": "order.has_products_not_reviewed",
+                                            "operator": "is_true",
+                                            "value": "",
+                                            "valueType": "value"
+                                        },
+                                        {
+                                            "field": "customer.unsubscribed",
+                                            "operator": "is_false",
+                                            "value": "",
+                                            "valueType": "value"
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                        {
+                            "id": "email",
+                            "kind": "action",
+                            "position": {
+                                "x": -400,
+                                "y": 680
+                            },
+                            "data": {
+                                "block": "send_email",
+                                "config": {
+                                    "to": "{{ customer.email }}",
+                                    "subject": "How did your order go?",
+                                    "heading": "Tell us what you think",
+                                    "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Thanks again for order {{ order.number }}. If you have a minute, tell other shoppers what you think:</p>\n<p>{{ order.review_products }}</p>\n<p>It takes a minute and helps a lot.</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+                                }
+                            }
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "id": "e-trigger-condition",
+                            "source": "trigger",
+                            "target": "condition"
+                        },
+                        {
+                            "id": "e-condition-wait",
+                            "source": "condition",
+                            "target": "wait",
+                            "sourceHandle": "then"
+                        },
+                        {
+                            "id": "e-wait-still-valid",
+                            "source": "wait",
+                            "target": "still-valid"
+                        },
+                        {
+                            "id": "e-still-valid-email",
+                            "source": "still-valid",
+                            "target": "email",
+                            "sourceHandle": "then"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "welcome-email",
+                "name": "Welcome email",
+                "description": "When a customer creates an account, welcome them with links to their account and the shop.",
+                "category": "customer_lifecycle",
+                "workflow": "welcome",
+                "createdAt": "2026-11-03",
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": "trigger",
+                            "kind": "trigger",
+                            "position": {
+                                "x": 0,
+                                "y": 0
+                            },
+                            "data": {
+                                "block": "customer_account_created",
+                                "config": {}
+                            }
+                        },
+                        {
+                            "id": "email-1",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 170
+                            },
+                            "data": {
+                                "block": "send_email",
+                                "config": {
+                                    "to": "{{ customer.email }}",
+                                    "subject": "Welcome to {{ site.name }}",
+                                    "heading": "Welcome to {{ site.name }}",
+                                    "message": "<p>Hi {{ customer.first_name | default: \"there\" }},</p>\n<p>Your account is ready. You can track orders, save addresses and check out faster next time.</p>\n<p>{{ site.welcome_links }}</p>\n<p>See you soon,<br>\n{{ site.name }}</p>"
+                                }
+                            }
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "id": "e-trigger-email-1",
+                            "source": "trigger",
+                            "target": "email-1"
+                        }
+                    ]
+                }
+            },
+            {
+                "id": "daily-order-digest",
+                "name": "Daily order digest",
+                "description": "Every morning, email the store team how many orders came in over the last 24 hours and what they added up to.",
+                "category": "alerts",
+                "workflow": "daily_order_digest",
+                "createdAt": "2026-12-14",
+                "graph": {
+                    "nodes": [
+                        {
+                            "id": "trigger",
+                            "kind": "trigger",
+                            "position": {
+                                "x": 0,
+                                "y": 0
+                            },
+                            "data": {
+                                "block": "interval",
+                                "config": {
+                                    "unit": "days",
+                                    "every_minutes": "15",
+                                    "every_hours": "1",
+                                    "every_days": "1",
+                                    "time": "08:00",
+                                    "weekdays": []
+                                }
+                            }
+                        },
+                        {
+                            "id": "orders",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 170
+                            },
+                            "data": {
+                                "block": "get_orders",
+                                "config": {
+                                    "match": "all",
+                                    "rules": [
+                                        {
+                                            "field": "order.status",
+                                            "operator": "is_any_of",
+                                            "value": [
+                                                "processing",
+                                                "completed"
+                                            ],
+                                            "valueType": "value"
+                                        },
+                                        {
+                                            "field": "order.created_date",
+                                            "operator": "in_last",
+                                            "value": "24",
+                                            "unit": "hours",
+                                            "valueType": "value"
+                                        }
+                                    ],
+                                    "sort": "desc"
+                                }
+                            }
+                        },
+                        {
+                            "id": "email",
+                            "kind": "action",
+                            "position": {
+                                "x": 0,
+                                "y": 340
+                            },
+                            "data": {
+                                "block": "send_internal_email",
+                                "config": {
+                                    "recipients": "",
+                                    "subject": "Orders in the last 24 hours on {{ site.name }}",
+                                    "message": "{{ steps.orders.count }} orders, {{ steps.orders.total }} in the last 24 hours."
+                                }
+                            }
+                        }
+                    ],
+                    "edges": [
+                        {
+                            "id": "e-trigger-orders",
+                            "source": "trigger",
+                            "target": "orders"
+                        },
+                        {
+                            "id": "e-orders-email",
+                            "source": "orders",
+                            "target": "email"
+                        }
+                    ]
+                }
+            }
+        ],
         "email": {
             "fromLine": "Example Store <store@example.test>",
             "fromName": "Example Store",

@@ -42,6 +42,11 @@ abstract class Module {
         return [];
     }
 
+    /** @return string[] Core template classes (`Core\Templates\Template`), in library order. */
+    public function template_classes(): array {
+        return [];
+    }
+
     /** @return string[] Data item classes. */
     public function data_items(): array {
         return [];
