@@ -32,7 +32,8 @@ final class ConsentStore {
         }
         self::ready();
         global $wpdb;
-        $rows = self::read( $wpdb->prepare( 'SELECT status FROM %i WHERE email = %s AND channel = %s', self::table(), $email, $channel ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, read before each customer email.
+        $rows = self::rows( $wpdb->query( $wpdb->prepare( 'SELECT status FROM %i WHERE email = %s AND channel = %s', self::table(), $email, $channel ) ) );
         return $rows ? (string) $rows[0]->status : null;
     }
 
@@ -50,7 +51,8 @@ final class ConsentStore {
         }
         self::ready();
         global $wpdb;
-        return array_map( fn( $row ) => (array) $row, self::read( $wpdb->prepare( 'SELECT channel, status, source, created_at, updated_at FROM %i WHERE email = %s ORDER BY id', self::table(), $email ) ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, read before each customer email.
+        return array_map( fn( $row ) => (array) $row, self::rows( $wpdb->query( $wpdb->prepare( 'SELECT channel, status, source, created_at, updated_at FROM %i WHERE email = %s ORDER BY id', self::table(), $email ) ) ) );
     }
 
     /**
@@ -178,7 +180,8 @@ final class ConsentStore {
         }
         global $wpdb;
         try {
-            $rows = self::read( $wpdb->prepare( 'SELECT COUNT(*) AS n FROM %i WHERE channel = %s AND status = %s', self::table(), $channel, self::SUBSCRIBED ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table.
+            $rows = self::rows( $wpdb->query( $wpdb->prepare( 'SELECT COUNT(*) AS n FROM %i WHERE channel = %s AND status = %s', self::table(), $channel, self::SUBSCRIBED ) ) );
         } catch ( ConsentUnavailable $e ) {
             return null;
         }
@@ -186,17 +189,16 @@ final class ConsentStore {
     }
 
     /**
-     * The rows of a read, as objects.
+     * The rows of the read `query()` just ran, as objects.
      *
-     * @param string $sql Prepared.
-     * @throws ConsentUnavailable When the query fails.
+     * @param int|bool $done What `query()` returned.
+     * @throws ConsentUnavailable When the query failed.
      */
-    private static function read( string $sql ): array {
+    private static function rows( $done ): array {
         global $wpdb;
         // get_var() and get_results() read a failed query as no row; query() returns false for an error, a query a filter
         // dropped and a lost connection alike.
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared -- own table, read before each customer email; prepared by the caller.
-        if ( false === $wpdb->query( $sql ) ) {
+        if ( false === $done ) {
             throw new ConsentUnavailable( esc_html( $wpdb->last_error ) );
         }
         return is_array( $wpdb->last_result ) ? $wpdb->last_result : [];

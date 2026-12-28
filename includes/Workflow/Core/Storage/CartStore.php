@@ -67,45 +67,19 @@ final class CartStore {
     }
 
     /**
-     * Inserts the session's row or updates the given columns; one query, so two requests can't both insert.
+     * Inserts the session's row if it has none, then updates the given columns; the unique session key keeps it one row.
      *
      * @param string $session_key
      * @param array  $fields Column => int|float|string.
      */
     public static function upsert( string $session_key, array $fields ): bool {
         global $wpdb;
-        $now     = current_time( 'mysql', true );
-        $data    = $fields + [
-            'session_key' => $session_key,
-            'status'      => self::ACTIVE,
-            'created_at'  => $now,
-            'updated_at'  => $now,
-        ];
-        $formats = array_map(
-            function ( $value ) {
-                if ( is_int( $value ) ) {
-                    return '%d';
-                }
-                return is_float( $value ) ? '%f' : '%s';
-            },
-            $data
-        );
-        $updated = array_merge( array_keys( $fields ), [ 'updated_at' ] );
-        $args    = array_merge(
-            [ self::table() ],
-            array_keys( $data ),
-            array_values( $data ),
-            ...array_map( fn( $column ) => [ $column, $column ], $updated )
-        );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table.
-        return false !== $wpdb->query(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- one value per placeholder.
-            $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- only placeholders are built here.
-                'INSERT INTO %i (' . Schema::in( count( $data ), '%i' ) . ') VALUES (' . implode( ', ', $formats ) . ') ON DUPLICATE KEY UPDATE ' . implode( ', ', array_fill( 0, count( $updated ), '%i = VALUES(%i)' ) ),
-                $args
-            )
-        );
+        $table = self::table();
+        $now   = current_time( 'mysql', true );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
+        $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (session_key, items, status, last_activity_at, created_at, updated_at) VALUES (%s, %s, %s, %s, %s, %s)', $table, $session_key, '[]', self::ACTIVE, $now, $now, $now ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
+        return false !== $wpdb->update( $table, $fields + [ 'updated_at' => $now ], [ 'session_key' => $session_key ] );
     }
 
     /**
@@ -212,8 +186,8 @@ final class CartStore {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, uses KEY order_id.
         $ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE order_id = %d AND status <> %s', $table, $order_id, self::ORDERED ) ) );
         if ( $ids ) {
-            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table, a write; Schema::in() gives one %d per id.
-            $wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = %s, updated_at = %s WHERE id IN (' . Schema::in( count( $ids ) ) . ') AND status <> %s', array_merge( [ $table, self::ORDERED, current_time( 'mysql', true ) ], $ids, [ self::ORDERED ] ) ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
+            $wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = %s, updated_at = %s WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND status <> %s', array_merge( [ $table, self::ORDERED, current_time( 'mysql', true ) ], $ids, [ self::ORDERED ] ) ) );
         }
         return $ids;
     }
@@ -232,8 +206,8 @@ final class CartStore {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, indexed by email.
         $ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE email = %s AND status IN (%s, %s) AND last_activity_at <= %s', $table, $email, self::ACTIVE, self::ABANDONED, $before ) ) );
         if ( $ids ) {
-            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table, a write; Schema::in() gives one %d per id.
-            $wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = %s, order_id = %d, updated_at = %s WHERE id IN (' . Schema::in( count( $ids ) ) . ') AND status <> %s', array_merge( [ $table, self::ORDERED, $order_id, current_time( 'mysql', true ) ], $ids, [ self::ORDERED ] ) ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
+            $wpdb->query( $wpdb->prepare( 'UPDATE %i SET status = %s, order_id = %d, updated_at = %s WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND status <> %s', array_merge( [ $table, self::ORDERED, $order_id, current_time( 'mysql', true ) ], $ids, [ self::ORDERED ] ) ) );
         }
         return $ids;
     }
@@ -361,8 +335,8 @@ final class CartStore {
         }
         $table = self::table();
         $ids   = array_map( 'intval', $ids );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table, a write; Schema::in() gives one %d per id.
-        $done = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . Schema::in( count( $ids ) ) . ')', array_merge( [ $table ], array_values( $ids ) ) ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
+        $done = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( [ $table ], array_values( $ids ) ) ) );
         if ( false === $done ) {
             Logger::error( 'Could not delete old carts: ' . $wpdb->last_error );
             return false;

@@ -2,11 +2,10 @@
 namespace YayMatik\Workflow\Core\Data;
 
 use YayMatik\Workflow\Core\Query\OrderTables;
-use YayMatik\Workflow\Core\Storage\Schema;
 
 defined( 'ABSPATH' ) || exit;
 
-// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders, PluginCheck.Security.DirectDB.UnescapedDBParameter
+// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- WooCommerce order tables read directly.
 
 // Own SQL: WooCommerce's totals don't subtract refunds and only know accounts.
 
@@ -21,24 +20,51 @@ final class CustomerStats {
      */
     public static function totals( int $user_id, string $email ): array {
         global $wpdb;
-        list( $set, $params ) = self::paid_set( $user_id, $email );
-        if ( '' === $set ) {
+        $ids = self::paid_ids( $user_id, $email );
+        if ( ! $ids ) {
             return [
                 'count'     => 0,
                 'spent'     => 0.0,
                 'last_paid' => null,
             ];
         }
-        $row = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(*) AS paid, COALESCE(SUM(s.total), 0) AS total, MAX(s.created) AS newest FROM ({$set}) s", $params ), ARRAY_A );
-        self::check();
-        // Refund totals are stored negative.
-        list( $refunds_sql, $refunds_params ) = self::refunds_sql( $set, $params );
-        $refunds                              = (float) $wpdb->get_var( $wpdb->prepare( $refunds_sql, $refunds_params ) );
+        if ( OrderTables::hpos() ) {
+            $orders = OrderTables::names()['orders'];
+            $row    = $wpdb->get_row(
+                $wpdb->prepare(
+                    'SELECT COUNT(*) AS paid, COALESCE(SUM(total_amount), 0) AS total, MAX(date_created_gmt) AS newest FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+                    array_merge( [ $orders ], $ids )
+                ),
+                ARRAY_A
+            );
+            self::check();
+            $refunds = $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT COALESCE(SUM(total_amount), 0) FROM %i WHERE type = 'shop_order_refund' AND parent_order_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+                    array_merge( [ $orders ], $ids )
+                )
+            );
+        } else {
+            $row = $wpdb->get_row(
+                $wpdb->prepare(
+                    "SELECT COUNT(*) AS paid, COALESCE(SUM(CAST(t.meta_value AS DECIMAL(26,8))), 0) AS total, MAX(p.post_date_gmt) AS newest FROM %i p LEFT JOIN %i t ON t.post_id = p.ID AND t.meta_key = '_order_total' WHERE p.ID IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+                    array_merge( [ $wpdb->posts, $wpdb->postmeta ], $ids )
+                ),
+                ARRAY_A
+            );
+            self::check();
+            $refunds = $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT COALESCE(SUM(CAST(t.meta_value AS DECIMAL(26,8))), 0) FROM %i r LEFT JOIN %i t ON t.post_id = r.ID AND t.meta_key = '_order_total' WHERE r.post_type = 'shop_order_refund' AND r.post_parent IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+                    array_merge( [ $wpdb->posts, $wpdb->postmeta ], $ids )
+                )
+            );
+        }
         self::check();
         return [
             'count'     => (int) ( $row['paid'] ?? 0 ),
-            // Two floats: 150.7 - 50.7 would miss "total spent is 100".
-            'spent'     => round( (float) ( $row['total'] ?? 0 ) + $refunds, 8 ),
+            // Refund totals are stored negative. Two floats: 150.7 - 50.7 would miss "total spent is 100".
+            'spent'     => round( (float) ( $row['total'] ?? 0 ) + (float) $refunds, 8 ),
             'last_paid' => empty( $row['newest'] ) ? null : (int) strtotime( $row['newest'] . ' UTC' ),
         ];
     }
@@ -53,98 +79,72 @@ final class CustomerStats {
      */
     public static function product_ids( int $user_id, string $email ): array {
         global $wpdb;
-        list( $set, $params ) = self::paid_set( $user_id, $email );
-        if ( '' === $set ) {
+        $ids = self::paid_ids( $user_id, $email );
+        if ( ! $ids ) {
             return [];
         }
-        $ids = $wpdb->get_col(
+        $products = $wpdb->get_col(
             $wpdb->prepare(
-                "SELECT DISTINCT m.meta_value FROM %i m JOIN %i i ON i.order_item_id = m.order_item_id WHERE m.meta_key = '_product_id' AND i.order_item_type = 'line_item' AND i.order_id IN (SELECT s.id FROM ({$set}) s)",
-                array_merge( [ $wpdb->prefix . 'woocommerce_order_itemmeta', $wpdb->prefix . 'woocommerce_order_items' ], $params )
+                "SELECT DISTINCT m.meta_value FROM %i m JOIN %i i ON i.order_item_id = m.order_item_id WHERE m.meta_key = '_product_id' AND i.order_item_type = 'line_item' AND i.order_id IN (" . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
+                array_merge( [ $wpdb->prefix . 'woocommerce_order_itemmeta', $wpdb->prefix . 'woocommerce_order_items' ], $ids )
             )
         );
         self::check();
-        return array_map( 'strval', $ids );
+        return array_map( 'strval', $products );
     }
 
     /**
-     * The person's paid orders as rows of `id`, `total`, `created`: SQL with placeholders and their values; '' with no
-     * account and no email.
+     * Ids of the person's paid orders, by account or billing email.
      *
      * @param int    $user_id
      * @param string $email
-     * @return array [ string $sql, array $params ]
+     * @return int[]
+     * @throws \RuntimeException When a query fails.
      */
-    private static function paid_set( int $user_id, string $email ): array {
+    private static function paid_ids( int $user_id, string $email ): array {
         global $wpdb;
-        $email = strtolower( trim( $email ) );
-        if ( $user_id <= 0 && '' === $email ) {
-            return [ '', [] ];
-        }
+        $email    = strtolower( trim( $email ) );
         $statuses = array_map( fn( string $status ) => 'wc-' . $status, wc_get_is_paid_statuses() );
-        if ( ! $statuses ) {
-            return [ '', [] ];
+        if ( ! $statuses || ( $user_id <= 0 && '' === $email ) ) {
+            return [];
         }
-        $in = Schema::in( count( $statuses ), '%s' );
-        if ( OrderTables::hpos() ) {
-            $person = [];
-            $values = [];
-            if ( $user_id > 0 ) {
-                $person[] = 'o.customer_id = %d';
-                $values[] = $user_id;
-            }
-            if ( '' !== $email ) {
-                $person[] = 'o.billing_email = %s';
-                $values[] = $email;
-            }
-            $person = implode( ' OR ', $person );
-            return [
-                "SELECT o.id AS id, o.total_amount AS total, o.date_created_gmt AS created FROM %i o WHERE o.type = 'shop_order' AND o.status IN ({$in}) AND ({$person})",
-                array_merge( [ OrderTables::names()['orders'] ], $statuses, $values ),
-            ];
-        }
-        // The person's orders first, as their own list: an OR of the two meta values reads every order.
-        $mine   = [];
-        $values = [];
+        $hpos = OrderTables::hpos();
+        $ids  = [];
+        // Meta first on the posts tables: an OR of the two meta values reads every order.
         if ( $user_id > 0 ) {
-            $mine[]   = "SELECT u.post_id FROM %i u WHERE u.meta_key = '_customer_user' AND u.meta_value = %d";
-            $values[] = $wpdb->postmeta;
-            $values[] = $user_id;
+            $ids = $hpos
+                ? $wpdb->get_col(
+                    $wpdb->prepare(
+                        "SELECT id FROM %i WHERE type = 'shop_order' AND status IN (" . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ') AND customer_id = %d',
+                        array_merge( [ OrderTables::names()['orders'] ], $statuses, [ $user_id ] )
+                    )
+                )
+                : $wpdb->get_col(
+                    $wpdb->prepare(
+                        "SELECT p.ID FROM %i u STRAIGHT_JOIN %i p ON p.ID = u.post_id WHERE u.meta_key = '_customer_user' AND u.meta_value = %d AND p.post_type = 'shop_order' AND p.post_status IN (" . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ')',
+                        array_merge( [ $wpdb->postmeta, $wpdb->posts, $user_id ], $statuses )
+                    )
+                );
+            self::check();
         }
         if ( '' !== $email ) {
-            $mine[]   = "SELECT e.post_id FROM %i e WHERE e.meta_key = '_billing_email' AND e.meta_value = %s";
-            $values[] = $wpdb->postmeta;
-            $values[] = $email;
+            $by_email = $hpos
+                ? $wpdb->get_col(
+                    $wpdb->prepare(
+                        "SELECT id FROM %i WHERE type = 'shop_order' AND status IN (" . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ') AND billing_email = %s',
+                        array_merge( [ OrderTables::names()['orders'] ], $statuses, [ $email ] )
+                    )
+                )
+                : $wpdb->get_col(
+                    $wpdb->prepare(
+                        "SELECT p.ID FROM %i e STRAIGHT_JOIN %i p ON p.ID = e.post_id WHERE e.meta_key = '_billing_email' AND e.meta_value = %s AND p.post_type = 'shop_order' AND p.post_status IN (" . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ')',
+                        array_merge( [ $wpdb->postmeta, $wpdb->posts, $email ], $statuses )
+                    )
+                );
+            self::check();
+            $ids = array_merge( (array) $ids, (array) $by_email );
         }
-        $mine = implode( ' UNION ', $mine );
-        return [
-            "SELECT p.ID AS id, CAST(t.meta_value AS DECIMAL(26,8)) AS total, p.post_date_gmt AS created FROM ({$mine}) mo
-            STRAIGHT_JOIN %i p ON p.ID = mo.post_id
-            LEFT JOIN %i t ON t.post_id = p.ID AND t.meta_key = '_order_total'
-            WHERE p.post_type = 'shop_order' AND p.post_status IN ({$in})",
-            array_merge( $values, [ $wpdb->posts, $wpdb->postmeta ], $statuses ),
-        ];
-    }
-
-    /**
-     * The sum of the refunds of a set of orders: SQL with placeholders and their values.
-     *
-     * @param string $set From `paid_set()`.
-     * @param array  $params Its values.
-     * @return array [ string $sql, array $params ]
-     */
-    private static function refunds_sql( string $set, array $params ): array {
-        global $wpdb;
-        if ( OrderTables::hpos() ) {
-            return [
-                "SELECT COALESCE(SUM(r.total_amount), 0) FROM %i r WHERE r.type = 'shop_order_refund' AND r.parent_order_id IN (SELECT s.id FROM ({$set}) s)",
-                array_merge( [ OrderTables::names()['orders'] ], $params ),
-            ];
-        }
-        return [
-            "SELECT COALESCE(SUM(CAST(t.meta_value AS DECIMAL(26,8))), 0) FROM %i r LEFT JOIN %i t ON t.post_id = r.ID AND t.meta_key = '_order_total' WHERE r.post_type = 'shop_order_refund' AND r.post_parent IN (SELECT s.id FROM ({$set}) s)",
-            array_merge( [ $wpdb->posts, $wpdb->postmeta ], $params ),
-        ];
+        return array_values( array_unique( array_map( 'intval', (array) $ids ) ) );
     }
 
     /** @throws \RuntimeException When the last query failed. */
