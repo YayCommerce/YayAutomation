@@ -296,6 +296,20 @@ final class DispatcherWorkerTest extends TestCase {
         $this->assertSame( [], $this->runs->claims );
     }
 
+    public function test_a_run_started_by_1_0_without_a_claim_key_releases_its_subject_when_turned_off_before_its_first_step(): void {
+        $trigger                               = $this->claiming_trigger();
+        $this->steps[ OrderStatusChanged::ID ] = $trigger;
+        $this->dispatcher->collect( $trigger, $this->event() );
+        $this->dispatcher->flush();
+        unset( $this->runs->runs[1]['scope']['trigger']['claim_key'] );
+        $this->workflows->deactivate( 1 );
+
+        $this->assertSame( 'order:12', $this->runs->runs[1]['subject'] );
+        $this->assertSame( [ '1|order:12' => true ], $this->runs->claims );
+        $this->assertSame( 'cancelled', $this->worker->run( 1 ) );
+        $this->assertSame( [], $this->runs->claims );
+    }
+
     public function test_turning_the_workflow_off_keeps_the_claim_when_a_step_already_ran(): void {
         $trigger                               = $this->claiming_trigger();
         $this->steps[ OrderStatusChanged::ID ] = $trigger;
