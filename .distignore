@@ -6,6 +6,7 @@
 .gitignore
 .distignore
 .wp-env.json
+.wp-env.override.json
 node_modules/
 
 phpcs.xml

@@ -522,16 +522,13 @@ class RestAPI {
         if ( ! WorkflowStore::find( $id ) ) {
             return $this->not_found();
         }
-        $filter = [
-            'workflow_id' => $id,
-            'status'      => self::statuses( (string) $request['status'] ),
-        ];
-        $rows   = RunStore::list( $filter + [ 'page' => (int) $request['page'] ] );
-        $steps  = RunStepStore::counts( array_column( $rows, 'id' ) );
+        $statuses = self::statuses( (string) $request['status'] );
+        $rows     = RunStore::workflow_page( $id, $statuses, (int) $request['page'] );
+        $steps    = RunStepStore::counts( array_column( $rows, 'id' ) );
         return rest_ensure_response(
             [
                 'items'   => array_map( fn( array $run ) => RunPresenter::item( $run, $steps[ $run['id'] ] ?? 0 ), $rows ),
-                'total'   => RunStore::count( $filter ),
+                'total'   => RunStore::workflow_count( $id, $statuses ),
                 'perPage' => RunStore::PER_PAGE,
             ]
         );

@@ -16,15 +16,39 @@ final class WorkflowStore {
     public const ACTIVE_TRIGGERS_OPTION = 'yaymatik_active_triggers';
 
     public static function all(): array {
-        $workflows = array_map( [ self::class, 'to_array' ], self::select( '', [], true ) );
+        global $wpdb;
+        $versions  = VersionStore::table();
+        $rows      = $wpdb->get_results(
+            $wpdb->prepare(
+                'SELECT w.*, l.graph AS live_graph, l.layout AS live_layout, d.graph AS draft_graph, d.layout AS draft_layout, d.updated_at AS draft_updated_at, (SELECT MAX(v.updated_at) FROM %i v WHERE v.workflow_id = w.id) AS last_version_at FROM %i w LEFT JOIN %i l ON l.id = w.live_version_id LEFT JOIN %i d ON d.id = w.draft_version_id ORDER BY w.updated_at DESC, w.id DESC',
+                $versions,
+                self::table(),
+                $versions,
+                $versions
+            ),
+            ARRAY_A
+        );
+        $workflows = array_map( [ self::class, 'to_array' ], (array) $rows );
         // Newest "Last updated" first, the date the list shows. ISO dates in UTC sort as strings.
         usort( $workflows, fn( array $a, array $b ) => strcmp( $b['lastVersionAt'], $a['lastVersionAt'] ) );
         return $workflows;
     }
 
     public static function find( int $id ): ?array {
-        $rows = self::select( 'WHERE w.id = %d', [ $id ], true );
-        return $rows ? self::to_array( $rows[0] ) : null;
+        global $wpdb;
+        $versions = VersionStore::table();
+        $row      = $wpdb->get_row(
+            $wpdb->prepare(
+                'SELECT w.*, l.graph AS live_graph, l.layout AS live_layout, d.graph AS draft_graph, d.layout AS draft_layout, d.updated_at AS draft_updated_at, (SELECT MAX(v.updated_at) FROM %i v WHERE v.workflow_id = w.id) AS last_version_at FROM %i w LEFT JOIN %i l ON l.id = w.live_version_id LEFT JOIN %i d ON d.id = w.draft_version_id WHERE w.id = %d',
+                $versions,
+                self::table(),
+                $versions,
+                $versions,
+                $id
+            ),
+            ARRAY_A
+        );
+        return $row ? self::to_array( $row ) : null;
     }
 
     /**
@@ -103,7 +127,17 @@ final class WorkflowStore {
      * @param string $step_id
      */
     public static function active_for_trigger( string $step_id ): array {
-        return array_map( [ self::class, 'to_array' ], self::select( "WHERE w.status = 'active' AND w.trigger_id = %s", [ $step_id ], false ) );
+        global $wpdb;
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT w.*, l.graph AS live_graph, l.layout AS live_layout FROM %i w LEFT JOIN %i l ON l.id = w.live_version_id WHERE w.status = 'active' AND w.trigger_id = %s ORDER BY w.updated_at DESC, w.id DESC",
+                self::table(),
+                VersionStore::table(),
+                $step_id
+            ),
+            ARRAY_A
+        );
+        return array_map( [ self::class, 'to_array' ], (array) $rows );
     }
 
     /**
@@ -479,39 +513,6 @@ final class WorkflowStore {
     private static function row( int $id ): ?array {
         global $wpdb;
         return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', self::table(), $id ), ARRAY_A );
-    }
-
-    /**
-     * Workflow rows joined with their live graph, and with the draft and newest version time when `$with_draft`.
-     *
-     * @param string $where SQL with placeholders for `$args`, on alias `w`.
-     * @param array  $args
-     * @param bool   $with_draft
-     */
-    private static function select( string $where, array $args, bool $with_draft ): array {
-        global $wpdb;
-        $versions = VersionStore::table();
-        $columns  = 'w.*, l.graph AS live_graph, l.layout AS live_layout';
-        $joins    = 'LEFT JOIN %i l ON l.id = w.live_version_id';
-        // Table names in the order their %i appear: the columns' subquery, the workflows, then the joins.
-        $before = [];
-        $after  = [ $versions ];
-        if ( $with_draft ) {
-            $columns .= ', d.graph AS draft_graph, d.layout AS draft_layout, d.updated_at AS draft_updated_at, (SELECT MAX(v.updated_at) FROM %i v WHERE v.workflow_id = w.id) AS last_version_at';
-            $joins   .= ' LEFT JOIN %i d ON d.id = w.draft_version_id';
-            $before[] = $versions;
-            $after[]  = $versions;
-        }
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- fixed fragments; $where has placeholders for $args.
-        return $wpdb->get_results(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- one value per %i and per placeholder of $where.
-            $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed fragments; $where has placeholders for $args.
-                "SELECT {$columns} FROM %i w {$joins} {$where} ORDER BY w.updated_at DESC, w.id DESC",
-                array_merge( $before, [ self::table() ], $after, $args )
-            ),
-            ARRAY_A
-        );
     }
 
     private static function to_array( array $row ): array {

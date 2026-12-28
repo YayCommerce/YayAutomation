@@ -56,7 +56,7 @@ final class RunStepStore {
             return 0;
         }
         $id = (int) $wpdb->insert_id;
-        RunStore::index_emails( [ $json ], [], 'SELECT id AS run_id FROM %i WHERE id = %d', [ RunStore::table(), $run_id ] );
+        RunStore::index_emails( RunStore::emails_in( [ $json ], [] ), [ $run_id ] );
         return $id;
     }
 
@@ -85,7 +85,10 @@ final class RunStepStore {
             Logger::error( 'Could not save a step: ' . $wpdb->last_error, [ 'run_step_id' => $id ] );
             return false;
         }
-        RunStore::index_emails( [ $row['output'] ], array_filter( [ $error ] ), 'SELECT run_id FROM %i WHERE id = %d', [ self::table(), $id ] );
+        $emails = RunStore::emails_in( [ $row['output'] ], array_filter( [ $error ] ) );
+        if ( $emails ) {
+            RunStore::index_emails( $emails, [ (int) $wpdb->get_var( $wpdb->prepare( 'SELECT run_id FROM %i WHERE id = %d', self::table(), $id ) ) ] );
+        }
         return true;
     }
 
@@ -101,12 +104,9 @@ final class RunStepStore {
         if ( ! in_array( $status, array_diff( self::STATUSES, self::OPEN ), true ) ) {
             return false;
         }
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives one %s per status.
         $done = $wpdb->query(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives one %s per status.
-                'UPDATE %i SET status = %s, error = %s, finished_at = %s WHERE run_id = %d AND status IN (' . Schema::in( count( self::OPEN ), '%s' ) . ')',
+                'UPDATE %i SET status = %s, error = %s, finished_at = %s WHERE run_id = %d AND status IN (' . implode( ',', array_fill( 0, count( self::OPEN ), '%s' ) ) . ')',
                 array_merge( [ self::table(), $status, $error, current_time( 'mysql', true ), $run_id ], self::OPEN )
             )
         );
@@ -115,7 +115,7 @@ final class RunStepStore {
             return false;
         }
         if ( $done ) {
-            RunStore::index_emails( [], [ $error ], 'SELECT id AS run_id FROM %i WHERE id = %d', [ RunStore::table(), $run_id ] );
+            RunStore::index_emails( RunStore::emails_in( [], [ $error ] ), [ $run_id ] );
         }
         return true;
     }
@@ -128,20 +128,26 @@ final class RunStepStore {
      */
     public static function cancel_waiting( array $run_ids, string $reason ): void {
         global $wpdb;
-        $ids = array_map( 'intval', $run_ids );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives one %d per run.
+        $ids  = array_map( 'intval', $run_ids );
         $done = $wpdb->query(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives one %d per run.
-                'UPDATE %i s INNER JOIN %i r ON r.id = s.run_id SET s.status = %s, s.error = %s, s.finished_at = %s WHERE s.run_id IN (' . Schema::in( count( $ids ) ) . ') AND r.status = %s AND s.status = %s',
+                'UPDATE %i s INNER JOIN %i r ON r.id = s.run_id SET s.status = %s, s.error = %s, s.finished_at = %s WHERE s.run_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND r.status = %s AND s.status = %s',
                 array_merge( [ self::table(), RunStore::table(), self::STATUS_CANCELLED, $reason, current_time( 'mysql', true ) ], $ids, [ RunStore::STATUS_CANCELLED, self::STATUS_WAITING ] )
             )
         );
         if ( false === $done ) {
             Logger::error( 'Could not cancel waiting steps: ' . $wpdb->last_error, [ 'run_ids' => $run_ids ] );
-        } elseif ( $done ) {
-            RunStore::index_emails( [], [ $reason ], 'SELECT DISTINCT run_id FROM %i WHERE run_id IN (' . Schema::in( count( $ids ) ) . ') AND status = %s AND error = %s', array_merge( [ self::table() ], $ids, [ self::STATUS_CANCELLED, $reason ] ) );
+            return;
+        }
+        $emails = RunStore::emails_in( [], [ $reason ] );
+        if ( $done && $emails ) {
+            $cancelled = $wpdb->get_col(
+                $wpdb->prepare(
+                    'SELECT DISTINCT run_id FROM %i WHERE run_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND status = %s AND error = %s',
+                    array_merge( [ self::table() ], $ids, [ self::STATUS_CANCELLED, $reason ] )
+                )
+            );
+            RunStore::index_emails( $emails, (array) $cancelled );
         }
     }
 
@@ -169,8 +175,7 @@ final class RunStepStore {
         if ( ! $ids ) {
             return [];
         }
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives one %d per run.
-        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT run_id, COUNT(*) AS steps FROM %i WHERE run_id IN (' . Schema::in( count( $ids ) ) . ') GROUP BY run_id', array_merge( [ self::table() ], array_values( $ids ) ) ), ARRAY_A );
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT run_id, COUNT(*) AS steps FROM %i WHERE run_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') GROUP BY run_id', array_merge( [ self::table() ], array_values( $ids ) ) ), ARRAY_A );
         return array_map( 'intval', array_column( (array) $rows, 'steps', 'run_id' ) );
     }
 

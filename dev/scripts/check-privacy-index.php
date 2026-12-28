@@ -206,12 +206,7 @@ $cart = CartStore::for_email( $shopper )[0] ?? [ 'id' => 0 ];
 $wpdb->update( Schema::table( Schema::CARTS ), [ 'status' => CartStore::ORDERED ], [ 'id' => (int) $cart['id'] ] );
 Runtime::dispatcher()->collect( StepRegistry::get( 'cart_abandoned' ), [ 'cart_id' => (int) $cart['id'] ] );
 Runtime::dispatcher()->flush();
-$skipped = RunStore::list(
-    [
-        'workflow_id' => $flow,
-        'status'      => 'skipped',
-    ]
-)[0] ?? [ 'id' => 0 ];
+$skipped = RunStore::workflow_page( $flow, [ 'skipped' ], 1 )[0] ?? [ 'id' => 0 ];
 $ok( $skipped['id'] && Cancellation::order_placed( 0 ) === $skipped['error'], 'skipped run: recorded with the ordered-cart reason' );
 $subjects = PersonSubjects::for_email( $shopper );
 $exported = fn() => array_column( $privacy->export( $shopper, 1 )['data'], 'item_id' );

@@ -78,7 +78,7 @@ final class RunStore {
         }
         // Rows a failed delete left for this id belong to an older run: MySQL 5.7 can hand out an id again after a restart.
         $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE run_id = %d', Schema::table( Schema::RUN_EMAILS ), $id ) );
-        self::index_emails( [ $scope ], $skipped ? [ (string) ( $run['error'] ?? '' ) ] : [], 'SELECT %d AS run_id', [ $id ] );
+        self::index_emails( self::emails_in( [ $scope ], $skipped ? [ (string) ( $run['error'] ?? '' ) ] : [] ), [ $id ] );
         return $id;
     }
 
@@ -95,36 +95,52 @@ final class RunStore {
     }
 
     /**
-     * One page, newest first, without `scope` (it can be large).
+     * One page of a workflow's runs, newest first, without `scope` (it can be large).
      *
-     * @param array $args Optional `workflow_id`, `status` (string or list), `page` (1-based).
+     * @param int      $workflow_id
+     * @param string[] $statuses None = all.
+     * @param int      $page 1-based.
      * @return array[]
      */
-    public static function list( array $args = [] ): array {
+    public static function workflow_page( int $workflow_id, array $statuses, int $page ): array {
         global $wpdb;
-        list( $filter, $params ) = self::filter( $args );
-        $params[]                = self::PER_PAGE;
-        $params[]                = ( max( 1, (int) ( $args['page'] ?? 1 ) ) - 1 ) * self::PER_PAGE;
-
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $filter has placeholders for $params.
-        $rows = $wpdb->get_results(
-            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $filter has placeholders for $params.
-            $wpdb->prepare( "SELECT id, workflow_id, version_id, trigger_id, subject, status, position, wait_until, error, parent_run_id, root_run_id, depth, started_at, finished_at FROM %i {$filter} ORDER BY id DESC LIMIT %d OFFSET %d", array_merge( [ self::table() ], $params ) ),
+        $statuses = self::known_statuses( $statuses );
+        $rows     = $wpdb->get_results(
+            $wpdb->prepare(
+                'SELECT id, workflow_id, version_id, trigger_id, subject, status, position, wait_until, error, parent_run_id, root_run_id, depth, started_at, finished_at FROM %i WHERE workflow_id = %d AND status IN (' . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ') ORDER BY id DESC LIMIT %d OFFSET %d',
+                array_merge( [ self::table(), $workflow_id ], $statuses, [ self::PER_PAGE, ( max( 1, $page ) - 1 ) * self::PER_PAGE ] )
+            ),
             ARRAY_A
         );
         return array_map( [ self::class, 'decode' ], (array) $rows );
     }
 
     /**
-     * How many runs `list()` pages through.
+     * How many runs `workflow_page()` pages through.
      *
-     * @param array $args Optional `workflow_id`, `status` (string or list).
+     * @param int      $workflow_id
+     * @param string[] $statuses None = all.
      */
-    public static function count( array $args = [] ): int {
+    public static function workflow_count( int $workflow_id, array $statuses ): int {
         global $wpdb;
-        list( $filter, $params ) = self::filter( $args );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $filter has placeholders for $params.
-        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i {$filter}", array_merge( [ self::table() ], $params ) ) );
+        $statuses = self::known_statuses( $statuses );
+        return (int) $wpdb->get_var(
+            $wpdb->prepare(
+                'SELECT COUNT(*) FROM %i WHERE workflow_id = %d AND status IN (' . implode( ',', array_fill( 0, count( $statuses ), '%s' ) ) . ')',
+                array_merge( [ self::table(), $workflow_id ], $statuses )
+            )
+        );
+    }
+
+    /**
+     * The known ones of `$statuses`; all when none is known, as every run has one of `STATUSES`.
+     *
+     * @param string[] $statuses
+     * @return string[]
+     */
+    private static function known_statuses( array $statuses ): array {
+        $known = array_values( array_intersect( $statuses, self::STATUSES ) );
+        return $known ? $known : self::STATUSES;
     }
 
     /**
@@ -140,12 +156,9 @@ final class RunStore {
         if ( ! $ids ) {
             return [];
         }
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives one %d per workflow.
-        $rows = $wpdb->get_results(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %d per workflow.
+        $rows  = $wpdb->get_results(
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-                'SELECT s.workflow_id, s.recent, s.waiting, s.last_id, r.started_at AS last_run, r.status AS last_status FROM (SELECT workflow_id, SUM(started_at >= %s) AS recent, SUM(status = %s) AS waiting, MAX(id) AS last_id FROM %i WHERE workflow_id IN (' . Schema::in( count( $ids ) ) . ') GROUP BY workflow_id) s INNER JOIN %i r ON r.id = s.last_id',
+                'SELECT s.workflow_id, s.recent, s.waiting, s.last_id, r.started_at AS last_run, r.status AS last_status FROM (SELECT workflow_id, SUM(started_at >= %s) AS recent, SUM(status = %s) AS waiting, MAX(id) AS last_id FROM %i WHERE workflow_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') GROUP BY workflow_id) s INNER JOIN %i r ON r.id = s.last_id',
                 array_merge( [ gmdate( 'Y-m-d H:i:s', time() - 30 * 86400 ), self::STATUS_WAITING, self::table() ], array_values( $ids ), [ self::table() ] )
             ),
             ARRAY_A
@@ -161,27 +174,6 @@ final class RunStore {
             ];
         }
         return $stats;
-    }
-
-    /**
-     * `WHERE …` and its params for `list()` and `count()`.
-     *
-     * @param array $args
-     * @return array [ string $sql, array $params ]
-     */
-    private static function filter( array $args ): array {
-        $where  = [];
-        $params = [];
-        if ( ! empty( $args['workflow_id'] ) ) {
-            $where[]  = 'workflow_id = %d';
-            $params[] = (int) $args['workflow_id'];
-        }
-        $statuses = array_values( array_intersect( (array) ( $args['status'] ?? [] ), self::STATUSES ) );
-        if ( $statuses ) {
-            $where[] = 'status IN (' . Schema::in( count( $statuses ), '%s' ) . ')';
-            $params  = array_merge( $params, $statuses );
-        }
-        return [ $where ? 'WHERE ' . implode( ' AND ', $where ) : '', $params ];
     }
 
     /**
@@ -222,12 +214,9 @@ final class RunStore {
         }
         // A waiting run only once its wait is over; `wait_until` stays, so the Executor can tell a woken
         // wait from an interrupted one.
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives the list placeholders.
         $done = $wpdb->query(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives the list placeholders.
-                'UPDATE %i SET status = %s WHERE id = %d AND status IN (' . Schema::in( count( $from ), '%s' ) . ') AND ( status <> %s OR wait_until IS NULL OR wait_until <= %s )',
+                'UPDATE %i SET status = %s WHERE id = %d AND status IN (' . implode( ',', array_fill( 0, count( $from ), '%s' ) ) . ') AND ( status <> %s OR wait_until IS NULL OR wait_until <= %s )',
                 array_merge( [ $table, self::STATUS_RUNNING, $id ], $from, [ self::STATUS_WAITING, current_time( 'mysql', true ) ] )
             )
         );
@@ -258,8 +247,7 @@ final class RunStore {
         if ( ! $subjects ) {
             return [];
         }
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %s per subject.
-        $ids = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE status = %s AND subject IN (' . Schema::in( count( $subjects ), '%s' ) . ')', array_merge( [ self::table(), self::STATUS_WAITING ], array_values( $subjects ) ) ) );
+        $ids = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE status = %s AND subject IN (' . implode( ',', array_fill( 0, count( $subjects ), '%s' ) ) . ')', array_merge( [ self::table(), self::STATUS_WAITING ], array_values( $subjects ) ) ) );
         return array_map( 'intval', (array) $ids );
     }
 
@@ -301,13 +289,10 @@ final class RunStore {
         if ( ! $ids ) {
             return 0;
         }
-        $ids = array_map( 'intval', array_values( $ids ) );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives the list placeholders.
+        $ids  = array_map( 'intval', array_values( $ids ) );
         $done = $wpdb->query(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %d per run.
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives the list placeholders.
-                'UPDATE %i SET status = %s, error = %s, wait_until = NULL, finished_at = %s WHERE id IN (' . Schema::in( count( $ids ) ) . ') AND status = %s',
+                'UPDATE %i SET status = %s, error = %s, wait_until = NULL, finished_at = %s WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND status = %s',
                 array_merge( [ self::table(), self::STATUS_CANCELLED, $reason, current_time( 'mysql', true ) ], $ids, [ self::STATUS_WAITING ] )
             )
         );
@@ -315,9 +300,16 @@ final class RunStore {
             Logger::error( 'Could not cancel waiting runs: ' . $wpdb->last_error, [ 'run_ids' => $ids ] );
             return 0;
         }
-        if ( $done ) {
+        $emails = self::emails_in( [], [ $reason ] );
+        if ( $done && $emails ) {
             // Only the runs this call ended: one its job took meanwhile never got the reason.
-            self::index_emails( [], [ $reason ], 'SELECT id AS run_id FROM %i WHERE id IN (' . Schema::in( count( $ids ) ) . ') AND status = %s AND error = %s', array_merge( [ self::table() ], $ids, [ self::STATUS_CANCELLED, $reason ] ) );
+            $ended = $wpdb->get_col(
+                $wpdb->prepare(
+                    'SELECT id FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND status = %s AND error = %s',
+                    array_merge( [ self::table() ], $ids, [ self::STATUS_CANCELLED, $reason ] )
+                )
+            );
+            self::index_emails( $emails, (array) $ended );
         }
         return (int) $done;
     }
@@ -357,7 +349,7 @@ final class RunStore {
             Logger::error( 'Could not save a run: ' . $wpdb->last_error, [ 'run_id' => $id ] );
             return false;
         }
-        self::index_emails( array_filter( [ $row['scope'] ?? null ] ), array_filter( [ $row['error'] ?? null ] ), 'SELECT id AS run_id FROM %i WHERE id = %d', [ self::table(), $id ] );
+        self::index_emails( self::emails_in( array_filter( [ $row['scope'] ?? null ] ), array_filter( [ $row['error'] ?? null ] ) ), [ $id ] );
         return true;
     }
 
@@ -373,12 +365,9 @@ final class RunStore {
         $table = self::table();
         $open  = array_values( array_diff( self::STATUSES, self::FINISHED ) );
         // A chain with an open run keeps all its runs: the loop guard walks parent_run_id and stops at a missing row.
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives the list placeholders.
         $ids = $wpdb->get_col(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives the list placeholders.
-                'SELECT r.id FROM %i r WHERE r.status IN (' . Schema::in( count( self::FINISHED ), '%s' ) . ') AND r.finished_at < %s AND NOT EXISTS (SELECT 1 FROM %i o WHERE o.root_run_id = r.root_run_id AND o.status IN (' . Schema::in( count( $open ), '%s' ) . ')) ORDER BY r.id LIMIT %d',
+                'SELECT r.id FROM %i r WHERE r.status IN (' . implode( ',', array_fill( 0, count( self::FINISHED ), '%s' ) ) . ') AND r.finished_at < %s AND NOT EXISTS (SELECT 1 FROM %i o WHERE o.root_run_id = r.root_run_id AND o.status IN (' . implode( ',', array_fill( 0, count( $open ), '%s' ) ) . ')) ORDER BY r.id LIMIT %d',
                 array_merge( [ $table ], self::FINISHED, [ $before, $table ], $open, [ $limit ] )
             )
         );
@@ -396,9 +385,10 @@ final class RunStore {
         if ( ! $ids ) {
             return true;
         }
-        $in = Schema::in( count( $ids ) );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives one %d per run.
-        if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in})", array_merge( [ RunStepStore::table() ], $ids ) ) ) || false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ({$in})", array_merge( [ self::table() ], $ids ) ) ) || false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in})", array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids ) ) ) ) {
+        $steps = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE run_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( [ RunStepStore::table() ], $ids ) ) );
+        $runs  = false === $steps ? false : $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( [ self::table() ], $ids ) ) );
+        $index = false === $runs ? false : $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE run_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids ) ) );
+        if ( false === $index ) {
             Logger::error( 'Could not delete old runs: ' . $wpdb->last_error );
             return false;
         }
@@ -406,7 +396,7 @@ final class RunStore {
     }
 
     /**
-     * Runs about a person (`about()`), any status; `workflow_name` null once deleted.
+     * Runs about a person (`about_ids()`), any status; `workflow_name` null once deleted.
      *
      * @param string   $email Normalized.
      * @param string[] $subjects Run subjects of the person's orders and carts.
@@ -416,14 +406,14 @@ final class RunStore {
      */
     public static function for_export( string $email, array $subjects, int $limit, int $offset ): array {
         global $wpdb;
-        list( $about, $params ) = self::about( $email, $subjects, false );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $about has placeholders for $params.
+        $ids = self::about_ids( $email, $subjects, false );
+        if ( ! $ids ) {
+            return [];
+        }
         $rows = $wpdb->get_results(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $about has placeholders for $params.
-                "SELECT r.id, r.status, r.started_at, w.name AS workflow_name FROM %i r INNER JOIN {$about} ON m.id = r.id LEFT JOIN %i w ON w.id = r.workflow_id ORDER BY r.id LIMIT %d OFFSET %d",
-                array_merge( [ self::table() ], $params, [ Schema::table( Schema::WORKFLOWS ), $limit, $offset ] )
+                'SELECT r.id, r.status, r.started_at, w.name AS workflow_name FROM %i r LEFT JOIN %i w ON w.id = r.workflow_id WHERE r.id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') ORDER BY r.id LIMIT %d OFFSET %d',
+                array_merge( [ self::table(), Schema::table( Schema::WORKFLOWS ) ], $ids, [ $limit, $offset ] )
             ),
             ARRAY_A
         );
@@ -441,15 +431,14 @@ final class RunStore {
      */
     public static function ids_mentioning( string $email, array $subjects, int $limit ): array {
         global $wpdb;
-        $busy                   = Schema::in( count( self::IN_PROGRESS ), '%s' );
-        list( $about, $params ) = self::about( $email, $subjects, true );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $busy and $about are placeholders.
+        $ids = self::about_ids( $email, $subjects, true );
+        if ( ! $ids ) {
+            return [];
+        }
         $rows = $wpdb->get_results(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $busy and $about are placeholders.
-                "SELECT r.id, r.status FROM %i r INNER JOIN {$about} ON m.id = r.id WHERE r.status NOT IN ({$busy}) ORDER BY r.id LIMIT %d",
-                array_merge( [ self::table() ], $params, self::IN_PROGRESS, [ $limit ] )
+                'SELECT id, status FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND status NOT IN (' . implode( ',', array_fill( 0, count( self::IN_PROGRESS ), '%s' ) ) . ') ORDER BY id LIMIT %d',
+                array_merge( [ self::table() ], $ids, self::IN_PROGRESS, [ $limit ] )
             ),
             ARRAY_A
         );
@@ -464,38 +453,59 @@ final class RunStore {
      */
     public static function in_progress_mentioning( string $email, array $subjects ): bool {
         global $wpdb;
-        $busy                   = Schema::in( count( self::IN_PROGRESS ), '%s' );
-        list( $about, $params ) = self::about( $email, $subjects, false );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $busy and $about are placeholders.
+        $ids = self::about_ids( $email, $subjects, false );
+        if ( ! $ids ) {
+            return false;
+        }
         $found = $wpdb->get_var(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $busy and $about are placeholders.
-                "SELECT r.id FROM %i r INNER JOIN {$about} ON m.id = r.id WHERE r.status IN ({$busy}) LIMIT 1",
-                array_merge( [ self::table() ], $params, self::IN_PROGRESS )
+                'SELECT id FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND status IN (' . implode( ',', array_fill( 0, count( self::IN_PROGRESS ), '%s' ) ) . ') LIMIT 1',
+                array_merge( [ self::table() ], $ids, self::IN_PROGRESS )
             )
         );
         return null !== $found;
     }
 
     /**
-     * Derived table `m` of the ids of runs whose index holds the email or claim key, or about one of the subjects.
+     * Ids of runs whose index holds the email or claim key, or about one of the subjects.
      *
      * @param string   $email
      * @param string[] $subjects
      * @param bool     $waiting_subjects Subjects match waiting runs only: a finished run about them has nothing to erase.
-     * @return array [ string $sql, array $params ]
+     * @return int[]
      */
-    private static function about( string $email, array $subjects, bool $waiting_subjects ): array {
+    private static function about_ids( string $email, array $subjects, bool $waiting_subjects ): array {
+        global $wpdb;
         // A guest's milestone run holds only the claim key made from the email; a run a trigger started holds
         // refs, not the email, so it is found by its subject.
-        $sql    = 'SELECT run_id AS id FROM %i WHERE email IN (%s, %s)';
-        $params = [ Schema::table( Schema::RUN_EMAILS ), self::index_key( $email ), self::index_key( TriggerClaimStore::email_key( $email ) ) ];
-        if ( $subjects ) {
-            $sql   .= ' UNION SELECT id FROM %i WHERE subject IN (' . Schema::in( count( $subjects ), '%s' ) . ')' . ( $waiting_subjects ? ' AND status = %s' : '' );
-            $params = array_merge( $params, [ self::table() ], array_values( $subjects ), $waiting_subjects ? [ self::STATUS_WAITING ] : [] );
+        $ids      = (array) $wpdb->get_col(
+            $wpdb->prepare( 'SELECT run_id FROM %i WHERE email IN (%s, %s)', Schema::table( Schema::RUN_EMAILS ), self::index_key( $email ), self::index_key( TriggerClaimStore::email_key( $email ) ) )
+        );
+        $subjects = array_values( $subjects );
+        if ( $subjects && $waiting_subjects ) {
+            $ids = array_merge(
+                $ids,
+                (array) $wpdb->get_col(
+                    $wpdb->prepare(
+                        'SELECT id FROM %i WHERE subject IN (' . implode( ',', array_fill( 0, count( $subjects ), '%s' ) ) . ') AND status = %s',
+                        array_merge( [ self::table() ], $subjects, [ self::STATUS_WAITING ] )
+                    )
+                )
+            );
+        } elseif ( $subjects ) {
+            $ids = array_merge(
+                $ids,
+                (array) $wpdb->get_col(
+                    $wpdb->prepare(
+                        'SELECT id FROM %i WHERE subject IN (' . implode( ',', array_fill( 0, count( $subjects ), '%s' ) ) . ')',
+                        array_merge( [ self::table() ], $subjects )
+                    )
+                )
+            );
         }
-        return [ "({$sql}) m", $params ];
+        $ids = array_values( array_unique( array_map( 'intval', $ids ) ) );
+        sort( $ids );
+        return $ids;
     }
 
     /**
@@ -512,12 +522,9 @@ final class RunStore {
             return 0;
         }
         // A waiting run its job took meanwhile is running now.
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives the list placeholders.
         $ids = $wpdb->get_col(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
             $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives the list placeholders.
-                'SELECT id FROM %i WHERE id IN (' . Schema::in( count( $ids ) ) . ') AND status NOT IN (' . Schema::in( count( self::IN_PROGRESS ), '%s' ) . ')',
+                'SELECT id FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND status NOT IN (' . implode( ',', array_fill( 0, count( self::IN_PROGRESS ), '%s' ) ) . ')',
                 array_merge( [ self::table() ], $ids, self::IN_PROGRESS )
             )
         );
@@ -533,12 +540,9 @@ final class RunStore {
         ];
         foreach ( $tables as $table => list( $run_column, $json_columns, $text_columns ) ) {
             $columns = array_merge( [ 'id', $run_column ], $json_columns, $text_columns );
-            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- Schema::in() gives the list placeholders.
-            $rows = (array) $wpdb->get_results(
-                // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- one value per %i and %d.
+            $rows    = (array) $wpdb->get_results(
                 $wpdb->prepare(
-                    // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Schema::in() gives the list placeholders.
-                    'SELECT ' . Schema::in( count( $columns ), '%i' ) . ' FROM %i WHERE %i IN (' . Schema::in( count( $ids ) ) . ')',
+                    'SELECT ' . implode( ',', array_fill( 0, count( $columns ), '%i' ) ) . ' FROM %i WHERE %i IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')',
                     array_merge( $columns, [ $table, $run_column ], $ids )
                 ),
                 ARRAY_A
@@ -579,13 +583,9 @@ final class RunStore {
         }
         // A cut address may be another's too, so its link stays: a later erase only visits the run again.
         $keys = array_values( array_filter( [ strlen( $email ) <= 190 ? $email : '', TriggerClaimStore::email_key( $email ) ] ) );
-        $in   = Schema::in( count( $ids ) );
-        $of   = Schema::in( count( $keys ), '%s' );
         // A link left by an overwritten value counts as erased, so a page of only those isn't reported as failed.
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives the list placeholders.
-        $linked = (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT run_id FROM %i WHERE run_id IN ({$in}) AND email IN ({$of})", array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids, $keys ) ) );
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Schema::in() gives the list placeholders.
-        if ( false === $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE run_id IN ({$in}) AND email IN ({$of})", array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids, $keys ) ) ) ) {
+        $linked = (array) $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT run_id FROM %i WHERE run_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND email IN (' . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ')', array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids, $keys ) ) );
+        if ( false === $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE run_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') AND email IN (' . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ')', array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $ids, $keys ) ) ) ) {
             Logger::error( 'Could not remove an erased email from the run index: ' . $wpdb->last_error, [ 'run_ids' => $ids ] );
             return count( $changed );
         }
@@ -593,52 +593,50 @@ final class RunStore {
     }
 
     /**
-     * Adds the emails in these values to `run_emails` for the runs `$runs` selects; logs a failure, never throws.
+     * Adds these emails to `run_emails` for those of the runs that exist; logs a failure, never throws.
      *
-     * @param string[] $json Values of JSON columns, as stored.
-     * @param string[] $text Values of text columns.
-     * @param string   $runs `SELECT` of a `run_id` column; its placeholders take `$params`.
-     * @param array    $params
+     * @param string[] $emails From `emails_in()`.
+     * @param int[]    $run_ids
      */
-    public static function index_emails( array $json, array $text, string $runs, array $params ): void {
+    public static function index_emails( array $emails, array $run_ids ): void {
         global $wpdb;
+        $run_ids = array_values( array_filter( array_map( 'intval', $run_ids ) ) );
+        if ( ! $emails || ! $run_ids ) {
+            return;
+        }
         try {
-            $emails = self::emails_in( $json, $text );
-            if ( ! $emails ) {
-                return;
-            }
-            $list = implode( ' UNION ALL ', array_fill( 0, count( $emails ), 'SELECT %s AS email' ) );
-            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $runs and $list are placeholders.
             $done = $wpdb->query(
-                // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- placeholders are built to match the array.
                 $wpdb->prepare(
-                    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $runs and $list are placeholders.
-                    "INSERT IGNORE INTO %i (run_id, email) SELECT r.run_id, e.email FROM ({$runs}) r CROSS JOIN ({$list}) e",
-                    array_merge( [ Schema::table( Schema::RUN_EMAILS ) ], $params, $emails )
+                    'INSERT IGNORE INTO %i (run_id, email) SELECT r.id, e.email FROM %i r CROSS JOIN (' . implode( ' UNION ALL ', array_fill( 0, count( $emails ), 'SELECT %s AS email' ) ) . ') e WHERE r.id IN (' . implode( ',', array_fill( 0, count( $run_ids ), '%d' ) ) . ')',
+                    array_merge( [ Schema::table( Schema::RUN_EMAILS ), self::table() ], $emails, $run_ids )
                 )
             );
             if ( false === $done ) {
-                Logger::error( 'Could not index a run\'s emails: ' . $wpdb->last_error, [ 'runs' => $params ] );
+                Logger::error( 'Could not index a run\'s emails: ' . $wpdb->last_error, [ 'run_ids' => $run_ids ] );
             }
         } catch ( \Throwable $e ) {
-            Logger::error( 'Could not index a run\'s emails: ' . $e->getMessage(), [ 'runs' => $params ] );
+            Logger::error( 'Could not index a run\'s emails: ' . $e->getMessage(), [ 'run_ids' => $run_ids ] );
         }
     }
 
     /**
-     * Index values: JSON strings `replace_json()` would replace, and text addresses `replace_text()` would.
+     * Index values: JSON strings `replace_json()` would replace, and text addresses `replace_text()` would; logs a failure, never throws.
      *
-     * @param string[] $json
-     * @param string[] $text
+     * @param string[] $json Values of JSON columns, as stored.
+     * @param string[] $text Values of text columns.
      * @return string[]
      */
-    private static function emails_in( array $json, array $text ): array {
+    public static function emails_in( array $json, array $text ): array {
         $found = [];
-        foreach ( $json as $value ) {
-            self::json_emails( json_decode( (string) $value, true ), $found );
-        }
-        foreach ( $text as $value ) {
-            self::text_emails( (string) $value, $found );
+        try {
+            foreach ( $json as $value ) {
+                self::json_emails( json_decode( (string) $value, true ), $found );
+            }
+            foreach ( $text as $value ) {
+                self::text_emails( (string) $value, $found );
+            }
+        } catch ( \Throwable $e ) {
+            Logger::error( 'Could not read the emails in a run: ' . $e->getMessage() );
         }
         return array_keys( $found );
     }

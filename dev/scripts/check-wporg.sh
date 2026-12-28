@@ -1,5 +1,5 @@
 #!/bin/bash
-# Check the free zip against the WordPress.org review rules (text domain, words, edition limits, nonces, license and installer code, URLs, readme).
+# Check the free zip against the WordPress.org review rules (text domain, words, edition limits, nonces, license and installer code, URLs, readme, SQL).
 #   ./run.sh check-wporg release/yaymatik-automation-for-woocommerce.zip [--urls]   (release.sh runs it without --urls; /wp-release with)
 # --urls also asks every URL in the plugin header and readme.txt for a 2xx answer, logged out (network).
 [[ -f $1 ]] || { echo "Usage: ./run.sh check-wporg <zip> [--urls]"; exit 1; }
@@ -76,6 +76,12 @@ if grep -q "doesn't connect to any external service" "$dir/readme.txt"; then
 else
     found+=("7 readme.txt: External services changed; review this gate against it")
 fi
+
+# 8. Every SQL string is readable where it runs: the prepared-SQL checks pass with every phpcs:ignore and phpcs:disable left out.
+sql=$(dev/tools/lintphp/vendor/bin/phpcs --standard=WordPress --sniffs=WordPress.DB.PreparedSQL,WordPress.DB.PreparedSQLPlaceholders \
+    --ignore-annotations --extensions=php --ignore='*/vendor/*,*/vendor-prefixed/*' --report=csv -q "$dir" | tail -n +2 | sed -E "s#\"[^\"]*/$WPORG_SLUG/#\"#")
+[[ -z $sql ]] || found+=("8 SQL the prepared-SQL checks can't read:"$'\n'"$sql")
+pass+=("8 SQL: prepared-SQL checks pass with no ignore")
 
 if [[ ${#found[@]} -gt 0 ]]; then
     printf 'WordPress.org check failed:\n'
