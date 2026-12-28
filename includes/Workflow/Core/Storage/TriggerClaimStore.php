@@ -70,8 +70,8 @@ final class TriggerClaimStore {
         if ( ! $keys ) {
             return false;
         }
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table; Schema::in() gives one %s per key.
-        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE workflow_id = %d AND subject IN (' . Schema::in( count( $keys ), '%s' ) . ') LIMIT 1', array_merge( [ self::table(), $workflow_id ], $keys ) ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table; a claim is read as it is now.
+        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE workflow_id = %d AND subject IN (' . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ') LIMIT 1', array_merge( [ self::table(), $workflow_id ], $keys ) ) );
         if ( '' !== $wpdb->last_error ) {
             throw new \RuntimeException( esc_html( 'Could not read trigger claims: ' . $wpdb->last_error ) );
         }
