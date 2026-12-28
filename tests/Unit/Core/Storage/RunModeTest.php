@@ -66,35 +66,20 @@ final class RunModeTest extends TestCase {
     }
 
     public function test_the_list_shows_both_kinds_unless_asked_for_one(): void {
+        $all              = "status IN ('" . implode( "','", RunStore::STATUSES ) . "')";
         $this->db->result = [];
-        RunStore::list( [ 'workflow_id' => 5 ] );
-        $this->assertStringContainsString( 'WHERE workflow_id = 5 ORDER BY', $this->db->last_sql() );
+        RunStore::workflow_page( 5, [], '', 1 );
+        $this->assertStringContainsString( "WHERE workflow_id = 5 AND {$all} AND mode IN ('live','test') ORDER BY", $this->db->last_sql() );
         $this->assertStringContainsString( ' mode, ', $this->db->last_sql(), 'a row says which kind it is' );
 
-        RunStore::list(
-            [
-                'workflow_id' => 5,
-                'mode'        => 'test',
-            ]
-        );
-        $this->assertStringContainsString( "WHERE workflow_id = 5 AND mode = 'test' ORDER BY", $this->db->last_sql() );
+        RunStore::workflow_page( 5, [], 'test', 1 );
+        $this->assertStringContainsString( "AND mode IN ('test') ORDER BY", $this->db->last_sql() );
 
-        RunStore::count(
-            [
-                'workflow_id' => 5,
-                'mode'        => 'live',
-                'status'      => 'failed',
-            ]
-        );
-        $this->assertSame( "SELECT COUNT(*) FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND mode = 'live' AND status IN ('failed')", $this->db->last_sql() );
+        RunStore::workflow_count( 5, [ 'failed' ], 'live' );
+        $this->assertSame( "SELECT COUNT(*) FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND status IN ('failed') AND mode IN ('live')", $this->db->last_sql() );
 
-        RunStore::count(
-            [
-                'workflow_id' => 5,
-                'mode'        => 'bogus',
-            ]
-        );
-        $this->assertSame( 'SELECT COUNT(*) FROM `wp_yaymatik_runs` WHERE workflow_id = 5', $this->db->last_sql() );
+        RunStore::workflow_count( 5, [], 'bogus' );
+        $this->assertSame( "SELECT COUNT(*) FROM `wp_yaymatik_runs` WHERE workflow_id = 5 AND {$all} AND mode IN ('live','test')", $this->db->last_sql() );
     }
 
     public function test_export_and_erase_find_test_runs_too(): void {

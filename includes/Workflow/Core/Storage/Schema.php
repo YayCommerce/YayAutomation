@@ -51,16 +51,6 @@ final class Schema {
         return $wpdb->prefix . 'yaymatik_' . $name;
     }
 
-    /**
-     * Placeholders for an `IN (…)` list in `$wpdb->prepare()`, e.g. `%d,%d,%d`; '' for none, so an empty list fails loudly.
-     *
-     * @param int    $count
-     * @param string $placeholder
-     */
-    public static function in( int $count, string $placeholder = '%d' ): string {
-        return $count > 0 ? implode( ',', array_fill( 0, $count, $placeholder ) ) : '';
-    }
-
     /** Whether the tag tables exist. */
     public static function tags_ready(): bool {
         // A load can run while another installs (`maybe_install()` returns on its lock); `>=`, so a later bump keeps tags working.
