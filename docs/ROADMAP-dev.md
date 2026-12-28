@@ -293,7 +293,7 @@ Shop owners build their own workflows from New Workflow. Why: [decisions CT](wor
 
 ## v1.1 — Control flow + Yay ecosystem · L+
 
-Twelve plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)), in this order: runtime-core, control-steps, for-each, query-get-data, interval-trigger, retries-replay, call-workflow, manual-runs, tags-consent, template-registry, pro-combo-templates (in `.claude/plans/ecosystem/`), release-1.1.0. Each item below names its plan. 1.0 data upgrades in place: every schema change bumps `yaymatik_db_version`.
+Nineteen plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)), in this order: shipped-comments, runtime-core, control-steps, for-each, query-get-data, interval-trigger, loop-actions, retries-replay, run-limit, call-workflow, manual-runs, tags, consent, 10a template-registry, 10b claims-and-stops, 10c steps-and-triggers, 10d templates, pro-combo-templates (in `.claude/plans/ecosystem/`), release-1.1.0. Each item below names its plan. 1.0 data upgrades in place: every schema change bumps `yaymatik_db_version`.
 
 - **Runtime** *(runtime-core)* — step handles, graph schema v2, run position with loop frames, step rows per iteration (D28), handles in the editor. No behaviour change. *(§3, §7)*
 - ✅ **V11.1 For each** *(for-each)* — body / done handles, saved cursor per item, a limit per run, a Wait inside the body; container card in the editor. *(§3, §7)*
@@ -303,23 +303,23 @@ Twelve plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)),
 - ✅ **V11.5 Manual runs** *(manual-runs)* — Manual trigger, Run now, Test run on a picked order or customer; dry run with `is_test()` true (D27). *(§3, §5)*
 - ✅ **V11.6 More control steps** *(control-steps)* — Switch, Set variable, Stop, A/B split (Pro).
 - **V11.7 Retries** *(retries-replay)* — built (PR A); the run limit and DB 11 follow in their own plan. Backoff 1 min to 3 h, 0–5 tries; replay a failed run from the failed step (button in run detail). `fail( $reason, $retry = false )` for passing errors; a replay keeps the step's key (D28, D29). Workflow run failed trigger (Free).
-- **V11.8 Product items** *(template-registry)* — one template registry; the v1.1 templates in ROADMAP-v1.0: Branched post-purchase, Nth order reward, Negative review alert, Unusual quantity alert.
+- **V11.8 Product items** — ✅ one template registry *(10a template-registry)*; the v1.1 templates in ROADMAP-v1.0 *(10d templates)*: Branched post-purchase, Nth order reward, Negative review alert, Unusual quantity alert.
 - **V11.9 Yay ecosystem** *(pro-combo-templates)* — six Yay plugins add their steps and templates through the Extension API; each product releases its extension when it is ready ([extensions-roadmap.md](extensions-roadmap.md)). The API side is done (plan 034); YayMatik builds each plugin's extension scaffold and copies it to the plugin's repo; the plugin's team fills it in. YayMatik's part in v1.1: Pro templates 19–21 (D7). *(§5, §8)*
 - **V11.10 Customer tags** *(tags, then consent)* (Free) — Tags (plan `tags`, built): Add / Remove customer tag and Add / Remove order tag actions, the Customer tag added trigger, `customer.tags` and `order.tags` in conditions and Get data filters, the Tags page, the order screen's Tags box, privacy export / erase; accounts and guests by email; stored so segments can query them later (D16). Template 8 (YaySMTP, API 1.1). Consent (plan `consent`, built): consent per channel (DB 14), the Unsubscribe customer action, `customer.subscribed`, and privacy erase of ref keys, text values, loop rows and called runs.
 - **Backlog** — all of it ships in 1.1:
   - ✅ Opt-in mode (consent checkbox) + transactional-only workflows *(consent)*.
-  - "Run once per order" through M6's `trigger_claims`: today a status trigger starts again when an order returns to the status (duplicate email / coupon, a second high-value alert) *(template-registry)*.
-  - Customer inactive: stop a run when the customer orders during a Wait (`stop_reason`); the v1.0 templates have no Wait *(template-registry)*.
-  - Warn on Activate when another copy of the same template workflow is active, or claim per template workflow (e.g. win_back) instead of per workflow *(template-registry)*.
+  - "Run once per order" through M6's `trigger_claims`: today a status trigger starts again when an order returns to the status (duplicate email / coupon, a second high-value alert) *(10b claims-and-stops)*.
+  - Customer inactive: stop a run when the customer orders during a Wait (`stop_reason`); the v1.0 templates have no Wait *(10b claims-and-stops)*.
+  - ✅ Warn on Activate when another copy of the same template workflow is active, or claim per template workflow (e.g. win_back) instead of per workflow *(10a template-registry)*.
   - Run limit per workflow *(retries-replay)*.
-  - Stock triggers: low stock, out of stock, back in stock *(template-registry)*.
+  - Stock triggers: low stock, out of stock, back in stock *(10c steps-and-triggers)*.
   - ✅ Workflow run failed trigger *(retries-replay)*.
   - Random split: the A/B split step *(control-steps)*.
   - Multi-currency totals *(query-get-data)*.
-  - Milestones: one claim key for a guest who later makes an account *(template-registry)*.
-  - Order note added: a `note` data item (text, type), so emails can insert the note; today the trigger has none *(template-registry)*.
-  - Stop waiting runs (dropped from v1.0 in CT): cancel one person's waiting runs of the chosen workflows; its workflow list loads with the editor, so a workflow made since shows only after a reload *(template-registry)*.
-  - Find coupon: an existing coupon picked in the coupon search box, with the same outputs as Generate coupon, and a coupon source for the M1.10 check (D33 in [extensions-roadmap.md](extensions-roadmap.md)) *(template-registry)*.
+  - Milestones: one claim key for a guest who later makes an account *(10b claims-and-stops)*.
+  - Order note added: a `note` data item (text, type), so emails can insert the note; today the trigger has none *(10c steps-and-triggers)*.
+  - Stop waiting runs (dropped from v1.0 in CT): cancel one person's waiting runs of the chosen workflows; its workflow list loads with the editor, so a workflow made since shows only after a reload *(10c steps-and-triggers)*.
+  - Find coupon: an existing coupon picked in the coupon search box, with the same outputs as Generate coupon, and a coupon source for the M1.10 check (D33 in [extensions-roadmap.md](extensions-roadmap.md)) *(10c steps-and-triggers)*.
 - **Release** *(release-1.1.0)* — upgrade test from a Pro 1.0.0 site, checks, Lite + Pro 1.1.0.
 
 Waiting runs on Update are still cancelled (design §10 P3).
