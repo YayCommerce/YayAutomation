@@ -58,12 +58,42 @@ final class Handovers {
             OptionCache::forget( self::OPTION );
             self::$read_at = time();
         }
+        $map = self::map();
+        return null !== $map && ! empty( $map['features'][ $key ] );
+    }
+
+    /**
+     * The features a workflow sends in their plugin's place now; none on any doubt, as `is_replaced()`.
+     *
+     * @param int $workflow_id
+     * @return string[]
+     */
+    public static function held_by( int $workflow_id ): array {
+        if ( $workflow_id <= 0 || Extensions::registering() ) {
+            return [];
+        }
+        $map  = self::map();
+        $held = [];
+        foreach ( null === $map ? [] : $map['features'] as $key => $ids ) {
+            if ( in_array( $workflow_id, array_map( 'intval', (array) $ids ), true ) ) {
+                $held[] = (string) $key;
+            }
+        }
+        return $held;
+    }
+
+    /**
+     * The map, rebuilt once per process when outdated; null when it can't be trusted.
+     *
+     * @return array|null
+     */
+    private static function map(): ?array {
         $map = get_option( self::OPTION );
         if ( ! self::current( $map ) && ! self::$rebuilt ) {
             self::$rebuilt = true;
             $map           = self::rebuild();
         }
-        return self::current( $map ) && ! empty( $map['features'][ $key ] );
+        return self::current( $map ) ? $map : null;
     }
 
     /**
