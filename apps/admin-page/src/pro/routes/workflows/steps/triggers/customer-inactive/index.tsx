@@ -14,7 +14,7 @@ export const customerInactiveStep = (): Step => {
     // A missing stop setting is off, as in PHP: only a newly picked trigger gets the default, on.
     normalize: ({ days = step.defaults().days, stop_on_order }) => ({
       days: typeof days === 'number' ? Math.round(days) : days,
-      stop_on_order: stop_on_order === true,
+      stop_on_order: !!stop_on_order,
     }),
     Footer: () => (
       <Hint icon={<Clock aria-hidden />}>{__('Checked once a day', 'yaymatik-automation-for-woocommerce')}</Hint>

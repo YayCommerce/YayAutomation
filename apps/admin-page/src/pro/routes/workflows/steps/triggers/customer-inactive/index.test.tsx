@@ -32,8 +32,9 @@ describe('Customer inactive', () => {
 
   it('reads a saved config without the stop setting as off, while a new trigger starts with it on', () => {
     expect(step.normalize({ days: 90 }).stop_on_order).toBe(false);
-    expect(step.normalize({ days: 90, stop_on_order: 'yes' }).stop_on_order).toBe(false);
     expect(step.normalize({ days: 90, stop_on_order: true }).stop_on_order).toBe(true);
+    // As PHP's sanitize reads it.
+    expect(step.normalize({ days: 90, stop_on_order: 1 }).stop_on_order).toBe(true);
     expect(step.normalize(step.defaults()).stop_on_order).toBe(true);
   });
 
