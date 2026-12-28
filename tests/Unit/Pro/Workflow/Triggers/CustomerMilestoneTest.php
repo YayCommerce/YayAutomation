@@ -19,6 +19,12 @@ final class CustomerMilestoneTest extends TestCase {
     /** @var array[] Calls to the fake stats: [ user id, email ]. */
     private $asked = [];
 
+    /** @var int[] What the fake account lookup returns. */
+    private $accounts = [];
+
+    /** @var string[] Emails the fake account lookup was asked for. */
+    private $accounts_asked = [];
+
     protected function setUp(): void {
         $this->order( 12, 7, 'Jane@Example.com', 40.0, 0.0 );
     }
@@ -49,6 +55,10 @@ final class CustomerMilestoneTest extends TestCase {
             function ( int $user_id, string $email ) {
                 $this->asked[] = [ $user_id, $email ];
                 return $this->totals;
+            },
+            function ( string $email ) {
+                $this->accounts_asked[] = $email;
+                return $this->accounts;
             }
         );
     }
@@ -168,5 +178,29 @@ final class CustomerMilestoneTest extends TestCase {
         $this->starts( CustomerOrderCountReaches::class, [ 'count' => 2 ], 2, 0.0 );
 
         $this->assertSame( [ [ 7, 'Jane@Example.com' ] ], $this->asked );
+    }
+
+    public function test_an_account_order_looks_at_the_claim_of_its_billing_email(): void {
+        $trigger = $this->trigger( CustomerOrderCountReaches::class );
+
+        $this->assertSame( [ TriggerClaimStore::email_key( 'jane@example.com' ) ], $trigger->claim_aliases( [ 'order_id' => 12 ] ) );
+        $this->assertSame( [], $this->accounts_asked, 'no account lookup for an account order' );
+    }
+
+    public function test_a_guest_order_looks_at_the_claims_of_the_accounts_on_its_email(): void {
+        $this->order( 14, 0, 'Jane@Example.com', 40.0, 0.0 );
+        $this->accounts = [ 7, 9 ];
+        $trigger        = $this->trigger( CustomerTotalSpendReaches::class );
+
+        $this->assertSame( [ 'user:7', 'user:9' ], $trigger->claim_aliases( [ 'order_id' => 14 ] ) );
+        $this->assertSame( [ 'Jane@Example.com' ], $this->accounts_asked );
+    }
+
+    public function test_no_other_key_for_a_guest_without_accounts_or_a_gone_order(): void {
+        $this->order( 14, 0, 'solo@example.com', 40.0, 0.0 );
+        $trigger = $this->trigger( CustomerOrderCountReaches::class );
+
+        $this->assertSame( [], $trigger->claim_aliases( [ 'order_id' => 14 ] ) );
+        $this->assertSame( [], $trigger->claim_aliases( [ 'order_id' => 99 ] ) );
     }
 }

@@ -15,11 +15,16 @@ abstract class CustomerMilestone extends OrderPaidTrigger {
     /** @var callable fn( int $user_id, string $email ): array, see `CustomerStats::totals()`. */
     private $totals;
 
+    /** @var callable fn( string $email ): int[], see `CustomerStats::accounts()`. */
+    private $accounts;
+
     /**
-     * @param callable|null $totals Null = `CustomerStats::totals()`.
+     * @param callable|null $totals   Null = `CustomerStats::totals()`.
+     * @param callable|null $accounts Null = `CustomerStats::accounts()`.
      */
-    public function __construct( ?callable $totals = null ) {
-        $this->totals = $totals ?? [ CustomerStats::class, 'totals' ];
+    public function __construct( ?callable $totals = null, ?callable $accounts = null ) {
+        $this->totals   = $totals ?? [ CustomerStats::class, 'totals' ];
+        $this->accounts = $accounts ?? [ CustomerStats::class, 'accounts' ];
     }
 
     public function category(): string {
@@ -41,6 +46,23 @@ abstract class CustomerMilestone extends OrderPaidTrigger {
     public function claim_key( array $args ): string {
         $order = self::order( $args['order_id'] ?? 0 );
         return $order ? self::person( $order ) : '';
+    }
+
+    /**
+     * The person's other keys: an account order's billing email; a guest order's accounts on orders billed to that email.
+     *
+     * @param array $args
+     */
+    public function claim_aliases( array $args ): array {
+        $order = self::order( $args['order_id'] ?? 0 );
+        if ( ! $order ) {
+            return [];
+        }
+        $email = (string) $order->get_billing_email();
+        if ( CustomerData::user_id( $order ) > 0 ) {
+            return '' === $email ? [] : [ TriggerClaimStore::email_key( $email ) ];
+        }
+        return array_map( fn( int $id ) => 'user:' . $id, ( $this->accounts )( $email ) );
     }
 
     /**

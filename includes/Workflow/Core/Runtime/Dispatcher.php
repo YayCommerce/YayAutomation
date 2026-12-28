@@ -757,6 +757,8 @@ final class Dispatcher {
             if ( ! $context || null === $refs ) {
                 return;
             }
+            // Read once per event, after a match: most events match no workflow.
+            $aliases = null;
             foreach ( $workflows as $workflow ) {
                 $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
                 if ( ! $this->listens( $workflow, $trigger ) || ! $trigger->matches( $context, $node['data']['config'] ) ) {
@@ -764,6 +766,9 @@ final class Dispatcher {
                 }
                 $claims = $trigger->claims_per_workflow( $node['data']['config'] );
                 $key    = $claims ? $trigger->claim_key( $args ) : '';
+                if ( $claims && $this->claimed_elsewhere( $trigger, $args, (int) $workflow['id'], $aliases ) ) {
+                    continue;
+                }
                 if ( $claims && ! $this->runs->claim_subject( (int) $workflow['id'], $key, $trigger->claim_cooldown( $node['data']['config'] ), self::claim_expiry( $trigger ) ) ) {
                     continue;
                 }
@@ -784,6 +789,24 @@ final class Dispatcher {
             }
         } catch ( \Throwable $e ) {
             Logger::error( "Could not start workflows for {$trigger->id()}: " . $e->getMessage(), [ 'args' => self::loggable( $args ) ] );
+        }
+    }
+
+    /**
+     * Whether the workflow holds a claim under another key of the event's subject; a failed read counts as held, so this workflow starts nothing.
+     *
+     * @param Trigger       $trigger
+     * @param array         $args
+     * @param int           $workflow_id
+     * @param string[]|null $aliases The event's other keys once read; null before.
+     */
+    private function claimed_elsewhere( Trigger $trigger, array $args, int $workflow_id, ?array &$aliases ): bool {
+        try {
+            $aliases = $aliases ?? $trigger->claim_aliases( $args );
+            return $aliases && $this->runs->claimed_any( $workflow_id, $aliases );
+        } catch ( \Throwable $e ) {
+            Logger::error( "Workflow {$workflow_id} not started for {$trigger->id()}: " . $e->getMessage(), [ 'args' => self::loggable( $args ) ] );
+            return true;
         }
     }
 

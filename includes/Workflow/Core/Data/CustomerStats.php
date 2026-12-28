@@ -44,6 +44,39 @@ final class CustomerStats {
     }
 
     /**
+     * The accounts on orders billed to this email, in any status: a cancelled or refunded order is how a person falls back below a number.
+     *
+     * @param string $email
+     * @return int[]
+     * @throws \RuntimeException When the query fails.
+     */
+    public static function accounts( string $email ): array {
+        global $wpdb;
+        $email = strtolower( trim( $email ) );
+        if ( '' === $email ) {
+            return [];
+        }
+        if ( OrderTables::hpos() ) {
+            $ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT o.customer_id FROM %i o WHERE o.type = 'shop_order' AND o.billing_email = %s AND o.customer_id > 0", OrderTables::names()['orders'], $email ) );
+        } else {
+            $ids = $wpdb->get_col(
+                $wpdb->prepare(
+                    "SELECT DISTINCT u.meta_value FROM %i e
+                    STRAIGHT_JOIN %i p ON p.ID = e.post_id AND p.post_type = 'shop_order'
+                    JOIN %i u ON u.post_id = e.post_id AND u.meta_key = '_customer_user'
+                    WHERE e.meta_key = '_billing_email' AND e.meta_value = %s",
+                    $wpdb->postmeta,
+                    $wpdb->posts,
+                    $wpdb->postmeta,
+                    $email
+                )
+            );
+        }
+        self::check();
+        return array_values( array_filter( array_unique( array_map( 'intval', $ids ) ) ) );
+    }
+
+    /**
      * Parent product ids of everything the person paid for; a variation counts as its parent.
      *
      * @param int    $user_id

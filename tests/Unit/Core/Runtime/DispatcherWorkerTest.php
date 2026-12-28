@@ -560,6 +560,92 @@ final class DispatcherWorkerTest extends TestCase {
         $this->assertSame( [ '1|order:12' => true ], $this->runs->claims );
     }
 
+    /**
+     * A person trigger that also looks at these other keys; counts its look-ups.
+     *
+     * @param string[]|\Throwable $aliases
+     */
+    private function alias_trigger( $aliases ): OrderStatusChanged {
+        return new class( $aliases ) extends OrderStatusChanged {
+            /** @var string[]|\Throwable */
+            private $aliases;
+
+            /** @var int */
+            public $asked = 0;
+
+            /**
+             * @param string[]|\Throwable $aliases
+             */
+            public function __construct( $aliases ) {
+                $this->aliases = $aliases;
+            }
+
+            public function claims_per_workflow( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
+                return true;
+            }
+
+            public function claim_key( array $args ): string {
+                return 'email:guest';
+            }
+
+            public function claim_aliases( array $args ): array {
+                ++$this->asked;
+                if ( $this->aliases instanceof \Throwable ) {
+                    throw $this->aliases;
+                }
+                return $this->aliases;
+            }
+        };
+    }
+
+    public function test_a_claim_under_another_key_of_the_person_starts_nothing_and_writes_nothing(): void {
+        $this->add_workflow( 2 );
+        $this->runs->claims['1|user:5'] = true;
+        $trigger                        = $this->alias_trigger( [ 'user:5' ] );
+        $this->dispatcher->collect( $trigger, $this->event() );
+        $this->dispatcher->flush();
+
+        $this->assertSame( [ 2 ], array_column( $this->runs->runs, 'workflow_id' ), 'the workflow that holds the other key starts nothing' );
+        $this->assertSame( [ '1|user:5' => true, '2|email:guest' => true ], $this->runs->claims, 'no claim written for it' );
+        $this->assertSame( 1, $trigger->asked, 'looked up once per event' );
+    }
+
+    public function test_no_alias_lookup_when_no_workflow_matches(): void {
+        $this->workflows->workflows[1]['graph']['nodes'][0]['data']['config']['to'] = [ 'completed' ];
+        $trigger = $this->alias_trigger( [ 'user:5' ] );
+        $this->dispatcher->collect( $trigger, $this->event() );
+        $this->dispatcher->flush();
+
+        $this->assertSame( 0, $trigger->asked );
+        $this->assertSame( 0, $this->runs->alias_lookups );
+    }
+
+    public function test_a_failed_alias_read_starts_nothing(): void {
+        $this->dispatcher->collect( $this->alias_trigger( new \RuntimeException( 'read failed' ) ), $this->event() );
+        $this->dispatcher->flush();
+
+        $this->assertSame( [], $this->runs->runs );
+        $this->assertSame( [], $this->runs->claims );
+    }
+
+    public function test_a_failed_claim_read_skips_only_that_workflow(): void {
+        $runs       = new class() extends FakeRunRepository {
+            public function claimed_any( int $workflow_id, array $keys ): bool {
+                if ( 1 === $workflow_id ) {
+                    throw new \RuntimeException( 'read failed' );
+                }
+                return parent::claimed_any( $workflow_id, $keys );
+            }
+        };
+        $this->add_workflow( 2 );
+        $dispatcher = new Dispatcher( $runs, $this->queue, $this->workflows, function (): void {}, fn() => null, fn() => [] );
+        $dispatcher->collect( $this->alias_trigger( [ 'user:5' ] ), $this->event() );
+        $dispatcher->flush();
+
+        $this->assertSame( [ 2 ], array_column( $runs->runs, 'workflow_id' ) );
+        $this->assertSame( [ '2|email:guest' => true ], $runs->claims );
+    }
+
     public function test_events_raised_by_a_run_carry_it_as_parent(): void {
         $this->add_workflow( 2 );
         $this->steps['raise']       = new FakeStep(

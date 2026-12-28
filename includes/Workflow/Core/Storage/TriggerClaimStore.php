@@ -58,6 +58,27 @@ final class TriggerClaimStore {
     }
 
     /**
+     * Whether the workflow holds a claim under any of these keys.
+     *
+     * @param int      $workflow_id
+     * @param string[] $keys
+     * @throws \RuntimeException When the read fails, so a database error never reads as "no claim".
+     */
+    public static function any( int $workflow_id, array $keys ): bool {
+        global $wpdb;
+        $keys = array_values( array_unique( array_map( 'strval', $keys ) ) );
+        if ( ! $keys ) {
+            return false;
+        }
+        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table; Schema::in() gives one %s per key.
+        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE workflow_id = %d AND subject IN (' . Schema::in( count( $keys ), '%s' ) . ') LIMIT 1', array_merge( [ self::table(), $workflow_id ], $keys ) ) );
+        if ( '' !== $wpdb->last_error ) {
+            throw new \RuntimeException( esc_html( 'Could not read trigger claims: ' . $wpdb->last_error ) );
+        }
+        return null !== $found;
+    }
+
+    /**
      * A due item's claim key: always hashed, so it is one length, fits the subject column, and never holds a plain id or email.
      *
      * @param string $trigger_id

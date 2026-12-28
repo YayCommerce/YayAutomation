@@ -51,6 +51,9 @@ class FakeRunRepository implements RunRepository {
     /** @var array[] Run id => due link `[ workflow_id, item_hash, due_on ]`. */
     public $links = [];
 
+    /** @var int `claimed_any()` calls. */
+    public $alias_lookups = 0;
+
     /** @var int `live_due()` calls. */
     public $live_lookups = 0;
 
@@ -304,6 +307,16 @@ class FakeRunRepository implements RunRepository {
     /** Like RunStore: counts and lookups read live runs only. */
     private function live(): array {
         return array_filter( $this->runs, fn( array $run ) => RunStore::MODE_TEST !== $run['mode'] );
+    }
+
+    public function claimed_any( int $workflow_id, array $keys ): bool {
+        ++$this->alias_lookups;
+        foreach ( $keys as $key ) {
+            if ( isset( $this->claims[ "{$workflow_id}|{$key}" ] ) ) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public function release_subject( int $workflow_id, string $subject ): void {

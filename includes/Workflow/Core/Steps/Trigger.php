@@ -169,6 +169,16 @@ abstract class Trigger extends Step {
     }
 
     /**
+     * Other claim keys of the same subject, for a trigger without a cooldown: a claim under one refuses the start, and none is written.
+     *
+     * @param array $args
+     * @return string[]
+     */
+    public function claim_aliases( array $args ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers whose subject has more than one key.
+        return [];
+    }
+
+    /**
      * Whether a workflow with this config reacts to events its own runs cause.
      *
      * @param array $config
