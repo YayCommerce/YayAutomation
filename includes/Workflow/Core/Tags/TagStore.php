@@ -86,8 +86,8 @@ final class TagStore {
             return [];
         }
         global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table, one grouped query for a page; the IN list is placeholders.
-        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT tag_id, object_type, COUNT(*) AS links FROM %i WHERE tag_id IN (' . Schema::in( count( $ids ) ) . ') GROUP BY tag_id, object_type', array_merge( [ self::links() ], array_map( 'intval', $ids ) ) ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, one grouped query for a page.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT tag_id, object_type, COUNT(*) AS links FROM %i WHERE tag_id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ') GROUP BY tag_id, object_type', array_merge( [ self::links() ], array_map( 'intval', $ids ) ) ), ARRAY_A );
         self::failed();
         $counts = [];
         foreach ( (array) $rows as $row ) {
@@ -108,8 +108,8 @@ final class TagStore {
             return [];
         }
         global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table; the IN list is placeholders, one per key.
-        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, tag_key, name FROM %i WHERE tag_key IN (' . Schema::in( count( $keys ), '%s' ) . ')', array_merge( [ self::tags() ], array_values( $keys ) ) ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT id, tag_key, name FROM %i WHERE tag_key IN (' . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ')', array_merge( [ self::tags() ], array_values( $keys ) ) ), ARRAY_A );
         self::failed();
         return (array) $rows;
     }
@@ -275,22 +275,12 @@ final class TagStore {
         if ( ! $tag ) {
             return false;
         }
-        $whose = [];
-        $args  = [ self::links(), (int) $tag['id'], self::CUSTOMER ];
-        if ( $owner['user_id'] > 0 ) {
-            $whose[] = '( object_id = %d AND email = %s )';
-            array_push( $args, $owner['user_id'], '' );
-        }
-        if ( '' !== $owner['email'] ) {
-            $whose[] = '( object_id = 0 AND email = %s )';
-            $args[]  = $owner['email'];
-        }
-        if ( ! $whose ) {
+        if ( $owner['user_id'] <= 0 && '' === $owner['email'] ) {
             return false;
         }
         global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table, a write; the parts are fixed SQL, one value per placeholder in $args.
-        $done = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE tag_id = %d AND object_type = %s AND ( ' . implode( ' OR ', $whose ) . ' )', $args ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
+        $done = $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE tag_id = %d AND object_type = %s AND ( ( %d > 0 AND object_id = %d AND email = '' ) OR ( %s <> '' AND object_id = 0 AND email = %s ) )", self::links(), (int) $tag['id'], self::CUSTOMER, $owner['user_id'], $owner['user_id'], $owner['email'], $owner['email'] ) );
         return self::written( $done ) > 0;
     }
 
@@ -302,22 +292,11 @@ final class TagStore {
     public static function customer_tags( array $owner ): array {
         self::ready();
         global $wpdb;
-        $select = 'SELECT t.tag_key, t.name FROM %i l JOIN %i t ON t.id = l.tag_id WHERE l.object_type = %s';
-        $parts  = [];
-        $args   = [];
-        if ( $owner['user_id'] > 0 ) {
-            $parts[] = $select . ' AND l.object_id = %d AND l.email = %s';
-            array_push( $args, self::links(), self::tags(), self::CUSTOMER, $owner['user_id'], '' );
-        }
-        if ( '' !== $owner['email'] ) {
-            $parts[] = $select . ' AND l.email = %s AND l.object_id = 0';
-            array_push( $args, self::links(), self::tags(), self::CUSTOMER, $owner['email'] );
-        }
-        if ( ! $parts ) {
+        if ( $owner['user_id'] <= 0 && '' === $owner['email'] ) {
             return [];
         }
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- own tables; the parts are fixed SQL with placeholders for $args.
-        return self::pairs( $wpdb->get_results( $wpdb->prepare( implode( ' UNION ', $parts ) . ' ORDER BY name', $args ), ARRAY_A ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own tables.
+        return self::pairs( $wpdb->get_results( $wpdb->prepare( "SELECT DISTINCT t.tag_key, t.name FROM %i l JOIN %i t ON t.id = l.tag_id WHERE l.object_type = %s AND ( ( %d > 0 AND l.object_id = %d AND l.email = '' ) OR ( %s <> '' AND l.object_id = 0 AND l.email = %s ) ) ORDER BY t.name", self::links(), self::tags(), self::CUSTOMER, $owner['user_id'], $owner['user_id'], $owner['email'], $owner['email'] ), ARRAY_A ) );
     }
 
     /**
@@ -370,8 +349,8 @@ final class TagStore {
         global $wpdb;
         $tags = [];
         foreach ( array_chunk( array_map( 'intval', $order_ids ), 1000 ) as $chunk ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own tables; the IN list is placeholders.
-            $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT l.object_id, t.name FROM %i l JOIN %i t ON t.id = l.tag_id WHERE l.object_type = %s AND l.object_id IN (' . Schema::in( count( $chunk ) ) . ') ORDER BY l.object_id DESC, t.name', array_merge( [ self::links(), self::tags(), self::ORDER ], $chunk ) ), ARRAY_A );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own tables.
+            $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT l.object_id, t.name FROM %i l JOIN %i t ON t.id = l.tag_id WHERE l.object_type = %s AND l.object_id IN (' . implode( ',', array_fill( 0, count( $chunk ), '%d' ) ) . ') ORDER BY l.object_id DESC, t.name', array_merge( [ self::links(), self::tags(), self::ORDER ], $chunk ) ), ARRAY_A );
             self::failed();
             foreach ( (array) $rows as $row ) {
                 $tags[ (int) $row['object_id'] ][] = (string) $row['name'];
@@ -388,22 +367,12 @@ final class TagStore {
      */
     public static function erase_customer( array $owner ): int {
         self::ready();
-        $whose = [];
-        $args  = [ self::links(), self::CUSTOMER ];
-        if ( $owner['user_id'] > 0 ) {
-            $whose[] = '( object_id = %d AND email = %s )';
-            array_push( $args, $owner['user_id'], '' );
-        }
-        if ( '' !== $owner['email'] ) {
-            $whose[] = '( object_id = 0 AND email = %s )';
-            $args[]  = $owner['email'];
-        }
-        if ( ! $whose ) {
+        if ( $owner['user_id'] <= 0 && '' === $owner['email'] ) {
             return 0;
         }
         global $wpdb;
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- own table, a write; the parts are fixed SQL, one value per placeholder in $args.
-        return self::written( $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE object_type = %s AND ( ' . implode( ' OR ', $whose ) . ' )', $args ) ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
+        return self::written( $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE object_type = %s AND ( ( %d > 0 AND object_id = %d AND email = '' ) OR ( %s <> '' AND object_id = 0 AND email = %s ) )", self::links(), self::CUSTOMER, $owner['user_id'], $owner['user_id'], $owner['email'], $owner['email'] ) ) );
     }
 
     /** Hooks that drop the links of deleted users and orders. */

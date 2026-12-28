@@ -64,14 +64,14 @@ final class EmailCapture {
         return $session instanceof \WC_Session_Handler && $session->has_session() && $session->get_customer_id() ? $session->get_customer_id() : $uid;
     }
 
-    /** Always the same `{"success":true}`: the answer never says whether an address is known, valid or kept. */
+    /** The same `{"success":true}` for every request with a valid nonce: the answer never says whether an address is known, valid or kept. */
     public static function ajax(): void {
         if ( ! self::enabled() ) {
             wp_send_json_success();
         }
         if ( false === check_ajax_referer( self::NONCE_ACTION, '_wpnonce', false ) ) {
             self::log( 'bad nonce' );
-            wp_send_json_success();
+            wp_send_json_error( null, 403 );
         }
         $email      = isset( $_POST['email'] ) ? sanitize_text_field( wp_unslash( $_POST['email'] ) ) : '';
         $first_name = isset( $_POST['first_name'] ) ? sanitize_text_field( wp_unslash( $_POST['first_name'] ) ) : '';

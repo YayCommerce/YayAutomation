@@ -70,8 +70,8 @@ final class TagPrivacyTest extends TestCase {
 
         $this->assertSame( [ 'yaymatik-tags', 'yaymatik-tags' ], array_column( $items, 'group_id' ) );
         $this->assertSame( 'VIP, BOUNCED', $items[0]['data'][0]['value'] );
-        $this->assertStringContainsString( "l.object_id = 5 AND l.email = ''", $this->db->calls[0][1], 'the account whose email it is' );
-        $this->assertStringContainsString( "l.email = 'ann@x.test' AND l.object_id = 0", $this->db->calls[0][1], 'and the address' );
+        $this->assertStringContainsString( "5 > 0 AND l.object_id = 5 AND l.email = ''", $this->db->calls[0][1], 'the account whose email it is' );
+        $this->assertStringContainsString( "'ann@x.test' <> '' AND l.object_id = 0 AND l.email = 'ann@x.test'", $this->db->calls[0][1], 'and the address' );
         $this->assertSame(
             [
                 [
@@ -122,7 +122,7 @@ final class TagPrivacyTest extends TestCase {
 
         $this->db->results = [ 0 ];
         TagPrivacy::erase( 'typed@x.test' );
-        $this->assertSame( "DELETE FROM `wp_yaymatik_tag_links` WHERE object_type = 'customer' AND ( ( object_id = 0 AND email = 'typed@x.test' ) )", $this->db->last_sql() );
+        $this->assertSame( "DELETE FROM `wp_yaymatik_tag_links` WHERE object_type = 'customer' AND ( ( 0 > 0 AND object_id = 0 AND email = '' ) OR ( 'typed@x.test' <> '' AND object_id = 0 AND email = 'typed@x.test' ) )", $this->db->last_sql() );
     }
 
     public function test_erase_removes_the_account_and_address_links_and_keeps_order_tags(): void {
@@ -134,7 +134,7 @@ final class TagPrivacyTest extends TestCase {
         $this->assertTrue( $result['retained'] );
         $this->assertSame( [ 'Tags on this customer’s orders are kept with the orders: they are store labels, not personal data.' ], $result['messages'] );
         $deletes = array_values( array_filter( array_column( $this->db->calls, 1 ), fn( $sql ) => is_string( $sql ) && 0 === strpos( $sql, 'DELETE' ) ) );
-        $this->assertSame( [ "DELETE FROM `wp_yaymatik_tag_links` WHERE object_type = 'customer' AND ( ( object_id = 5 AND email = '' ) OR ( object_id = 0 AND email = 'ann@x.test' ) )" ], $deletes, 'no order link is deleted' );
+        $this->assertSame( [ "DELETE FROM `wp_yaymatik_tag_links` WHERE object_type = 'customer' AND ( ( 5 > 0 AND object_id = 5 AND email = '' ) OR ( 'ann@x.test' <> '' AND object_id = 0 AND email = 'ann@x.test' ) )" ], $deletes, 'no order link is deleted' );
     }
 
     public function test_a_storage_error_during_erase_is_reported_not_thrown(): void {

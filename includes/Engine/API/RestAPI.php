@@ -877,20 +877,17 @@ class RestAPI {
         if ( ! WorkflowStore::find( $id ) ) {
             return $this->not_found();
         }
-        $filter = [
-            'workflow_id' => $id,
-            'status'      => self::statuses( (string) $request['status'] ),
-            'mode'        => (string) $request['mode'],
-        ];
-        $rows   = RunStore::list( $filter + [ 'page' => (int) $request['page'] ] );
-        $closed = array_map( fn( array $run ) => StaleTest::close( new DbRunRepository(), $run, time() ), $rows );
+        $statuses = self::statuses( (string) $request['status'] );
+        $mode     = (string) $request['mode'];
+        $rows     = RunStore::workflow_page( $id, $statuses, $mode, (int) $request['page'] );
+        $closed   = array_map( fn( array $run ) => StaleTest::close( new DbRunRepository(), $run, time() ), $rows );
         // A run that ended here may have left the status filter: read the page again.
-        $rows  = $closed === $rows ? $rows : RunStore::list( $filter + [ 'page' => (int) $request['page'] ] );
+        $rows  = $closed === $rows ? $rows : RunStore::workflow_page( $id, $statuses, $mode, (int) $request['page'] );
         $steps = RunStepStore::counts( array_column( $rows, 'id' ) );
         return rest_ensure_response(
             [
                 'items'   => array_map( fn( array $run ) => RunPresenter::item( $run, $steps[ $run['id'] ] ?? 0 ), $rows ),
-                'total'   => RunStore::count( $filter ),
+                'total'   => RunStore::workflow_count( $id, $statuses, $mode ),
                 'perPage' => RunStore::PER_PAGE,
             ]
         );
