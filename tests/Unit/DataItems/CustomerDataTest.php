@@ -89,7 +89,7 @@ final class CustomerDataTest extends TestCase {
                 'display_name' => 'Ann B.',
             ],
         ];
-        $fields = $this->item( [], [] )->fields();
+        $fields                         = $this->item( [], [] )->fields();
 
         $this->assertSame( 'annie', ( $fields['username']['value'] )( $this->order( 10, 5, 'ann@x.com' ) ) );
         $this->assertSame( 'Ann B.', ( $fields['display_name']['value'] )( $this->order( 10, 5, 'ann@x.com' ) ) );

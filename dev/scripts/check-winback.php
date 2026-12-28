@@ -643,7 +643,7 @@ $stopping  = function ( bool $stop, array $middle, int $days ) use ( &$flows ): 
     WorkflowStore::activate( (int) $created['id'] );
     return (int) $created['id'];
 };
-$wait     = [
+$wait      = [
     'block'  => 'wait',
     'config' => [
         'delay' => [
@@ -652,28 +652,28 @@ $wait     = [
         ],
     ],
 ];
-$stop_on  = $stopping( true, $wait, $stop_days );
-$stop_off = $stopping( false, $wait, $stop_days );
-$work     = function ( int $run_id ): void {
+$stop_on   = $stopping( true, $wait, $stop_days );
+$stop_off  = $stopping( false, $wait, $stop_days );
+$work      = function ( int $run_id ): void {
     as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
     Runtime::worker()->run( $run_id );
 };
-$wake     = function ( int $run_id ) use ( $wpdb, $work ): array {
+$wake      = function ( int $run_id ) use ( $wpdb, $work ): array {
     $wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ], [ 'id' => $run_id ] );
     $work( $run_id );
     $run = RunStore::find( $run_id );
     return [ $run['status'], $run['error'] ];
 };
-$stop_age = ( $stop_days + 1 ) * CHECK_DAY;
-$cases    = [];
+$stop_age  = ( $stop_days + 1 ) * CHECK_DAY;
+$cases     = [];
 foreach ( [ 'pending', 'failed', 'cancelled', 'checkout-draft', 'on-hold', 'anonymized' ] as $what ) {
-    $email           = $person();
+    $email          = $person();
     $cases[ $what ] = [ $email, $order( $email, $stop_age ) ];
 }
-$account               = $user();
-$account_email         = $person();
-$cases['account']      = [ $account_email, $order( $account_email, $stop_age, 'completed', $account ) ];
-$older_email           = $person();
+$account          = $user();
+$account_email    = $person();
+$cases['account'] = [ $account_email, $order( $account_email, $stop_age, 'completed', $account ) ];
+$older_email      = $person();
 $order( $older_email, $stop_age + 3 * CHECK_DAY );
 $cases['trigger gone'] = [ $older_email, $order( $older_email, $stop_age ) ];
 $sweep();

@@ -94,7 +94,7 @@ final class CustomerInactiveTest extends TestCase {
      * A trigger whose "newer order" look-up gives this, recording the orders it was asked about.
      *
      * @param int|\Throwable $newer
-     * @param array           $asked
+     * @param array          $asked
      */
     private function stopping( $newer, array &$asked = [] ): CustomerInactive {
         return new CustomerInactive(
@@ -116,7 +116,7 @@ final class CustomerInactiveTest extends TestCase {
                 'order_number' => '20',
             ]
         );
-        $asked = [];
+        $asked                = [];
 
         $this->assertSame( 'The customer placed order #20.', $this->stopping( 20, $asked )->stop_reason( 'order:12', [ 'stop_on_order' => true ], true ) );
         $this->assertSame( [ 12 ], $asked, 'asked about the trigger\'s order' );

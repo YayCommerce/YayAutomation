@@ -411,8 +411,8 @@ final class DispatcherWorkerTest extends TestCase {
      * @param array $config Raw trigger config.
      */
     private function update_trigger( int $version, array $config ): void {
-        $graph = $this->workflows->workflows[1]['graph'];
-        $graph['nodes'][0]['data']['config'] = $this->trigger->sanitize( $config );
+        $graph                                  = $this->workflows->workflows[1]['graph'];
+        $graph['nodes'][0]['data']['config']    = $this->trigger->sanitize( $config );
         $this->workflows->workflows[1]['graph'] = $graph;
         $this->workflows->versions[1]           = $version;
         $this->graphs->graphs[ $version ]       = $graph;
@@ -527,9 +527,9 @@ final class DispatcherWorkerTest extends TestCase {
     }
 
     public function test_the_worker_frees_no_claim_it_didnt_take_when_the_pinned_version_says_claim(): void {
-        $this->steps[ OrderStatusChanged::ID ] = $this->trigger;
+        $this->steps[ OrderStatusChanged::ID ]                  = $this->trigger;
         $this->graphs->graphs[11]['nodes'][0]['data']['config'] = $this->trigger->sanitize( [ 'once_per_order' => true ] );
-        $this->runs->claims['1|order:12'] = true;
+        $this->runs->claims['1|order:12']                       = true;
         $this->dispatcher->collect( $this->trigger, $this->event() );
         $this->dispatcher->flush();
         $this->workflows->deactivate( 1 );
@@ -606,7 +606,14 @@ final class DispatcherWorkerTest extends TestCase {
         $this->dispatcher->flush();
 
         $this->assertSame( [ 2 ], array_column( $this->runs->runs, 'workflow_id' ), 'the workflow that holds the other key starts nothing' );
-        $this->assertSame( [ '1|user:5' => true, '2|email:guest' => true ], $this->runs->claims, 'no claim written for it' );
+        $this->assertSame(
+            [
+                '1|user:5'      => true,
+                '2|email:guest' => true,
+            ],
+            $this->runs->claims,
+            'no claim written for it'
+        );
         $this->assertSame( 1, $trigger->asked, 'looked up once per event' );
     }
 
@@ -629,7 +636,7 @@ final class DispatcherWorkerTest extends TestCase {
     }
 
     public function test_a_failed_claim_read_skips_only_that_workflow(): void {
-        $runs       = new class() extends FakeRunRepository {
+        $runs = new class() extends FakeRunRepository {
             public function claimed_any( int $workflow_id, array $keys ): bool {
                 if ( 1 === $workflow_id ) {
                     throw new \RuntimeException( 'read failed' );

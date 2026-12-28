@@ -279,7 +279,7 @@ foreach ( [ $refund_flow, $wait_flow ] as $flow_id ) {
 }
 
 // Milestones.
-$new_user     = function ( string $name ) use ( &$users, $domain ): array {
+$new_user = function ( string $name ) use ( &$users, $domain ): array {
     $email   = "{$name}@{$domain}";
     $user_id = wp_create_user( $name . '_' . wp_rand( 100000, 999999 ), wp_generate_password(), $email );
     if ( ! is_int( $user_id ) ) {
@@ -416,7 +416,7 @@ $refund_two                        = $pay( $refunder, $refunder_email, '20' );
 $ok( 3 === $ways_runs(), 'both ways: a third person reaches 2: one run' );
 $cancel( $refund_one, 'refunded' );
 $cancel( $refund_two, 'refunded' );
-$ok( [ $refunder ] === CustomerStats::accounts( $refunder_email ), 'both ways: accounts() finds the account through refunded orders only' );
+$ok( CustomerStats::accounts( $refunder_email ) === [ $refunder ], 'both ways: accounts() finds the account through refunded orders only' );
 $pay( 0, $refunder_email, '20' );
 $pay( 0, $refunder_email, '20' );
 $ok( 3 === $ways_runs(), 'both ways: both orders refunded, then two guest orders with the email: no second run' );

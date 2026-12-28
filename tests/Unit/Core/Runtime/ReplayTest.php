@@ -156,13 +156,13 @@ final class ReplayTest extends TestCase {
         if ( ! class_exists( CustomerInactive::class ) ) {
             $this->markTestSkipped( 'A Pro trigger.' );
         }
-        FakeOrder::$found[12]               = new FakeOrder(
+        FakeOrder::$found[12]             = new FakeOrder(
             [
                 'id'   => 12,
                 'type' => 'shop_order',
             ]
         );
-        FakeOrder::$found[20]               = new FakeOrder(
+        FakeOrder::$found[20]             = new FakeOrder(
             [
                 'id'           => 20,
                 'type'         => 'shop_order',

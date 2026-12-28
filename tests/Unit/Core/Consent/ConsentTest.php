@@ -104,13 +104,13 @@ final class ConsentTest extends TestCase {
      */
     public function test_delivery_and_cart_blocks_agree_with_accepts_marketing( bool $opt_in, ?string $status, bool $accepts ): void {
         $this->assertSame( $accepts, Consent::accepts_marketing( $status, $opt_in ) );
-        $this->assertSame( $accepts, null === Consent::delivery_block( $status, $opt_in ) );
+        $this->assertSame( $accepts, is_null( Consent::delivery_block( $status, $opt_in ) ) );
 
         $GLOBALS['yaymatik_test_options']['yaymatik_settings'] = [ 'marketing_opt_in' => $opt_in ];
         $this->reset_settings();
         $this->db->results = [ null === $status ? [] : [ [ 'status' => $status ] ] ];
         try {
-            $this->assertSame( $accepts, null === Consent::marketing_block( 'ann@x.test' ) );
+            $this->assertSame( $accepts, is_null( Consent::marketing_block( 'ann@x.test' ) ) );
         } finally {
             unset( $GLOBALS['yaymatik_test_options']['yaymatik_settings'] );
             $this->reset_settings();
