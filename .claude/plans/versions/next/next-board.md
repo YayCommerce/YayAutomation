@@ -42,9 +42,9 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 1, then 3, then 2 (the screens need the provider). 4 any time.
 
 ## Status (Dec 28, paused for v1.0 feedback)
-- `next` is cut and pushed; no part started.
+- `next` is cut, pushed and up to date with develop (#109–#111 merged Dec 28); no part started.
 - Starts when 71 and 72 are answered: dev-provider first, then first-screens. The AI assistants explore can start any time.
-- Waiting on Mike: merge PR #109 (these plans), then #110 (Brevo, Twilio SMS) and #111 (staging seed script). Staging runs #110 with seeded demo data, ready for the real-account test; decision 79 (marketing-text consent) is open in `connectors/brevo-twilio.md`.
+- Brevo and Twilio SMS (#110) are on staging with seeded demo data (#111), waiting for Mike's real-account test. Decision 79 (marketing-text consent) is open in `connectors/brevo-twilio.md`.
 
 ## Decisions
 - 66 One long-lived `next` branch, with the lanes above. — confirmed
