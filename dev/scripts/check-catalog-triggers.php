@@ -142,6 +142,32 @@ $ok( 1 === $paid( $move( $order(), 'on-hold' ) ), 'paid: a status the paid-statu
 remove_filter( 'woocommerce_order_is_paid_statuses', $on_hold );
 WorkflowStore::deactivate( $paid_flow );
 
+// Order status changed, once per order.
+$claims_table = $wpdb->prefix . 'yaymatik_trigger_claims';
+$to_completed = [
+    'to'             => [ 'completed' ],
+    'once_per_order' => true,
+];
+$once_flow    = $active_flow( 'order_status_changed', $to_completed );
+$every_flow   = $active_flow( 'order_status_changed', [ 'to' => [ 'completed' ] ] );
+$status_runs  = fn( callable $event ) => array_values( $started( [ $once_flow, $every_flow ], $event ) );
+$repeated     = $order( [ 'status' => 'processing' ] );
+$ok( [ 1, 1 ] === $status_runs( $move( $repeated, 'completed' ) ), 'once per order: the first Completed starts both workflows' );
+$ok( [ 0, 0 ] === $status_runs( $move( $repeated, 'processing' ) ), 'once per order: Processing starts neither' );
+$ok( [ 0, 1 ] === $status_runs( $move( $repeated, 'completed' ) ), 'once per order: back to Completed starts only the workflow with the setting off' );
+$claim_row = $wpdb->get_row( $wpdb->prepare( "SELECT expires_on FROM {$claims_table} WHERE workflow_id = %d AND subject = %s", $once_flow, "order:{$repeated}" ), ARRAY_A );
+$ok( $claim_row && wp_date( 'Y-m-d', time() + 365 * DAY_IN_SECONDS ) === $claim_row['expires_on'], 'once per order: the claim is the order, kept a year' );
+$ok( 0 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$claims_table} WHERE workflow_id = %d", $every_flow ) ), 'once per order: the workflow with the setting off claims nothing' );
+$off_first = $order( [ 'status' => 'processing' ] );
+$before    = $last_run();
+$move( $off_first, 'completed' )();
+Runtime::dispatcher()->flush();
+$queued = $runs_after( $once_flow, $before );
+WorkflowStore::deactivate( $once_flow );
+$work( $queued );
+$ok( 1 === count( $queued ) && 'cancelled' === RunStore::find( $queued[0] )['status'] && 0 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$claims_table} WHERE workflow_id = %d AND subject = %s", $once_flow, "order:{$off_first}" ) ), 'once per order: turned off before the first step, the order\'s claim is released' );
+WorkflowStore::deactivate( $every_flow );
+
 // Order note added.
 $customer_notes = $active_flow( 'order_note_added', [ 'note_type' => 'customer' ] );
 $shipped_notes  = $active_flow( 'order_note_added', [ 'contains' => 'Shipped' ] );
@@ -253,7 +279,6 @@ foreach ( [ $refund_flow, $wait_flow ] as $flow_id ) {
 }
 
 // Milestones.
-$claims_table = $wpdb->prefix . 'yaymatik_trigger_claims';
 $new_user     = function ( string $name ) use ( &$users, $domain ): array {
     $email   = "{$name}@{$domain}";
     $user_id = wp_create_user( $name . '_' . wp_rand( 100000, 999999 ), wp_generate_password(), $email );

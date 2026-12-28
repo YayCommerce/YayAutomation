@@ -151,7 +151,7 @@ final class CustomerMilestoneTest extends TestCase {
 
         $this->assertSame( 'order:12', $trigger->subject( [ 'order_id' => 12 ] ) );
         $this->assertSame( 'user:7', $refs['claim_key'] );
-        $this->assertTrue( $trigger->claims_per_workflow() );
+        $this->assertTrue( $trigger->claims_per_workflow( [] ) );
         $this->assertSame( 'customer', $trigger->category() );
     }
 

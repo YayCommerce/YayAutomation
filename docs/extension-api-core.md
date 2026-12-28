@@ -39,7 +39,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `order_note_added` | trigger | `order` | `note_type`, `contains`, `skip_yaymatik` | — | lite |
 | `order_paid` | trigger | `order` | — | — | lite |
 | `order_refunded` | trigger | `order` | — | — | lite |
-| `order_status_changed` | trigger | `order` | `from`, `to`, `only_checkout` | — | lite |
+| `order_status_changed` | trigger | `order` | `from`, `to`, `only_checkout`, `once_per_order` | — | lite |
 | `remove_customer_tag` | action | `customer` | `tag`, `name` | `changed` | lite |
 | `remove_order_tag` | action | `order` | `tag`, `name` | `changed` | lite |
 | `resend_wc_email` | action | `email` | `email` | `email` | pro |

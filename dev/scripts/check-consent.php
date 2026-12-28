@@ -1192,9 +1192,9 @@ try {
             // A series that began while the mode was off stops at its next step once it's on.
             Settings::update( [ 'marketing_opt_in' => false ] );
             $eve = $cart( 'eve' );
-            $ok( null === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}" ), 'eve (no opt-in), mode off: her series goes on' );
+            $ok( null === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}", [], false ), 'eve (no opt-in), mode off: her series goes on' );
             Settings::update( [ 'marketing_opt_in' => true ] );
-            $ok( 'The shopper hasn’t opted in to marketing emails.' === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}" ), 'eve, mode on: her series stops' );
+            $ok( 'The shopper hasn’t opted in to marketing emails.' === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}", [], false ), 'eve, mode on: her series stops' );
             break;
 
         case 'optin-prepare':

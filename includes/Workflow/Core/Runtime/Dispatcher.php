@@ -8,6 +8,7 @@ use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Run\DueList;
 use YayMatik\Workflow\Extension\Run\DueUnavailable;
@@ -761,14 +762,16 @@ final class Dispatcher {
                 if ( ! $this->listens( $workflow, $trigger ) || ! $trigger->matches( $context, $node['data']['config'] ) ) {
                     continue;
                 }
-                $claims = $trigger->claims_per_workflow();
+                $claims = $trigger->claims_per_workflow( $node['data']['config'] );
                 $key    = $claims ? $trigger->claim_key( $args ) : '';
-                if ( $claims && ! $this->runs->claim_subject( (int) $workflow['id'], $key, $trigger->claim_cooldown( $node['data']['config'] ) ) ) {
+                if ( $claims && ! $this->runs->claim_subject( (int) $workflow['id'], $key, $trigger->claim_cooldown( $node['data']['config'] ), self::claim_expiry( $trigger ) ) ) {
                     continue;
                 }
-                $run_id = 0;
+                // Only the run that took the claim names it, so the Worker never frees another run's claim; `$refs` serves every workflow.
+                $run_refs = $claims && ! isset( $refs[ DueTiming::CLAIM_KEY ] ) ? $refs + [ DueTiming::CLAIM_KEY => $key ] : $refs;
+                $run_id   = 0;
                 try {
-                    $run_id = $this->start_run( $workflow, $trigger, $args, $parent_run, $refs );
+                    $run_id = $this->start_run( $workflow, $trigger, $args, $parent_run, $run_refs );
                 } finally {
                     // A run that never started must not use up the claim: the next event retries.
                     if ( $claims && ! $run_id ) {
@@ -782,6 +785,17 @@ final class Dispatcher {
         } catch ( \Throwable $e ) {
             Logger::error( "Could not start workflows for {$trigger->id()}: " . $e->getMessage(), [ 'args' => self::loggable( $args ) ] );
         }
+    }
+
+    /**
+     * The store date a claim of this trigger expires on; null for one kept as long as its workflow.
+     *
+     * @param Trigger $trigger
+     */
+    private static function claim_expiry( Trigger $trigger ): ?string {
+        $days = $trigger->claim_days();
+        // Before DB 21 `trigger_claims` has no `expires_on`: such a claim is kept, as it can't be written with one.
+        return $days > 0 && Schema::due_ready() ? wp_date( 'Y-m-d', time() + $days * DAY_IN_SECONDS ) : null;
     }
 
     /**

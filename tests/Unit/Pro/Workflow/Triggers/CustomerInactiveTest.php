@@ -36,7 +36,7 @@ final class CustomerInactiveTest extends TestCase {
 
         $this->assertSame( 'order:12', $trigger->subject( [ 'order_id' => 12 ] ) );
         $this->assertSame( 'customer', $trigger->category() );
-        $this->assertTrue( $trigger->claims_per_workflow() );
+        $this->assertTrue( $trigger->claims_per_workflow( [] ) );
         $this->assertSame( [ 'order', 'customer' ], array_keys( $trigger->refs( [ 'order_id' => 12 ] ) ), 'days is not offered as a variable; preview has none' );
     }
 

@@ -345,7 +345,8 @@
             "config": [
                 "from",
                 "to",
-                "only_checkout"
+                "only_checkout",
+                "once_per_order"
             ],
             "outputs": [],
             "tier": "lite"

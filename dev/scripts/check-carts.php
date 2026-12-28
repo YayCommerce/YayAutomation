@@ -1487,7 +1487,7 @@ add_action( 'yaymatik_cart_abandoned', $listen, 10, 2 );
 $sweep();
 remove_action( 'yaymatik_cart_abandoned', $listen );
 $ok( 'active' === $row( $sw . 'unpaid' )['status'] && ! isset( $fired[ (int) $row( $sw . 'unpaid' )['id'] ] ), 'emptied with an unpaid order: the sweep skips it' );
-$ok( 'The cart was emptied or deleted.' === YayMatik\Workflow\Core\Steps\StepRegistry::get( 'cart_abandoned' )->stop_reason( 'cart:' . $row( $sw . 'unpaid' )['id'] ), 'emptied with an unpaid order: a queued run stops too' );
+$ok( 'The cart was emptied or deleted.' === YayMatik\Workflow\Core\Steps\StepRegistry::get( 'cart_abandoned' )->stop_reason( 'cart:' . $row( $sw . 'unpaid' )['id'], [], false ), 'emptied with an unpaid order: a queued run stops too' );
 
 $settings(
     [
@@ -1523,7 +1523,7 @@ $left_order = $new_run(
 $ok( Consent::unsubscribe( strtoupper( $left_mail ), 'link' ) && ( ConsentStore::UNSUBSCRIBED === ConsentStore::status( $left_mail ) ), 'unsubscribe: recorded, any case' );
 $ok( 'cancelled' === $run_row( $left_run )['status'] && $left === $run_row( $left_run )['error'] && 'cancelled' === $step_row( $left_run )['status'], 'unsubscribe: the waiting cart run cancelled at once' );
 $ok( 'waiting' === $run_row( $left_order )['status'] && 'waiting' === $step_row( $left_order )['status'], 'unsubscribe: a waiting order run untouched' );
-$ok( null === YayMatik\Workflow\Core\Steps\StepRegistry::get( 'order_created' )->stop_reason( 'order:' . ( $fake + 42 ) ), 'unsubscribe: an order trigger has no stop reason' );
+$ok( null === YayMatik\Workflow\Core\Steps\StepRegistry::get( 'order_created' )->stop_reason( 'order:' . ( $fake + 42 ), [], false ), 'unsubscribe: an order trigger has no stop reason' );
 $ok( 'waiting' === $run_row( $back_run )['status'], 'unsubscribe: another email\'s cart run untouched' );
 $ok( Consent::unsubscribe( "nocart@{$domain}", 'link' ), 'unsubscribe: an email with no carts' );
 $ok( ! Consent::unsubscribe( 'not an email', 'link' ), 'unsubscribe: not an email is refused' );

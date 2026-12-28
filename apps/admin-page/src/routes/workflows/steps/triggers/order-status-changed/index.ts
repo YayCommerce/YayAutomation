@@ -12,6 +12,7 @@ export const orderStatusChangedStep = defineStep({
     from: toStatusList(config.from),
     to: toStatusList(config.to),
     only_checkout: !!config.only_checkout,
+    once_per_order: !!config.once_per_order,
   }),
 });
 

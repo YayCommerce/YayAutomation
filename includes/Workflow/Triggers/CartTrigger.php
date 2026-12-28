@@ -149,8 +149,10 @@ abstract class CartTrigger extends Trigger {
      * A gone or ordered cart or an unsubscribed shopper stops a run: a shopper who returns and leaves again stays in the series.
      *
      * @param string $subject
+     * @param array  $config
+     * @param bool   $woke
      */
-    public function stop_reason( string $subject ): ?string {
+    public function stop_reason( string $subject, array $config, bool $woke ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- carts check before every step, whatever the settings.
         $row = CartStore::find( (int) substr( $subject, strlen( 'cart:' ) ) );
         // `[]`: emptied, the row kept only so paying its order can find it.
         if ( ! $row || '[]' === $row['items'] ) {

@@ -1662,6 +1662,13 @@
                         "label": "Only run for checkout orders",
                         "help": "Skips orders created by admin, REST API, import tools, and other non-checkout sources.",
                         "default": false
+                    },
+                    {
+                        "key": "once_per_order",
+                        "type": "toggle",
+                        "label": "Run once per order",
+                        "help": "Starts at most once for each order, even if it reaches these statuses again. Orders that started this workflow before you turned this on can start it once more; an order is remembered for a year.",
+                        "default": false
                     }
                 ],
                 "outputs": []
