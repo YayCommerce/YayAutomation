@@ -510,7 +510,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - The old lookup was a LIKE / REGEXP over every run and every step's JSON, on every export or erase page. At 200k runs it took about 5.5 s per page; the index takes about 4 ms (plan 033 bench).
 - Plain normalized emails, not an HMAC. A hash needs a secret, and a lost or changed secret would make erase quietly find nothing. The rows hold what the runs already hold, and erase removes them with the run's data.
 - The extractor matches what erase replaces (`replace_json()`, `replace_text()`): a whole JSON string, and in text the same boundaries. So the index never finds less than erase would scrub. `check-privacy-index` compares it with the old scan.
-- Index rows are written with INSERT IGNORE in one statement per write. Writes to an existing row select its run from `runs` or `run_steps`, so a run that isn't there gets no row; `create()` indexes the id it just inserted.
+- Index rows are written with INSERT IGNORE in one statement per write, for run ids the caller passes. The statement joins `runs`, so a run that isn't there gets no row. A step write looks up its run id first, and only when its values hold an email.
 - An indexing failure is logged and the run goes on: a privacy lookup is less important than the customer's email going out. `check-privacy-index` catches a gap.
 
 **Rejected.**
@@ -669,6 +669,12 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Under For each over Get orders, the body can email but not change orders, until plan 5b.
 
 **For devs.** A trigger that picks its own workflow starts it with `Dispatcher::start()`; `Trigger::as_of()` is how a trigger sets the time relative date filters count back from.
+
+## SQ. SQL readable where it runs
+
+**Decision.** Every query is a literal at its `$wpdb->prepare()` call; an `IN (…)` list is written inline as `implode( ',', array_fill( … ) )`. No SQL in variables, helpers or arguments, and no ignore for the prepared-SQL checks. The one exception is the query layer: `WpdbRunner` runs the SQL the compiler builds from allow-listed columns and a fixed operator map.
+
+**Why.** WordPress.org's review flagged `Schema::in()` and `{$filter}`: its scanner can't see that they only add placeholders. Gate 8 of `check-wporg.sh` checks this on the zip.
 
 ## EX. Extension API v1
 
@@ -844,7 +850,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 ## DD. Due dates
 
-**Decision.** Confirmed (Dec 22). Plan: `.claude/plans/scheduling/due-dates.md`. This part (PR a) covers the API, the sweep, claims and the checks; moving a run with its date (`yaymatik_due_changed`, `due_runs`) and yearly dates come later.
+**Decision.** Confirmed (Dec 22; moves Dec 24). Plans: `.claude/plans/scheduling/due-dates.md` (PR a: the API, the sweep, claims and the checks), `.claude/plans/scheduling/due-dates-moves.md` (PR b: a run follows a moved date, `yaymatik_due_changed`, `due_runs`) and `.claude/plans/scheduling/due-dates-yearly.md` (PR c: yearly dates, Dec 25).
 
 - **D1 API shape.** A `due` key on an extension trigger (`label`, `type`, `list`, `find`, optional `when`), not a separate list plus a generic "Date reached" trigger. Picker, `provides`, facts, `matches`, templates and `feature( triggers )` work unchanged: one trigger id per date. Both callbacks are required: `find` is what makes the checks right.
 - **D2 Before / on / after.** Whole days only. "If nothing happened" is the plugin's job: the list returns open items only, `find` returns null once settled. The timing is `data.due = { when, days }` beside `config`, never inside it: `config` keys belong to the plugin.
@@ -856,7 +862,33 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - **D11 First users.** The example plugin's reward expiry; YayLoyalty's points expiry and YayPricing's rule end are their teams' work after PR a.
 - **D12 Also.** One wait for "can't read it now": `StepResult::unavailable()` and `Executor::UNAVAILABLE_BACKOFF` (2, 5, 15 minutes) shared by consent and `find`. The start check has no row, so it saves `position.check`. A test run takes the first item due within a year and never claims. Due claims hold no personal data and aren't exported or erased. Health id `due_sweep_job`. A plugin turned off between sweep and action: its actions are Skipped.
 - **Checks (review, Dec 24).** "Still ahead" limits the sweep and the start check of a run with no step rows (the same date, no longer ahead: "<label> is already past.", claim released), not a later action: an owner may put a Wait past the date, and `find` decides. A condition after a Wait reads the facts as the last action check refreshed them; refreshed facts aren't asked of `matches` again. `{{ trigger.due_date }}` prints `Y-m-d`, as every date fact; `| date` gives the store format.
-- **D6–D8** (yearly dates, moving runs, `due_runs`) are decided in the plan and built later.
+- **Yearly dates (PR c; replace D6).**
+  - *Y1 API.* `due.type` `yearly`: the plugin gives the month-day it stores, not a date it computed. Every core reader resolves a third item shape.
+  - *Y2 Range.* `from`, `to` are `MM-DD`, inclusive, never wrapping the year; no UTC keys. One index on (month-day, id) serves every page.
+  - *Y3 Leap day.* 29 February → 28 February in a common year; that day's range asks `02-28` to `02-29`.
+  - *Y4 Occurrence.* Core computes it: the swept due day in the sweep, the item's month-day in the year of the run's own `due_date` for a run. An "after 300" run checked the next year still reads its own occurrence.
+  - *Y5 Claim.* `due:` + sha256( trigger | item | `YYYY` ), per workflow; expires 2 January of the year + 2, capped at 9999-12-31; one helper (`DueTiming::claim()`). An edited date never starts a second run that year. Rows live one to two years.
+  - *Y6 No far rule* for yearly runs: the kept claim would otherwise lose the rest of the year's steps. A moved run may wait months on its pinned version.
+  - *Y7 Same year only.* The sweep matches a live run only of the same year, so a waiting run of last year neither blocks nor moves this year's. Two runs of one item can overlap.
+  - *Y8 `due_years`.* Occurrence year − `year`; below 1 not due. No `year`: due every year, fact empty. Core owns the key.
+  - *Y9 Privacy.* Never pass `year` for a birthday: erase keeps dates and numbers.
+  - *Y10 Id is the person,* so the once-a-year rule holds across edits.
+  - *Y11 Test run.* Today to `12-31`, then `01-01` to yesterday (next year's occurrence): at most two `list` calls.
+  - *Y12 Editor.* ", every year" on the card, as whole sentences.
+  - *Y13 Free, DB 21, no new hook.*
+  - *Rejected.* Computed dates ("N months after" is a `date` the plugin lists); a core account or first-order anniversary trigger (`wp_users.user_registered` has no index: a daily full scan); a shared birthday slot across plugins (later).
+  - *Type change in a plugin update.* `date` → `yearly`: a waiting run resolves in its own year and keeps its date key until it moves; one extra send is possible when a completed date run's item moves later that year. `yearly` → `date`: `resolve()` is the identity. No migration.
+- **Plain-date claims, corrected.** A claim expires 2 days after the later of its old due day and fire day; a changed timing sends again only when the new fire day comes after that expiry ("1 day after" → "10 days after" does; lowering N doesn't).
+- **Moves (PR b; replace D7 and D8; D5's re-key is now part of the move).**
+  - *One invariant.* `due_runs.due_on` always equals the run scope's `due_date`; they change together with the claim, in one transaction. No path writes the link alone, so no "link new, scope old" state hides a move.
+  - *One move.* `DueRunStore::move( run, expect, build )` locks the runs row (`FOR UPDATE`), checks its status, lets `$build` decide on the locked row (move, end, same, leave), then writes claim, link, run and row. Lock order everywhere: runs row, `trigger_claims`, `due_runs`, `run_steps`. Two moves of one run: the second waits, then reads SAME or LOST; a Worker claim waits, then reads the new `wait_until`. It replaces `TriggerClaimStore::rekey()`: a `START TRANSACTION` inside another commits the outer one in MySQL, so the move holds its claim writes itself.
+  - *Hook.* `yaymatik_due_changed( trigger_id, item_id )`, no date: core reads it through `find`. Reports are collected with no query and no registry (a hook fired before `init` must not cache the registries), looked up at `shutdown` (and every 500 once `init` ran) in one query per 200, and queued as `yaymatik_due_change` jobs of ≤ 50 items only for items a live run follows.
+  - *By run state.* On a Wait or a hold: moved by d store days at the same wall-clock time; earlier and no longer ahead ends *past*. Queued or running: looked at again after 1 minute, 5 times. In a retry or check backoff: left to its check. Gone: every waiting run ends at once (`Cancellation::due_gone`); the claim goes only with no step rows.
+  - *Hold.* The check before an action, for a later date, holds the action row (`position.retry.hold`, the try isn't counted) until d days later, in the move's transaction, then `Queue::reschedule()`; on wake it checks again. No early send and no step twice.
+  - *Far.* d ≥ 28 store days with the new fire day still to come ends the run *moved*; the sweep starts a fresh run on the new fire day (in the same pass when it is that sweep).
+  - *Sweep.* One link lookup per page finds the live runs of its items: a waiting one is moved, a busy one left to its check; never a second run.
+  - *Start check with step rows.* A moved date goes on unsaved, so the check before the next action decides.
+  - *Waits.* `Step::moved_wait()` shifts the run's current Wait; Wait until (Pro) lands on its next allowed time. For each frames and later Waits aren't touched.
 
 **Why.**
 - Plugins know their dates; core knows time, claims and runs. A list and a find let core own "once per item and date" and "never act on a stale date" without an event from the plugin.
@@ -869,15 +901,38 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - A rolling 24 h window; a per-workflow sweep hour (later); hours or minutes before a date.
 - An `UPDATE` re-key (can't tell a held key from a failed query; reads an expired key as taken).
 - Searching `runs.scope` to find an item's runs (PR b adds `due_runs`).
+- The link row as the lock (D7): the run row is what the Worker and Cancellation take, so locking it first gives one order for all.
+- Refreshing only the link on a report (D7): a later Wait would read the new link and the old scope, and the next report would see nothing to do.
+- A date in the hook: a report could carry a stale date; `find` is the one source.
+- Holding by spending a retry: a held action would run out of tries.
 
 **Cost.**
 - 20,000 items due on one day take 100 pages, about 3 h 20 min: the last start near 11:20.
 - An Update that raises N loses items whose new fire day is already past; items already claimed for a due date get nothing again.
 - One `find` per slice of every due run that reaches an action with effects.
-- In PR a a moved item whose run already ran steps ends, and the new date's run may repeat a coupon or an email.
+- A move writes three tables in one transaction and holds the run row for a few ms.
+- Reports reach runs in the next Action Scheduler pass, not in the request; a report lost with its process waits for the sweep or the next check.
+- A run busy longer than 5 minutes runs on its old date until its next check, which holds or ends it.
+- A far move runs the earlier steps again in the fresh run.
 
 **For devs.**
-- A due trigger never fires: `yaymatik_fire` on it starts nothing. Try one with `dev/example-extension` and `./run.sh due-sweep`, `wake-run`, `due-reset`; `./run.sh check-due-dates` checks it at scale. `tests/Contract/DueListContract.php` is what another plugin's tests extend.
+- A due trigger never fires: `yaymatik_fire` on it starts nothing. Try one with `dev/example-extension` and `./run.sh due-sweep`, `due-changes`, `wake-run`, `due-reset`; `./run.sh check-due-dates` checks it at scale, and the move's locking on two connections. `tests/Contract/DueListContract.php` is what another plugin's tests extend.
+
+## TR. Template registry
+
+**Decision.** Plan: `.claude/plans/v11/template-registry.md`.
+
+- **TR1 Core templates are PHP chains.** Each core template is a class whose steps are a chain, built by the same `TemplateBuilder` as other plugins' templates, and only when the catalog is sent. The admin app reads every template from the catalog; the TS definitions are gone.
+- **TR2 Golden proof.** Before the move, golden files were dumped from the TS templates of both editions; the PHP registry must reproduce them byte for byte. Texts, graphs, settings and order did not change.
+- **TR3 An endpoint, not a field.** `GET /workflows/:id/similar` answers when the Activate dialog opens. A field on the workflow would be read once and go stale when another tab activates a copy.
+- **TR4 A notice, not a block.** Two similar workflows can be what the owner wants (a copy with other conditions, or two offers to compare); the dialog names them and Activate stays enabled.
+- **TR5 The cross-sell exception.** Cross-sell versions are for different orders and run together, so another version is not named; the same template twice still is. It is `Template::runs_with_versions()`, not a group name in core.
+
+**Why.** One registry for core and other plugins' templates keeps one chain format and one check. A workflow keeps its template id, so later features (the warning first) can tell where it came from.
+
+**Rejected.** Moving the TS templates as they are (two formats, two checks). A `similar` list on each workflow in the list response. Blocking Activate. Hard-coding the cross-sell group name.
+
+**Cost.** The catalog JSON grows by about 38 KB (3.6 KB gzipped) and its build by about 0.2 ms. Workflows made before 1.1 have no template id, so they never get the warning.
 
 ## VS. v1.1 scope
 

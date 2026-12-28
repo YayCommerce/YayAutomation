@@ -191,6 +191,11 @@
             "boolean",
             "date",
             "enum"
+        ],
+        "due_types": [
+            "date",
+            "datetime",
+            "yearly"
         ]
     }
 }

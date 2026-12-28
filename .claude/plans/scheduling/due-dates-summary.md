@@ -39,7 +39,7 @@ What PR a built, how a run gets from a plugin's date to an email, and where to l
 
 - 200 items a page, a page every 2 minutes per trigger: 20,000 items due one day take ~3 h 20 min (last start near 11:20). `check-due-dates`: a page of 200 took 0.46 s on wp-env.
 - Whole days only; one sweep hour (08:00) for every store.
-- An Update that raises N loses items whose new fire day already passed; an item already claimed for a due date gets nothing again, whatever N becomes.
+- An Update that raises N loses items whose new fire day already passed. An item already claimed for a due date gets nothing again while its claim lives (2 days after the later of its old due day and fire day); a timing changed to a fire day after that expiry ("1 day after" → "10 days after") sends again.
 - A moved item whose run already ran steps ends; the new date's run may repeat a coupon or an email (PR b moves the run instead).
 - One `find` per slice of each due run that reaches an action with effects.
 

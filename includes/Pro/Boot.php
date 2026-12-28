@@ -11,10 +11,12 @@ use YayMatik\Pro\Workflow\Core\Segments\Segments;
 use YayMatik\Pro\Engine\Privacy\ActivityData;
 use YayMatik\Pro\Frontend\SeenBeacon;
 use YayMatik\Pro\Workflow\Apps\Discord;
+use YayMatik\Pro\Workflow\Apps\Brevo;
 use YayMatik\Pro\Workflow\Apps\Mailchimp;
 use YayMatik\Pro\Workflow\Apps\OtherApis;
 use YayMatik\Pro\Workflow\Apps\Slack;
 use YayMatik\Pro\Workflow\Apps\Telegram;
+use YayMatik\Pro\Workflow\Apps\Twilio;
 use YayMatik\Pro\Workflow\Core\Broadcasts\Broadcasts;
 use YayMatik\Pro\Workflow\Core\Cart\CartActivity;
 use YayMatik\Pro\Workflow\Core\Email\OrderGrid;
@@ -54,7 +56,7 @@ final class Boot {
             return;
         }
         add_filter( 'yaymatik_modules', [ self::class, 'modules' ] );
-        add_filter( 'yaymatik_app_types', fn( array $types ) => array_merge( $types, [ Slack::class, Discord::class, Telegram::class, Mailchimp::class, OtherApis::class ] ) );
+        add_filter( 'yaymatik_app_types', fn( array $types ) => array_merge( $types, [ Slack::class, Discord::class, Telegram::class, Twilio::class, Mailchimp::class, Brevo::class, OtherApis::class ] ) );
         CustomerMetaKeysRoute::register();
         SegmentRoutes::register();
         BroadcastRoutes::register();

@@ -1,4 +1,5 @@
 import type { Step } from '@/routes/workflows/steps/core/types';
+import { addBrevoContactStep } from './routes/workflows/steps/actions/brevo';
 import { changeCustomerRoleStep } from './routes/workflows/steps/actions/change-customer-role';
 import {
   sendDiscordMessageStep,
@@ -10,6 +11,7 @@ import { addMailchimpContactStep, addMailchimpTagsStep } from './routes/workflow
 import { resendWcEmailStep } from './routes/workflows/steps/actions/resend-wc-email';
 import { sendHttpRequestStep } from './routes/workflows/steps/actions/send-http-request';
 import { sendToZapierMakeStep } from './routes/workflows/steps/actions/send-to-zapier-make';
+import { sendTwilioSmsStep } from './routes/workflows/steps/actions/twilio-sms';
 import { updateCustomerMetaStep } from './routes/workflows/steps/actions/update-customer-meta';
 import { updateOrderMetaStep } from './routes/workflows/steps/actions/update-order-meta';
 import { waitUntilStep } from './routes/workflows/steps/actions/wait-until';
@@ -40,8 +42,10 @@ export const steps: Step[] = window.yayMatikPro.licensed
       sendDiscordMessageStep(),
       sendGoogleChatMessageStep(),
       sendTelegramMessageStep(),
+      sendTwilioSmsStep(),
       addMailchimpContactStep(),
       addMailchimpTagsStep(),
+      addBrevoContactStep(),
       waitUntilStep(),
       abSplitStep(),
     ]

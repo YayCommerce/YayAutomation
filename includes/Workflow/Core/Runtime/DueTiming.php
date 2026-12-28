@@ -2,6 +2,7 @@
 namespace YayMatik\Workflow\Core\Runtime;
 
 use YayMatik\Workflow\Core\Definition\GraphSchema;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Run\DueList;
 
 defined( 'ABSPATH' ) || exit;
@@ -15,6 +16,9 @@ final class DueTiming {
 
     /** The store hour the daily sweep starts runs at. */
     public const HOUR = 8;
+
+    /** The last day a store date can hold. */
+    private const LAST_DAY = '9999-12-31';
 
     /** Days a claim outlives the later of its due day and fire day: more than the sweep looks back. */
     private const CLAIM_DAYS = 2;
@@ -95,6 +99,24 @@ final class DueTiming {
     }
 
     /**
+     * The claim of a run of `$item_id` due on `$due_day`: `[ key, expires ]`; a yearly one per year, so an edit inside it keeps it.
+     *
+     * @param string $type
+     * @param string $trigger_id
+     * @param string $item_id
+     * @param string $due_day
+     * @param string $fire_day
+     */
+    public static function claim( string $type, string $trigger_id, string $item_id, string $due_day, string $fire_day ): array {
+        if ( DueList::YEARLY !== $type ) {
+            return [ TriggerClaimStore::due_key( $trigger_id, $item_id, $due_day ), self::expires( $due_day, $fire_day ) ];
+        }
+        $year = (int) substr( $due_day, 0, 4 );
+        // A fire day is at most a year from its due day: 2 January two years on outlives it and the catch-up after it.
+        return [ TriggerClaimStore::due_key( $trigger_id, $item_id, (string) $year ), $year + 2 > 9999 ? self::LAST_DAY : sprintf( '%04d-01-02', $year + 2 ) ];
+    }
+
+    /**
      * The store day after which the claim may go.
      *
      * @param string $due_day
@@ -123,10 +145,13 @@ final class DueTiming {
     }
 
     /**
+     * Capped at 9999-12-31: a five-digit year sorts before any day as text, and no MySQL `date` holds it.
+     *
      * @param string $day
      * @param int    $days
      */
     public static function shift( string $day, int $days ): string {
-        return ( new \DateTimeImmutable( $day, new \DateTimeZone( 'UTC' ) ) )->modify( sprintf( '%+d days', $days ) )->format( 'Y-m-d' );
+        $shifted = ( new \DateTimeImmutable( $day, new \DateTimeZone( 'UTC' ) ) )->modify( sprintf( '%+d days', $days ) );
+        return (int) $shifted->format( 'Y' ) > 9999 ? self::LAST_DAY : $shifted->format( 'Y-m-d' );
     }
 }

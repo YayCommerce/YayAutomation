@@ -109,6 +109,7 @@ if ( ! function_exists( 'YayMatik\\plugin_init' ) ) {
             // No group and no args: with either, the actions that have the other would stay.
             as_unschedule_all_actions( 'yaymatik_interval_tick' );
             as_unschedule_all_actions( 'yaymatik_due_page' );
+            as_unschedule_all_actions( 'yaymatik_due_change' );
         }
         delete_option( 'yaymatik_cleanup_checked_at' );
     }

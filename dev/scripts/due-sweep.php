@@ -1,6 +1,7 @@
 <?php
 /**
- * For due-sweep.sh, in wp-cli: the due-date sweep as if today were the day, at 08:00 store time, then the runs it started.
+ * For due-sweep.sh, in wp-cli: the due-date sweep as if today were the day, at 08:00 store time, then the runs it started and
+ * the waiting runs it moved to the date it listed.
  *
  * @package YayMatik
  */
@@ -17,7 +18,11 @@ $started    = yaymatik_due_dev_sweep( $runtime );
 if ( ! $queue_only ) {
     yaymatik_due_dev_run( $runtime, $started );
 }
-echo count( $started ), ' run(s) started for ', $day, ( $queue_only ? ', left queued with no job.' : '.' ), "\n";
+$moved = array_values( array_unique( $runtime['queue']->moved ) );
+echo count( $started ), ' run(s) started for ', $day, ', ', count( $moved ), ' moved', ( $queue_only ? ', left queued with no job.' : '.' ), "\n";
 foreach ( $started as $id ) {
     echo yaymatik_due_dev_status( $id ), "\n";
+}
+foreach ( $moved as $id ) {
+    echo yaymatik_due_dev_moved( $id ), "\n";
 }

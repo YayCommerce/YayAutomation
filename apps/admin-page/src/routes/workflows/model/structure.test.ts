@@ -2,8 +2,10 @@ import type { WorkflowGraph } from '@yaymatik/types';
 import { describe, expect, it } from 'vitest';
 
 import { conditionSteps } from '../steps';
-import highValueOrderAlert from '../templates/high-value-order-alert';
+import { findTemplate } from '../templates';
 import { canAddUnder, structureErrors } from './structure';
+
+const highValueOrderAlert = findTemplate('high-value-order-alert')!;
 
 const base = (): WorkflowGraph => structuredClone(highValueOrderAlert.graph);
 /** Steps and edges by id, so editing the template doesn't change what a test covers. */

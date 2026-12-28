@@ -21,6 +21,7 @@ use YayMatik\Workflow\Core\Runtime\VersionGraphSource;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
+use YayMatik\Workflow\Core\Templates\SimilarWorkflows;
 use YayMatik\Workflow\Core\Steps\StepRegistry;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Triggers\Manual;
@@ -128,6 +129,16 @@ class RestAPI {
             [
                 'methods'             => \WP_REST_Server::DELETABLE,
                 'callback'            => [ $this, 'discard_draft' ],
+                'permission_callback' => [ $this, 'can_manage' ],
+            ]
+        );
+
+        register_rest_route(
+            self::REST_NAMESPACE,
+            '/workflows/(?P<id>\d+)/similar',
+            [
+                'methods'             => \WP_REST_Server::READABLE,
+                'callback'            => [ $this, 'similar_workflows' ],
                 'permission_callback' => [ $this, 'can_manage' ],
             ]
         );
@@ -583,7 +594,7 @@ class RestAPI {
         if ( is_wp_error( $workflow ) ) {
             return $workflow;
         }
-        $created = WorkflowStore::create( $workflow['name'], $workflow['graph'] );
+        $created = WorkflowStore::create( $workflow['name'], $workflow['graph'], false, $workflow['template'] );
         if ( is_wp_error( $created ) ) {
             return $created;
         }
@@ -834,6 +845,16 @@ class RestAPI {
     }
 
     /**
+     * Active workflows doing the same job, `[ { id, name } ]`: the Activate dialog's notice.
+     *
+     * @param \WP_REST_Request $request
+     */
+    public function similar_workflows( \WP_REST_Request $request ) {
+        $workflow = WorkflowStore::find( (int) $request['id'] );
+        return $workflow ? rest_ensure_response( SimilarWorkflows::of( $workflow ) ) : $this->not_found();
+    }
+
+    /**
      * One page of versions, newest first: `{ items, hasMore }`.
      *
      * @param \WP_REST_Request $request
@@ -856,20 +877,17 @@ class RestAPI {
         if ( ! WorkflowStore::find( $id ) ) {
             return $this->not_found();
         }
-        $filter = [
-            'workflow_id' => $id,
-            'status'      => self::statuses( (string) $request['status'] ),
-            'mode'        => (string) $request['mode'],
-        ];
-        $rows   = RunStore::list( $filter + [ 'page' => (int) $request['page'] ] );
-        $closed = array_map( fn( array $run ) => StaleTest::close( new DbRunRepository(), $run, time() ), $rows );
+        $statuses = self::statuses( (string) $request['status'] );
+        $mode     = (string) $request['mode'];
+        $rows     = RunStore::workflow_page( $id, $statuses, $mode, (int) $request['page'] );
+        $closed   = array_map( fn( array $run ) => StaleTest::close( new DbRunRepository(), $run, time() ), $rows );
         // A run that ended here may have left the status filter: read the page again.
-        $rows  = $closed === $rows ? $rows : RunStore::list( $filter + [ 'page' => (int) $request['page'] ] );
+        $rows  = $closed === $rows ? $rows : RunStore::workflow_page( $id, $statuses, $mode, (int) $request['page'] );
         $steps = RunStepStore::counts( array_column( $rows, 'id' ) );
         return rest_ensure_response(
             [
                 'items'   => array_map( fn( array $run ) => RunPresenter::item( $run, $steps[ $run['id'] ] ?? 0 ), $rows ),
-                'total'   => RunStore::count( $filter ),
+                'total'   => RunStore::workflow_count( $id, $statuses, $mode ),
                 'perPage' => RunStore::PER_PAGE,
             ]
         );

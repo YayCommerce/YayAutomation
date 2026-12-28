@@ -53,6 +53,22 @@ abstract class Step {
     }
 
     /**
+     * Where a wait this step started goes when its due date moved: core shifted it to `$shifted`; never before `$now`.
+     *
+     * @param array $config Sanitized.
+     * @param int   $shifted
+     * @param int   $now
+     * @param array $output The waiting row's output.
+     * @return array `[ 'until' => int, 'output' => array ]`.
+     */
+    public function moved_wait( array $config, int $shifted, int $now, array $output ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- for steps whose wait depends on their settings.
+        return [
+            'until'  => max( $shifted, $now ),
+            'output' => $output,
+        ];
+    }
+
+    /**
      * Does the step's work and says how it went.
      *
      * @param Scope $scope

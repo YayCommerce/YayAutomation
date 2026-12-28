@@ -42,11 +42,11 @@ export function useCreateDraft() {
   });
 
   /** `missingPlugins`: names of the plugins it uses that aren't installed. */
-  const createDraft = (name: string, graph: WorkflowGraph, missingPlugins: string[] = []) => {
+  const createDraft = (name: string, graph: WorkflowGraph, missingPlugins: string[], template: string) => {
     missing.current = missingPlugins;
     emails.current = sendsCustomerEmail(graph);
     // Cloned so edits never touch a shared template object.
-    createMutation.mutate({ name, graph: structuredClone(graph) });
+    createMutation.mutate({ name, graph: structuredClone(graph), template });
   };
 
   return { createDraft, isCreating: createMutation.isPending };

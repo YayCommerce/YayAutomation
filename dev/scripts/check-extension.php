@@ -1,6 +1,7 @@
 <?php
 /**
- * One check-extension.sh phase per wp-cli process (setup, sent, off, on, loop, privacy, measures, cleanup); ids kept in an option between them.
+ * One check-extension.sh phase per wp-cli process (setup, sent, off, on, loop, privacy, handover, shutdown-report, shutdown-check, yearly,
+ * measures, cleanup); ids kept in an option between them.
  *
  * @package YayMatik
  */
@@ -12,8 +13,11 @@ require_once __DIR__ . '/check-run.php';
 use YayMatik\Engine\Privacy\PersonalData;
 use YayMatik\Extension\YayMatik;
 use YayMatik\Workflow\Core\Definition\Catalog;
+use YayMatik\Workflow\Core\Runtime\DueChangeJob;
+use YayMatik\Workflow\Core\Runtime\DueSweep;
 use YayMatik\Workflow\Core\Runtime\HealthCheck;
 use YayMatik\Workflow\Core\Runtime\Runtime;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
@@ -114,8 +118,58 @@ switch ( $phase ) {
             ] === ( $reminder[0]['graph']['nodes'][0]['data']['due'] ?? null ),
             'register: template acme_rewards_expiry_reminder is offered, starting 3 days before'
         );
+        foreach ( [
+            'acme_rewards_birthday'           => 'Birthday',
+            'acme_rewards_member_anniversary' => 'Membership anniversary',
+        ] as $id => $label ) {
+            $yearly = $catalog['steps'][ $id ] ?? [];
+            $y_due  = $yearly['due'] ?? null;
+            $ok(
+                [
+                    'label' => $label,
+                    'type'  => 'yearly',
+                    'when'  => [ 'before', 'on', 'after' ],
+                ] === $y_due && [ 'trigger.due_date', 'trigger.due_years' ] === array_values( array_intersect( array_column( (array) ( $yearly['facts'] ?? [] ), 'key' ), [ 'trigger.due_date', 'trigger.due_years' ] ) ),
+                "register: the yearly trigger {$id} is in the catalog with type yearly and the core facts trigger.due_date and trigger.due_years"
+            );
+        }
+        $birthday = array_values( array_filter( $catalog['templates'], fn( $tpl ) => 'acme_rewards_birthday_coupon' === $tpl['id'] ) );
+        $ok(
+            $birthday && [
+                'when' => 'before',
+                'days' => 3,
+            ] === ( $birthday[0]['graph']['nodes'][0]['data']['due'] ?? null ),
+            'register: template acme_rewards_birthday_coupon is offered, starting 3 days before'
+        );
         $acme = array_values( array_filter( HealthCheck::extensions(), fn( $row ) => 'acme_rewards' === $row['id'] ) );
         $ok( $acme && ! $acme[0]['errors'], 'register: Health check › Extensions lists Acme Rewards with no errors' );
+
+        // A changed expiry: `extend` and `use` report it through yaymatik_due_changed with the trigger and the reward only;
+        // `extend --no-report` stands for a plugin that can't.
+        $reported = [];
+        $listen   = function ( ...$hook_args ) use ( &$reported ) {
+            $reported[] = $hook_args;
+        };
+        add_action( 'yaymatik_due_changed', $listen, 1, 5 );
+        $expiring           = Acme_Rewards::instance()->give_expiring( 0, '2031-03-01' );
+        $state['rewards'][] = $expiring;
+        $said               = [];
+        foreach ( [ "extend {$expiring} 2031-03-05", "extend {$expiring} 2031-03-09 --no-report", "use {$expiring}" ] as $command ) {
+            $said[] = trim(
+                (string) WP_CLI::runcommand(
+                    "acme-rewards {$command}",
+                    [
+                        'return' => true,
+                        'launch' => false,
+                    ]
+                )
+            );
+        }
+        remove_action( 'yaymatik_due_changed', $listen, 1 );
+        $GLOBALS['wpdb']->delete( Acme_Rewards::expiry_table(), [ 'reward_id' => $expiring ] );
+        $hook  = [ 'acme_rewards_reward_expires', (string) $expiring ];
+        $lines = [ "Reward {$expiring} now expires 2031-03-05.", "Reward {$expiring} now expires 2031-03-09 (not reported).", "Reward {$expiring} used." ];
+        $ok( [ $hook, $hook ] === $reported && $lines === $said, 'due changes: extend and use fire yaymatik_due_changed( trigger, reward id ), extend --no-report doesn\'t: ' . count( $reported ) . ' report(s); ' . implode( ' ', $said ) );
 
         // 2. Run, set up here: a customer, a design, three workflows. The email is sent by the background job (phase `sent`).
         yaymatik_check_remove_workflows( CHECK_EXT_PREFIX );
@@ -503,6 +557,217 @@ switch ( $phase ) {
         echo 'MEASURE declaration keys used in register(): ', count( array_unique( $keys[1] ) ), "\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
         break;
 
+    case 'shutdown-report':
+        // A plugin that saves its items in its own shutdown handler reports after most of WordPress's: at priority 20 here.
+        $flow = WorkflowStore::create(
+            CHECK_EXT_PREFIX . ' reported at shutdown (temporary)',
+            [
+                'nodes' => [
+                    [
+                        'id'       => 'trigger',
+                        'kind'     => 'trigger',
+                        'position' => [
+                            'x' => 0,
+                            'y' => 0,
+                        ],
+                        'data'     => [
+                            'block'  => 'acme_rewards_reward_expires',
+                            'config' => (object) [],
+                            'due'    => [
+                                'when' => 'before',
+                                'days' => 3,
+                            ],
+                        ],
+                    ],
+                    [
+                        'id'       => 'wait',
+                        'kind'     => 'action',
+                        'position' => [
+                            'x' => 0,
+                            'y' => 100,
+                        ],
+                        'data'     => [
+                            'block'  => 'wait',
+                            'config' => [
+                                'delay' => [
+                                    'value' => 1,
+                                    'unit'  => 'days',
+                                ],
+                            ],
+                        ],
+                    ],
+                ],
+                'edges' => [
+                    [
+                        'id'     => 'e1',
+                        'source' => 'trigger',
+                        'target' => 'wait',
+                    ],
+                ],
+            ]
+        );
+        $flow = is_array( $flow ) ? (int) $flow['id'] : 0;
+        $ok( $flow && true === WorkflowStore::activate( $flow ), 'shutdown report: a Reward expires workflow activates' );
+        $reward = Acme_Rewards::instance()->give_expiring( 1, '2031-03-01' );
+        $GLOBALS['wpdb']->insert(
+            RunStore::table(),
+            [
+                'workflow_id' => $flow,
+                'version_id'  => 0,
+                'trigger_id'  => 'acme_rewards_reward_expires',
+                'status'      => RunStore::STATUS_WAITING,
+                'wait_until'  => '2031-02-26 08:00:00',
+                'started_at'  => current_time( 'mysql', true ),
+            ]
+        );
+        $run = (int) $GLOBALS['wpdb']->insert_id;
+        $ok( $run && DueRunStore::link( $run, $flow, DueRunStore::hash( 'acme_rewards_reward_expires', (string) $reward ), '2031-03-01' ), 'shutdown report: a waiting run is linked to the reward' );
+        $state['shutdown'] = [
+            'flow'   => $flow,
+            'run'    => $run,
+            'reward' => $reward,
+        ];
+        add_action(
+            'shutdown',
+            function () use ( $reward ) {
+                do_action( 'yaymatik_due_changed', 'acme_rewards_reward_expires', (string) $reward );
+            },
+            20
+        );
+        break;
+
+    case 'shutdown-check':
+        $mine = (array) ( $state['shutdown'] ?? [] );
+        $jobs = array_values(
+            array_filter(
+                as_get_scheduled_actions(
+                    [
+                        'hook'     => DueChangeJob::HOOK,
+                        'status'   => 'pending',
+                        'per_page' => -1,
+                    ]
+                ),
+                fn( $action ) => 'acme_rewards_reward_expires' === ( $action->get_args()[0] ?? '' ) && in_array( (string) ( $mine['reward'] ?? '' ), (array) ( $action->get_args()[1] ?? [] ), true )
+            )
+        );
+        $ok( 1 === count( $jobs ), 'shutdown report: a report fired from a shutdown callback at priority 20 queues one change job (' . count( $jobs ) . ')' );
+        foreach ( $jobs as $action ) {
+            as_unschedule_action( DueChangeJob::HOOK, $action->get_args(), $action->get_group() );
+        }
+        RunStore::delete_with_steps( [ (int) ( $mine['run'] ?? 0 ) ] );
+        $GLOBALS['wpdb']->delete( Acme_Rewards::expiry_table(), [ 'reward_id' => (int) ( $mine['reward'] ?? 0 ) ] );
+        wp_delete_post( (int) ( $mine['reward'] ?? 0 ), true );
+        unset( $state['shutdown'] );
+        break;
+
+    case 'yearly':
+        // A birthday edit reports through yaymatik_due_changed with the trigger and the customer; --no-report doesn't.
+        require_once __DIR__ . '/lib/due-dev.php';
+        $others = [];
+        foreach ( YAYMATIK_DUE_TRIGGERS as $due_trigger ) {
+            foreach ( WorkflowStore::active_for_trigger( $due_trigger ) as $other ) {
+                if ( 0 !== strpos( (string) $other['name'], CHECK_EXT_PREFIX ) ) {
+                    $others[] = $other['id'];
+                }
+            }
+        }
+        if ( $others ) {
+            $ok( false, 'yearly: no other active due-date workflow (' . implode( ', ', $others ) . '): run ./run.sh due-reset first' );
+            break;
+        }
+        $tag    = wp_rand();
+        $person = wp_insert_user(
+            [
+                'user_login' => 'acme-check-y-' . $tag,
+                'user_email' => "acme.check.y.{$tag}@example.test",
+                'user_pass'  => wp_generate_password(),
+                'role'       => 'customer',
+            ]
+        );
+        if ( is_wp_error( $person ) ) {
+            $ok( false, 'yearly: a customer is created (' . $person->get_error_message() . ')' );
+            break;
+        }
+        $state['yearly_user'] = $person;
+        update_option( CHECK_EXT_STATE, $state, false );
+        $login    = (string) get_userdata( $person )->user_login;
+        $reported = [];
+        $listen   = function ( ...$hook_args ) use ( &$reported ) {
+            $reported[] = $hook_args;
+        };
+        add_action( 'yaymatik_due_changed', $listen, 1, 5 );
+        $said = [];
+        foreach ( [ "birthday {$login} 03-10", "birthday {$login} 03-12 --no-report", "member {$login} 2020-05-20" ] as $command ) {
+            $said[] = trim(
+                (string) WP_CLI::runcommand(
+                    "acme-rewards {$command}",
+                    [
+                        'return' => true,
+                        'launch' => false,
+                    ]
+                )
+            );
+        }
+        remove_action( 'yaymatik_due_changed', $listen, 1 );
+        $lines = [ "Customer {$person} has a birthday on 03-10.", "Customer {$person} has a birthday on 03-12 (not reported).", "Customer {$person} is a member since 2020-05-20." ];
+        $ok( [ [ 'acme_rewards_birthday', (string) $person ], [ 'acme_rewards_member_anniversary', (string) $person ] ] === $reported && $lines === $said, 'yearly: birthday and member fire yaymatik_due_changed( trigger, customer id ), birthday --no-report doesn\'t: ' . count( $reported ) . ' report(s); ' . implode( ' ', $said ) );
+
+        // The anniversary's sweep gives the run the years since the base year.
+        $flow = WorkflowStore::create(
+            CHECK_EXT_PREFIX . ' membership anniversary (temporary)',
+            $line(
+                [
+                    'id'       => 'trigger',
+                    'kind'     => 'trigger',
+                    'position' => [
+                        'x' => 0,
+                        'y' => 0,
+                    ],
+                    'data'     => [
+                        'block'  => 'acme_rewards_member_anniversary',
+                        'config' => (object) [],
+                        'due'    => [ 'when' => 'on' ],
+                    ],
+                ],
+                $node(
+                    'wait',
+                    'action',
+                    100,
+                    'wait',
+                    [
+                        'delay' => [
+                            'value' => 1,
+                            'unit'  => 'days',
+                        ],
+                    ]
+                )
+            )
+        );
+        $flow = is_array( $flow ) ? (int) $flow['id'] : 0;
+        $ok( $flow && true === WorkflowStore::activate( $flow ), 'yearly: a Membership anniversary workflow activates' );
+        $swept = [];
+        foreach ( YAYMATIK_DUE_TRIGGERS as $due_trigger ) {
+            $swept[ $due_trigger ] = get_option( DueSweep::SWEPT . $due_trigger );
+        }
+        update_option( DueSweep::SWEPT . 'acme_rewards_member_anniversary', '2031-05-19', false );
+        $started = yaymatik_due_dev_sweep( yaymatik_due_dev_runtime( yaymatik_due_dev_time( '2031-05-20' ) ) );
+        $mine    = array_values( array_filter( $started, fn( $id ) => (string) ( RunStore::find( $id )['scope']['trigger']['due_item'] ?? '' ) === (string) $person ) );
+        $trigger = $mine ? (array) RunStore::find( $mine[0] )['scope']['trigger'] : [];
+        $ok( 1 === count( $mine ) && '2031-05-20' === ( $trigger['due_date'] ?? '' ) && 11 === ( $trigger['due_years'] ?? null ), 'yearly: the sweep of 2031-05-20 starts the anniversary run with trigger.due_date ' . ( $trigger['due_date'] ?? 'none' ) . ' and trigger.due_years ' . wp_json_encode( $trigger['due_years'] ?? null ) );
+
+        RunStore::delete_with_steps( $started );
+        $GLOBALS['wpdb']->delete( Schema::table( Schema::TRIGGER_CLAIMS ), [ 'workflow_id' => $flow ] );
+        WorkflowStore::deactivate( $flow );
+        WorkflowStore::delete( $flow );
+        foreach ( $swept as $due_trigger => $day ) {
+            false === $day ? delete_option( DueSweep::SWEPT . $due_trigger ) : update_option( DueSweep::SWEPT . $due_trigger, $day, false );
+        }
+        $GLOBALS['wpdb']->delete( Acme_Rewards::dates_table(), [ 'user_id' => $person ] );
+        require_once ABSPATH . 'wp-admin/includes/user.php';
+        wp_delete_user( $person );
+        unset( $state['yearly_user'] );
+        break;
+
     case 'cleanup':
         // Only this check's runs: its workflows' and its orders', after the setup.
         $mine = array_values( array_filter( array_map( 'intval', [ $state['points'] ?? 0, $state['parked'] ?? 0, $state['paid'] ?? 0, $state['flow'] ?? 0, $state['guest_flow'] ?? 0, $state['loop_flow'] ?? 0 ] ) ) );
@@ -520,6 +785,10 @@ switch ( $phase ) {
         require_once ABSPATH . 'wp-admin/includes/user.php';
         foreach ( $state['loop_users'] ?? [] as $user_id ) {
             wp_delete_user( (int) $user_id );
+        }
+        if ( ! empty( $state['yearly_user'] ) ) {
+            $GLOBALS['wpdb']->delete( Acme_Rewards::dates_table(), [ 'user_id' => (int) $state['yearly_user'] ] );
+            wp_delete_user( (int) $state['yearly_user'] );
         }
         foreach ( array_merge( [ (int) ( $state['design'] ?? 0 ) ], $state['rewards'] ?? [] ) as $post_id ) {
             wp_delete_post( (int) $post_id, true );

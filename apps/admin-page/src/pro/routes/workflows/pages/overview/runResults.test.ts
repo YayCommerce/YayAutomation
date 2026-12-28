@@ -22,6 +22,7 @@ const row = (over: Partial<Row>): Row => ({
   handleLabel: null,
   retries: 0,
   nextTryAt: null,
+  held: null,
   ...over,
 });
 

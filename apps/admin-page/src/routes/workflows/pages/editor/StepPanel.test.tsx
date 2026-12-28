@@ -9,10 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { addNode, updateNodeConfig, updateNodeRetries } from '../../model/graph';
 import { sameIssues, validateWorkflow, withServerIssues } from '../../model/validation';
 import type { Feedback } from '../../steps/core/fields/feedback';
-import highValueOrderAlert from '../../templates/high-value-order-alert';
+import { findTemplate } from '../../templates';
 import { StepPanel } from './StepPanel';
 import { useStepPanel } from './useStepPanel';
 import { useWorkflowForm, WorkflowFormContext, type WorkflowForm } from './useWorkflowForm';
+
+const highValueOrderAlert = findTemplate('high-value-order-alert')!;
 
 // Another plugin's due-date trigger in the catalog, before the step registry reads it.
 vi.hoisted(() => {

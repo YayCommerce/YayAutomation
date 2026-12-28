@@ -18,6 +18,14 @@ interface Queue {
     public function enqueue( int $run_id, ?int $at = null ): bool;
 
     /**
+     * Replaces the run's pending jobs with one at `$at`: `enqueue()` keeps a later pending job, so a shorter wait would wake late.
+     *
+     * @param int $run_id
+     * @param int $at
+     */
+    public function reschedule( int $run_id, int $at ): bool;
+
+    /**
      * Queues a recovery job, which may take the run from `running`; false when queueing failed.
      *
      * @param int $run_id

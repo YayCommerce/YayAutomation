@@ -49,6 +49,8 @@ final class ProStepsTest extends TestCase {
                 'send_telegram_message'        => [],
                 'add_mailchimp_contact'        => [],
                 'add_mailchimp_tags'           => [],
+                'add_brevo_contact'            => [],
+                'send_twilio_sms'              => [],
                 'ab_split'                     => [],
             ],
             array_map( fn( string $id ) => array_keys( StepRegistry::all()[ $id ]->outputs( [] ) ), array_combine( array_keys( ProCatalog::STEPS ), array_keys( ProCatalog::STEPS ) ) )

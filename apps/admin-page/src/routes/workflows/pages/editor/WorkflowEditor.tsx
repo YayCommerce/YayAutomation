@@ -400,6 +400,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
           onOpenChange={(open) => !open && setConfirm(null)}
           onConfirm={runActivate}
           pending={busy}
+          workflowId={workflow.id}
           name={workflow.name}
           handovers={workflow.handovers}
         />

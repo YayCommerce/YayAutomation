@@ -8,7 +8,7 @@ use YayMatik\Workflow\Core\Storage\Schema;
 /** The install records its DB version only when every table, the checked columns and the consent keys are there. */
 final class SchemaTest extends TestCase {
 
-    private const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails', 'accounts', 'segments', 'broadcasts', 'hooks', 'slack_threads', 'tags', 'tag_links' ];
+    private const TABLES = [ 'workflows', 'workflow_versions', 'runs', 'run_steps', 'unsubscribes', 'carts', 'trigger_claims', 'run_emails', 'accounts', 'segments', 'broadcasts', 'hooks', 'slack_threads', 'tags', 'tag_links', 'due_runs' ];
 
     /** @var FakeWpdb */
     private $db;
@@ -59,11 +59,32 @@ final class SchemaTest extends TestCase {
         $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_workflows` LIKE 'settings'", $this->db->last_sql() );
     }
 
-    public function test_with_the_columns_and_keys_the_version_moves_to_20(): void {
+    public function test_with_the_columns_and_keys_the_version_moves_to_21(): void {
         $this->found( 'settings' );
         Schema::maybe_install();
 
+        $this->assertSame( '21', get_option( 'yaymatik_db_version' ) );
+    }
+
+    public function test_due_runs_has_its_run_key_and_item_key(): void {
+        $this->found( 'settings' );
+        Schema::maybe_install();
+
+        $links = implode( "\n", array_filter( $GLOBALS['yaymatik_test_dbdelta'][0], fn( string $sql ) => false !== strpos( $sql, 'wp_yaymatik_due_runs (' ) ) );
+        $this->assertStringContainsString( 'item_hash char(64) NOT NULL,', $links );
+        $this->assertStringContainsString( 'due_on date NOT NULL,', $links );
+        $this->assertStringContainsString( 'PRIMARY KEY  (run_id)', $links );
+        $this->assertStringContainsString( 'KEY item (item_hash,workflow_id)', $links );
+    }
+
+    public function test_a_missing_due_runs_table_keeps_20(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '20' ];
+        $this->db->results                = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, array_diff( self::TABLES, [ 'due_runs' ] ) ), [ null ] );
+        Schema::maybe_install();
+
         $this->assertSame( '20', get_option( 'yaymatik_db_version' ) );
+        $this->assertFalse( Schema::due_ready() );
+        $this->assertStringContainsString( "SHOW TABLES LIKE 'wp\\\\_yaymatik\\\\_due\\\\_runs'", $this->db->last_sql() );
     }
 
     public function test_claims_get_a_nullable_expiry_with_its_key(): void {
@@ -86,11 +107,11 @@ final class SchemaTest extends TestCase {
         $this->assertStringContainsString( "SHOW COLUMNS FROM `wp_yaymatik_trigger_claims` LIKE 'expires_on'", $this->db->last_sql() );
     }
 
-    public function test_due_dates_are_ready_from_db_20_up(): void {
+    public function test_due_dates_are_ready_from_db_21_up(): void {
         foreach ( [
-            '20' => true,
             '21' => true,
-            '19' => false,
+            '22' => true,
+            '20' => false,
         ] as $version => $ready ) {
             $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => (string) $version ];
             $this->assertSame( $ready, Schema::due_ready(), (string) $version );
@@ -114,7 +135,7 @@ final class SchemaTest extends TestCase {
         $sql = array_column( $this->db->calls, 1 );
         $this->assertContains( 'ALTER TABLE `wp_yaymatik_unsubscribes` DROP INDEX `email`', $sql );
         $this->assertSame( "SHOW INDEX FROM `wp_yaymatik_unsubscribes` WHERE Key_name = 'email'", $this->db->last_sql(), 'checked after the drop' );
-        $this->assertSame( '20', get_option( 'yaymatik_db_version' ) );
+        $this->assertSame( '21', get_option( 'yaymatik_db_version' ) );
     }
 
     public function test_the_old_email_key_left_keeps_18(): void {
@@ -161,7 +182,7 @@ final class SchemaTest extends TestCase {
     }
 
     public function test_a_missing_tag_table_keeps_the_old_version(): void {
-        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, array_slice( self::TABLES, 0, -1 ) ), [ null ] );
+        $this->db->results = array_merge( array_map( fn( string $name ) => 'wp_yaymatik_' . $name, array_slice( self::TABLES, 0, (int) array_search( 'tag_links', self::TABLES, true ) ) ), [ null ] );
         Schema::maybe_install();
 
         $this->assertSame( '10', get_option( 'yaymatik_db_version' ) );

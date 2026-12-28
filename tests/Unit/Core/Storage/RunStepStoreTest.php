@@ -176,7 +176,7 @@ final class RunStepStoreTest extends TestCase {
         $this->assertSame( 3, $page['total'] );
         $this->assertSame( [ '3' ], $page['paths'] );
         $this->assertSame( 'n', $page['rows'][0]['step_id'] );
-        $where = "FROM `wp_yaymatik_run_steps` WHERE run_id = 7 AND step_id IN ('n','w') AND path LIKE '2.%'";
+        $where = "FROM `wp_yaymatik_run_steps` WHERE run_id = 7 AND path LIKE '2.%' AND step_id IN ('n','w')";
         $this->assertSame( "SELECT COUNT(DISTINCT path) $where", $this->db->calls[0][1] );
         $this->assertSame( "SELECT path $where GROUP BY path ORDER BY MIN(id) LIMIT 2 OFFSET 2", $this->db->calls[1][1] );
         $this->assertSame( "SELECT * FROM `wp_yaymatik_run_steps` WHERE run_id = 7 AND step_id IN ('n','w') AND path IN ('3') ORDER BY id ASC", $this->db->calls[2][1] );
@@ -189,7 +189,7 @@ final class RunStepStoreTest extends TestCase {
 
         $this->assertSame( [ 0, [], [] ], [ $page['total'], $page['paths'], $page['rows'] ] );
         $this->assertCount( 1, $this->db->calls );
-        $this->assertStringEndsWith( "path LIKE '%'", $this->db->last_sql() );
+        $this->assertStringEndsWith( "path LIKE '%' AND step_id IN ('n')", $this->db->last_sql() );
     }
 
     public function test_row_reads_one_row_of_the_run(): void {
@@ -470,28 +470,20 @@ final class RunStepStoreTest extends TestCase {
         $this->assertCount( 1, $this->db->calls );
     }
 
-    public function test_list_and_count_share_the_filter_and_list_pages_by_per_page(): void {
+    public function test_workflow_page_and_count_share_the_where_and_page_by_per_page(): void {
         $this->db->result = [];
-        RunStore::list(
-            [
-                'workflow_id' => 9,
-                'status'      => [ 'waiting', 'nope', 'failed' ],
-                'page'        => 2,
-            ]
-        );
-        $this->assertStringEndsWith( "FROM `wp_yaymatik_runs` WHERE workflow_id = 9 AND status IN ('waiting','failed') ORDER BY id DESC LIMIT 20 OFFSET 20", $this->db->last_sql() );
+        RunStore::workflow_page( 9, [ 'waiting', 'nope', 'failed' ], 'live', 2 );
+        $this->assertStringEndsWith( "FROM `wp_yaymatik_runs` WHERE workflow_id = 9 AND status IN ('waiting','failed') AND mode IN ('live') ORDER BY id DESC LIMIT 20 OFFSET 20", $this->db->last_sql() );
 
         $this->db->result = '42';
-        $this->assertSame(
-            42,
-            RunStore::count(
-                [
-                    'workflow_id' => 9,
-                    'status'      => [ 'waiting', 'failed' ],
-                ]
-            )
-        );
-        $this->assertSame( "SELECT COUNT(*) FROM `wp_yaymatik_runs` WHERE workflow_id = 9 AND status IN ('waiting','failed')", $this->db->last_sql() );
+        $this->assertSame( 42, RunStore::workflow_count( 9, [ 'waiting', 'failed' ], 'live' ) );
+        $this->assertSame( "SELECT COUNT(*) FROM `wp_yaymatik_runs` WHERE workflow_id = 9 AND status IN ('waiting','failed') AND mode IN ('live')", $this->db->last_sql() );
+    }
+
+    public function test_no_known_status_means_every_status(): void {
+        $this->db->result = '3';
+        RunStore::workflow_count( 9, [ 'nope' ], 'live' );
+        $this->assertStringEndsWith( "WHERE workflow_id = 9 AND status IN ('" . implode( "','", RunStore::STATUSES ) . "') AND mode IN ('live')", $this->db->last_sql() );
     }
 
     public function test_stats_and_step_counts_are_one_grouped_query_each(): void {

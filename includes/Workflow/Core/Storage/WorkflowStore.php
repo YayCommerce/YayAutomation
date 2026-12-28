@@ -19,7 +19,13 @@ final class WorkflowStore {
     public const ACTIVE_TRIGGERS_OPTION = 'yaymatik_active_triggers';
 
     public static function all(): array {
-        $workflows = array_map( [ self::class, 'to_array' ], self::select( '', [], true ) );
+        global $wpdb;
+        $versions  = VersionStore::table();
+        $rows      = $wpdb->get_results(
+            $wpdb->prepare( 'SELECT w.*, l.graph AS live_graph, l.layout AS live_layout, d.graph AS draft_graph, d.layout AS draft_layout, d.updated_at AS draft_updated_at, (SELECT MAX(v.updated_at) FROM %i v WHERE v.workflow_id = w.id) AS last_version_at FROM %i w LEFT JOIN %i l ON l.id = w.live_version_id LEFT JOIN %i d ON d.id = w.draft_version_id WHERE w.hidden = 0 ORDER BY w.updated_at DESC, w.id DESC', $versions, self::table(), $versions, $versions ),
+            ARRAY_A
+        );
+        $workflows = array_map( [ self::class, 'to_array' ], (array) $rows );
         // Newest "Last updated" first, the date the list shows. ISO dates in UTC sort as strings.
         usort( $workflows, fn( array $a, array $b ) => strcmp( $b['lastVersionAt'], $a['lastVersionAt'] ) );
         return $workflows;
@@ -30,7 +36,11 @@ final class WorkflowStore {
      * @param bool $hidden Also a broadcast's hidden workflow: only the runtime and broadcasts read those.
      */
     public static function find( int $id, bool $hidden = false ): ?array {
-        $rows = self::select( 'WHERE w.id = %d', [ $id ], true, $hidden );
+        global $wpdb;
+        $versions = VersionStore::table();
+        $rows     = $hidden
+            ? $wpdb->get_results( $wpdb->prepare( 'SELECT w.*, l.graph AS live_graph, l.layout AS live_layout, d.graph AS draft_graph, d.layout AS draft_layout, d.updated_at AS draft_updated_at, (SELECT MAX(v.updated_at) FROM %i v WHERE v.workflow_id = w.id) AS last_version_at FROM %i w LEFT JOIN %i l ON l.id = w.live_version_id LEFT JOIN %i d ON d.id = w.draft_version_id WHERE w.id = %d', $versions, self::table(), $versions, $versions, $id ), ARRAY_A )
+            : $wpdb->get_results( $wpdb->prepare( 'SELECT w.*, l.graph AS live_graph, l.layout AS live_layout, d.graph AS draft_graph, d.layout AS draft_layout, d.updated_at AS draft_updated_at, (SELECT MAX(v.updated_at) FROM %i v WHERE v.workflow_id = w.id) AS last_version_at FROM %i w LEFT JOIN %i l ON l.id = w.live_version_id LEFT JOIN %i d ON d.id = w.draft_version_id WHERE w.id = %d AND w.hidden = 0', $versions, self::table(), $versions, $versions, $id ), ARRAY_A );
         return $rows ? self::to_array( $rows[0] ) : null;
     }
 
@@ -120,7 +130,12 @@ final class WorkflowStore {
      * @param string $step_id
      */
     public static function active_for_trigger( string $step_id ): array {
-        return array_map( [ self::class, 'to_array' ], self::select( "WHERE w.status = 'active' AND w.trigger_id = %s", [ $step_id ], false ) );
+        global $wpdb;
+        $rows = $wpdb->get_results(
+            $wpdb->prepare( "SELECT w.*, l.graph AS live_graph, l.layout AS live_layout FROM %i w LEFT JOIN %i l ON l.id = w.live_version_id WHERE w.status = 'active' AND w.trigger_id = %s AND w.hidden = 0 ORDER BY w.updated_at DESC, w.id DESC", self::table(), VersionStore::table(), $step_id ),
+            ARRAY_A
+        );
+        return array_map( [ self::class, 'to_array' ], (array) $rows );
     }
 
     /**
@@ -130,8 +145,11 @@ final class WorkflowStore {
      */
     public static function active(): ?array {
         global $wpdb;
-        $rows = self::select( "WHERE w.status = 'active'", [], false );
-        return '' === $wpdb->last_error ? array_map( [ self::class, 'to_array' ], $rows ) : null;
+        $rows = $wpdb->get_results(
+            $wpdb->prepare( "SELECT w.*, l.graph AS live_graph, l.layout AS live_layout FROM %i w LEFT JOIN %i l ON l.id = w.live_version_id WHERE w.status = 'active' AND w.hidden = 0 ORDER BY w.updated_at DESC, w.id DESC", self::table(), VersionStore::table() ),
+            ARRAY_A
+        );
+        return '' === $wpdb->last_error ? array_map( [ self::class, 'to_array' ], (array) $rows ) : null;
     }
 
     /**
@@ -142,7 +160,10 @@ final class WorkflowStore {
      */
     public static function replacing( string $key ): array {
         global $wpdb;
-        $rows = self::select( 'WHERE w.settings LIKE %s', [ '%' . $wpdb->esc_like( (string) wp_json_encode( $key ) ) . '%' ], false );
+        $rows = (array) $wpdb->get_results(
+            $wpdb->prepare( 'SELECT w.*, l.graph AS live_graph, l.layout AS live_layout FROM %i w LEFT JOIN %i l ON l.id = w.live_version_id WHERE w.settings LIKE %s AND w.hidden = 0 ORDER BY w.updated_at DESC, w.id DESC', self::table(), VersionStore::table(), '%' . $wpdb->esc_like( (string) wp_json_encode( $key ) ) . '%' ),
+            ARRAY_A
+        );
         return array_values( array_filter( array_map( [ self::class, 'to_array' ], $rows ), fn( array $workflow ) => in_array( $key, $workflow['settings']['replaces'], true ) ) );
     }
 
@@ -216,15 +237,16 @@ final class WorkflowStore {
     /**
      * New inactive workflow.
      *
-     * @param string $name
-     * @param array  $graph
-     * @param bool   $hidden A broadcast's: left out of every list, count and trigger lookup.
+     * @param string      $name
+     * @param array       $graph
+     * @param bool        $hidden   A broadcast's: left out of every list, count and trigger lookup.
+     * @param string|null $template The library template it is made from.
      * @return array|\WP_Error
      */
-    public static function create( string $name, array $graph, bool $hidden = false ) {
+    public static function create( string $name, array $graph, bool $hidden = false, ?string $template = null ) {
         $id    = 0;
         $saved = self::transaction(
-            function () use ( $name, $graph, $hidden, &$id ) {
+            function () use ( $name, $graph, $hidden, $template, &$id ) {
                 global $wpdb;
                 $time = current_time( 'mysql', true );
                 $ok   = $wpdb->insert(
@@ -236,8 +258,8 @@ final class WorkflowStore {
                         'hidden'     => $hidden ? 1 : 0,
                         'created_at' => $time,
                         'updated_at' => $time,
-                    ],
-                    [ '%s', '%s', '%s', '%d', '%s', '%s' ]
+                    ] + ( null === $template ? [] : [ 'settings' => (string) wp_json_encode( [ 'template' => $template ] ) ] ),
+                    array_merge( [ '%s', '%s', '%s', '%d', '%s', '%s' ], null === $template ? [] : [ '%s' ] )
                 );
                 if ( ! $ok ) {
                     return false;
@@ -560,43 +582,6 @@ final class WorkflowStore {
     private static function row( int $id ): ?array {
         global $wpdb;
         return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', self::table(), $id ), ARRAY_A );
-    }
-
-    /**
-     * Workflow rows joined with their live graph, and with the draft and newest version time when `$with_draft`.
-     *
-     * @param string $where SQL with placeholders for `$args`, on alias `w`.
-     * @param array  $args
-     * @param bool   $with_draft
-     * @param bool   $hidden
-     */
-    private static function select( string $where, array $args, bool $with_draft, bool $hidden = false ): array {
-        global $wpdb;
-        if ( ! $hidden ) {
-            $where = ( '' === $where ? 'WHERE' : $where . ' AND' ) . ' w.hidden = 0';
-        }
-        $versions = VersionStore::table();
-        $columns  = 'w.*, l.graph AS live_graph, l.layout AS live_layout';
-        $joins    = 'LEFT JOIN %i l ON l.id = w.live_version_id';
-        // Table names in the order their %i appear: the columns' subquery, the workflows, then the joins.
-        $before = [];
-        $after  = [ $versions ];
-        if ( $with_draft ) {
-            $columns .= ', d.graph AS draft_graph, d.layout AS draft_layout, d.updated_at AS draft_updated_at, (SELECT MAX(v.updated_at) FROM %i v WHERE v.workflow_id = w.id) AS last_version_at';
-            $joins   .= ' LEFT JOIN %i d ON d.id = w.draft_version_id';
-            $before[] = $versions;
-            $after[]  = $versions;
-        }
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- fixed fragments; $where has placeholders for $args.
-        return $wpdb->get_results(
-            // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- one value per %i and per placeholder of $where.
-            $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- fixed fragments; $where has placeholders for $args.
-                "SELECT {$columns} FROM %i w {$joins} {$where} ORDER BY w.updated_at DESC, w.id DESC",
-                array_merge( $before, [ self::table() ], $after, $args )
-            ),
-            ARRAY_A
-        );
     }
 
     private static function to_array( array $row ): array {

@@ -15,6 +15,7 @@ final class WorkflowSettingsTest extends TestCase {
         ],
         'replaces'      => [],
         'transactional' => false,
+        'template'      => null,
     ];
 
     /**
@@ -49,6 +50,7 @@ final class WorkflowSettingsTest extends TestCase {
                 ],
                 'replaces'      => [],
                 'transactional' => false,
+                'template'      => null,
             ],
             WorkflowSettings::read( '{"runLimit":{"perHour":100,"perDay":null}}' )
         );
@@ -160,6 +162,7 @@ final class WorkflowSettingsTest extends TestCase {
             'null'             => [ null, 'settings' ],
             'nothing'          => [ [], 'settings' ],
             'transactional 1'  => [ [ 'transactional' => 1 ], 'settings' ],
+            'the template'     => [ [ 'template' => 'cart-reminder' ], 'settings' ],
             'another key'      => [ $limit( 1, 1 ) + [ 'other' => 1 ], 'settings' ],
             'a third field'    => [
                 [

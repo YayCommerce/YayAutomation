@@ -34,9 +34,15 @@ final class DueListContractTest extends DueListContract {
 
     protected function settle( string $id ): void {
         unset( $this->plugin->items[ $id ] );
+        do_action( 'yaymatik_due_changed', 'acme_due', $id );
     }
 
     protected function move( string $id, string $due ): void {
         $this->plugin->items[ $id ]['due'] = $due;
+        do_action( 'yaymatik_due_changed', 'acme_due', $id );
+    }
+
+    protected function reporting_trigger(): ?string {
+        return 'acme_due';
     }
 }

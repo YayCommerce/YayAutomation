@@ -4,13 +4,17 @@ namespace YayMatik\Tests\Unit\Core\Runtime;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeClock;
 use YayMatik\Tests\Support\FakeDueItems;
+use YayMatik\Tests\Support\FakeGraphSource;
 use YayMatik\Tests\Support\FakeQueue;
 use YayMatik\Tests\Support\FakeRunRepository;
 use YayMatik\Tests\Support\FakeWorkflows;
 use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
+use YayMatik\Workflow\Core\Runtime\DueFollow;
 use YayMatik\Workflow\Core\Runtime\DueSweep;
 use YayMatik\Workflow\Core\Runtime\DueTiming;
+use YayMatik\Workflow\Core\Runtime\Queue;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Register\Extensions;
@@ -52,7 +56,7 @@ final class DueSweepTest extends TestCase {
     protected function setUp(): void {
         $GLOBALS['yaymatik_test_options'] = [
             'timezone_string'                       => 'Europe/Berlin',
-            'yaymatik_db_version'                   => '20',
+            'yaymatik_db_version'                   => '21',
             // Yesterday's chain finished: no catch-up unless a test asks.
             DueSweep::SWEPT . FakeDueItems::TRIGGER => '2027-03-06',
             DueSweep::SWEPT . 'acme_points_expire'  => '2027-03-06',
@@ -81,7 +85,8 @@ final class DueSweepTest extends TestCase {
             fn( string $id ) => $this->triggers[ $id ] ?? null,
             function ( int $at, string $hook, array $args ) {
                 $this->jobs[] = [ $at, $hook, $args ];
-            }
+            },
+            new DueFollow( $this->runs, new FakeGraphSource(), $this->queue, $this->clock, fn( string $id ) => $this->triggers[ $id ] ?? null )
         );
     }
 
@@ -276,6 +281,50 @@ final class DueSweepTest extends TestCase {
 
         $this->assertSame( [], $this->runs->runs );
         $this->assertSame( [], $this->runs->claims );
+        $this->assertSame( [], $this->runs->links, 'a refused start leaves no link' );
+    }
+
+    public function test_a_started_run_is_linked_to_its_item_and_due_day_before_its_job_is_queued(): void {
+        $runs       = $this->runs;
+        $queue      = new class( $runs ) implements Queue {
+            /** @var array Run id => whether it was linked when its job was queued. */
+            public $linked = [];
+            /** @var FakeRunRepository */
+            private $runs;
+            /**
+             * @param FakeRunRepository $runs
+             */
+            public function __construct( FakeRunRepository $runs ) {
+                $this->runs = $runs;
+            }
+            public function available(): bool {
+                return true;
+            }
+            public function enqueue( int $run_id, ?int $at = null ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- interface signature.
+                $this->linked[ $run_id ] = isset( $this->runs->links[ $run_id ] );
+                return true;
+            }
+            public function reschedule( int $run_id, int $at ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- interface signature.
+                return true;
+            }
+            public function recover( int $run_id ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- interface signature.
+                return true;
+            }
+        };
+        $dispatcher = new Dispatcher( $this->runs, $queue, $this->workflows, function () {}, fn() => null, fn() => [] );
+        $this->items( 2, '2027-03-10' );
+        $page = ( new DueList( $this->clock ) )->page( $this->triggers[ FakeDueItems::TRIGGER ], '2027-03-10', null );
+        $dispatcher->due( $this->triggers[ FakeDueItems::TRIGGER ], $page['items'], '2027-03-10', '2027-03-07', false, self::NOW, new DueFollow( $this->runs, new FakeGraphSource(), $queue, $this->clock, fn() => null ) );
+        $dispatcher->flush();
+
+        $this->assertSame(
+            [
+                1 => true,
+                2 => true,
+            ],
+            $queue->linked
+        );
+        $this->assertSame( [ 9, DueRunStore::hash( FakeDueItems::TRIGGER, '2' ), '2027-03-10' ], $this->runs->links[2] );
     }
 
     public function test_activating_never_fires_for_a_sweep_that_came_before(): void {
@@ -348,6 +397,17 @@ final class DueSweepTest extends TestCase {
         $this->assertSame( '2027-03-06', $this->swept( FakeDueItems::TRIGGER ) );
         $this->assertSame( '2027-03-07', $this->swept( 'acme_points_expire' ) );
         $this->assertCount( 1, $this->runs->runs );
+    }
+
+    public function test_a_page_whose_live_runs_cant_be_read_starts_nothing_and_leaves_the_day_unswept(): void {
+        $this->items( 1, '2027-03-10' );
+        $this->runs->live_fails = true;
+        $this->sweep->page( FakeDueItems::TRIGGER, '2027-03-07', '2027-03-10' );
+
+        $this->assertSame( [], $this->runs->runs );
+        $this->assertSame( [], $this->runs->claims );
+        $this->assertSame( [], $this->pages() );
+        $this->assertSame( '2027-03-06', $this->swept( FakeDueItems::TRIGGER ) );
     }
 
     public function test_a_page_with_no_cursor_to_go_on_from_starts_its_items_and_leaves_the_day_unswept(): void {

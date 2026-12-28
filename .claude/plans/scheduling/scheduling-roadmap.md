@@ -8,7 +8,7 @@ Jack builds; Mike writes the requirements. Status: `draft | todo | doing | done`
 |---|---|---|---|
 | SC1 | Due-date lists from extensions: "what is due between A and B", one indexed range query per list. Plan: [due-dates](due-dates.md), PR a summary: [due-dates-summary](due-dates-summary.md) | — | done |
 | SC2 | N before a date; N after a date if nothing happened. Plan: [due-dates](due-dates.md), PR a summary: [due-dates-summary](due-dates-summary.md) | SC1 | done |
-| SC3 | Yearly and computed dates (birthday, anniversary, expiry). Plan: [due-dates](due-dates.md) | SC2 | todo |
+| SC3 | Yearly and computed dates (birthday, anniversary, expiry). Plan: [due-dates](due-dates.md), [due-dates-yearly](due-dates-yearly.md); summary: [due-dates-yearly-summary](due-dates-yearly-summary.md); computed dates dropped (see the plan's Departures) | SC2 | done |
 | SC4 | Daily sweep for day-based triggers, batches of 200, catch up at most 24 hours, activating never fires for the past, claims deleted a day after their due date. Plan: [due-dates](due-dates.md), PR a summary: [due-dates-summary](due-dates-summary.md) | SC1 | done |
 | SC5 | Stop when the goal happens: a waiting run ends once the customer does what the workflow asks for | — | draft |
 | SC6 | Replenishment: a reorder interval per product; remind before the customer runs out | SC2 | draft |
@@ -16,7 +16,7 @@ Jack builds; Mike writes the requirements. Status: `draft | todo | doing | done`
 | SC8 | Wait until a date found in the run's data, with an offset | — | draft |
 | SC9 | No activity in N days, for any event, not only orders | SC4 | draft |
 | SC10 | Send window: messages wait for allowed hours, days and store days off | — | draft |
-| SC11 | A due date that moves or goes away moves or cancels what is waiting on it. Plan: [due-dates](due-dates.md) | SC1, SC2 | doing |
+| SC11 | A due date that moves or goes away moves or cancels what is waiting on it. Plans: [due-dates](due-dates.md) (checks, PR a), [due-dates-moves](due-dates-moves.md) (moves, PR b), PR b summary: [due-dates-moves-summary](due-dates-moves-summary.md) | SC1, SC2 | done |
 
 ## Requirements: SC5 and later
 

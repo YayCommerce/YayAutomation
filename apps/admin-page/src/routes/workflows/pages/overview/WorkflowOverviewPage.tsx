@@ -225,6 +225,7 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
           }).finally(() => setActivateOpen(false))
         }
         pending={pending}
+        workflowId={workflow.id}
         name={workflow.name}
         hasDraft={!!workflow.draft}
         handovers={workflow.handovers}

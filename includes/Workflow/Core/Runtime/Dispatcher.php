@@ -6,8 +6,8 @@ use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Steps\Trigger;
+use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
-use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Run\DueList;
 use YayMatik\Workflow\Extension\Run\DueUnavailable;
@@ -630,7 +630,7 @@ final class Dispatcher {
     /**
      * Starts the runs one page of a due-date trigger's items needs: for each listening workflow whose fire day for
      * `$due_day` is the run day (or the day before, `$catch_up`), was swept after it was activated, and whose item is still ahead.
-     * Each (workflow, item, due day) is claimed once, with an expiry; a start that is refused gives its claim back.
+     * Each (workflow, item, due day) is claimed once, a yearly item once a year, with an expiry; a start that is refused gives its claim back.
      *
      * @param ExtensionTrigger $trigger
      * @param array[]          $items    From `DueList::page()`, due on `$due_day`.
@@ -638,9 +638,10 @@ final class Dispatcher {
      * @param string           $run_day  The store day the chain sweeps; its fire days are this day and, `$catch_up`, the day before.
      * @param bool             $catch_up Yesterday's list of this trigger didn't finish.
      * @param int              $now
-     * @return int[] `started`, `refused`.
+     * @param DueFollow        $follow
+     * @return int[]|null `started`, `refused`; null when the page's live runs couldn't be read and it started nothing.
      */
-    public function due( ExtensionTrigger $trigger, array $items, string $due_day, string $run_day, bool $catch_up, int $now ): array {
+    public function due( ExtensionTrigger $trigger, array $items, string $due_day, string $run_day, bool $catch_up, int $now, DueFollow $follow ): ?array {
         $counts = [
             'started' => 0,
             'refused' => 0,
@@ -661,30 +662,60 @@ final class Dispatcher {
             if ( ! $takes ) {
                 return $counts;
             }
+            $hashes = [];
             foreach ( $items as $item ) {
-                $args                  = $item['args'];
-                $args[ DueList::FACT ] = $item['day'];
-                $context               = $trigger->context( $args );
-                $refs                  = $context ? $trigger->resolved_refs( $args ) : null;
+                $hashes[] = DueRunStore::hash( $trigger->id(), $item['id'] );
+            }
+            $found = $this->runs->live_due( $hashes, array_map( fn( array $take ) => (int) $take[0]['id'], $takes ) );
+            if ( null === $found ) {
+                // Unread, a run already on an item would be doubled: the chain stops unswept, and the next sweep catches up.
+                return null;
+            }
+            $live = [];
+            foreach ( $found as $run ) {
+                $live[ $run['item_hash'] ][ $run['workflow_id'] ][] = $run;
+            }
+            $type = (string) $trigger->due()['type'];
+            // A workflow with a live run on the item starts none: a waiting one on another date follows this one.
+            foreach ( $items as $item ) {
+                $args    = DueList::facts( $item ) + $item['args'];
+                $context = $trigger->context( $args );
+                $refs    = $context ? $trigger->resolved_refs( $args ) : null;
                 if ( null === $refs ) {
                     continue;
                 }
-                $key  = TriggerClaimStore::due_key( $trigger->id(), $item['id'], $due_day );
-                $refs = [
-                    DueTiming::ITEM      => $item['id'],
-                    DueTiming::CLAIM_KEY => $key,
-                ] + $refs;
                 foreach ( $takes as list( $workflow, $timing, $fire ) ) {
                     $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
-                    if ( ! DueTiming::ahead( $timing['when'], $item, $today, $now ) || ! $trigger->matches( $context, $node['data']['config'] ) ) {
+                    if ( ! DueTiming::ahead( $timing['when'], $item, $today, $now ) ) {
                         continue;
                     }
-                    if ( ! $this->runs->claim_subject( (int) $workflow['id'], $key, 0, DueTiming::expires( $due_day, $fire ) ) ) {
+                    $runs = $live[ DueRunStore::hash( $trigger->id(), $item['id'] ) ][ (int) $workflow['id'] ] ?? [];
+                    if ( DueList::YEARLY === $type ) {
+                        // Another year's run is another occurrence: it neither blocks this one nor follows it.
+                        $runs = array_filter( $runs, fn( array $run ) => 0 === strncmp( (string) $run['due_on'], $due_day, 4 ) );
+                    }
+                    if ( $runs && ! $this->follow_live( $runs, $trigger, $item, $due_day, $follow ) ) {
+                        continue;
+                    }
+                    if ( ! $trigger->matches( $context, $node['data']['config'] ) ) {
+                        continue;
+                    }
+                    list( $key, $expires ) = DueTiming::claim( $type, $trigger->id(), $item['id'], $due_day, $fire );
+                    if ( ! $this->runs->claim_subject( (int) $workflow['id'], $key, 0, $expires ) ) {
                         continue;
                     }
                     $run_id = 0;
                     try {
-                        $run_id = $this->start_run( $workflow, $trigger, $args, null, $refs );
+                        $run_id = $this->start_run(
+                            $workflow,
+                            $trigger,
+                            $args,
+                            null,
+                            [
+                                DueTiming::ITEM      => $item['id'],
+                                DueTiming::CLAIM_KEY => $key,
+                            ] + $refs
+                        );
                     } finally {
                         if ( ! $run_id ) {
                             $this->runs->release_subject( (int) $workflow['id'], $key );
@@ -692,6 +723,8 @@ final class Dispatcher {
                     }
                     if ( $run_id ) {
                         ++$counts['started'];
+                        // Before its job: a move reported once the run is queued finds it. A failed link leaves it to the start check.
+                        $this->runs->link_due( $run_id, (int) $workflow['id'], DueRunStore::hash( $trigger->id(), $item['id'] ), $due_day );
                         $this->queue_run( $run_id );
                     } else {
                         ++$counts['refused'];
@@ -749,6 +782,24 @@ final class Dispatcher {
         } catch ( \Throwable $e ) {
             Logger::error( "Could not start workflows for {$trigger->id()}: " . $e->getMessage(), [ 'args' => self::loggable( $args ) ] );
         }
+    }
+
+    /**
+     * Moves the waiting runs already on this item to `$due_day`; true when they all ended so the item starts fresh (a far move).
+     *
+     * @param array[]          $runs Live, of one workflow.
+     * @param ExtensionTrigger $trigger
+     * @param array            $item
+     * @param string           $due_day
+     * @param DueFollow        $follow
+     */
+    private function follow_live( array $runs, ExtensionTrigger $trigger, array $item, string $due_day, DueFollow $follow ): bool {
+        $ended = true;
+        foreach ( $runs as $run ) {
+            $answer = RunStore::STATUS_WAITING === $run['status'] && $run['due_on'] !== $due_day ? $follow->move( (int) $run['run_id'], $trigger, $item, true ) : DueRunStore::SAME;
+            $ended  = $ended && DueRunStore::ENDED === $answer;
+        }
+        return $ended;
     }
 
     /**

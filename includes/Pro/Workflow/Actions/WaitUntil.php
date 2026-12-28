@@ -85,9 +85,44 @@ class WaitUntil extends Action {
     }
 
     public function run( Scope $scope, array $config ): StepResult {
-        $zone                  = wp_timezone();
+        $until = $this->next( $config, time() );
+        return StepResult::wait( $until, [ 'until' => self::shown( $until ) ] );
+    }
+
+    /**
+     * The shifted time itself when its time and weekday are chosen ones, else the next chosen one; never before now.
+     *
+     * @param array $config
+     * @param int   $shifted
+     * @param int   $now
+     * @param array $output
+     */
+    public function moved_wait( array $config, int $shifted, int $now, array $output ): array {
+        // TimeOfDay::next() takes the first time after its start, so one second earlier lets the shifted time itself count.
+        $until = $this->next( $config, max( $shifted, $now ) - 1 );
+        return [
+            'until'  => $until,
+            'output' => [ 'until' => self::shown( $until ) ] + $output,
+        ];
+    }
+
+    /**
+     * The first chosen time after `$after`.
+     *
+     * @param array $config
+     * @param int   $after
+     */
+    private function next( array $config, int $after ): int {
         list( $hour, $minute ) = array_map( 'intval', explode( ':', $config['time'] ) );
-        $until                 = TimeOfDay::next( time(), $hour, $minute, array_map( 'intval', $config['weekdays'] ), $zone );
-        return StepResult::wait( $until, [ 'until' => ( new \DateTimeImmutable( '@' . $until ) )->setTimezone( $zone )->format( 'Y-m-d H:i' ) ] );
+        return TimeOfDay::next( $after, $hour, $minute, array_map( 'intval', $config['weekdays'] ), wp_timezone() );
+    }
+
+    /**
+     * The `until` output: store time `Y-m-d H:i`.
+     *
+     * @param int $until
+     */
+    private static function shown( int $until ): string {
+        return ( new \DateTimeImmutable( '@' . $until ) )->setTimezone( wp_timezone() )->format( 'Y-m-d H:i' );
     }
 }

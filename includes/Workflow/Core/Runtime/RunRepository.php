@@ -169,20 +169,37 @@ interface RunRepository {
     public function claim_subject( int $workflow_id, string $subject, int $cooldown = 0, ?string $expires_on = null ): bool;
 
     /**
-     * Moves a claim to a new key and runs `$save` (the run's scope), all or nothing.
+     * `DueRunStore::move()`: a due run moved to its item's new date, or ended, decided on its locked row.
      *
-     * @param int      $workflow_id
-     * @param string   $old_key
-     * @param string   $new_key
-     * @param string   $expires_on
-     * @param callable $save fn(): bool.
-     * @return string `TriggerClaimStore::MOVED`, `TAKEN` or `FAILED`.
+     * @param int      $run_id
+     * @param string   $expect
+     * @param callable $build
+     * @return array `[ 'answer', 'scope'? ]`.
      */
-    public function rekey_subject( int $workflow_id, string $old_key, string $new_key, string $expires_on, callable $save ): string;
+    public function move_due( int $run_id, string $expect, callable $build ): array;
 
     /**
      * @param int    $workflow_id
      * @param string $subject
      */
     public function release_subject( int $workflow_id, string $subject ): void;
+
+    /**
+     * Links a due run to its item and due day; false when the write failed.
+     *
+     * @param int    $run_id
+     * @param int    $workflow_id
+     * @param string $item_hash
+     * @param string $due_on
+     */
+    public function link_due( int $run_id, int $workflow_id, string $item_hash, string $due_on ): bool;
+
+    /**
+     * The queued, running and waiting due runs of these items, of these workflows (null: any); null when it couldn't be read.
+     *
+     * @param string[]   $item_hashes
+     * @param int[]|null $workflow_ids
+     * @return array[]|null `[ run_id, workflow_id, item_hash, due_on, status ]` rows.
+     */
+    public function live_due( array $item_hashes, ?array $workflow_ids ): ?array;
 }

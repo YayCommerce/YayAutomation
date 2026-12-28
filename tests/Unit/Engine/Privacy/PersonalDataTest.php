@@ -31,9 +31,11 @@ final class PersonalDataTest extends TestCase {
         $GLOBALS['yaymatik_test_order_ids']       = [ 12 ];
         $GLOBALS['yaymatik_test_users']           = [];
         $GLOBALS['yaymatik_test_comment_queries'] = [];
-        // Carts twice (strict, waiting), then the runs found: 4 an Interval loop over Ann's and Bea's orders, 5 Ann's.
+        // Carts twice (strict, waiting), the ids by index and by subject, then the runs found: 4 an Interval loop over Ann's and Bea's orders, 5 Ann's.
         $this->db->results = [
             [],
+            [],
+            [ '4', '5' ],
             [],
             [
                 [

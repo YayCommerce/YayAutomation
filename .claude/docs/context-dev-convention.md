@@ -10,7 +10,7 @@ Stay on current branch. If on `develop`, branch first: `feature/…`, `fix/…`,
 
 Busy checkout (e.g. a bug fix mid-feature): `git worktree add`, then in it `./run.sh setup && pnpm install && pnpm build && WP_ENV_PORT=8920 pnpm wp-env start` and `./run.sh seed --wp-env`.
 
-Plans: `.claude/plans/<area>/<slug>.md`, committed (a lane's plans on its lane branch). Team practice: `.claude/README.md`.
+Plans: `.claude/plans/<area>/<slug>.md`, committed. Team practice: `.claude/README.md`.
 
 ## Dev Server
 
@@ -34,7 +34,7 @@ Without it, WP loads the prod build in `assets/dist/admin-page/`.
 - `api/` REST client + query hooks · `model/` graph and validation (no React code; step schemas come through `steps/`, whose registry also loads the step forms) · `steps/` one folder per step · `templates/` one folder per template · `pages/` one folder per page · `shared/` code used by two or more pages.
 - Imports go one way: `pages/` → `shared/` → `api/`, `model/`, `steps/`, `templates/`. Pages never import from another page's folder; `shared/` never imports `pages/`; `steps/` and `templates/` never import `pages/` or `shared/`.
 - Bottom layer: `model/` may import `steps/`; `templates/` may import `model/` and `steps/`; `steps/` and `api/` import nothing else from `workflows/`.
-- New template = new folder in `templates/` + one line in `templates/index.ts`. Its `workflow` key groups versions ("Other versions" in the preview) and sets the "Most popular" rank (`workflowRank` in `templates/core/meta.ts`). Email messages are HTML: build them with `emailMessage()` (`templates/core/email.ts`). In development the registry throws if a template's graph has issues.
+- New template = a class in `includes/Workflow/Templates/<Group>/` (Pro: `includes/Pro/…`) extending `Core/Templates/Template`, listed in its module's `template_classes()`. Texts with `__()`, messages with `Chain::email_message()`. `workflow` groups versions and needs a `workflowRank` (`templates/core/meta.ts`). Then `./run.sh meta-fixture` and the golden files.
 - New step = PHP class in `includes/Workflow/Triggers/`, `Conditions/` or `Actions/` implementing the step contract (`Core/Steps/`: label, icon from `StepIcons`, `fields()`, `outputs()`, `summary()`, `run()` → `StepResult`), listed in its module's `triggers()` / `conditions()` / `actions()` (`Modules/`) + TS folder in `steps/` (`defineStep({ id, kind })`: form and checks come from `fields()`; a custom form only for what fields can't draw) + one line in the TS registry. Another plugin's trigger or action needs no TS, an email action included (catalog `email` gives it Preview and Send test): the editor registers it from the catalog. Then `./run.sh meta-fixture`; the parity test checks ids, kinds, stored keys and messages. The graph JSON keeps the key `data.block` (stored data).
 - A PHP step check that fields can't draw (its own `validate()`) shows as the step's issue after a save; a TS form in `steps/<kind>/<id>/` is only for checking it while typing.
 - `steps/core/fields/` holds what step forms share: `StepForm` (drawn from catalog fields), `catalogSchema`, `widgets.tsx`, `RichTextEditor` for `html` fields (classic editor; PHP `AdminPage` calls `wp_enqueue_editor()`), `ConfigField`, `VariablePicker` / `InsertVariable`, and the per-step contexts `feedback`, `variableScope`, `emailTools`.

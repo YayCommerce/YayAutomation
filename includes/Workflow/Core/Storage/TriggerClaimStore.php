@@ -8,11 +8,6 @@ defined( 'ABSPATH' ) || exit;
 /** "This workflow already started for this subject", kept for as long as the workflow exists; a trigger with a cooldown may claim it again later. */
 final class TriggerClaimStore {
 
-    /** `rekey()`'s answers. */
-    public const MOVED  = 'moved';
-    public const TAKEN  = 'taken';
-    public const FAILED = 'failed';
-
     /**
      * @param int         $workflow_id
      * @param string      $subject
@@ -67,57 +62,10 @@ final class TriggerClaimStore {
      *
      * @param string $trigger_id
      * @param string $item_id
-     * @param string $due_day Store date `Y-m-d`.
+     * @param string $due_day Store date `Y-m-d`, or the year `YYYY` of a yearly item.
      */
     public static function due_key( string $trigger_id, string $item_id, string $due_day ): string {
         return 'due:' . hash( 'sha256', $trigger_id . '|' . $item_id . '|' . $due_day );
-    }
-
-    /**
-     * Moves a run's claim to a new key and saves its scope, all or nothing.
-     *
-     * An insert first, not an UPDATE: an update onto a held key is a duplicate-key error a failed query can't be told from,
-     * and one that matches no row (the old claim expired) would read as taken.
-     *
-     * @param int      $workflow_id
-     * @param string   $old_key
-     * @param string   $new_key
-     * @param string   $expires_on
-     * @param callable $save Saves the run's scope; false when it failed.
-     * @return string MOVED; TAKEN when another claim holds the new key (nothing written); FAILED when a query failed (nothing written).
-     */
-    public static function rekey( int $workflow_id, string $old_key, string $new_key, string $expires_on, callable $save ): string {
-        global $wpdb;
-        $taken = false;
-        $done  = Transaction::run(
-            function () use ( $wpdb, $workflow_id, $old_key, $new_key, $expires_on, $save, &$taken ): bool {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write; the unique key decides who wins.
-                $inserted = $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (workflow_id, subject, claimed_at, expires_on) VALUES (%d, %s, %s, %s)', self::table(), $workflow_id, $new_key, gmdate( 'Y-m-d H:i:s' ), $expires_on ) );
-                if ( false === $inserted ) {
-                    return false;
-                }
-                if ( 0 === $inserted ) {
-                    // True, so the empty transaction commits without Transaction's "Could not" log.
-                    $taken = true;
-                    return true;
-                }
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write.
-                $deleted = $wpdb->delete(
-                    self::table(),
-                    [
-                        'workflow_id' => $workflow_id,
-                        'subject'     => $old_key,
-                    ],
-                    [ '%d', '%s' ]
-                );
-                return false !== $deleted && false !== $save();
-            },
-            'move a due claim to its new date'
-        );
-        if ( ! $done ) {
-            return self::FAILED;
-        }
-        return $taken ? self::TAKEN : self::MOVED;
     }
 
     /**
@@ -187,8 +135,8 @@ final class TriggerClaimStore {
         if ( ! $ids ) {
             return 0;
         }
-        // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- own table; Schema::in() gives one %d per id.
-        $done = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . Schema::in( count( $ids ) ) . ')', array_merge( [ self::table() ], $ids ) ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table.
+        $done = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE id IN (' . implode( ',', array_fill( 0, count( $ids ), '%d' ) ) . ')', array_merge( [ self::table() ], $ids ) ) );
         if ( false === $done ) {
             Logger::error( 'Could not delete claims of deleted workflows: ' . $wpdb->last_error );
         }

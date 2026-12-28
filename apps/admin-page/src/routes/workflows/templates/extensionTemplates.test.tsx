@@ -41,7 +41,7 @@ const emailStep = {
   outputs: [{ key: 'to', label: 'Sent to', type: 'string' }],
 };
 
-/** As PHP `Catalog::templates()` sends it. */
+/** As PHP `TemplateRegistry::to_client()` sends it. */
 const welcome: WorkflowTemplate = {
   id: 'acme_rewards_welcome_bonus',
   name: 'Welcome bonus points',
@@ -130,7 +130,7 @@ async function withAcme(template = welcome) {
             }
           : item,
       ),
-      templates: [template],
+      templates: [...meta.automation.templates, template],
     },
   } as unknown as Window['yayMatikMeta'];
   return {

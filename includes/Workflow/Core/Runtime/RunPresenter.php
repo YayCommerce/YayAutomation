@@ -21,6 +21,9 @@ use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\DataItems\OrderItemData;
 use YayMatik\Workflow\DataItems\ProductData;
+use YayMatik\Workflow\Extension\Health\StepIndex;
+use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
+use YayMatik\Workflow\Extension\Run\DueList;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -242,17 +245,41 @@ final class RunPresenter {
                 $body[ (string) $node['parentId'] ][] = $id;
             }
         }
+        $waiting = 'waiting' === ( $run['status'] ?? '' );
+        $marker  = (array) ( $run['position']['retry'] ?? [] );
+        $held    = $waiting && ! empty( $marker['hold'] );
         return [
             'types'   => $types,
             'configs' => $configs,
             'retries' => $retries,
-            // The row waiting for its next try, and when.
-            'retry'   => 'waiting' === ( $run['status'] ?? '' ) ? (int) ( $run['position']['retry']['row'] ?? 0 ) : 0,
+            // The row waiting for its next try, and when; a held row spent no try.
+            'retry'   => $waiting && ! $held ? (int) ( $marker['row'] ?? 0 ) : 0,
             'next'    => self::iso( $run['wait_until'] ?? null ),
+            'held'    => $held ? (int) ( $marker['row'] ?? 0 ) : 0,
+            'hold'    => $held ? self::hold( $run ) : null,
             'body'    => $body,
             'frames'  => (array) ( $run['position']['frames'] ?? [] ),
             'page'    => $page,
             'labels'  => new \ArrayObject(),
+        ];
+    }
+
+    /**
+     * A held row's wait: until when, and the new date of what is due, named as its trigger, or its index entry when it is off.
+     *
+     * @param array $run
+     */
+    private static function hold( array $run ): array {
+        $trigger = StepRegistry::get( (string) $run['trigger_id'] );
+        $label   = $trigger instanceof ExtensionTrigger && $trigger->due() ? (string) $trigger->due()['label'] : null;
+        if ( null === $label ) {
+            $entry = StepIndex::get( (string) $run['trigger_id'] );
+            $label = (string) ( $entry['facts'][ DueList::FACT ] ?? __( 'The due date', 'yaymatik-automation-for-woocommerce' ) );
+        }
+        return [
+            'until' => self::iso( $run['wait_until'] ?? null ),
+            'label' => $label,
+            'date'  => (string) ( $run['scope']['trigger'][ DueList::FACT ] ?? '' ),
         ];
     }
 
@@ -274,6 +301,7 @@ final class RunPresenter {
                     'handleLabel' => self::handle_label( $row, $def, $context ),
                     'retries'     => $context['retries'][ $step_id ] ?? 0,
                     'nextTryAt'   => $context['retry'] && (int) $row['id'] === $context['retry'] ? $context['next'] : null,
+                    'held'        => $context['held'] && (int) $row['id'] === $context['held'] ? $context['hold'] : null,
                 ];
                 if ( ! $def instanceof Container ) {
                     return $shaped;

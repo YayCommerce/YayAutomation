@@ -111,7 +111,7 @@ final class TagActionsTest extends TestCase {
         $this->assertCount( 1, $fired );
         $this->assertSame( 'g@x.test', $fired[0]['email'] );
         $this->assertStringContainsString( "SELECT id, 'customer', 0, 'g@x.test'", $this->writes()[0] );
-        $this->assertStringContainsString( "( object_id = 0 AND email = 'g@x.test' )", $this->writes()[1] );
+        $this->assertStringContainsString( "( 'g@x.test' <> '' AND object_id = 0 AND email = 'g@x.test' )", $this->writes()[1] );
     }
 
     public function test_they_wont_act_without_someone_to_tag(): void {

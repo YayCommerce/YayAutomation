@@ -7,12 +7,6 @@ declare module '@edition/steps' {
   export const steps: Step[];
 }
 
-declare module '@edition/templates' {
-  import type { WorkflowTemplate } from '@yaymatik/types';
-
-  export const templates: WorkflowTemplate[];
-}
-
 declare module '@edition/criteria' {
   /** What the condition form offers beside a flat list of rules with fixed values; custom field rules come with their data fields. */
   export const criteriaFeatures: { groups: boolean; variables: boolean };
