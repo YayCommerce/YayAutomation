@@ -9,6 +9,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | Id | Kind | Category | Config keys | Output keys | Tier |
 |---|---|---|---|---|---|
 | `ab_split` | condition | — | `variants` | — | pro |
+| `add_brevo_contact` | action | `customer` | `account`, `list`, `email`, `first_name`, `last_name` | — | pro |
 | `add_customer_tag` | action | `customer` | `tag`, `name` | `changed` | lite |
 | `add_mailchimp_contact` | action | `customer` | `account`, `audience`, `email`, `first_name`, `last_name`, `tags`, `double_opt_in` | — | pro |
 | `add_mailchimp_tags` | action | `customer` | `account`, `audience`, `email`, `tags` | — | pro |
@@ -53,6 +54,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `send_slack_message` | action | `flow` | `post_with`, `account`, `url`, `send_to`, `channel`, `person`, `message`, `thread` | — | pro |
 | `send_telegram_message` | action | `flow` | `account`, `chat`, `message` | — | pro |
 | `send_to_zapier_make` | action | `flow` | `url` | — | pro |
+| `send_twilio_sms` | action | `customer` | `account`, `from`, `to`, `message` | — | pro |
 | `set_variable` | action | `flow` | `name`, `type`, `value` | `value` | lite |
 | `stop` | action | `flow` | `reason` | — | lite |
 | `switch` | condition | — | `cases` | — | lite |

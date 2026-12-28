@@ -37,6 +37,8 @@ final class ProCatalog {
         'send_telegram_message'        => 'action',
         'add_mailchimp_contact'        => 'action',
         'add_mailchimp_tags'           => 'action',
+        'add_brevo_contact'            => 'action',
+        'send_twilio_sms'              => 'action',
         'ab_split'                     => 'condition',
     ];
 
@@ -114,11 +116,13 @@ final class ProCatalog {
             'send_telegram_message'        => [ __( 'Send Telegram message', 'yaymatik-automation-for-woocommerce' ), [] ],
             'add_mailchimp_contact'        => [ __( 'Add or update Mailchimp contact', 'yaymatik-automation-for-woocommerce' ), [] ],
             'add_mailchimp_tags'           => [ __( 'Add Mailchimp tags', 'yaymatik-automation-for-woocommerce' ), [] ],
+            'add_brevo_contact'            => [ __( 'Add or update Brevo contact', 'yaymatik-automation-for-woocommerce' ), [] ],
+            'send_twilio_sms'              => [ __( 'Send SMS (Twilio)', 'yaymatik-automation-for-woocommerce' ), [] ],
             'ab_split'                     => [ __( 'A/B split', 'yaymatik-automation-for-woocommerce' ), [] ],
         ];
         list( $label, $outputs ) = $names[ $id ];
         return [
-            'module'  => in_array( $id, [ 'wait_until', 'ab_split', 'webhook_received', 'send_http_request', 'send_to_zapier_make', 'send_slack_message', 'send_discord_message', 'send_google_chat_message', 'send_telegram_message', 'add_mailchimp_contact', 'add_mailchimp_tags' ], true ) ? 'yaymatik' : 'woocommerce',
+            'module'  => in_array( $id, [ 'wait_until', 'ab_split', 'webhook_received', 'send_http_request', 'send_to_zapier_make', 'send_slack_message', 'send_discord_message', 'send_google_chat_message', 'send_telegram_message', 'add_mailchimp_contact', 'add_mailchimp_tags', 'add_brevo_contact', 'send_twilio_sms' ], true ) ? 'yaymatik' : 'woocommerce',
             'plugin'  => self::PLUGIN,
             'kind'    => self::STEPS[ $id ],
             'label'   => $label,
