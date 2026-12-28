@@ -1934,6 +1934,13 @@
                         "default": 90,
                         "min": 7,
                         "max": 730
+                    },
+                    {
+                        "key": "stop_on_order",
+                        "type": "toggle",
+                        "label": "Stop when the customer orders again",
+                        "help": "Ends a waiting run when the customer places a new order (any status except pending payment, failed, cancelled or draft). Checked when the run resumes after a Wait. Runs already waiting keep the setting they started with.",
+                        "default": true
                     }
                 ],
                 "outputs": []

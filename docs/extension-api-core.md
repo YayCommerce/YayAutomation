@@ -22,7 +22,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `checkout_abandoned` | trigger | `cart` | — | — | lite |
 | `condition` | condition | — | `match`, `rules` | `result` | lite |
 | `customer_account_created` | trigger | `customer` | — | — | lite |
-| `customer_inactive` | trigger | `customer` | `days` | — | pro |
+| `customer_inactive` | trigger | `customer` | `days`, `stop_on_order` | — | pro |
 | `customer_logged_in` | trigger | `customer` | `when`, `days` | — | pro |
 | `customer_order_count_reaches` | trigger | `customer` | `count` | — | pro |
 | `customer_tag_added` | trigger | `customer` | `tag`, `name` | — | lite |

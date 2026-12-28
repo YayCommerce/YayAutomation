@@ -2,9 +2,12 @@
 namespace YayMatik\Tests\Unit\Core\Runtime;
 
 use PHPUnit\Framework\TestCase;
+use YayMatik\Pro\Workflow\Triggers\CustomerInactive;
 use YayMatik\Tests\Support\FakeContainer;
+use YayMatik\Tests\Support\FakeOrder;
 use YayMatik\Tests\Support\FakeStep;
 use YayMatik\Tests\Support\LoopRuns;
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Runtime\Cancellation;
 use YayMatik\Workflow\Core\Runtime\Replay;
@@ -51,6 +54,7 @@ final class ReplayTest extends TestCase {
     }
 
     protected function tearDown(): void {
+        FakeOrder::$found = [];
         unset( $GLOBALS['yaymatik_test_options'] );
         $built = new \ReflectionProperty( Settings::class, 'all' );
         $built->setAccessible( true );
@@ -130,6 +134,61 @@ final class ReplayTest extends TestCase {
         $this->assertSame( 'completed', $this->slice( $id ) );
         $this->assertSame( [], $this->runs->started_queries, 'neither counts a start' );
         $this->assertSame( [], $this->runs->refused_starts );
+    }
+
+    public function customer_since(): array {
+        return [
+            'ordered since' => [ 20, 'cancelled', 'The customer placed order #20.', 0 ],
+            'no new order'  => [ 0, 'completed', null, 1 ],
+        ];
+    }
+
+    /**
+     * A replay is woken: a customer who ordered since ends a Customer inactive run, one who didn't lets it go on.
+     *
+     * @dataProvider customer_since
+     * @param int         $newer
+     * @param string      $status
+     * @param string|null $error
+     * @param int         $acts
+     */
+    public function test_a_replayed_inactive_run_checks_for_a_newer_order( int $newer, string $status, ?string $error, int $acts ): void {
+        if ( ! class_exists( CustomerInactive::class ) ) {
+            $this->markTestSkipped( 'A Pro trigger.' );
+        }
+        FakeOrder::$found[12]               = new FakeOrder(
+            [
+                'id'   => 12,
+                'type' => 'shop_order',
+            ]
+        );
+        FakeOrder::$found[20]               = new FakeOrder(
+            [
+                'id'           => 20,
+                'type'         => 'shop_order',
+                'order_number' => '20',
+            ]
+        );
+        $this->steps['customer_inactive'] = new CustomerInactive( fn() => $newer );
+        $this->plain();
+        $this->graphs->graphs[3]['nodes'][0]['data']['config'] = [ 'stop_on_order' => true ];
+        $id = $this->runs->create_run(
+            [
+                'workflow_id' => 9,
+                'version_id'  => 3,
+                'trigger_id'  => 'customer_inactive',
+                'subject'     => 'order:12',
+                'scope'       => [ 'trigger' => [ 'order' => ( new Ref( 'order', 5 ) )->to_json() ] ],
+            ]
+        );
+        $this->runs->claim_run( $id, [ 'queued' ] );
+        $this->assertSame( 'failed', $this->slice( $id ), 'a fresh run is not checked against newer orders' );
+
+        $this->assertNull( $this->replay()->run( $this->runs->find_run( $id ) ) );
+        $this->breaks = false;
+        $this->assertSame( $status, $this->slice( $id ) );
+        $this->assertSame( $error, $this->runs->find_run( $id )['error'] );
+        $this->assertSame( $acts, $this->steps['act']->runs );
     }
 
     public function test_a_second_click_starts_nothing_more(): void {

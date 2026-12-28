@@ -471,4 +471,27 @@ describe('a workflow saved before a trigger had its newer settings', () => {
     expect(editor.form.state.isDirty).toBe(false);
     expect(editor.form.state.values.graph).toEqual(graph);
   });
+
+  it.runIf(pro)('opens Customer inactive with "Stop when the customer orders again" off and changes nothing', () => {
+    const graph = savedWith('customer_inactive', { days: 90 });
+    const editor = mount(graph, 'trigger');
+
+    expect(switchState('Stop when the customer orders again')).toBe('false');
+    expect(editor.form.state.isDirty).toBe(false);
+    expect(editor.form.state.values.graph).toEqual(graph);
+  });
+
+  it.runIf(pro).each([
+    [{ days: 90 }, false],
+    [{ days: 30 }, true],
+  ])('asks before swapping Customer inactive saved as %j: %s', (config, asks) => {
+    const editor = mount(savedWith('customer_inactive', config), 'trigger');
+    act(() => editor.panel.setPanel({ nodeId: 'trigger', picking: true }));
+    const button = (label: string) =>
+      [...container.querySelectorAll('button')].find((el) => el.textContent?.includes(label))!;
+    act(() => button('WooCommerce').click());
+    act(() => button('Order created').click());
+
+    expect(document.body.textContent?.includes('Change the trigger?')).toBe(asks);
+  });
 });

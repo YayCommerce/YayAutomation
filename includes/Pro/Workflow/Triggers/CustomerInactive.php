@@ -1,7 +1,9 @@
 <?php
 namespace YayMatik\Pro\Workflow\Triggers;
 
+use YayMatik\Pro\Workflow\Core\Data\LastOrder;
 use YayMatik\Workflow\Triggers\OrderTrigger;
+use YayMatik\Workflow\Core\Runtime\Cancellation;
 use YayMatik\Workflow\Core\Steps\Field;
 
 defined( 'ABSPATH' ) || exit;
@@ -10,6 +12,16 @@ defined( 'ABSPATH' ) || exit;
 class CustomerInactive extends OrderTrigger {
 
     public const ID = 'customer_inactive';
+
+    /** @var callable fn( \WC_Order $order ): int, see `LastOrder::newer()`. */
+    private $newer;
+
+    /**
+     * @param callable|null $newer Null = `LastOrder::newer()`.
+     */
+    public function __construct( ?callable $newer = null ) {
+        $this->newer = $newer ?? [ LastOrder::class, 'newer' ];
+    }
 
     public function id(): string {
         return self::ID;
@@ -45,6 +57,9 @@ class CustomerInactive extends OrderTrigger {
                 ->default( 90 )
                 ->min( 7 )
                 ->max( 730 ),
+            Field::toggle( 'stop_on_order', __( 'Stop when the customer orders again', 'yaymatik-automation-for-woocommerce' ) )
+                ->default( true )
+                ->help( __( 'Ends a waiting run when the customer places a new order (any status except pending payment, failed, cancelled or draft). Checked when the run resumes after a Wait. Runs already waiting keep the setting they started with.', 'yaymatik-automation-for-woocommerce' ) ),
         ];
     }
 
@@ -54,16 +69,44 @@ class CustomerInactive extends OrderTrigger {
     }
 
     /**
-     * Whole days: the field rules only check the range.
+     * Whole days: the field rules only check the range. A missing stop setting is off, unlike a new trigger's.
      *
      * @param mixed $config
      */
     public function sanitize( $config ): array {
+        $raw    = $config;
         $config = Field::sanitize_all( $this->fields(), $config );
         if ( is_numeric( $config['days'] ) ) {
             $config['days'] = (int) round( $config['days'] );
         }
+        // `Field` reads a missing toggle as its default, on: a workflow saved before the setting existed must keep going.
+        $config['stop_on_order'] = is_array( $raw ) && ! empty( $raw['stop_on_order'] );
         return $config;
+    }
+
+    /**
+     * With the setting on, a newer real order of the customer ends the run, checked once each time it wakes.
+     *
+     * @param string $subject
+     * @param array  $config
+     * @param bool   $woke
+     */
+    public function stop_reason( string $subject, array $config, bool $woke ): ?string {
+        if ( ! $woke || empty( $config['stop_on_order'] ) ) {
+            return null;
+        }
+        $order = self::order( (int) substr( $subject, strlen( 'order:' ) ) );
+        // Gone: the next step's refs skip the run. Anonymized: its billing email is no longer the person.
+        if ( ! $order || $order->get_meta( '_anonymized' ) ) {
+            return null;
+        }
+        try {
+            $newer = (int) ( $this->newer )( $order );
+        } catch ( \Throwable $e ) {
+            // A failed read never ends a run.
+            return null;
+        }
+        return $newer > 0 ? Cancellation::customer_ordered( $newer ) : null;
     }
 
     public function listen( callable $emit ): void {

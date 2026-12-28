@@ -155,7 +155,8 @@
             "kind": "trigger",
             "category": "customer",
             "config": [
-                "days"
+                "days",
+                "stop_on_order"
             ],
             "outputs": [],
             "tier": "pro"

@@ -577,6 +577,168 @@ foreach ( [
 }
 $ok( 2 === count( $coupons ), 'both versions active: one customer gets both, the known limit' );
 
+// Stop when the customer orders again: checked when a run wakes, never on a fresh one.
+$stop_days = CHECK_DAYS + 100;
+$stopping  = function ( bool $stop, array $middle, int $days ) use ( &$flows ): int {
+    $graph   = [
+        'nodes' => [
+            [
+                'id'       => 'trigger',
+                'kind'     => 'trigger',
+                'position' => [
+                    'x' => 0,
+                    'y' => 0,
+                ],
+                'data'     => [
+                    'block'  => 'customer_inactive',
+                    'config' => [
+                        'days'          => $days,
+                        'stop_on_order' => $stop,
+                    ],
+                ],
+            ],
+            [
+                'id'       => 'middle',
+                'kind'     => 'action',
+                'position' => [
+                    'x' => 0,
+                    'y' => 200,
+                ],
+                'data'     => $middle,
+            ],
+            [
+                'id'       => 'note',
+                'kind'     => 'action',
+                'position' => [
+                    'x' => 0,
+                    'y' => 400,
+                ],
+                'data'     => [
+                    'block'  => 'add_order_note',
+                    'config' => [
+                        'note' => 'check-winback stop',
+                        'type' => 'private',
+                    ],
+                ],
+            ],
+        ],
+        'edges' => [
+            [
+                'id'     => 'e1',
+                'source' => 'trigger',
+                'target' => 'middle',
+            ],
+            [
+                'id'     => 'e2',
+                'source' => 'middle',
+                'target' => 'note',
+            ],
+        ],
+    ];
+    $created = WorkflowStore::create( 'check-winback stop', $graph );
+    if ( ! is_array( $created ) ) {
+        WP_CLI::error( 'Could not create a temporary workflow.' );
+    }
+    $flows[] = (int) $created['id'];
+    WorkflowStore::activate( (int) $created['id'] );
+    return (int) $created['id'];
+};
+$wait     = [
+    'block'  => 'wait',
+    'config' => [
+        'delay' => [
+            'value' => 1,
+            'unit'  => 'days',
+        ],
+    ],
+];
+$stop_on  = $stopping( true, $wait, $stop_days );
+$stop_off = $stopping( false, $wait, $stop_days );
+$work     = function ( int $run_id ): void {
+    as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run_id ], ActionSchedulerQueue::GROUP );
+    Runtime::worker()->run( $run_id );
+};
+$wake     = function ( int $run_id ) use ( $wpdb, $work ): array {
+    $wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ], [ 'id' => $run_id ] );
+    $work( $run_id );
+    $run = RunStore::find( $run_id );
+    return [ $run['status'], $run['error'] ];
+};
+$stop_age = ( $stop_days + 1 ) * CHECK_DAY;
+$cases    = [];
+foreach ( [ 'pending', 'failed', 'cancelled', 'checkout-draft', 'on-hold', 'anonymized' ] as $what ) {
+    $email           = $person();
+    $cases[ $what ] = [ $email, $order( $email, $stop_age ) ];
+}
+$account               = $user();
+$account_email         = $person();
+$cases['account']      = [ $account_email, $order( $account_email, $stop_age, 'completed', $account ) ];
+$older_email           = $person();
+$order( $older_email, $stop_age + 3 * CHECK_DAY );
+$cases['trigger gone'] = [ $older_email, $order( $older_email, $stop_age ) ];
+$sweep();
+
+$waiting = true;
+foreach ( $cases as $what => list( , $old_id ) ) {
+    foreach ( [ $stop_on, $stop_off ] as $flow_id ) {
+        $run_id = $run_of( $flow_id, $old_id );
+        $work( $run_id );
+        $waiting = $waiting && $run_id && 'waiting' === RunStore::find( $run_id )['status'];
+    }
+}
+$ok( $waiting, 'stop: every case started on both workflows and waits' );
+
+foreach ( [ 'pending', 'failed', 'cancelled', 'checkout-draft' ] as $status ) {
+    $order( $cases[ $status ][0], 0, $status );
+    $ok( [ 'completed', null ] === $wake( $run_of( $stop_on, $cases[ $status ][1] ) ), "stop: a newer {$status} order, the run goes on" );
+}
+$newer_id = $order( $cases['on-hold'][0], 0, 'on-hold' );
+$ok( [ 'cancelled', "The customer placed order #{$newer_id}." ] === $wake( $run_of( $stop_on, $cases['on-hold'][1] ) ), 'stop: a newer on-hold order by email, Cancelled with its number' );
+$ok( [ 'completed', null ] === $wake( $run_of( $stop_off, $cases['on-hold'][1] ) ), 'stop: the same with the setting off goes on' );
+$newer_id = $order( $person(), 0, 'on-hold', $account );
+$ok( [ 'cancelled', "The customer placed order #{$newer_id}." ] === $wake( $run_of( $stop_on, $cases['account'][1] ) ), 'stop: a newer order by the account with another email, Cancelled' );
+$anonymized = wc_get_order( $order( $cases['anonymized'][0], 0, 'on-hold' ) );
+$anonymized->update_meta_data( '_anonymized', 'yes' );
+$anonymized->save();
+$ok( [ 'completed', null ] === $wake( $run_of( $stop_on, $cases['anonymized'][1] ) ), 'stop: a newer anonymized order, the run goes on' );
+wc_get_order( $cases['trigger gone'][1] )->update_status( 'cancelled' );
+$ok( [ 'completed', null ] === $wake( $run_of( $stop_on, $cases['trigger gone'][1] ) ), 'stop: the trigger order cancelled, an older completed one left, the run goes on' );
+
+// A replay is woken: a failed run whose customer ordered since ends Cancelled; one who didn't runs.
+$stop_days    += 10;
+$stop_age      = ( $stop_days + 1 ) * CHECK_DAY;
+$replayed      = $stopping(
+    true,
+    [
+        'block'  => 'send_email',
+        'config' => [
+            'to'      => '{{ customer.email }}',
+            'subject' => 'check-winback stop',
+            'heading' => 'check-winback',
+            'message' => '<p>check-winback</p>',
+        ],
+    ],
+    $stop_days
+);
+$ordered_email = $person();
+$ordered_old   = $order( $ordered_email, $stop_age );
+$quiet_old     = $order( $person(), $stop_age );
+$sweep();
+$mail_fails = fn() => false;
+add_filter( 'pre_wp_mail', $mail_fails, PHP_INT_MAX );
+$work( $run_of( $replayed, $ordered_old ) );
+$work( $run_of( $replayed, $quiet_old ) );
+remove_filter( 'pre_wp_mail', $mail_fails, PHP_INT_MAX );
+$ok( 'failed' === RunStore::find( $run_of( $replayed, $ordered_old ) )['status'] && 'failed' === RunStore::find( $run_of( $replayed, $quiet_old ) )['status'], 'replay: both runs failed at the email' );
+$newer_id = $order( $ordered_email, HOUR_IN_SECONDS, 'processing' );
+foreach ( [ $ordered_old, $quiet_old ] as $old_id ) {
+    $ok( null === Runtime::replay()->run( RunStore::find( $run_of( $replayed, $old_id ) ) ), "replay: order #{$old_id}'s run accepted" );
+    $work( $run_of( $replayed, $old_id ) );
+}
+$ended = RunStore::find( $run_of( $replayed, $ordered_old ) );
+$ok( 'cancelled' === $ended['status'] && "The customer placed order #{$newer_id}." === $ended['error'], 'replay: the customer ordered since, Cancelled with the order number' );
+$ok( 'completed' === RunStore::find( $run_of( $replayed, $quiet_old ) )['status'], 'replay: no newer order, the run goes on' );
+
 // Preview: the newest paid order, or sample data without one.
 $newest  = wc_get_order( $order( $person(), 0, 'processing' ) );
 $graph   = WorkflowStore::find( $discount_flow )['graph'];
