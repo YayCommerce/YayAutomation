@@ -515,20 +515,9 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 ## SQ. SQL readable where it runs
 
-**Decision.** Every query is a literal string at the `$wpdb->prepare()` call. Only an `IN (…)` list is built there, written inline as `implode( ',', array_fill( 0, count( $ids ), '%d' ) )`. No SQL in variables, helpers or arguments. A store has one method per real use, with its WHERE written out, not a generic filter. No `phpcs:ignore` or `phpcs:disable` for the prepared-SQL checks.
+**Decision.** Every query is a literal at its `$wpdb->prepare()` call; an `IN (…)` list is written inline as `implode( ',', array_fill( … ) )`. No SQL in variables, helpers or arguments, and no ignore for the prepared-SQL checks.
 
-**Why.**
-- WordPress.org's review flagged `{$filter}` and `Schema::in()`: its scanner can't see that they only add placeholders, and the ignore comments that hid them read as hiding something.
-- WordPress coding standards know the inline `array_fill` pattern, so the checks pass without an exception.
-- Gate 8 of `check-wporg.sh` runs those checks on the zip with every ignore left out.
-
-**Rejected.**
-- A placeholder helper (`Schema::in()`): shorter lines, but each call needed three ignore codes.
-- A generic `list( $args )` filter: one caller, and a WHERE built from pieces.
-
-**Cost.**
-- Longer lines, and near-duplicate SELECTs where two methods differ only in their WHERE.
-- Lookups that used a subquery passed as SQL now collect ids first: one more small query on the privacy, cancel and step-error paths.
+**Why.** WordPress.org's review flagged `Schema::in()` and `{$filter}`: its scanner can't see that they only add placeholders. Gate 8 of `check-wporg.sh` checks this on the zip.
 
 ## EX. Extension API v1
 

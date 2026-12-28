@@ -113,8 +113,8 @@ Use this table when a WordPress.org review email arrives. Find its heading, then
 - [ ] **S7. User values in markup are allow-listed.**
   How: find values from shortcode attributes, block attributes or query strings that go into class names, block comments or attributes. Check them against a fixed array with `in_array( $x, $allowed, true )` or use `sanitize_key()`.
 
-- [ ] **S8. SQL is prepared and readable.**
-  How: `grep -rn "\$wpdb->" | grep -v prepare`. Any query that contains a variable must use `$wpdb->prepare()`, with the SQL a literal at the call: no SQL in variables or helpers, no ignore for the prepared-SQL checks (gate 8 of `check-wporg.sh`). A refused nonce answers with an error.
+- [ ] **S8. SQL is prepared.**
+  How: `grep -rn "\$wpdb->" | grep -v prepare`. Any query that contains a variable must use `$wpdb->prepare()`. Gate 8 of `check-wporg.sh` checks the SQL is readable.
 
 - [ ] **S9. Direct file access is blocked.**
   How: `grep -rL "ABSPATH" --include=*.php includes/` lists the PHP files that have no guard.
