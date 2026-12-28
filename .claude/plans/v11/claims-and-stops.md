@@ -183,6 +183,12 @@ A–E as settled in the brief, plus:
 7. Neither setting shows on the trigger card; both summary msgids stay (Jack, Dec 28).
 5. The stop check runs once per wake (`$woke`), never on a fresh run, and never on later steps of the same slice; carts unchanged.
 6. "Ordered" = `LastOrder::newer()`, shared with the sweep; newer by date, then id; anonymized orders don't count.
+8. Kept as they are (Jack, Dec 28):
+   - The help text says "after a Wait" only, though the check also runs after a retry, a hold and a replay.
+   - A run with no Wait can end Cancelled after a yield (`$woke` is true on any slice with a position).
+   - An account order checks only its own billing email's claim.
+   - An anonymized latest order hides an older real one after the trigger order.
+   - An expired claim blocks until the daily cleanup deletes it.
 
 ## Deviations
 
@@ -239,7 +245,7 @@ Start: `./run.sh seed --wp-env` done. No active workflow on Order status changed
 12. Not a real order. Place a guest order with `inactive2@example.test`; set **Date created** 92 days ago, **Status** Completed → **Update**. In **Tools** → **Scheduled Actions** → **Pending**, run the rows found by `yaymatik_inactive_sweep`, then `yaymatik_inactive_sweep_batch`, then the newest `yaymatik_run`, as in step 10. → A new run, Status "Waiting until …"; note its id from `?run=` as in step 10. **WooCommerce** → **Orders** → **Add order**: billing email `inactive2@example.test`, **Status** Pending payment → **Create**. Run `./run.sh wake-run --wp-env <that run id> <tomorrow as Y-m-d>`. → It prints completed; the old order gets "came back?".
 
 **D. accepts_marketing**
-13. Open the editor of the workflow from step 2, **Add step** → **Condition**, field `Customer can receive marketing emails` is true. → The picker lists it apart from "Customer opted in to marketing emails", with its help. Click **Run test** on the order from step 3. → The condition passes. **YayMatik** → **Settings**, turn **Only email customers who opted in** on → **Save changes**. **Run test** again → the condition fails (that customer never opted in). Turn it back off → **Save changes**.
+13. Open the editor of the workflow from step 2, **Add step** → **Condition**, field `Customer can receive marketing emails` is true. → The picker lists it apart from "Customer opted in to marketing emails", with its help. Click **Test run**; in its dialog enter the order from step 3 in **Order id** → **Run test**. → The condition passes. **YayMatik** → **Settings**, turn **Only email customers who opted in** on; a dialog opens → **Turn on**, then **Save changes**. **Test run** → **Run test** again on the same order → the condition fails (that customer never opted in). Turn it back off → **Save changes**.
 
 **Clean-up**
 14. **YayMatik** list: tick the workflows made above → **Deactivate** → **Deactivate**, tick them again → **Delete** → **Delete**. **Users**: delete `mileguest`, `mileaccount`, `milerefund`. **Orders**: trash the orders made above.
