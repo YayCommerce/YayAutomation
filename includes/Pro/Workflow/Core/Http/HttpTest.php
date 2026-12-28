@@ -2,6 +2,7 @@
 namespace YayMatik\Pro\Workflow\Core\Http;
 
 use YayMatik\Pro\Workflow\Actions\SendHttpRequest;
+use YayMatik\Pro\Workflow\Actions\SendTwilioSms;
 use YayMatik\Workflow\Core\Data\LearnedFields;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\Validator;
@@ -66,7 +67,11 @@ final class HttpTest {
         $trigger                 = $trigger instanceof Trigger ? $trigger->configured( (array) $trigger_node['data']['config'] ) : null;
         list( $values, $sample ) = EmailPreview::sample_values( $graph, $node_id );
         $config                  = $step->sanitize( $node['data']['config'] );
-        $request                 = $step->request( $values, $trigger, $config );
+        // A test text goes to a number the owner typed, never to a customer picked as sample data; with its + it can't take the sample customer's calling code either.
+        if ( $step instanceof SendTwilioSms && 0 !== strpos( (string) $config['to'], '+' ) ) {
+            return new \WP_Error( 'yaymatik_http_request', __( 'Type the test number in international format, starting with +.', 'yaymatik-automation-for-woocommerce' ), [ 'status' => 400 ] );
+        }
+        $request = $step->request( $values, $trigger, $config );
         if ( is_string( $request ) ) {
             return new \WP_Error( 'yaymatik_http_request', $request, [ 'status' => 400 ] );
         }
