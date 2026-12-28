@@ -194,7 +194,7 @@ final class DueRunStoreTest extends TestCase {
     public function test_a_move_locks_the_run_first_then_writes_claims_link_run_and_row_in_one_transaction(): void {
         $seen = [];
         $out  = $this->move(
-            [ 1, self::row(), '11', 1, 1, 1, 1 ],
+            [ 1, self::row(), '11', 1, 1, '1', 1 ],
             self::plan(
                 'due:new',
                 [
@@ -229,8 +229,9 @@ final class DueRunStoreTest extends TestCase {
         $this->assertSame( 'DELETE wp_yaymatik_trigger_claims due:old', $sent[4] );
         $this->assertStringStartsWith( 'INSERT INTO `wp_yaymatik_due_runs`', $sent[5] );
         $this->assertSame( 'UPDATE wp_yaymatik_runs', $sent[6] );
-        $this->assertSame( "UPDATE `wp_yaymatik_run_steps` SET status = 'waiting', error = NULL, output = '{\\\"until\\\":\\\"x\\\"}' WHERE id = 11 AND status IN ('running','waiting')", $sent[7], 'only an open row' );
-        $this->assertSame( 'COMMIT', $sent[8] );
+        $this->assertSame( "SELECT COUNT(*) FROM `wp_yaymatik_run_steps` WHERE id = 11 AND status IN ('running','waiting') FOR UPDATE", $sent[7], 'only an open row' );
+        $this->assertSame( 'UPDATE wp_yaymatik_run_steps', $sent[8] );
+        $this->assertSame( 'COMMIT', $sent[9] );
         $saved = json_decode( $this->db->calls[6][2]['scope'], true );
         $this->assertSame( [ 'a' => 1 ], $saved['vars'], 'the rest of the scope kept' );
         $this->assertSame( 'due:new', $saved['trigger']['claim_key'] );
@@ -247,8 +248,8 @@ final class DueRunStoreTest extends TestCase {
             ]
         );
 
-        $this->assertSame( DueRunStore::MOVED, $this->move( [ 1, self::row(), '11', 1, 1, 0, '1', 1 ], $plan )['answer'] );
-        $this->assertStringStartsWith( 'SELECT COUNT(*) FROM `wp_yaymatik_run_steps` WHERE id = 11 AND status IN', $this->sent()[8] );
+        $this->assertSame( DueRunStore::MOVED, $this->move( [ 1, self::row(), '11', 1, 1, '1', 0, 1 ], $plan )['answer'] );
+        $this->assertSame( 'UPDATE wp_yaymatik_run_steps', $this->sent()[8], 'an update that changes no row is no failure' );
     }
 
     public function test_a_move_on_its_own_key_writes_no_claim(): void {

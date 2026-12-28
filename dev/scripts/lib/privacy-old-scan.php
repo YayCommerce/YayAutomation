@@ -29,7 +29,7 @@ function yaymatik_old_about( string $email, array $subjects, bool $waiting_subje
     $sql    = 'r.scope LIKE %s OR r.scope LIKE %s OR r.error REGEXP %s OR EXISTS (SELECT 1 FROM %i s WHERE s.run_id = r.id AND (s.input LIKE %s OR s.output LIKE %s OR s.error REGEXP %s))';
     $params = [ $like( $email ), $like( TriggerClaimStore::email_key( $email ) ), $regexp, RunStepStore::table(), $like( $email ), $like( $email ), $regexp ];
     if ( $subjects ) {
-        $sql   .= ' OR (r.subject IN (' . Schema::in( count( $subjects ), '%s' ) . ')' . ( $waiting_subjects ? ' AND r.status = %s' : '' ) . ')';
+        $sql   .= ' OR (r.subject IN (' . implode( ',', array_fill( 0, count( $subjects ), '%s' ) ) . ')' . ( $waiting_subjects ? ' AND r.status = %s' : '' ) . ')';
         $params = array_merge( $params, array_values( $subjects ), $waiting_subjects ? [ RunStore::STATUS_WAITING ] : [] );
     }
     return [ $sql, $params ];
@@ -55,7 +55,7 @@ function yaymatik_old_for_export( string $email, array $subjects, int $limit, in
 function yaymatik_old_ids_mentioning( string $email, array $subjects, int $limit ): array {
     global $wpdb;
     list( $about, $params ) = yaymatik_old_about( $email, $subjects, true );
-    $rows                   = $wpdb->get_results( $wpdb->prepare( 'SELECT r.id, r.status FROM %i r WHERE r.status NOT IN (' . Schema::in( 2, '%s' ) . ") AND ({$about}) ORDER BY r.id LIMIT %d", array_merge( [ RunStore::table() ], YAYMATIK_OLD_IN_PROGRESS, $params, [ $limit ] ) ), ARRAY_A );
+    $rows                   = $wpdb->get_results( $wpdb->prepare( 'SELECT r.id, r.status FROM %i r WHERE r.status NOT IN (' . implode( ',', array_fill( 0, 2, '%s' ) ) . ") AND ({$about}) ORDER BY r.id LIMIT %d", array_merge( [ RunStore::table() ], YAYMATIK_OLD_IN_PROGRESS, $params, [ $limit ] ) ), ARRAY_A );
     return array_column( (array) $rows, 'status', 'id' );
 }
 
@@ -66,5 +66,5 @@ function yaymatik_old_ids_mentioning( string $email, array $subjects, int $limit
 function yaymatik_old_in_progress_mentioning( string $email, array $subjects ): bool {
     global $wpdb;
     list( $about, $params ) = yaymatik_old_about( $email, $subjects, false );
-    return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT r.id FROM %i r WHERE r.status IN (' . Schema::in( 2, '%s' ) . ") AND ({$about}) LIMIT 1", array_merge( [ RunStore::table() ], YAYMATIK_OLD_IN_PROGRESS, $params ) ) );
+    return null !== $wpdb->get_var( $wpdb->prepare( 'SELECT r.id FROM %i r WHERE r.status IN (' . implode( ',', array_fill( 0, 2, '%s' ) ) . ") AND ({$about}) LIMIT 1", array_merge( [ RunStore::table() ], YAYMATIK_OLD_IN_PROGRESS, $params ) ) );
 }

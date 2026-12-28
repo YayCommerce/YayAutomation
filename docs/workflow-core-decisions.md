@@ -524,7 +524,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - The old lookup was a LIKE / REGEXP over every run and every step's JSON, on every export or erase page. At 200k runs it took about 5.5 s per page; the index takes about 4 ms (plan 033 bench).
 - Plain normalized emails, not an HMAC. A hash needs a secret, and a lost or changed secret would make erase quietly find nothing. The rows hold what the runs already hold, and erase removes them with the run's data.
 - The extractor matches what erase replaces (`replace_json()`, `replace_text()`): a whole JSON string, and in text the same boundaries. So the index never finds less than erase would scrub. `check-privacy-index` compares it with the old scan.
-- Index rows are written with INSERT IGNORE in one statement per write. Writes to an existing row select its run from `runs` or `run_steps`, so a run that isn't there gets no row; `create()` indexes the id it just inserted.
+- Index rows are written with INSERT IGNORE in one statement per write, for run ids the caller passes. The statement joins `runs`, so a run that isn't there gets no row. A step write looks up its run id first, and only when its values hold an email.
 - An indexing failure is logged and the run goes on: a privacy lookup is less important than the customer's email going out. `check-privacy-index` catches a gap.
 
 **Rejected.**
@@ -683,6 +683,12 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - Under For each over Get orders, the body can email but not change orders, until plan 5b.
 
 **For devs.** A trigger that picks its own workflow starts it with `Dispatcher::start()`; `Trigger::as_of()` is how a trigger sets the time relative date filters count back from.
+
+## SQ. SQL readable where it runs
+
+**Decision.** Every query is a literal at its `$wpdb->prepare()` call; an `IN (…)` list is written inline as `implode( ',', array_fill( … ) )`. No SQL in variables, helpers or arguments, and no ignore for the prepared-SQL checks. The one exception is the query layer: `WpdbRunner` runs the SQL the compiler builds from allow-listed columns and a fixed operator map.
+
+**Why.** WordPress.org's review flagged `Schema::in()` and `{$filter}`: its scanner can't see that they only add placeholders. Gate 8 of `check-wporg.sh` checks this on the zip.
 
 ## EX. Extension API v1
 

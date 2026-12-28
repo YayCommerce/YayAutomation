@@ -114,7 +114,7 @@ Use this table when a WordPress.org review email arrives. Find its heading, then
   How: find values from shortcode attributes, block attributes or query strings that go into class names, block comments or attributes. Check them against a fixed array with `in_array( $x, $allowed, true )` or use `sanitize_key()`.
 
 - [ ] **S8. SQL is prepared.**
-  How: `grep -rn "\$wpdb->" | grep -v prepare`. Any query that contains a variable must use `$wpdb->prepare()`.
+  How: `grep -rn "\$wpdb->" | grep -v prepare`. Any query that contains a variable must use `$wpdb->prepare()`. Gate 8 of `check-wporg.sh` checks the SQL is readable.
 
 - [ ] **S9. Direct file access is blocked.**
   How: `grep -rL "ABSPATH" --include=*.php includes/` lists the PHP files that have no guard.

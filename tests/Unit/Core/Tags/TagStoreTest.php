@@ -273,8 +273,8 @@ final class TagStoreTest extends TestCase {
         $this->assertSame( [ 'vip' => 'VIP' ], TagStore::customer_tags( $owner ) );
         $sql = $this->db->last_sql();
         $this->assertSame(
-            "SELECT t.tag_key, t.name FROM `wp_yaymatik_tag_links` l JOIN `wp_yaymatik_tags` t ON t.id = l.tag_id WHERE l.object_type = 'customer' AND l.object_id = 5 AND l.email = ''"
-            . " UNION SELECT t.tag_key, t.name FROM `wp_yaymatik_tag_links` l JOIN `wp_yaymatik_tags` t ON t.id = l.tag_id WHERE l.object_type = 'customer' AND l.email = 'ann@x.test' AND l.object_id = 0 ORDER BY name",
+            "SELECT DISTINCT t.tag_key, t.name FROM `wp_yaymatik_tag_links` l JOIN `wp_yaymatik_tags` t ON t.id = l.tag_id WHERE l.object_type = 'customer'"
+            . " AND ( ( 5 > 0 AND l.object_id = 5 AND l.email = '' ) OR ( 'ann@x.test' <> '' AND l.object_id = 0 AND l.email = 'ann@x.test' ) ) ORDER BY t.name",
             $sql
         );
         $this->assertStringNotContainsString( 'typed@x.test', $sql );
@@ -371,11 +371,11 @@ final class TagStoreTest extends TestCase {
     public function test_remove_clears_what_the_read_returns(): void {
         $this->db->results = [ self::VIP, 2 ];
         $this->assertTrue( TagStore::remove_customer( TagStore::owner( new \WC_Order( [ 'customer_id' => 5 ] ) ), 'vip' ) );
-        $this->assertSame( "DELETE FROM `wp_yaymatik_tag_links` WHERE tag_id = 1 AND object_type = 'customer' AND ( ( object_id = 5 AND email = '' ) OR ( object_id = 0 AND email = 'ann@x.test' ) )", $this->db->last_sql() );
+        $this->assertSame( "DELETE FROM `wp_yaymatik_tag_links` WHERE tag_id = 1 AND object_type = 'customer' AND ( ( 5 > 0 AND object_id = 5 AND email = '' ) OR ( 'ann@x.test' <> '' AND object_id = 0 AND email = 'ann@x.test' ) )", $this->db->last_sql() );
 
         $this->db->results = [ self::VIP, 0 ];
         $this->assertFalse( TagStore::remove_customer( TagStore::owner( new EmailCustomer( 'g@x.test' ) ), 'vip' ) );
-        $this->assertSame( "DELETE FROM `wp_yaymatik_tag_links` WHERE tag_id = 1 AND object_type = 'customer' AND ( ( object_id = 0 AND email = 'g@x.test' ) )", $this->db->last_sql() );
+        $this->assertSame( "DELETE FROM `wp_yaymatik_tag_links` WHERE tag_id = 1 AND object_type = 'customer' AND ( ( 0 > 0 AND object_id = 0 AND email = '' ) OR ( 'g@x.test' <> '' AND object_id = 0 AND email = 'g@x.test' ) )", $this->db->last_sql() );
     }
 
     public function test_a_failed_write_throws_rather_than_reading_as_no_change(): void {

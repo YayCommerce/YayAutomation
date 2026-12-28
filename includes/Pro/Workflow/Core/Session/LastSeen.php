@@ -68,7 +68,7 @@ final class LastSeen {
             $extra  = array_map( 'intval', array_slice( array_column( $rows, 'umeta_id' ), 1 ) );
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- the row kept, by primary key; the cache is dropped below.
             $wpdb->update( $wpdb->usermeta, [ 'meta_value' => $newest ], [ 'umeta_id' => $keep ], [ '%d' ], [ '%d' ] );
-            // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- one %d per id.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- the extra rows, by primary key; the cache is dropped below.
             $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE umeta_id IN (' . implode( ', ', array_fill( 0, count( $extra ), '%d' ) ) . ')', array_merge( [ $wpdb->usermeta ], $extra ) ) );
         }
         wp_cache_delete( $user_id, 'user_meta' );
