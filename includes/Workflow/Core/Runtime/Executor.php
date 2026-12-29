@@ -244,6 +244,7 @@ final class Executor {
         $scope->set_test( $test );
         // Read each slice: a waiting run follows the switch as it is when it resumes.
         $scope->set_transactional( $this->transactional( $run ) );
+        $scope->set_workflow( (int) ( $run['workflow_id'] ?? 0 ) );
         $trigger = ( $this->steps )( (string) ( $run['trigger_id'] ?? '' ) );
         $scope->set_trigger( $trigger instanceof Trigger ? $trigger->configured( (array) ( GraphSchema::trigger( $graph['nodes'] )['data']['config'] ?? [] ) ) : null );
         $scope->set_output_display( self::output_display( $nodes, $this->steps ) );

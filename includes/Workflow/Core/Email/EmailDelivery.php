@@ -6,6 +6,7 @@ use YayMatik\Workflow\Core\Consent\OptIn;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Core\Storage\ConsentStore;
+use YayMatik\Workflow\Extension\Run\Handovers;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -23,15 +24,20 @@ final class EmailDelivery {
     /** @var callable fn(): bool, as `OptIn::on()`. */
     private $opt_in;
 
+    /** @var callable fn( int $workflow_id ): string[], as `Handovers::held_by()`. */
+    private $held;
+
     /**
      * @param UnsubscribeLink|null $links   Null = with the stored secret.
      * @param callable|null        $consent fn( string $email ): ?string; null = `ConsentStore::status()`.
      * @param callable|null        $opt_in  fn(): bool; null = `OptIn::on()`.
+     * @param callable|null        $held    fn( int $workflow_id ): string[]; null = `Handovers::held_by()`.
      */
-    public function __construct( ?UnsubscribeLink $links = null, ?callable $consent = null, ?callable $opt_in = null ) {
+    public function __construct( ?UnsubscribeLink $links = null, ?callable $consent = null, ?callable $opt_in = null, ?callable $held = null ) {
         $this->links   = $links;
         $this->consent = $consent ?? [ ConsentStore::class, 'status' ];
         $this->opt_in  = $opt_in ?? [ OptIn::class, 'on' ];
+        $this->held    = $held ?? [ Handovers::class, 'held_by' ];
     }
 
     /**
@@ -63,9 +69,33 @@ final class EmailDelivery {
         if ( $scope->is_test() ) {
             return StepResult::ok( [ 'to' => $to ] );
         }
+        $send = [
+            'to'          => $to,
+            'audience'    => $step->email_audience(),
+            'workflow_id' => $scope->workflow_id(),
+            'features'    => ( $this->held )( $scope->workflow_id() ),
+            'mark'        => $scope->step_key(),
+        ];
+        /**
+         * Why this email must not go now, e.g. a plugin's own sending limit for a feature the workflow holds; '' sends it.
+         * A reason skips the step and shows in run detail. Not asked on a test run.
+         *
+         * @param string $reason
+         * @param array  $send `to`, `audience`, `workflow_id`, `features` (the §7.1 features the workflow holds now), `mark`.
+         */
+        $hold = apply_filters( 'yaymatik_email_hold', '', $send );
+        if ( is_string( $hold ) && '' !== $hold ) {
+            return StepResult::skipped( $hold );
+        }
         if ( ! self::send( $to, $email, $scope->step_key() ) ) {
             return StepResult::failed( __( 'Couldn’t send the email.', 'yaymatik-automation-for-woocommerce' ), true );
         }
+        /**
+         * The email went: a plugin counts it toward its own limit. Once per step, not again on a retry of a sent step.
+         *
+         * @param array $send As `yaymatik_email_hold`.
+         */
+        do_action( 'yaymatik_email_sent', $send );
         return StepResult::ok( [ 'to' => $to ] );
     }
 
