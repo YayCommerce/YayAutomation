@@ -589,6 +589,17 @@
             "outputs": [],
             "tier": "lite"
         },
+        "stop_waiting_runs": {
+            "kind": "action",
+            "category": "flow",
+            "config": [
+                "workflows"
+            ],
+            "outputs": [
+                "count"
+            ],
+            "tier": "lite"
+        },
         "switch": {
             "kind": "condition",
             "category": "",

@@ -63,6 +63,7 @@ final class ModuleRegistryTest extends TestCase {
         'stop',
         'switch',
         'for_each',
+        'stop_waiting_runs',
     ];
 
     /** @var callable|null */
@@ -84,7 +85,7 @@ final class ModuleRegistryTest extends TestCase {
         $this->assertSame( 'yaymatik', $plugins['condition'] );
         $this->assertSame(
             [
-                'yaymatik'    => 11,
+                'yaymatik'    => 12,
                 'woocommerce' => 28,
             ],
             array_count_values( $plugins )

@@ -103,6 +103,21 @@ const results: Partial<Record<StepId, ResultText>> = {
     ),
   generate_coupon: (step) => text(step.output.code),
   find_coupon: (step) => text(step.output.code),
+  stop_waiting_runs: (step) => {
+    const count = Number(step.output.count);
+    if (!Number.isFinite(count)) return '';
+    return testMark(step) === 'effect'
+      ? sprintf(
+          /* translators: %d: number of runs */
+          _n('Would stop %d waiting run', 'Would stop %d waiting runs', count, 'yaymatik-automation-for-woocommerce'),
+          count,
+        )
+      : sprintf(
+          /* translators: %d: number of runs */
+          _n('Stopped %d waiting run', 'Stopped %d waiting runs', count, 'yaymatik-automation-for-woocommerce'),
+          count,
+        );
+  },
   get_orders: found(
     (count) =>
       count === 0

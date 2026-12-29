@@ -61,6 +61,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `send_twilio_sms` | action | `customer` | `account`, `from`, `to`, `message` | — | pro |
 | `set_variable` | action | `flow` | `name`, `type`, `value` | `value` | lite |
 | `stop` | action | `flow` | `reason` | — | lite |
+| `stop_waiting_runs` | action | `flow` | `workflows` | `count` | lite |
 | `switch` | condition | — | `cases` | — | lite |
 | `unsubscribe_customer` | action | `customer` | — | `changed` | lite |
 | `update_customer_meta` | action | `customer` | `key`, `value` | `key`, `changed` | pro |

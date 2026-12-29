@@ -315,7 +315,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
    - Tests: `OrderNoteAddedTest`, `TriggerRefsTest`, `OrderDataTest`.
    - check-catalog: a note's text in an order note through `{{ note.text }}`; a note deleted during a Wait → skipped; a pending order's payment link, then cancelled → empty.
    - `/code-review high`.
-3. **CP3 Find coupon** — Risk 2 — `CouponOutputs` (move), `FindCoupon`, `SearchSelect` `single`, the step's TS folder with its `own` widget, `runResults.ts`; fixtures.
+3. ✅ **CP3 Find coupon** (1f94e7ad) — Risk 2 — `CouponOutputs` (move), `FindCoupon`, `SearchSelect` `single`, the step's TS folder with its `own` widget, `runResults.ts`; fixtures.
    - Tests: `FindCouponTest` (each failure, each amount type, expiry in the store time zone, `wc_strtoupper()` on a code with `ß` / `é`), `GenerateCouponTest`, `CoreTemplatesTest`, `ValidatorTest` and `validation.test.ts` (tag above / below), `SearchSelect.test.tsx` (single), the step's `index.test.tsx`, `runResults.test.ts`.
    - check-catalog: a published coupon's box in an order note; draft, trash, expired and used up each fail with their reason; `date_modified` unchanged.
    - `/code-review high`.
@@ -412,6 +412,20 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - Mechanical test changes: `GenerateCouponTest` calls `CouponOutputs::box()`; `ModuleRegistryTest` (`find_coupon`, 28 WooCommerce steps); `CatalogTest` (effects false); `pro/steps.test.ts`, `lite/steps.test.ts`, `lite/teaser.test.tsx` (20 free actions); `FakeCouponWriter` (`lookup()`).
 - Fixtures by hand: `meta.json` / `meta-lite.json` (`find_coupon` after `generate_coupon`), `extension-api-core.json` and the doc (one row).
 
+**CP4**
+- Jack's addition is in: `for_stop()` with an account and no email reads orders by the account alone, and reads no carts or reviews by email and no `email_key('')` subject (`PersonSubjectsTest`, `StopWaitingRunsTest`, check-stop "Cid").
+- The reason's workflow name comes from a new `RunStore::workflow_name()` (one join), read only when runs were found. `WorkflowStore::find()` would read the whole graph for a name.
+- No `detail()` list of run ids (review finding): nothing in the app reads it for this step, and it listed every run found, even one whose job took it before the UPDATE. The count is what the UPDATE ended.
+- `PersonSubjects` shares one private `reviews()` between the strict lookup and `for_stop()`. `for_email()` sends the same queries as before (`PersonSubjectsTest`).
+- TS: the step has its own `schema`, `normalize` and `defaults` (ids as numbers, as PHP stores them). The catalog's multiselect check would refuse every id, since the field lists no options.
+- check-stop writes its run rows straight to the run tables on inactive workflows and calls the step with a real scope. No trigger starts and no job is queued, so it needs no site workflow off. It covers every planned case but the measurement.
+- Review findings not changed:
+  - A stopped due run that never started gets its claim released, so the sweep may start the item again: plan decision 8 ("as `cancel()` does").
+  - `stopped_by()` has the same body as `due_gone()`: the plan names it; the names say why each caller cancels.
+- Mechanical test changes: `ModuleRegistryTest` (`stop_waiting_runs`, 12 YayMatik steps), `CatalogTest` (effects true), `pro/steps.test.ts`, `lite/steps.test.ts`, `lite/teaser.test.tsx` (21 free actions).
+- Fixtures by hand: `meta.json` / `meta-lite.json` (`stop_waiting_runs` after `call_workflow`), `extension-api-core.json` and the doc (one row).
+- check-stop on the Local site: 17 PASS on HPOS and 17 on posts, run twice. No row left (users, orders in both stores, workflows, runs, claims, pending jobs counted before and after).
+
 ### Pending on wp-env
 
 - **CP1**
@@ -423,6 +437,9 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
   - meta-fixture and extension-core diffs, as CP1.
 - **CP3**
   - `check-catalog --wp-env` and `--wp-env-min` (new cases: a published coupon's box in a later note, the coupon not saved, draft / trash / expired / used up / none each fail with their reason). These also check `WcCouponWriter::lookup()`'s WordPress reads, which no unit test covers.
+  - meta-fixture and extension-core diffs, as CP1.
+- **CP4**
+  - `check-stop --wp-env` and `--wp-env-min`, with the `measure` phase (a person with 200 orders, HPOS and posts): log the query count here. The plan expects at most 8; the script fails above 8.
   - meta-fixture and extension-core diffs, as CP1.
 
 ## Jack's browser steps (Pro on wp-env, http://localhost:8910/wp-admin, one pass)

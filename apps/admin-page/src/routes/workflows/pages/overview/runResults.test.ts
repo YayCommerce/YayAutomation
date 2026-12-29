@@ -75,6 +75,12 @@ describe('stepResult', () => {
     );
     expect(stepResult(row({ stepType: 'generate_coupon', output: { code: 'YAY-7K2P' } }), run)).toBe('YAY-7K2P');
     expect(stepResult(row({ stepType: 'find_coupon', output: { code: 'SAVE10' } }), run)).toBe('SAVE10');
+    expect(stepResult(row({ stepType: 'stop_waiting_runs', output: { count: 2 } }), run)).toBe(
+      'Stopped 2 waiting runs',
+    );
+    expect(stepResult(row({ stepType: 'stop_waiting_runs', output: { count: 1, 'test-run': 'effect' } }), run)).toBe(
+      'Would stop 1 waiting run',
+    );
     expect(
       stepResult(
         row({ stepType: 'change_order_status', input: { status: 'completed' }, output: { to: 'completed' } }),

@@ -6,6 +6,7 @@ use YayMatik\Tests\Support\FakeCouponWriter;
 use YayMatik\Tests\Support\FakeMailer;
 use YayMatik\Tests\Support\FakeOrder;
 use YayMatik\Tests\Support\FakeStep;
+use YayMatik\Tests\Support\FakeWpdb;
 use YayMatik\Tests\Support\LoopRuns;
 use YayMatik\Workflow\Actions\AddOrderNote;
 use YayMatik\Workflow\Actions\CallWorkflow;
@@ -14,7 +15,9 @@ use YayMatik\Workflow\Actions\GenerateCoupon;
 use YayMatik\Workflow\Actions\SendEmail;
 use YayMatik\Workflow\Actions\SendInternalEmail;
 use YayMatik\Workflow\Actions\SetVariable;
+use YayMatik\Workflow\Actions\StopWaitingRuns;
 use YayMatik\Workflow\Actions\Wait;
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 use YayMatik\Workflow\Core\Runtime\Dispatcher;
@@ -22,6 +25,7 @@ use YayMatik\Workflow\Core\Runtime\Executor;
 use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Settings;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Extension\Register\Extensions;
 use YayMatik\Workflow\Triggers\CalledBy;
@@ -107,6 +111,7 @@ final class TestRunTest extends TestCase {
             },
             'set_var'    => new SetVariable(),
             'wait'       => new Wait(),
+            'stop_runs'  => new StopWaitingRuns(),
         ];
     }
 
@@ -225,6 +230,23 @@ final class TestRunTest extends TestCase {
         $row = $this->row( $id, 'act' );
         $this->assertSame( [ 'failed', 'The customer has no email address to limit the coupon to.' ], [ $row['status'], $row['error'] ] );
         $this->assertSame( [], $this->coupons->created );
+    }
+
+    public function test_stop_waiting_runs_counts_the_runs_and_ends_none(): void {
+        $db              = new FakeWpdb();
+        $db->results     = [ [], [ '41' ] ];
+        $GLOBALS['wpdb'] = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the run store reads the global.
+        $this->one_action( 'stop_runs', [ 'workflows' => [ 3 ] ] );
+        $id = $this->test_run();
+        $this->runs->runs[ $id ]['scope']['trigger']['customer'] = ( new Ref( 'customer', 'order:5' ) )->to_json();
+
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $GLOBALS['wpdb'] = new FakeWpdb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- the bootstrap's empty one.
+        $row             = $this->row( $id, 'act' );
+        $sql             = array_filter( array_column( $db->calls, 1 ), 'is_string' );
+        $this->assertSame( [ 1, 'effect' ], [ $row['output']['count'], $row['output'][ RunStepStore::TEST_MARK ] ] );
+        $this->assertSame( [], preg_grep( '/^UPDATE/', $sql ), 'run 41 is still waiting' );
+        $this->assertCount( 1, preg_grep( '/^SELECT id FROM `wp_yaymatik_runs` WHERE status = \'waiting\' AND subject IN \(\'' . TriggerClaimStore::email_key( 'ann@x.com' ) . '\'\)/', $sql ), 'the customer’s runs only' );
     }
 
     public function test_add_order_note_adds_none(): void {

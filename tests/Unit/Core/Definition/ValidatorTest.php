@@ -423,6 +423,13 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( self::expect( 'invalid_config', '{{ steps.email.to.x }} isn’t an available variable.', 'note' ), self::issue_of( 'note', [ 'note' => '{{ steps.email.to.x }}' ] ) );
     }
 
+    public function test_stop_waiting_runs_takes_workflow_ids_the_catalog_does_not_list(): void {
+        $graph = fn( array $config ) => self::issues( [ self::trigger(), self::node( 'stop', 'action', 'stop_waiting_runs', $config ) ], [ self::edge( 't', 'stop' ) ] );
+
+        $this->assertSame( [], $graph( [ 'workflows' => [ 3, 4 ] ] ) );
+        $this->assertSame( [ 'Stop waiting runs needs at least one workflow.', 'workflows' ], array_values( array_intersect_key( $graph( [ 'workflows' => [] ] )[0], array_flip( [ 'message', 'field' ] ) ) ) );
+    }
+
     public function test_a_find_coupon_tag_reads_only_below_the_step(): void {
         $find  = self::node( 'find', 'action', 'find_coupon', [ 'coupon' => 'save10' ] );
         $below = self::issues( [ self::trigger(), $find, self::note( '{{ steps.find.box }} {{ steps.find.code }}' ) ], [ self::edge( 't', 'find' ), self::edge( 'find', 'note' ) ] );

@@ -75,6 +75,7 @@ final class CatalogTest extends TestCase {
             'update_customer_meta'     => true,
             'change_customer_role'     => true,
             'call_workflow'            => true,
+            'stop_waiting_runs'        => true,
             'send_http_request'        => true,
             'send_to_zapier_make'      => true,
             'send_slack_message'       => true,

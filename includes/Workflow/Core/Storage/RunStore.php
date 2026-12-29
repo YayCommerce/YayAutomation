@@ -43,6 +43,9 @@ final class RunStore {
 
     public const PER_PAGE = 20;
 
+    /** Runs one Stop waiting runs step ends at most. */
+    public const STOP_MAX = 500;
+
     /** A worker holds the run's scope in memory; writing to it now would be undone. */
     private const IN_PROGRESS = [ self::STATUS_QUEUED, self::STATUS_RUNNING ];
 
@@ -359,6 +362,40 @@ final class RunStore {
         }
         $ids = $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE status = %s AND subject IN (' . implode( ',', array_fill( 0, count( $subjects ), '%s' ) ) . ')', array_merge( [ self::table(), self::STATUS_WAITING ], array_values( $subjects ) ) ) );
         return array_map( 'intval', (array) $ids );
+    }
+
+    /**
+     * Waiting runs about one of a person's subjects in these workflows, but this run; the first `STOP_MAX`.
+     *
+     * @param string[] $subjects
+     * @param int[]    $workflows
+     * @param int      $run_id
+     * @return int[]
+     */
+    public static function waiting_for_person( array $subjects, array $workflows, int $run_id ): array {
+        global $wpdb;
+        if ( ! $subjects || ! $workflows ) {
+            return [];
+        }
+        $subjects  = array_values( $subjects );
+        $workflows = array_map( 'intval', array_values( $workflows ) );
+        $ids       = $wpdb->get_col(
+            $wpdb->prepare(
+                'SELECT id FROM %i WHERE status = %s AND subject IN (' . implode( ',', array_fill( 0, count( $subjects ), '%s' ) ) . ') AND workflow_id IN (' . implode( ',', array_fill( 0, count( $workflows ), '%d' ) ) . ') AND id <> %d ORDER BY id LIMIT %d',
+                array_merge( [ self::table(), self::STATUS_WAITING ], $subjects, $workflows, [ $run_id, self::STOP_MAX ] )
+            )
+        );
+        return array_map( 'intval', (array) $ids );
+    }
+
+    /**
+     * The name of this run's workflow; '' when either is gone.
+     *
+     * @param int $run_id
+     */
+    public static function workflow_name( int $run_id ): string {
+        global $wpdb;
+        return (string) $wpdb->get_var( $wpdb->prepare( 'SELECT w.name FROM %i r INNER JOIN %i w ON w.id = r.workflow_id WHERE r.id = %d', self::table(), Schema::table( Schema::WORKFLOWS ), $run_id ) );
     }
 
     /**
