@@ -16,6 +16,8 @@ use YayMatik\Workflow\Core\Data\RefResolver;
 use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
+use YayMatik\Workflow\Core\Runtime\DueTiming;
+use YayMatik\Workflow\Core\Storage\RunStepStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
@@ -132,13 +134,14 @@ $flow = function ( string $name ) use ( &$flows ): int {
 };
 
 /** A run row of this workflow about `$subject`, in this status; its id. */
-$run       = function ( int $flow_id, string $subject, string $status ): int {
+$run       = function ( int $flow_id, string $subject, string $status, array $scope = [] ): int {
     $id = RunStore::create(
         [
             'workflow_id' => $flow_id,
             'version_id'  => WorkflowStore::latest_version_id( $flow_id ),
             'trigger_id'  => 'order_created',
             'subject'     => $subject,
+            'scope'       => $scope,
         ]
     );
     RunStore::save(
@@ -272,10 +275,22 @@ if ( 'measure' === $phase ) {
     // Bea, a guest: her order and her milestone run (the guest claim key); its claim stays.
     $guest_key = TriggerClaimStore::email_key( 'bea@' . $domain );
     TriggerClaimStore::claim( $flow_b, $guest_key );
-    $claims[]  = [ $flow_b, $guest_key ];
-    $milestone = $run( $flow_b, $guest_key, RunStore::STATUS_WAITING );
-    $bea_self  = $run( $flow_s, 'order:' . $bea_order, RunStore::STATUS_RUNNING );
-    $result    = $stop( $bea_self, $bea_order, [ $flow_b ] );
+    $claims[] = [ $flow_b, $guest_key ];
+    // A due run that has started (waiting at a step): only an unstarted one gives its claim back.
+    $milestone = $run(
+        $flow_b,
+        $guest_key,
+        RunStore::STATUS_WAITING,
+        [
+            'trigger' => [
+                DueTiming::ITEM      => 1,
+                DueTiming::CLAIM_KEY => $guest_key,
+            ],
+        ]
+    );
+    RunStepStore::finish( RunStepStore::start( $milestone, 'wait', 0, [] ), RunStepStore::STATUS_WAITING );
+    $bea_self = $run( $flow_s, 'order:' . $bea_order, RunStore::STATUS_RUNNING );
+    $result   = $stop( $bea_self, $bea_order, [ $flow_b ] );
     $ok( 2 === ( $result->outputs()['count'] ?? null ) && RunStore::STATUS_CANCELLED === $status_of( $left_runs['Bea’s order'][0] ) && RunStore::STATUS_CANCELLED === $status_of( $milestone ), 'Bea (guest): her order run and her milestone run stopped' );
     $ok( TriggerClaimStore::any( $flow_b, [ $guest_key ] ), 'Bea: the milestone claim stays' );
 
