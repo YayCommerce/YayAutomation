@@ -844,13 +844,30 @@ final class DispatcherWorkerTest extends TestCase {
             }
             $this->dispatcher->flush();
             $logged = (string) file_get_contents( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a temp file.
+
+            // The next flush, past the window, refuses nothing and logs nothing.
+            file_put_contents( $log, '' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- a temp file.
+            $started          = count( $this->runs->runs );
+            $this->runs->runs = [];
+            $this->dispatcher->collect(
+                $trigger,
+                [
+                    'product_id'  => 1,
+                    'from_status' => 'instock',
+                    'to_status'   => 'outofstock',
+                ]
+            );
+            $this->dispatcher->flush();
+            $later = (string) file_get_contents( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a temp file.
         } finally {
             ini_set( 'error_log', $old_log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- put back.
             unlink( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- a temp file, no WordPress here.
             unset( $GLOBALS['yaymatik_test_products'] );
         }
 
-        $this->assertCount( Dispatcher::CEILING, $this->runs->runs );
+        $this->assertSame( Dispatcher::CEILING, $started );
+        $this->assertCount( 1, $this->runs->runs );
+        $this->assertStringNotContainsString( 'stock starts refused', $later );
         $this->assertSame( [], $this->workflows->deactivated );
         $this->assertSame( 'active', $this->workflows->workflows[2]['status'] );
         $this->assertSame( 1, substr_count( $logged, 'Workflow 2: 1 stock starts refused over 1000 runs within 60 seconds. The workflow stays on.' ) );

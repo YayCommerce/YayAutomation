@@ -469,6 +469,9 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - check-catalog "a failed order gets its pay page": the notes are decoded before comparing (a note is stored as HTML, so the link's `&` reads `&amp;`).
 - Neither of the last two was run: the ceiling needs 1,001 products and check-catalog wasn't named for the Local site.
 
+**Follow-up 3: the ceiling log resets per flush**
+- `DispatcherWorkerTest`: after the refused flush, a second flush past the window starts one run and logs no refusal. Break: removing the per-flush reset of `$over_ceiling` turns it red.
+
 ### Pending on wp-env
 
 - **CP1**
