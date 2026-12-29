@@ -249,7 +249,8 @@ wc_get_order( $pay_order )->update_status( 'failed' );
 Runtime::dispatcher()->flush();
 $work( $runs_after( $pay_flow, $before ) );
 $pay_url = wc_get_order( $pay_order )->get_checkout_payment_url();
-$notes   = wp_list_pluck( wc_get_order_notes( [ 'order_id' => $pay_order ] ), 'content' );
+// A note is stored as HTML: the link's & reads &amp;.
+$notes = array_map( fn( $text ) => html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ), wp_list_pluck( wc_get_order_notes( [ 'order_id' => $pay_order ] ), 'content' ) );
 $ok( in_array( "pay [{$pay_url}]", $notes, true ), 'payment link: a failed order gets its pay page' );
 $before = $last_run();
 wc_get_order( $pay_order )->update_status( 'cancelled' );

@@ -204,18 +204,25 @@ $stop = function ( int $run_id, int $order_id, array $workflows, string $how = '
 
 if ( 'measure' === $phase ) {
     $flow_id = $flow( 'measure' );
-    $user_id = $account( 'measure', 'many@' . $domain );
-    for ( $i = 0; $i < 200; $i++ ) {
-        $last = $order( 'many@' . $domain, $user_id );
-    }
-    $waiting = $run( $flow_id, 'order:' . $last, RunStore::STATUS_WAITING );
-    $self    = $run( $flow_id, 'order:' . $last, RunStore::STATUS_RUNNING );
-    $before  = $wpdb->num_queries;
-    $result  = $stop( $self, $last, [ $flow_id ] );
-    $queries = $wpdb->num_queries - $before;
-    echo "MEASURE Stop waiting runs, 200 orders: {$queries} queries\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-    $ok( 1 === ( $result->outputs()['count'] ?? null ) && RunStore::STATUS_CANCELLED === $status_of( $waiting ), 'measure: the waiting run ends' );
-    $ok( $queries <= 8, "measure: at most 8 queries ({$queries})" );
+    // One stop for a person with this many orders: its query count, with the options cache warmed by a stop before it.
+    $measure = function ( string $name, int $orders ) use ( $account, $order, $run, $stop, $status_of, $ok, $domain, $flow_id, $wpdb ): int {
+        $user_id = $account( $name, "{$name}@{$domain}" );
+        for ( $i = 0; $i < $orders; $i++ ) {
+            $last = $order( "{$name}@{$domain}", $user_id );
+        }
+        $waiting = $run( $flow_id, 'order:' . $last, RunStore::STATUS_WAITING );
+        $self    = $run( $flow_id, 'order:' . $last, RunStore::STATUS_RUNNING );
+        $before  = $wpdb->num_queries;
+        $result  = $stop( $self, $last, [ $flow_id ] );
+        $queries = $wpdb->num_queries - $before;
+        $ok( 1 === ( $result->outputs()['count'] ?? null ) && RunStore::STATUS_CANCELLED === $status_of( $waiting ), "measure: {$name}'s waiting run ends" );
+        return $queries;
+    };
+    $measure( 'warm', 1 );
+    $one  = $measure( 'one', 1 );
+    $many = $measure( 'many', 200 );
+    echo "MEASURE Stop waiting runs: {$one} queries with 1 order, {$many} with 200\n"; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+    $ok( $one === $many, "measure: 200 orders take as many queries as 1 ({$many} and {$one})" );
 } else {
     $flow_b = $flow( 'B' );
     $flow_c = $flow( 'C' );

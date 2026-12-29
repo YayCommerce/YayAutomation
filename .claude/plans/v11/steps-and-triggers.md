@@ -189,7 +189,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
   - More than 500 matching runs: the first 500 end, and the count says 500.
   - A run that wakes between the SELECT and the UPDATE isn't ended (the UPDATE is conditional).
   - A guest's orders under another email than the run's customer's aren't found. An account's orders are found by its id, whatever billing email they carry.
-- **Measured in CP4** (`$wpdb->num_queries`, HPOS and posts, a person with 200 orders): expected up to 8 queries in all. They are: the order ids (one `wc_get_orders` by email and account, limit 500), the user lookup, carts, reviews, module subjects, the SELECT, and the UPDATE with its step rows.
+- **Measured in CP4** (`$wpdb->num_queries`, HPOS and posts, options cache warmed by one stop first): a person with 200 orders takes as many queries as a person with 1. The count isn't fixed: most queries are the cancel itself (the UPDATE and its step rows) and the customer, which don't grow with orders. Jack measured 12 on posts and 14 on HPOS; the first "at most 8" was wrong. On the Local site (Dec 29): 12 with 1 order and 12 with 200, on both stores.
 
 ### 5. Insert a step between two linked steps
 
@@ -463,6 +463,12 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
   - A Condition with one path in use is relinked, so its steps then run every time: decision 15 as given.
   - After a For each is deleted, its unlinked body steps keep their place and can sit under the moved done chain: they stay "as today".
 
+**Follow-up 2: check scripts that failed on correct code**
+- check-stop `measure`: the fixed limit of 8 is gone. A warm-up stop, then one person with 1 order and one with 200, each with one waiting run: the counts must be equal, and both are printed. Ran on the Local site: 12 and 12 on HPOS, 12 and 12 on posts; no row left.
+- check-stock ceiling: `woocommerce_logger_log_message` runs once per log handler, so the check takes the distinct stock-refusal lines and wants exactly the one expected line.
+- check-catalog "a failed order gets its pay page": the notes are decoded before comparing (a note is stored as HTML, so the link's `&` reads `&amp;`).
+- Neither of the last two was run: the ceiling needs 1,001 products and check-catalog wasn't named for the Local site.
+
 ### Pending on wp-env
 
 - **CP1**
@@ -476,7 +482,7 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
   - `check-catalog --wp-env` and `--wp-env-min` (new cases: a published coupon's box in a later note, the coupon not saved, draft / trash / expired / used up / none each fail with their reason). These also check `WcCouponWriter::lookup()`'s WordPress reads, which no unit test covers.
   - meta-fixture and extension-core diffs, as CP1.
 - **CP4**
-  - `check-stop --wp-env` and `--wp-env-min`, with the `measure` phase (a person with 200 orders, HPOS and posts): log the query count here. The plan expects at most 8; the script fails above 8.
+  - `check-stop --wp-env` and `--wp-env-min`, with the `measure` phase (1 order against 200, HPOS and posts): log both counts here. The script fails when they differ.
   - meta-fixture and extension-core diffs, as CP1.
 - **CP5**
   - `/wcheck` in Chrome: browser steps E (Jack's). No wp-cli check.

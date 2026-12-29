@@ -211,7 +211,8 @@ if ( 'ceiling' === $phase ) {
     $ok( Dispatcher::CEILING === $made, "1,001 crossings in one process start 1,000 runs ({$made})" );
     $ok( 'active' === ( WorkflowStore::find( $out_flow )['status'] ?? '' ), 'the workflow stays on' );
     $line = "Workflow {$out_flow}: 1 stock starts refused over 1000 runs within 60 seconds. The workflow stays on.";
-    $ok( 1 === count( array_filter( $logged, fn( string $message ) => $message === $line ) ), 'one log line names the refused start' );
+    // The filter runs once per log handler, so one line may come twice.
+    $ok( [ $line ] === array_values( array_unique( array_filter( $logged, fn( string $message ) => false !== strpos( $message, 'stock starts refused' ) ) ) ), 'one log line names the refused start' );
     if ( $fails ) {
         WP_CLI::error( "{$fails} check(s) failed." );
     }
