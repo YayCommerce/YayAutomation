@@ -404,6 +404,7 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - `expires_at` is the coupon's last whole day (review finding: an expiry set in WooCommerce ends at 00:00 of its date, so the box said a day the coupon already fails). It now means what Generate coupon's means. Browser step 15 corrected. "expired on" names the expiry date itself.
 - The coupon setting is saved through `wc_format_coupon_code()`, as WooCommerce saves a code (review finding: `sanitize_text_field()` turned `25%deal` into `25al`).
 - The failure reasons show the code upper-cased, as the browser steps show them ("FINDME10").
+- A code's `&`, which WooCommerce stores as `&amp;`, is decoded in the outputs, the reasons and the sample (finding of CP4's review; the `fix:` commit after CP4). The test stub of `wc_format_coupon_code()` now encodes `&` as WooCommerce does.
 - "(not found)" is for the single box only; a rule value keeps the bare code.
 - Review findings not changed:
   - Ceiling refusals counted before refs: a draft or disabled variation has a null `context()`, so it never reaches the ceiling.

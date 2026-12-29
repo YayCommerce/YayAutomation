@@ -121,6 +121,14 @@ final class FindCouponTest extends TestCase {
         $this->assertSame( 'CAFÉ', $this->run_step( 'café' )->outputs()['code'] );
     }
 
+    public function test_an_ampersand_reads_as_typed(): void {
+        $this->coupon( 'b&amp;b10', [ 'code' => 'b&amp;b10' ] );
+
+        $this->assertSame( 'B&B10', $this->run_step( 'b&amp;b10' )->outputs()['code'] );
+        $this->assertSame( 'The coupon “R&R” no longer exists.', $this->run_step( 'r&amp;r' )->message() );
+        $this->assertSame( 'B&B10', $this->step()->sample_outputs( [ 'coupon' => 'b&amp;b10' ] )['code'] );
+    }
+
     public function test_a_missing_coupon_fails_without_a_retry(): void {
         $result = $this->run_step( 'gone' );
 

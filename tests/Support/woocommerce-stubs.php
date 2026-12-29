@@ -279,7 +279,8 @@ if ( ! function_exists( 'wc_light_or_dark' ) ) {
 
 if ( ! function_exists( 'wc_format_coupon_code' ) ) {
     function wc_format_coupon_code( $value ) {
-        return wc_strtolower( html_entity_decode( (string) $value, ENT_QUOTES, 'UTF-8' ) );
+        // Its `wc_sanitize_coupon_code()` filter (kses) stores `&` as `&amp;`.
+        return wc_strtolower( str_replace( '&', '&amp;', html_entity_decode( (string) $value, ENT_QUOTES, 'UTF-8' ) ) );
     }
 }
 

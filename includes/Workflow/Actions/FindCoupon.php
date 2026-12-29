@@ -94,7 +94,7 @@ class FindCoupon extends Action {
     public function run( Scope $scope, array $config ): StepResult {
         $code   = (string) $config['coupon'];
         $coupon = $this->coupons->lookup( $code );
-        $shown  = wc_strtoupper( $code );
+        $shown  = self::shown( $code );
         if ( null === $coupon ) {
             /* translators: %s: coupon code */
             return StepResult::failed( sprintf( __( 'The coupon “%s” no longer exists.', 'yaymatik-automation-for-woocommerce' ), $shown ) );
@@ -114,13 +114,22 @@ class FindCoupon extends Action {
         $free = $coupon['free_shipping'] && 0.0 === $coupon['amount'];
         return StepResult::ok(
             [
-                // WooCommerce stores codes lower-cased by `wc_strtolower()`, which a non-ASCII letter goes through too.
-                'code'       => wc_strtoupper( $coupon['code'] ),
+                'code'       => self::shown( $coupon['code'] ),
                 'amount'     => CouponOutputs::amount_text( $free ? CouponOutputs::FREE_SHIPPING : $coupon['discount_type'], $coupon['amount'] ),
                 // Its last whole day, as Generate coupon's: an expiry set in WooCommerce ends at 00:00 of its date.
                 'expires_at' => null === $coupon['expires'] ? '' : $this->day( $coupon['expires'] - 1 ),
             ]
         );
+    }
+
+    /**
+     * A stored code as the customer types it.
+     *
+     * @param string $code
+     */
+    private static function shown( string $code ): string {
+        // WooCommerce stores a code lower-cased by `wc_strtolower()`, non-ASCII letters too, and its `&` as `&amp;`.
+        return wc_strtoupper( html_entity_decode( $code, ENT_QUOTES, 'UTF-8' ) );
     }
 
     /**
@@ -140,7 +149,7 @@ class FindCoupon extends Action {
     public function sample_outputs( array $config ): array {
         $code = (string) ( $config['coupon'] ?? '' );
         return [
-            'code'       => '' === $code ? GenerateCoupon::SAMPLE_CODE : wc_strtoupper( $code ),
+            'code'       => '' === $code ? GenerateCoupon::SAMPLE_CODE : self::shown( $code ),
             'amount'     => CouponOutputs::amount_text( CouponOutputs::PERCENT, 10.0 ),
             'expires_at' => '',
         ];

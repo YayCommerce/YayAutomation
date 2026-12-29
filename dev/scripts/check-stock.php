@@ -1,13 +1,11 @@
 <?php
 /**
- * The stock triggers on real products and orders, through the real Dispatcher, on this order store.
- * Phase `main` (the argument): the crossing cases. Phase `ceiling`: 1,001 Out crossings in one process.
- * Runs are counted, never run: this process keeps its `yaymatik_run` jobs out of Action Scheduler, so the site's runner takes none.
- * Refuses to run while the site has an active workflow on the triggers it uses: they would start on its products and orders.
- * Prints PASS / FAIL lines; removes its rows. Run through check-stock.sh.
+ * The stock triggers on real products and orders, through the real Dispatcher, on this order store; phase `main` or `ceiling`, through check-stock.sh.
  *
  * @package YayMatik
  */
+
+// Runs are counted, never run: this process keeps its `yaymatik_run` jobs out of Action Scheduler, so the site's runner takes none.
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.WP.GlobalVariablesOverride.Prohibited
 
