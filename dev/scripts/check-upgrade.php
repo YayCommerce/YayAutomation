@@ -2195,7 +2195,8 @@ switch ( $phase ) {
         $waiting = $runs_of( $note_flow );
         $ok( 1 === count( $waiting ) && RunStore::STATUS_WAITING === ( RunStore::find( $waiting[0] )['status'] ?? '' ), 'Steps: the Order note added run waits on the old build' );
         $coupon_run = $run_of_order( $coupon_flow, $noted );
-        $outputs    = $coupon_run ? $output_of( (int) $coupon_run['id'], 'coupon', '' ) : [];
+        // Not `$output_of()`: the old build's step table has no `path` column yet.
+        $outputs = $coupon_run ? (array) json_decode( (string) $wpdb->get_var( $wpdb->prepare( 'SELECT output FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d AND step_id = %s', (int) $coupon_run['id'], 'coupon' ) ), true ) : [];
         $ok( $coupon_run && RunStore::STATUS_COMPLETED === $coupon_run['status'] && ! empty( $outputs['code'] ), 'Steps: the Generate coupon run completes on the old build' );
         // The box with its code taken out: the same text after the replace, for another code.
         $boxes = array_values( array_filter( wp_list_pluck( wc_get_order_notes( [ 'order_id' => $noted ] ), 'content' ), fn( $text ) => 0 === strpos( $text, 'Box: ' ) ) );
