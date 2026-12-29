@@ -87,6 +87,28 @@ describe('StepPicker', () => {
     expect(container.textContent).toContain('Stop');
   });
 
+  it('dims Stop when steps follow, and offers it when none do', () => {
+    const onPick = vi.fn();
+    const stopRow = () => {
+      const yaymatik = [...container.querySelectorAll('button')].find((button) =>
+        button.textContent?.includes('YayMatik'),
+      )!;
+      act(() => yaymatik.click());
+      return [...container.querySelectorAll('button')].find(
+        (button) => button.textContent?.startsWith('Stop') && !button.textContent.startsWith('Stop waiting'),
+      )!;
+    };
+
+    act(() => root.render(<StepPicker kind="action" hasNext onPick={onPick} />));
+    expect(stopRow().disabled).toBe(true);
+
+    act(() => root.render(<StepPicker key="none" kind="action" onPick={onPick} />));
+    const stop = stopRow();
+    expect(stop.disabled).toBe(false);
+    act(() => stop.click());
+    expect(onPick).toHaveBeenCalledWith('stop');
+  });
+
   it("heads another plugin's steps with the category labels PHP sends", async () => {
     vi.resetModules();
     const automation = meta.automation;

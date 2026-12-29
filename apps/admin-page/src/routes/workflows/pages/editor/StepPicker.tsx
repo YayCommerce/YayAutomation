@@ -31,6 +31,8 @@ const searchLabels: Record<PickableKind, string> = {
   action: __('Search plugins and actions', 'yaymatik-automation-for-woocommerce'),
 };
 
+const endsReason = __('Stop ends the run. Remove the steps below it first.', 'yaymatik-automation-for-woocommerce');
+
 const matches = (text: string, query: string) => text.toLowerCase().includes(query.trim().toLowerCase());
 
 /**
@@ -41,10 +43,13 @@ const matches = (text: string, query: string) => text.toLowerCase().includes(que
 export function StepPicker({
   kind,
   available,
+  hasNext = false,
   onPick,
 }: {
   kind: PickableKind;
   available?: string[];
+  /** Steps follow this one. */
+  hasNext?: boolean;
   onPick: (stepId: StepId) => void;
 }) {
   const [plugin, setPlugin] = useState<WorkflowPlugin | null>(null);
@@ -69,7 +74,7 @@ export function StepPicker({
           key={stepDef.id}
           step={stepDef}
           showPlugin={!plugin}
-          disabledReason={missing && missingDataText(missing)}
+          disabledReason={missing ? missingDataText(missing) : hasNext && stepDef.ends ? endsReason : undefined}
           onPick={() => onPick(stepDef.id)}
         />
       );

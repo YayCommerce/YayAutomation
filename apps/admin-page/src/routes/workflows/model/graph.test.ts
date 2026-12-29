@@ -9,6 +9,7 @@ import {
   descendantsOf,
   handlesOf,
   hasChild,
+  insertNode,
   moveNode,
   nodeWidth,
   removeNode,
@@ -20,6 +21,7 @@ import {
   updateNodeConfig,
   updateNodeRetries,
 } from './graph';
+import { structureErrors } from './structure';
 
 const highValueOrderAlert = findTemplate('high-value-order-alert')!;
 
@@ -319,4 +321,83 @@ describe('paths that depend on settings', () => {
       ).toEqual([{ id: 'variant-x', label: 'Path 1' }]);
     },
   );
+});
+
+describe('insertNode', () => {
+  /** t → a → b → c, a straight line of actions. */
+  const line = (): WorkflowGraph => {
+    let graph: WorkflowGraph = {
+      nodes: [{ id: 't', kind: 'trigger', position: { x: 0, y: 0 }, data: { block: 'order_created', config: {} } }],
+      edges: [],
+    };
+    for (const [parent, id] of [
+      ['t', 'a'],
+      ['a', 'b'],
+      ['b', 'c'],
+    ]) {
+      graph = setNodeStep(addNode(graph, parent, 'action', undefined, id), id, 'add_order_note');
+    }
+    return graph;
+  };
+  const at = (graph: WorkflowGraph, id: string) => graph.nodes.find((node) => node.id === id)!;
+  const centre = (graph: WorkflowGraph, id: string) =>
+    at(graph, id).position.x + nodeWidth(handlesOf(graph, at(graph, id)).length) / 2;
+
+  it('puts the step where the lower one was and moves the steps below down a row', () => {
+    const before = line();
+    const graph = insertNode(before, 'e-a-b', 'action', 'n');
+    expect(graph.edges.map(({ source, target, sourceHandle }) => [source, target, sourceHandle])).toEqual([
+      ['t', 'a', undefined],
+      ['a', 'n', undefined],
+      ['b', 'c', undefined],
+      ['n', 'b', undefined],
+    ]);
+    expect(at(graph, 'n').position).toEqual(at(before, 'b').position);
+    expect(at(graph, 'n').data.block).toBeNull();
+    for (const id of ['b', 'c']) expect(at(graph, id).position.y).toBe(at(before, id).position.y + ROW_GAP);
+    expect(at(graph, 'a').position).toEqual(at(before, 'a').position);
+    expect(structureErrors(graph)).toEqual([]);
+  });
+
+  it('keeps the upper step’s path', () => {
+    const before = addNode(line(), 'c', 'condition', undefined, 'cond', 'condition');
+    const linked = addNode(before, 'cond', 'action', 'otherwise', 'no');
+    const graph = insertNode(linked, 'e-cond-no', 'action', 'n');
+    expect(graph.edges.find((edge) => edge.target === 'n')).toMatchObject({
+      source: 'cond',
+      sourceHandle: 'otherwise',
+    });
+    expect(structureErrors(graph)).toEqual([]);
+  });
+
+  it('hangs the lower step from a Condition’s Yes path, under it', () => {
+    const graph = insertNode(line(), 'e-a-b', 'condition', 'n', 'condition');
+    expect(graph.edges.find((edge) => edge.source === 'n')).toMatchObject({ target: 'b', sourceHandle: 'then' });
+    expect(centre(graph, 'b') - centre(graph, 'n')).toBe(-BRANCH_OFFSET);
+    expect(centre(graph, 'c')).toBe(centre(graph, 'b'));
+    expect(structureErrors(graph)).toEqual([]);
+  });
+
+  it('hangs the lower step from a Switch’s first case', () => {
+    const graph = insertNode(line(), 'e-a-b', 'condition', 'n', 'switch');
+    const first = handlesOf(graph, at(graph, 'n'))[0].id;
+    expect(first).not.toBe('default');
+    expect(graph.edges.find((edge) => edge.source === 'n')).toMatchObject({ target: 'b', sourceHandle: first });
+    expect(structureErrors(graph)).toEqual([]);
+  });
+
+  it.runIf(!window.yayMatikMeta.automation.inactiveSteps.ab_split)(
+    'hangs the lower step from an A/B split’s first variant',
+    () => {
+      const graph = insertNode(line(), 'e-a-b', 'condition', 'n', 'ab_split');
+      const first = handlesOf(graph, at(graph, 'n'))[0].id;
+      expect(graph.edges.find((edge) => edge.source === 'n')).toMatchObject({ target: 'b', sourceHandle: first });
+      expect(structureErrors(graph)).toEqual([]);
+    },
+  );
+
+  it('changes nothing for an unknown link', () => {
+    const graph = line();
+    expect(insertNode(graph, 'nope', 'action')).toBe(graph);
+  });
 });

@@ -319,7 +319,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
    - Tests: `FindCouponTest` (each failure, each amount type, expiry in the store time zone, `wc_strtoupper()` on a code with `ß` / `é`), `GenerateCouponTest`, `CoreTemplatesTest`, `ValidatorTest` and `validation.test.ts` (tag above / below), `SearchSelect.test.tsx` (single), the step's `index.test.tsx`, `runResults.test.ts`.
    - check-catalog: a published coupon's box in an order note; draft, trash, expired and used up each fail with their reason; `date_modified` unchanged.
    - `/code-review high`.
-4. **CP4 Stop waiting runs** — Risk 3 — `StopWaitingRuns`, `PersonSubjects::for_stop()`, `RunStore::waiting_for_person()`, `Cancellation::stopped_by()` / `stopped_by_step()`, the TS folder with its `own` list, `runResults.ts`; fixtures.
+4. ✅ **CP4 Stop waiting runs** (0688a56c) — Risk 3 — `StopWaitingRuns`, `PersonSubjects::for_stop()`, `RunStore::waiting_for_person()`, `Cancellation::stopped_by()` / `stopped_by_step()`, the TS folder with its `own` list, `runResults.ts`; fixtures.
    - Tests: `StopWaitingRunsTest`, `PersonSubjectsTest`, `TestRunTest`, the step's `index.test.tsx` (fresh list on each opening, a deleted id shown and removable), `runResults.test.ts`.
    - New wp-cli `check-stop.php` / `.sh` (in check-all, both stores): guest and account, an account's order under another billing email, an account with no email, two people, own run, a queued run, an interval run over customers, claims kept, the reason text, the measurement with 200 orders logged under Deviations.
    - `/code-review high`.
@@ -427,6 +427,27 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - Fixtures by hand: `meta.json` / `meta-lite.json` (`stop_waiting_runs` after `call_workflow`), `extension-api-core.json` and the doc (one row).
 - check-stop on the Local site: 17 PASS on HPOS and 17 on posts, run twice. No row left (users, orders in both stores, workflows, runs, claims, pending jobs counted before and after).
 
+**CP5**
+- The `insertable` edge is `pages/editor/InsertableEdge.tsx`, since it needs the form and the editor's context. `CurvedEdge.tsx` exports `CurvedEdge` and `curvePath()` for it. The editor adds `insertable` to the edge types it gets; the read-only canvases keep `edgeTypes` without it.
+- The menu is `AddStepMenu`, which the card's "+" uses too.
+- The "+" sits just above the straight lead into the lower card. While hidden it takes no pointer events, so a pan or a click there reaches the canvas (review finding). It stays in tab order.
+- The new step's panel opens only when the insert happened, as the link may have gone while the menu was open (review finding).
+- `setNodeStep()` fits the links to the new step, whatever the old one was:
+  - A step that becomes a container gets its unnamed link on `done` and keeps any named link. A step whose plugin is off, saved with `body` and `done`, keeps both (review finding).
+  - A step that becomes a plain step drops `body`, turns `done` into its one link, and its body steps leave the body.
+  - `placeChildren()` runs when a link changed. It now puts a step on an unnamed path under the card's centre, so after For each → plain the done step moves under the card (review finding).
+- Canvas tests: ReactFlow draws no edges in happy-dom (no layout), so there is no `WorkflowCanvas` or `ReadOnlyCanvas` test.
+  - `flow.test.ts`: the editor's lines are `insertable`, the read-only canvases' (overview, template preview) `curved`, and the one under a condition this site can't read is `curved` (Lite, A/B split).
+  - `InsertableEdge.test.tsx`: the "+" is named "Insert a step between Order paid and Add order note", has tab index 0, Enter opens the menu and Escape closes it, Action inserts with one `setFieldValue` and opens the new step's panel.
+  - Browser steps 26 and 27 cover the canvas itself.
+- 18 deliberate breaks, all red. One was green at first (unlinked body steps of a For each moved by an insert above it); the test now adds one.
+- Review findings not changed:
+  - Deleting an inserted step leaves the steps below it unlinked, as `removeNode()` does for any step. Relinking on delete changes behaviour beyond the plan: open for Jack.
+  - The Stop reason names Stop: plan wording, and Stop is the only step that ends the run.
+  - `hasNext` counts a For each's body links, so with body steps only Stop is dimmed: the plan's rule (the node has an outgoing edge).
+- Gates: phpcs now also runs on every changed PHP file, as the stop hook does. It found layout warnings in `FindCouponTest.php`, `check-catalog-triggers.php` and `check-stop.php`; phpcbf fixed them (`fix:` 9a18f282).
+- No mechanical test change.
+
 ### Pending on wp-env
 
 - **CP1**
@@ -442,6 +463,8 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - **CP4**
   - `check-stop --wp-env` and `--wp-env-min`, with the `measure` phase (a person with 200 orders, HPOS and posts): log the query count here. The plan expects at most 8; the script fails above 8.
   - meta-fixture and extension-core diffs, as CP1.
+- **CP5**
+  - `/wcheck` in Chrome: browser steps E (Jack's). No wp-cli check.
 
 ## Jack's browser steps (Pro on wp-env, http://localhost:8910/wp-admin, one pass)
 
