@@ -212,7 +212,8 @@ if ( 'ceiling' === $phase ) {
     $ok( 'active' === ( WorkflowStore::find( $out_flow )['status'] ?? '' ), 'the workflow stays on' );
     $line = "Workflow {$out_flow}: 1 stock starts refused over 1000 runs within 60 seconds. The workflow stays on.";
     // The filter runs once per log handler, so one line may come twice.
-    $ok( [ $line ] === array_values( array_unique( array_filter( $logged, fn( string $message ) => false !== strpos( $message, 'stock starts refused' ) ) ) ), 'one log line names the refused start' );
+    $refused = array_values( array_unique( array_filter( $logged, fn( string $message ) => false !== strpos( $message, 'stock starts refused' ) ) ) );
+    $ok( [ $line ] === $refused, 'one log line names the refused start' );
     if ( $fails ) {
         WP_CLI::error( "{$fails} check(s) failed." );
     }
