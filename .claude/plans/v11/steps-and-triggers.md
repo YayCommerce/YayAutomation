@@ -328,7 +328,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
    - `/wcheck` in Chrome is Jack's (browser steps E).
    - `/code-review high`.
 6. ✅ **CP6 check-catalog owns its runs** (4893a6a1) — Risk 1 — the reproduction, the two filters in `check-catalog.php`, and the assert. 5 passes in a row; `check-winback --wp-env` still passes.
-7. **CP7 Upgrade check, measurements, docs** — Risk 2 — `check-upgrade` phases `steps-seed` / `steps-verify` (three runs); the CP4 measurement in Deviations; docs (below). Before the bundle: `git fetch`, and if `origin/develop` moved, merge it and run `check-all --wp-env` again (PHPUnit alone missed a removed method in 10b). Then `check-all --wp-env`, `pnpm e2e` (Docker recipe), `check-lite-zip`, `check-wporg` on the Lite zip (gate 8). README row 10c gets its ✅ only after Jack's browser test.
+7. ✅ **CP7 Upgrade check, measurements, docs** (4fc68155) — Risk 2 — `check-upgrade` phases `steps-seed` / `steps-verify` (three runs); the CP4 measurement in Deviations; docs (below). Before the bundle: `git fetch`, and if `origin/develop` moved, merge it and run `check-all --wp-env` again (PHPUnit alone missed a removed method in 10b). Then `check-all --wp-env`, `pnpm e2e` (Docker recipe), `check-lite-zip`, `check-wporg` on the Lite zip (gate 8). README row 10c gets its ✅ only after Jack's browser test.
 
 ## Docs
 
@@ -449,9 +449,13 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - Gates: phpcs now also runs on every changed PHP file, as the stop hook does. It found layout warnings in `FindCouponTest.php`, `check-catalog-triggers.php` and `check-stop.php`; phpcbf fixed them (`fix:` 9a18f282).
 - No mechanical test change.
 
-**CP7 (written before CP6, on Jack's word; nothing run)**
+**CP7 (written before CP6, on Jack's word; run after CP6)**
 - Docs: design §3 (the stock exception to the ceiling, the stock triggers, Stop waiting runs in place of its "dropped" line), §4 (product, note, payment link), §5 (Find coupon, inserting a step), §11 row ST; decisions ST1–ST5; extension-api §12 rows, the `product` trigger category and the 1.1.0 changelog; ROADMAP-dev's four 10c Backlog lines ✅, the Stop waiting runs line without "loads with the editor". `extension-api-core.md` was edited by hand with each CP's fixtures.
 - check-upgrade: `steps-seed` after `claims-wait` (on the old build) and `steps-verify` after `claims-verify`. The seed's Generate coupon workflow keeps its own prefix (`STEPS`), and the box is compared with the code taken out. Both workflows are deactivated at the end of `steps-verify`.
+- Run after CP6: the seed reads Generate coupon's output with its own query, as `$output_of()` asks for the `path` column that 1.0's step table lacks (391ad801).
+- check-consent's Called by input is keyed `memo`, as `CallWorkflowTest`'s was in CP2 (mechanical, e7be41da). check-consent wasn't run in CP2: Docker was down.
+- check-upgrade ends with `wp-env destroy --force` on its own throwaway site (a new temp folder, port 8930), never on wp-env or wp-env-min.
+- Not this plan's: check-tags leaves one order and check-retries one product on every run (copies from earlier days are on both sites), check-query its "trashed" noise order on HPOS, e2e its orders and coupons. Today's were removed; open for Jack.
 
 **CP6**
 - The reproduction stayed green: 5 runs, no FAIL. The race showed once in the trace (the site's WP Cron ran one of the check's runs), so the cause is confirmed though it didn't fail a check this time.
@@ -514,12 +518,20 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
   - ✅ The two filters and the assert (4893a6a1). 5 passes in a row with the cron loop: 394 PASS each. `check-winback --wp-env`: 162 PASS.
   - ✅ Break: the filters return the default → red, "a run job of this check is never stored…". The break's one stored job (run 0) was deleted.
 - **CP7**
-  - `check-upgrade` with the new phases, three runs: Lite → Lite, Pro → Pro, Lite → Pro, from `/Users/imac/yaymatik-submitted/`. Its later phases (`finish`, `starts`) were not run with the extra paid order of `steps-verify` before them.
+  - ✅ `check-upgrade` with the new phases, three runs from `/Users/imac/yaymatik-submitted/` to this branch's zips: Lite → Lite 146 PASS, Pro → Pro 166, Lite → Pro 154. The first Lite → Lite run had 3 FAIL (the seed read no Generate coupon output: 1.0's step table has no `path` column); fixed in 391ad801, then all three passed. The later phases (`finish`, `starts`) pass with `steps-verify`'s paid order before them.
   - ✅ The CP4 measurement (`check-stop --wp-env`, phase `measure`) logged under Deviations.
-  - `git fetch`; if `origin/develop` moved, merge it and run `check-all --wp-env` again.
-  - `check-all --wp-env`, `pnpm e2e` (Docker recipe), `check-lite-zip`, `check-wporg` on the Lite zip (gate 8).
-  - The fixture diffs above (meta-fixture, extension-core, variables), one `fix:` commit if any differs.
+  - ✅ `git fetch`: `origin/develop` moved to 1d433fa9 (email hold and sent hooks, Scope's workflow id, extension output `display` / `block`, `Handovers::held_by()`). Merged with a merge commit (5fb2e12b); one conflict, the 1.1.0 changelog line in `docs/extension-api.md`: develop's sentence, then this plan's. No method this branch calls was removed or changed.
+  - ✅ `check-all --wp-env` after the merge: check-consent FAIL (its Called by input keyed `note`, refused since CP2), fixed in e7be41da, then check-consent 290 PASS alone; the other 30 PASS. `check-all --wp-env-min`: all PASS (check-edition skipped, wp-env only).
+  - ✅ `pnpm e2e` (Docker recipe): 12/12. `check-lite-zip` (34 names) and `check-wporg` (gate 8 included) on the Lite zip, from `./run.sh release`: pass.
+  - ✅ The fixture diffs after the merge: meta-fixture differs only by the site's payment gateways (bacs, cheque), extension-core not at all. Nothing kept, no `fix:` commit.
   - README row 10c ✅ after Jack's browser test.
+- **Before the end**
+  - ✅ Deliberate breaks on wp-cli: "Low keyed on `woocommerce_low_stock`" (CP1), "check-catalog's runs taken by the site runner" (CP6), "It ends another person's run" (check-stop: 5 FAIL) red at once. Two were green at first and got a new check:
+    - "A variable parent that doesn't manage stock starts Out": WooCommerce syncs a variable parent's stock status at shutdown, after check-stock reads its runs. check-stock now runs that sync inside the event, after the parent is synced in stock (c3c0a7b4). Red on both the Out and Back cases.
+    - "A claim released by the stop": check-stop's milestone run had no due item and no step, so nothing could release its claim. It is now a started due run (ca7021f9). Red: "Bea: the milestone claim stays".
+  - ✅ Gates after the merge and the release builds: PHPUnit Pro 2803 / Lite 2310, Vitest Pro 902 / Lite 760, tsc, phpcs, phpcs on changed files, lint, `pnpm build` (Pro bundle).
+  - ✅ Browser steps' commands: `./run.sh seed --wp-env` (changes nothing on a seeded site) and `./run.sh wake-run --wp-env <id> <Y-m-d>` (usage line; "No run …" for an unknown id). Every label the steps name is in the code; "Order note no longer exists." is `%s no longer exists.` with the item's label "Order note".
+  - ✅ wp-env and wp-env-min left as their baselines: no workflow, no pending run job, DB 21, HPOS as before. Removed what other checks left today: check-tags' order and check-retries' product on both sites, check-query's noise order and e2e's 5 orders and 4 coupons on main.
 
 ## Jack's browser steps (Pro on wp-env, http://localhost:8910/wp-admin, one pass)
 
