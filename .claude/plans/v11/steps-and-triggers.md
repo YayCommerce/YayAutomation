@@ -481,6 +481,11 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 **Follow-up 5: browser steps**
 - Steps 19–21 read the card's and run history's workflow count. Step 24.1: delete the inserted Condition, the flow is linked again. Step 25: For each's paths by their labels ("Each item", "After the last item"); the Stop reason is a tooltip on hover.
 
+**Follow-up 6: the dialog says a branching step's steps will run every time (Jack)**
+- `deleteEffects( graph, ids )` replaces `cutsFlow()` and gives both warnings, walked in the order the steps are removed: `cuts`, and `unconditional` when a Condition, Switch or A/B split with one link in and one path in use is removed. Not for a plain step or a For each, nor with nothing under the step. Several steps: shown when it applies to any of them, after the ones removed before it.
+- 5 breaks, all red after one more case (a Condition's No step deleted first leaves it one path).
+- Browser step 24.1 reads the new line.
+
 ### Pending on wp-env
 
 - **CP1**
@@ -647,7 +652,9 @@ Before D: in the **YayMatik** list deactivate the workflows from A–C (tick →
     → The new card sits where Add order note was; Add order note moved down one row; still one line from Wait to the new card and one to Add order note; **Saved** once.
 24. Hover the line between the trigger and **Wait** → **+** (**Insert step**) → **Condition**.
     → Wait and everything below sit under **Yes**; **No** has its own "+".
-    1. Hover the Condition card → its delete button → the dialog says "This can’t be undone." → **Delete**.
+    1. Hover the Condition card → its delete button.
+    → The dialog says "The steps below it will then run every time, whatever the condition says. This can’t be undone."
+    2. **Delete**.
     → The trigger links to **Wait** again, one line, and Wait and everything below are back where they were before step 24.
 25. Hover the line between **Wait** and **inserted** → **+** (**Insert step**) → **Action**.
     → The picker shows **Stop** dimmed. Hovering it shows the tooltip "Stop ends the run. Remove the steps below it first."

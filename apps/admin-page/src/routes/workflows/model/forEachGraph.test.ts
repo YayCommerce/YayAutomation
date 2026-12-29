@@ -7,7 +7,7 @@ import {
   BRANCH_OFFSET,
   containedIn,
   containerBounds,
-  cutsFlow,
+  deleteEffects,
   handlesOf,
   insertNode,
   moveNode,
@@ -240,9 +240,10 @@ describe('removing a step around a For each', () => {
 
   it('warns before a For each with body steps goes, unless they go too', () => {
     const graph = withLoop(trigger(), 't');
-    expect(cutsFlow(graph, ['fe'])).toBe(true);
-    expect(cutsFlow(graph, ['fe', 'b1', 'b2'])).toBe(false);
-    expect(cutsFlow(graph, ['b1'])).toBe(false);
+    expect(deleteEffects(graph, ['fe']).cuts).toBe(true);
+    expect(deleteEffects(graph, ['fe', 'b1', 'b2']).cuts).toBe(false);
+    expect(deleteEffects(graph, ['b1']).cuts).toBe(false);
+    expect(deleteEffects(graph, ['fe']).unconditional).toBe(false);
   });
 
   it('removes a body step, linking the body path to the step below it', () => {

@@ -565,12 +565,16 @@ export function DeleteBlockedContent({ several = false, message }: { several?: b
   );
 }
 
-/** `count`: steps selected on the canvas (Backspace), one by default. `cuts`: steps below will lose their link. */
+/**
+ * `count`: steps selected on the canvas (Backspace), one by default. `cuts`: steps below will lose their link.
+ * `unconditional`: a branching step's steps will be linked to the step above, so they run every time.
+ */
 export function DeleteStepDialog({
   count = 1,
   cuts = false,
+  unconditional = false,
   ...props
-}: ConfirmProps & { count?: number; cuts?: boolean }) {
+}: ConfirmProps & { count?: number; cuts?: boolean; unconditional?: boolean }) {
   return (
     <ConfirmDialog
       {...props}
@@ -583,14 +587,21 @@ export function DeleteStepDialog({
             )
           : __('Delete this step?', 'yaymatik-automation-for-woocommerce')
       }
-      description={
-        cuts
-          ? __(
-              'The steps below will no longer be connected, and you’ll need to rebuild them. This can’t be undone.',
-              'yaymatik-automation-for-woocommerce',
-            )
-          : __('This can’t be undone.', 'yaymatik-automation-for-woocommerce')
-      }
+      description={[
+        cuts &&
+          __(
+            'The steps below will no longer be connected, and you’ll need to rebuild them.',
+            'yaymatik-automation-for-woocommerce',
+          ),
+        unconditional &&
+          __(
+            'The steps below it will then run every time, whatever the condition says.',
+            'yaymatik-automation-for-woocommerce',
+          ),
+        __('This can’t be undone.', 'yaymatik-automation-for-woocommerce'),
+      ]
+        .filter(Boolean)
+        .join(' ')}
       confirmLabel={__('Delete', 'yaymatik-automation-for-woocommerce')}
       destructive
     />

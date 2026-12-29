@@ -47,6 +47,9 @@ describe('Delete step dialog', () => {
       'The steps below will no longer be connected, and you’ll need to rebuild them. This can’t be undone.',
     );
     expect(description(<DeleteStepDialog {...confirm} />)).toBe('This can’t be undone.');
+    expect(description(<DeleteStepDialog {...confirm} unconditional />)).toBe(
+      'The steps below it will then run every time, whatever the condition says. This can’t be undone.',
+    );
   });
 });
 

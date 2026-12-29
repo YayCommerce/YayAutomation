@@ -145,16 +145,25 @@ const pathsOut = (graph: WorkflowGraph, node: WorkflowNode) =>
     (edge) => edge.source === node.id && !(edge.sourceHandle === BODY && stepOf(node.data)?.container),
   );
 
-/** True when removing these steps, in this order, leaves others unlinked: two paths in use, or a body's steps. */
-export function cutsFlow(graph: WorkflowGraph, nodeIds: string[]) {
+/**
+ * What removing these steps, in this order, does beyond them: `cuts`, others left unlinked (two paths in use, or a
+ * body's steps); `unconditional`, a branching step's one path linked up, so its steps then run every time.
+ */
+export function deleteEffects(graph: WorkflowGraph, nodeIds: string[]) {
+  const effects = { cuts: false, unconditional: false };
   let next = graph;
   for (const id of nodeIds) {
     const node = next.nodes.find((each) => each.id === id);
-    const body = node && stepOf(node.data)?.container ? [...containedIn(next, id)] : [];
-    if (node && (pathsOut(next, node).length > 1 || body.some((each) => !nodeIds.includes(each)))) return true;
+    if (node) {
+      const paths = pathsOut(next, node).length;
+      const body = stepOf(node.data)?.container ? [...containedIn(next, id)] : [];
+      const linkedIn = next.edges.filter((edge) => edge.target === id).length === 1;
+      if (paths > 1 || body.some((each) => !nodeIds.includes(each))) effects.cuts = true;
+      if (node.kind === 'condition' && paths === 1 && linkedIn) effects.unconditional = true;
+    }
     next = removeNode(next, id);
   }
-  return false;
+  return effects;
 }
 
 /** Removes a step (never the trigger); with one path in use, the step below takes its place, linked to the step above. */

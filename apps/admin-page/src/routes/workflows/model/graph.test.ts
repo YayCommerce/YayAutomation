@@ -6,7 +6,7 @@ import {
   addNode,
   BRANCH_OFFSET,
   CARD_WIDTH,
-  cutsFlow,
+  deleteEffects,
   descendantsOf,
   handlesOf,
   hasChild,
@@ -83,10 +83,27 @@ describe('removeNode', () => {
     ]);
   });
 
+  it('tells when a branching step’s one path will run every time', () => {
+    expect(deleteEffects(base(), ['condition']).unconditional).toBe(true);
+    expect(deleteEffects(base(), ['email']).unconditional).toBe(false);
+    expect(deleteEffects(addNode(base(), 'condition', 'action', 'otherwise', 'other'), ['condition'])).toEqual({
+      cuts: true,
+      unconditional: false,
+    });
+    const bare = { ...base(), edges: base().edges.filter((edge) => edge.source !== 'condition') };
+    expect(deleteEffects(bare, ['condition']).unconditional).toBe(false);
+    const under = addNode(base(), 'email', 'action', undefined, 'next');
+    expect(deleteEffects(under, ['email', 'condition']).unconditional).toBe(true);
+    expect(deleteEffects(under, ['email']).unconditional).toBe(false);
+    // Its No step goes first, so the Condition has one path left when it goes.
+    const both = addNode(base(), 'condition', 'action', 'otherwise', 'other');
+    expect(deleteEffects(both, ['other', 'condition'])).toEqual({ cuts: false, unconditional: true });
+  });
+
   it('leaves the steps below unlinked when two paths are in use, and says so first', () => {
     const before = addNode(base(), 'condition', 'action', 'otherwise', 'other');
-    expect(cutsFlow(before, ['condition'])).toBe(true);
-    expect(cutsFlow(base(), ['condition'])).toBe(false);
+    expect(deleteEffects(before, ['condition']).cuts).toBe(true);
+    expect(deleteEffects(base(), ['condition']).cuts).toBe(false);
     const graph = removeNode(before, 'condition');
     expect(graph.edges).toEqual([]);
     expect(at(graph, 'email').position).toEqual(at(before, 'email').position);
