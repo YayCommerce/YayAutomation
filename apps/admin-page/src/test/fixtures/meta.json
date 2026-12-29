@@ -862,7 +862,7 @@
                 "label": "Stop waiting runs",
                 "description": "End the customer’s waiting runs in the workflows you choose, so those runs send them nothing more.",
                 "icon": "hourglass",
-                "summary": "",
+                "summary": "In {{ config.workflows }}",
                 "onError": "stop",
                 "retryable": false,
                 "retryNote": "",

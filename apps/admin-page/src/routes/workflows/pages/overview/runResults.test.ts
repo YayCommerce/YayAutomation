@@ -75,12 +75,15 @@ describe('stepResult', () => {
     );
     expect(stepResult(row({ stepType: 'generate_coupon', output: { code: 'YAY-7K2P' } }), run)).toBe('YAY-7K2P');
     expect(stepResult(row({ stepType: 'find_coupon', output: { code: 'SAVE10' } }), run)).toBe('SAVE10');
-    expect(stepResult(row({ stepType: 'stop_waiting_runs', output: { count: 2 } }), run)).toBe(
-      'Stopped 2 waiting runs',
-    );
-    expect(stepResult(row({ stepType: 'stop_waiting_runs', output: { count: 1, 'test-run': 'effect' } }), run)).toBe(
-      'Would stop 1 waiting run',
-    );
+    expect(
+      stepResult(row({ stepType: 'stop_waiting_runs', input: { workflows: [3, 4] }, output: { count: 2 } }), run),
+    ).toBe('Stopped 2 waiting runs in 2 workflows');
+    expect(
+      stepResult(
+        row({ stepType: 'stop_waiting_runs', input: { workflows: [3] }, output: { count: 1, 'test-run': 'effect' } }),
+        run,
+      ),
+    ).toBe('Would stop 1 waiting run in 1 workflow');
     expect(
       stepResult(
         row({ stepType: 'change_order_status', input: { status: 'completed' }, output: { to: 'completed' } }),

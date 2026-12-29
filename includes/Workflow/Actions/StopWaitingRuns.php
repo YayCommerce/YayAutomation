@@ -52,7 +52,8 @@ class StopWaitingRuns extends Action {
     }
 
     public function summary(): string {
-        return '';
+        /* translators: {{ config.workflows }}: how many workflows, e.g. "2 workflows"; keep {{ … }} as it is. */
+        return __( 'In {{ config.workflows }}', 'yaymatik-automation-for-woocommerce' );
     }
 
     /**

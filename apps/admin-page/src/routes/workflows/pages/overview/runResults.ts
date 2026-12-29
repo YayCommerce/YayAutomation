@@ -3,6 +3,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 
 import { shortDayTime } from '@/lib/helpers/date.helper';
 import { factsOf, loopItemOf, outputsOf, plainSummary, steps } from '../../steps';
+import { workflowIds, workflowsText } from '../../steps/actions/stop-waiting-runs/schema';
 import { fieldSource, type FieldSource } from '../../steps/core/data';
 import { catalogLabel, optionLabel } from '../../steps/core/summary';
 import { fillTemplate } from '../../steps/core/template';
@@ -106,16 +107,29 @@ const results: Partial<Record<StepId, ResultText>> = {
   stop_waiting_runs: (step) => {
     const count = Number(step.output.count);
     if (!Number.isFinite(count)) return '';
+    const named = workflowsText(workflowIds(step.input.workflows).length);
     return testMark(step) === 'effect'
       ? sprintf(
-          /* translators: %d: number of runs */
-          _n('Would stop %d waiting run', 'Would stop %d waiting runs', count, 'yaymatik-automation-for-woocommerce'),
+          /* translators: 1: number of runs, 2: how many workflows, e.g. "2 workflows" */
+          _n(
+            'Would stop %1$d waiting run in %2$s',
+            'Would stop %1$d waiting runs in %2$s',
+            count,
+            'yaymatik-automation-for-woocommerce',
+          ),
           count,
+          named,
         )
       : sprintf(
-          /* translators: %d: number of runs */
-          _n('Stopped %d waiting run', 'Stopped %d waiting runs', count, 'yaymatik-automation-for-woocommerce'),
+          /* translators: 1: number of runs, 2: how many workflows, e.g. "2 workflows" */
+          _n(
+            'Stopped %1$d waiting run in %2$s',
+            'Stopped %1$d waiting runs in %2$s',
+            count,
+            'yaymatik-automation-for-woocommerce',
+          ),
           count,
+          named,
         );
   },
   get_orders: found(

@@ -1,5 +1,5 @@
 import * as v from 'valibot';
-import { __ } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 /** Mirrors PHP `StopWaitingRuns::WORKFLOWS_MAX`. */
 const WORKFLOWS_MAX = 50;
@@ -35,3 +35,11 @@ export const schema = v.pipe(
     });
   }),
 ) as unknown as v.GenericSchema<StopWaitingRunsConfig>;
+
+/** "2 workflows": how many the step names. */
+export const workflowsText = (count: number) =>
+  sprintf(
+    /* translators: %d: number of workflows */
+    _n('%d workflow', '%d workflows', count, 'yaymatik-automation-for-woocommerce'),
+    count,
+  );

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { stopWaitingRunsStep as step } from '.';
 import { listWorkflows } from '../../../api/workflow.api';
+import { plainSummary } from '../../core/defineStep';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -49,6 +50,12 @@ afterEach(() => {
 });
 
 describe('Stop waiting runs', () => {
+  it('says on its card how many workflows it names', () => {
+    expect(plainSummary(step.summary({ workflows: [3, 4] }))).toBe('In 2 workflows');
+    expect(plainSummary(step.summary({ workflows: [3] }))).toBe('In 1 workflow');
+    expect(plainSummary(step.summary({ workflows: [] }))).toBe('In Not set');
+  });
+
   it('needs a workflow and keeps positive ids once, as PHP does', () => {
     expect(step.firstError({ workflows: [] })).toBe('Stop waiting runs needs at least one workflow.');
     expect(step.firstError({ workflows: [3] })).toBeNull();

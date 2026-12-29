@@ -472,6 +472,12 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 **Follow-up 3: the ceiling log resets per flush**
 - `DispatcherWorkerTest`: after the refused flush, a second flush past the window starts one run and logs no refusal. Break: removing the per-flush reset of `$over_ceiling` turns it red.
 
+**Follow-up 4: Stop waiting runs names its workflows**
+- The summary system does it without new machinery. PHP `summary()` is "In {{ config.workflows }}". TS `summaryValues.workflows` writes "2 workflows" (`_n`) and the card reads "In 2 workflows". Run history shows results, not card text, so its line names them too: "Stopped 2 waiting runs in 3 workflows", or "Would stop …" on a test run.
+- Fixtures by hand: the step's `summary` in `meta.json` / `meta-lite.json`. `extension-api-core` lists no summaries.
+- 2 breaks, both red. The gates also caught a phpcs Yoda error in follow-up 2's check-stock line (`fix:` 513f8e9c).
+- Not changed: ticking a 51st workflow does nothing visible, since the list keeps 50 (a review finding on follow-up 1, outside these points).
+
 ### Pending on wp-env
 
 - **CP1**
