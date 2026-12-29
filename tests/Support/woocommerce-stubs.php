@@ -178,6 +178,9 @@ if ( ! class_exists( 'WC_Product' ) ) {
         }
 
         public function __call( $name, $args ) {
+            if ( 'is_type' === $name ) {
+                return in_array( $this->data['type'] ?? 'simple', (array) $args[0], true );
+            }
             $key = 0 === strpos( $name, 'get_' ) ? substr( $name, 4 ) : $name;
             return array_key_exists( $key, $this->data ) ? $this->data[ $key ] : '';
         }

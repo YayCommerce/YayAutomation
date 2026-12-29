@@ -74,7 +74,7 @@ abstract class StockTrigger extends Trigger {
         if ( ! $product instanceof \WC_Product ) {
             return null;
         }
-        if ( $product->get_parent_id() ) {
+        if ( $product->is_type( 'variation' ) ) {
             $live = 'publish' === $product->get_status( 'edit' ) && in_array( get_post_status( $product->get_parent_id() ), self::LIVE_STATUSES, true );
         } else {
             $live = in_array( $product->get_status( 'edit' ), self::LIVE_STATUSES, true );

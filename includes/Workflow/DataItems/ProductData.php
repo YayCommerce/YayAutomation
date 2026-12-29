@@ -48,7 +48,7 @@ final class ProductData extends DataItem {
      * @param \WC_Product $product
      */
     public static function admin_url( \WC_Product $product ): string {
-        $id = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+        $id = $product->is_type( 'variation' ) ? $product->get_parent_id() : $product->get_id();
         return admin_url( 'post.php?post=' . (int) $id . '&action=edit' );
     }
 

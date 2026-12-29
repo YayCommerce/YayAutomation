@@ -4,6 +4,7 @@ namespace YayMatik\Tests\Unit\Triggers;
 use PHPUnit\Framework\TestCase;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\StockChanges;
+use YayMatik\Workflow\DataItems\ProductData;
 use YayMatik\Workflow\Triggers\ProductBackInStock;
 use YayMatik\Workflow\Triggers\ProductLowStock;
 use YayMatik\Workflow\Triggers\ProductOutOfStock;
@@ -62,7 +63,6 @@ final class StockTriggersTest extends TestCase {
                 'parent_id'        => 0,
                 'status'           => 'publish',
                 'manage_stock'     => true,
-                'is_type'          => false,
                 'stock_quantity'   => 5,
                 'low_stock_amount' => 3,
                 'changes'          => [],
@@ -291,7 +291,7 @@ final class StockTriggersTest extends TestCase {
 
     public function test_a_variable_product_that_does_not_manage_stock_follows_its_variations(): void {
         $variable = [
-            'is_type'      => true,
+            'type'         => 'variable',
             'manage_stock' => false,
         ];
         $this->status( 'instock', 'outofstock', $variable );
@@ -300,7 +300,7 @@ final class StockTriggersTest extends TestCase {
         $this->assertSame( [], $this->emitted[ ProductOutOfStock::ID ] );
         $this->assertSame( [], $this->emitted[ ProductBackInStock::ID ] );
 
-        $this->status( 'instock', 'outofstock', [ 'is_type' => true ] );
+        $this->status( 'instock', 'outofstock', [ 'type' => 'variable' ] );
         $this->assertCount( 1, $this->emitted[ ProductOutOfStock::ID ], 'a variable product managing its own stock' );
     }
 
@@ -310,6 +310,7 @@ final class StockTriggersTest extends TestCase {
             [
                 'id'        => 9,
                 'parent_id' => 4,
+                'type'      => 'variation',
                 'changes'   => [ 'stock_status' => 'outofstock' ],
             ]
         );
@@ -339,18 +340,28 @@ final class StockTriggersTest extends TestCase {
                 [
                     'id'        => 9,
                     'parent_id' => 4,
+                    'type'      => 'variation',
                 ]
             ),
             10 => self::product(
                 [
                     'id'        => 10,
                     'parent_id' => 3,
+                    'type'      => 'variation',
                 ]
             ),
             12 => self::product(
                 [
                     'id'        => 12,
                     'parent_id' => 4,
+                    'type'      => 'variation',
+                    'status'    => 'private',
+                ]
+            ),
+            13 => self::product(
+                [
+                    'id'        => 13,
+                    'parent_id' => 55,
                     'status'    => 'private',
                 ]
             ),
@@ -367,6 +378,8 @@ final class StockTriggersTest extends TestCase {
         $this->assertEquals( [ 'product' => new Ref( 'product', 9 ) ], $trigger->refs( [ 'product_id' => 9 ] ), 'a variation of a published parent' );
         $this->assertNull( $trigger->refs( [ 'product_id' => 10 ] ), 'a variation of a draft parent' );
         $this->assertNull( $trigger->refs( [ 'product_id' => 12 ] ), 'a disabled variation' );
+        $this->assertNotNull( $trigger->refs( [ 'product_id' => 13 ] ), 'a simple product with an old grouped parent is itself' );
+        $this->assertSame( 'https://shop.test/wp-admin/post.php?post=13&action=edit', ProductData::admin_url( $GLOBALS['yaymatik_test_products'][13] ) );
         $this->assertNull( $trigger->refs( [ 'product_id' => 11 ] ), 'deleted' );
     }
 

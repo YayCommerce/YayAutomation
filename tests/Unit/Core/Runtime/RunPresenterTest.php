@@ -319,6 +319,7 @@ final class RunPresenterTest extends TestCase {
                 [
                     'id'        => 9,
                     'parent_id' => 4,
+                    'type'      => 'variation',
                     'name'      => 'Shirt - Large',
                 ]
             ),
