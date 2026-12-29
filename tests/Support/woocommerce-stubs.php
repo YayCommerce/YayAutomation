@@ -277,6 +277,12 @@ if ( ! function_exists( 'wc_light_or_dark' ) ) {
     }
 }
 
+if ( ! function_exists( 'wc_format_coupon_code' ) ) {
+    function wc_format_coupon_code( $value ) {
+        return wc_strtolower( html_entity_decode( (string) $value, ENT_QUOTES, 'UTF-8' ) );
+    }
+}
+
 if ( ! function_exists( 'wc_price' ) ) {
     function wc_price( $amount, $args = [] ) {
         // A test may set the store's decimal and thousand separators.

@@ -1,11 +1,11 @@
 <?php
 namespace YayMatik\Workflow\Actions;
 
+use YayMatik\Workflow\Core\Coupon\CouponOutputs;
 use YayMatik\Workflow\Core\Coupon\CouponWriter;
 use YayMatik\Workflow\Core\Coupon\WcCouponWriter;
 use YayMatik\Workflow\DataItems\CustomerData;
 use YayMatik\Workflow\Core\Data\Scope;
-use YayMatik\Workflow\Core\Data\Type;
 use YayMatik\Workflow\Core\Steps\Action;
 use YayMatik\Workflow\Core\Steps\Field;
 use YayMatik\Workflow\Core\Steps\StepResult;
@@ -17,9 +17,9 @@ class GenerateCoupon extends Action {
 
     public const ID = 'generate_coupon';
 
-    public const PERCENT       = 'percent';
+    public const PERCENT       = CouponOutputs::PERCENT;
     public const FIXED_CART    = 'fixed_cart';
-    public const FREE_SHIPPING = 'free_shipping';
+    public const FREE_SHIPPING = CouponOutputs::FREE_SHIPPING;
 
     /** No 0/O or 1/I, so a code read out of an email can't be mistyped. */
     private const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -118,27 +118,7 @@ class GenerateCoupon extends Action {
     }
 
     public function outputs( array $config ): array {
-        return [
-            'code'       => [
-                'label' => __( 'Coupon code', 'yaymatik-automation-for-woocommerce' ),
-                'type'  => Type::string(),
-            ],
-            'amount'     => [
-                'label' => __( 'Coupon amount', 'yaymatik-automation-for-woocommerce' ),
-                'type'  => Type::string(),
-            ],
-            'expires_at' => [
-                'label'   => __( 'Coupon expiry date', 'yaymatik-automation-for-woocommerce' ),
-                'type'    => Type::date(),
-                'display' => fn( array $outputs, bool $html ) => self::text( self::expiry_text( (string) ( $outputs['expires_at'] ?? '' ) ), $html ),
-            ],
-            'box'        => [
-                'label'   => __( 'Coupon box', 'yaymatik-automation-for-woocommerce' ),
-                'type'    => Type::string(),
-                'block'   => true,
-                'display' => [ self::class, 'box' ],
-            ],
-        ];
+        return CouponOutputs::outputs();
     }
 
     /**
@@ -221,7 +201,7 @@ class GenerateCoupon extends Action {
                     [
                         // WooCommerce stores codes in lower case; ours are upper case.
                         'code'       => strtoupper( $made['code'] ),
-                        'amount'     => self::amount_text( $made['free_shipping'] ? self::FREE_SHIPPING : $made['discount_type'], $made['amount'] ),
+                        'amount'     => CouponOutputs::amount_text( $made['free_shipping'] ? self::FREE_SHIPPING : $made['discount_type'], $made['amount'] ),
                         'expires_at' => $expires,
                     ]
                 );
@@ -263,7 +243,7 @@ class GenerateCoupon extends Action {
         return StepResult::ok(
             [
                 'code'       => $code,
-                'amount'     => self::amount_text( $type, $amount ),
+                'amount'     => CouponOutputs::amount_text( $type, $amount ),
                 'expires_at' => $expires ? $expires->format( 'Y-m-d' ) : '',
             ]
         );
@@ -279,45 +259,9 @@ class GenerateCoupon extends Action {
         $expires = null === $config['expiry_days'] ? null : $this->expiry( max( 1, (int) $config['expiry_days'] ) );
         return [
             'code'       => self::SAMPLE_CODE,
-            'amount'     => self::amount_text( $type, self::FREE_SHIPPING === $type ? 0.0 : (float) $config['amount'] ),
+            'amount'     => CouponOutputs::amount_text( $type, self::FREE_SHIPPING === $type ? 0.0 : (float) $config['amount'] ),
             'expires_at' => $expires ? $expires->format( 'Y-m-d' ) : '',
         ];
-    }
-
-    /**
-     * Ready-made coupon block for emails, its values escaped; empty when the step made no coupon.
-     *
-     * @param array $outputs
-     * @param bool  $html
-     */
-    public static function box( array $outputs, bool $html ): string {
-        $code = (string) ( $outputs['code'] ?? '' );
-        if ( '' === $code ) {
-            return '';
-        }
-        $amount = (string) ( $outputs['amount'] ?? '' );
-        $value  = self::free_shipping_text() === $amount
-            ? $amount
-            /* translators: %s: discount, e.g. "10%" or "$5.00" */
-            : sprintf( __( '%s off', 'yaymatik-automation-for-woocommerce' ), $amount );
-        $date = self::expiry_text( (string) ( $outputs['expires_at'] ?? '' ) );
-        /* translators: %s: date */
-        $expiry = '' === $date ? '' : sprintf( __( 'Expires %s', 'yaymatik-automation-for-woocommerce' ), $date );
-
-        if ( ! $html ) {
-            return implode( "\n", array_filter( [ $value, $code, $expiry ] ) );
-        }
-
-        $color = sanitize_hex_color( (string) get_option( 'woocommerce_email_base_color', '' ) );
-        $color = $color ? $color : '#7f54b3';
-        $box   = '<table role="presentation" cellspacing="0" cellpadding="0" border="0" style="width:100%;margin:0 0 16px;border:2px dashed ' . esc_attr( $color ) . ';">'
-            . '<tr><td style="padding:20px;text-align:center;">'
-            . '<p style="margin:0 0 6px;font-size:15px;">' . esc_html( $value ) . '</p>'
-            . '<p style="margin:0;font-size:24px;font-weight:bold;letter-spacing:2px;">' . esc_html( $code ) . '</p>';
-        if ( '' !== $expiry ) {
-            $box .= '<p style="margin:6px 0 0;font-size:13px;">' . esc_html( $expiry ) . '</p>';
-        }
-        return $box . '</td></tr></table>';
     }
 
     /**
@@ -350,40 +294,6 @@ class GenerateCoupon extends Action {
             ->setTimezone( $timezone )
             ->modify( "+{$days} days" )
             ->setTime( 23, 59, 59 );
-    }
-
-    /**
-     * "10%", "$5.00" or "Free shipping", as plain text.
-     *
-     * @param string $type
-     * @param float  $amount
-     */
-    private static function amount_text( string $type, float $amount ): string {
-        if ( self::FREE_SHIPPING === $type ) {
-            return self::free_shipping_text();
-        }
-        if ( self::PERCENT === $type ) {
-            return ( floor( $amount ) == $amount ? (string) (int) $amount : (string) $amount ) . '%'; // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual -- 10.0 prints as 10.
-        }
-        return html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' );
-    }
-
-    private static function free_shipping_text(): string {
-        return __( 'Free shipping', 'yaymatik-automation-for-woocommerce' );
-    }
-
-    /**
-     * A `Y-m-d` expiry in the site's date format; empty for no expiry.
-     *
-     * @param string $date `Y-m-d` or ''.
-     */
-    private static function expiry_text( string $date ): string {
-        $time = '' === $date ? false : strtotime( $date . ' 12:00:00 UTC' );
-        return false === $time ? '' : date_i18n( (string) get_option( 'date_format', 'F j, Y' ), $time );
-    }
-
-    private static function text( string $text, bool $html ): string {
-        return $html ? esc_html( $text ) : $text;
     }
 
     private static function types(): array {

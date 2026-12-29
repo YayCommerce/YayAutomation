@@ -212,6 +212,20 @@
             "outputs": [],
             "tier": "pro"
         },
+        "find_coupon": {
+            "kind": "action",
+            "category": "coupon",
+            "config": [
+                "coupon"
+            ],
+            "outputs": [
+                "code",
+                "amount",
+                "expires_at",
+                "box"
+            ],
+            "tier": "lite"
+        },
         "for_each": {
             "kind": "action",
             "category": "flow",

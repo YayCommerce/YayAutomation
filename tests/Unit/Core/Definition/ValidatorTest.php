@@ -423,6 +423,16 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( self::expect( 'invalid_config', '{{ steps.email.to.x }} isn’t an available variable.', 'note' ), self::issue_of( 'note', [ 'note' => '{{ steps.email.to.x }}' ] ) );
     }
 
+    public function test_a_find_coupon_tag_reads_only_below_the_step(): void {
+        $find  = self::node( 'find', 'action', 'find_coupon', [ 'coupon' => 'save10' ] );
+        $below = self::issues( [ self::trigger(), $find, self::note( '{{ steps.find.box }} {{ steps.find.code }}' ) ], [ self::edge( 't', 'find' ), self::edge( 'find', 'note' ) ] );
+        $above = self::issues( [ self::trigger(), self::note( '{{ steps.find.box }}' ), $find ], [ self::edge( 't', 'note' ), self::edge( 'note', 'find' ) ] );
+
+        $this->assertSame( [], $below );
+        $this->assertSame( [ 'missing_data', '{{ steps.find.box }} needs the Find coupon step above this one. Move it above, or remove the variable.', 'note', 'note' ], array_values( array_intersect_key( $above[0], array_flip( [ 'code', 'message', 'field', 'nodeId' ] ) ) ) );
+        $this->assertCount( 1, $above );
+    }
+
     public function test_step_ids_with_digits_and_hyphens_in_paths(): void {
         $issue = self::issue_of( 'meta', [ 'meta' => '{{ steps.action-mv0pf42q0l81.type }}' ], [], 'action-mv0pf42q0l81' );
         $this->assertSame( 'missing_data', $issue['code'], 'the path parses: the note is on the other branch' );

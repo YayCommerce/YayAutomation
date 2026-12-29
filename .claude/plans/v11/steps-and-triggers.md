@@ -147,7 +147,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
   - Used up: `usage_limit > 0 && usage_count >= usage_limit` → "The coupon “X” has been used up."
   - All four are `StepResult::failed( $reason )`, never retried. The run stops unless the step's policy is continue.
   - It never saves a coupon.
-- **Outputs.** `code` is the coupon's code through `wc_strtoupper()` (a code may hold non-ASCII letters; WooCommerce stores codes lower-cased with `wc_strtolower()`). `amount`: `percent` → "10%"; `free_shipping` with amount 0 → "Free shipping"; any other type → money. `expires_at`: `Y-m-d` in the store's time zone, or `''`. `box` is the same block.
+- **Outputs.** `code` is the coupon's code through `wc_strtoupper()` (a code may hold non-ASCII letters; WooCommerce stores codes lower-cased with `wc_strtolower()`). `amount`: `percent` → "10%"; `free_shipping` with amount 0 → "Free shipping"; any other type → money. `expires_at`: the coupon's last whole day, `Y-m-d` in the store's time zone (an expiry set in WooCommerce ends at 00:00 of its date, so that is the day before), or `''`. `box` is the same block.
   - Limits: `fixed_product` reads "$5.00 off". A coupon with both an amount and free shipping shows the amount only. "Limit per user" and email restrictions aren't checked: WooCommerce checks them at checkout.
 - `sample_outputs()`: the sample code with the config's code when set, as Generate coupon's sample.
 - `runResults.ts` gains `find_coupon: (step) => text(step.output.code)`. `TemplatePreviewPage.tsx` and `packages/types` stay as they are (Research 3).
@@ -311,7 +311,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
      - Stock management turned off while out of stock: no run. Turned on at a low quantity: no run.
      - 1,001 Out crossings in one process, one product each (distinct args: the Dispatcher drops events with identical args in one flush). `CEILING` is a constant, so the check makes all 1,001, then reads the workflow's status (still active), the run count (1,000) and the log line.
    - `/code-review high`.
-2. **CP2 Order note item and payment link** — Risk 2 — `NoteData`, its `RefResolver` loader; `OrderNoteAdded` `provides` / `refs`; `OrderData` `payment_url` / `payment_button`; `OrderProData::ORDER`; fixtures.
+2. ✅ **CP2 Order note item and payment link** (b3b17890) — Risk 2 — `NoteData`, its `RefResolver` loader; `OrderNoteAdded` `provides` / `refs`; `OrderData` `payment_url` / `payment_button`; `OrderProData::ORDER`; fixtures.
    - Tests: `OrderNoteAddedTest`, `TriggerRefsTest`, `OrderDataTest`.
    - check-catalog: a note's text in an order note through `{{ note.text }}`; a note deleted during a Wait → skipped; a pending order's payment link, then cancelled → empty.
    - `/code-review high`.
@@ -398,6 +398,20 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - Fixtures by hand: `meta.json` / `meta-lite.json` (`note` item, the two order fields, Order note added's `provides`), `extension-api-core.json` and the doc (`note.*`, the two order keys).
 - Open for Jack: Pro's Send HTTP request "All trigger data" now sends `order.payment_url` (it holds the order key) on every order-triggered request, as it already sends the cart's `restore_url`. Recommendation: keep it, as the restore link sets the precedent and the body is the store's own choice of endpoint; or keep both links out of "All trigger data" in one later change.
 
+**CP3**
+- Find coupon reads through a new `CouponWriter::lookup()`, so `FindCouponTest` uses the fake writer as the planned spy (no `create()`, no `exists()`). `WcCouponWriter::lookup()` holds the WordPress reads. Its unpublished read names the statuses (draft, pending, private, future, trash): a WP_Query `post_status` of `any` plus `trash` gives the trash only.
+- `StepForm`'s `own` prop had no caller: `defineStep` now takes `own` and passes it on.
+- `expires_at` is the coupon's last whole day (review finding: an expiry set in WooCommerce ends at 00:00 of its date, so the box said a day the coupon already fails). It now means what Generate coupon's means. Browser step 15 corrected. "expired on" names the expiry date itself.
+- The coupon setting is saved through `wc_format_coupon_code()`, as WooCommerce saves a code (review finding: `sanitize_text_field()` turned `25%deal` into `25al`).
+- The failure reasons show the code upper-cased, as the browser steps show them ("FINDME10").
+- "(not found)" is for the single box only; a rule value keeps the bare code.
+- Review findings not changed:
+  - Ceiling refusals counted before refs: a draft or disabled variation has a null `context()`, so it never reaches the ceiling.
+  - "(not found)" for a draft coupon: plan wording; the run says "is no longer published".
+  - The card shows the code lower-case, as the search list does.
+- Mechanical test changes: `GenerateCouponTest` calls `CouponOutputs::box()`; `ModuleRegistryTest` (`find_coupon`, 28 WooCommerce steps); `CatalogTest` (effects false); `pro/steps.test.ts`, `lite/steps.test.ts`, `lite/teaser.test.tsx` (20 free actions); `FakeCouponWriter` (`lookup()`).
+- Fixtures by hand: `meta.json` / `meta-lite.json` (`find_coupon` after `generate_coupon`), `extension-api-core.json` and the doc (one row).
+
 ### Pending on wp-env
 
 - **CP1**
@@ -406,6 +420,9 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
   - Break "Low keyed on `woocommerce_low_stock`" (check-stock only).
 - **CP2**
   - `check-catalog --wp-env` and `--wp-env-min` (new cases: `{{ note.text }}` in a later step, the run holds no note text, a note deleted during a Wait → "Order note no longer exists.", the payment link on a failed order, then empty once cancelled). Not run on the Local site (Jack named check-stock and check-stop).
+  - meta-fixture and extension-core diffs, as CP1.
+- **CP3**
+  - `check-catalog --wp-env` and `--wp-env-min` (new cases: a published coupon's box in a later note, the coupon not saved, draft / trash / expired / used up / none each fail with their reason). These also check `WcCouponWriter::lookup()`'s WordPress reads, which no unit test covers.
   - meta-fixture and extension-core diffs, as CP1.
 
 ## Jack's browser steps (Pro on wp-env, http://localhost:8910/wp-admin, one pass)
@@ -494,7 +511,7 @@ Start: `./run.sh seed --wp-env` done. No active workflow on any trigger these st
     4. **+** (**Add step**) under the Find coupon card → **Action** → type `note` → **Add order note**, **Note** `{{ steps.<find step>.box }}` via **Insert variable** → the Find coupon group → **Coupon box**.
     5. Wait for **Saved** → **Activate** → **Activate**.
     6. Place an order.
-    → The note reads "10% off", "FINDME10", "Expires <next month's date>".
+    → The note reads "10% off", "FINDME10", "Expires <the day before next month's date>" (WooCommerce ends the coupon at 00:00 of its expiry date).
 16. Failures:
     1. In **Coupons** set `FINDME10` to **Draft** (Status → Draft → **Update**). Place an order.
     → The run is Failed: "The coupon “FINDME10” is no longer published."

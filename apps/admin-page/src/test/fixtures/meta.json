@@ -3015,6 +3015,56 @@
                     }
                 ]
             },
+            "find_coupon": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "coupon",
+                "requires": [],
+                "label": "Find coupon",
+                "description": "Use one of your coupons in a later email.",
+                "icon": "ticket-percent",
+                "summary": "{{ config.coupon }}",
+                "onError": "stop",
+                "retryable": false,
+                "retryNote": "",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": false,
+                "fields": [
+                    {
+                        "key": "coupon",
+                        "type": "text",
+                        "label": "Coupon",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a coupon.",
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "code",
+                        "label": "Coupon code",
+                        "type": "string"
+                    },
+                    {
+                        "key": "amount",
+                        "label": "Coupon amount",
+                        "type": "string"
+                    },
+                    {
+                        "key": "expires_at",
+                        "label": "Coupon expiry date",
+                        "type": "date"
+                    },
+                    {
+                        "key": "box",
+                        "label": "Coupon box",
+                        "type": "string",
+                        "block": true
+                    }
+                ]
+            },
             "get_orders": {
                 "kind": "action",
                 "plugin": "woocommerce",

@@ -259,6 +259,73 @@ $notes = wp_list_pluck( wc_get_order_notes( [ 'order_id' => $pay_order ] ), 'con
 $ok( in_array( 'pay []', $notes, true ), 'payment link: cancelled, it is empty' );
 WorkflowStore::deactivate( $pay_flow );
 
+// Find coupon: a published coupon's box in a later note; a draft, trashed, expired or used-up one fails with its reason; no coupon is saved.
+$find_coupon = function ( array $props = [], string $status = 'publish' ) use ( &$posts ): string {
+    $coupon = new WC_Coupon();
+    $coupon->set_code( 'chkfind' . wp_rand( 100000, 999999 ) );
+    $coupon->set_discount_type( 'percent' );
+    $coupon->set_amount( 10 );
+    $coupon->set_props( $props );
+    $id      = $coupon->save();
+    $posts[] = $id;
+    if ( 'trash' === $status ) {
+        wp_trash_post( $id );
+    } elseif ( 'publish' !== $status ) {
+        wp_update_post(
+            [
+                'ID'          => $id,
+                'post_status' => $status,
+            ]
+        );
+    }
+    return $coupon->get_code();
+};
+/** The Find coupon step's row and the order's notes, after one run of a workflow that finds this code. */
+$find_run = function ( string $code ) use ( $activate_graph, $chain, $order, $last_run, $runs_after, $work ): array {
+    $box_note = [
+        'type' => 'private',
+        'note' => 'box [{{ steps.find.box }}]',
+    ];
+    $flow     = $activate_graph( $chain( 'order_status_changed', [], [ [ 'find', 'find_coupon', [ 'coupon' => $code ] ], [ 'box', 'add_order_note', $box_note ] ] ) );
+    $order_id = $order();
+    $before   = $last_run();
+    wc_get_order( $order_id )->update_status( 'on-hold' );
+    Runtime::dispatcher()->flush();
+    $runs = $runs_after( $flow, $before );
+    $work( $runs );
+    WorkflowStore::deactivate( $flow );
+    $find = array_values( array_filter( $runs ? RunStepStore::for_run( $runs[0] ) : [], fn( array $step ) => 'find' === $step['step_id'] ) )[0] ?? [];
+    return [ $find, implode( "\n", wp_list_pluck( wc_get_order_notes( [ 'order_id' => $order_id ] ), 'content' ) ) ];
+};
+$live_code     = $find_coupon( [ 'date_expires' => time() + 30 * DAY_IN_SECONDS ] );
+$live_id       = wc_get_coupon_id_by_code( $live_code );
+$live_modified = get_post_field( 'post_modified_gmt', $live_id );
+list( $found, $notes ) = $find_run( $live_code );
+$ok( 'completed' === ( $found['status'] ?? '' ) && false !== strpos( $notes, '10% off' ) && false !== strpos( $notes, wc_strtoupper( $live_code ) ), 'find_coupon: a published coupon\'s box is in the later note' );
+clean_post_cache( $live_id );
+$ok( get_post_field( 'post_modified_gmt', $live_id ) === $live_modified && 0 === ( new WC_Coupon( $live_id ) )->get_usage_count(), 'find_coupon: the coupon is not saved (date_modified and usage the same)' );
+$failures = [
+    [ 'is no longer published.', $find_coupon( [], 'draft' ) ],
+    [ 'is no longer published.', $find_coupon( [], 'trash' ) ],
+    [ 'expired on ', $find_coupon( [ 'date_expires' => time() - DAY_IN_SECONDS ] ) ],
+    [
+        'has been used up.',
+        $find_coupon(
+            [
+                'usage_limit' => 1,
+                'usage_count' => 1,
+            ]
+        ),
+    ],
+];
+foreach ( $failures as list( $reason, $code ) ) {
+    list( $found ) = $find_run( $code );
+    $message       = (string) ( $found['error'] ?? '' );
+    $ok( 'failed' === ( $found['status'] ?? '' ) && 0 === strpos( $message, 'The coupon “' . wc_strtoupper( $code ) . '” ' . $reason ), "find_coupon: {$code} fails: {$message}" );
+}
+list( $found ) = $find_run( 'chkfind-none-' . wp_rand( 100000, 999999 ) );
+$ok( 'failed' === ( $found['status'] ?? '' ) && false !== strpos( (string) ( $found['error'] ?? '' ), 'no longer exists.' ), 'find_coupon: no coupon by that code → no longer exists' );
+
 // Order refunded.
 $plain_price = fn( float $amount ) => html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' );
 $refund_note = [

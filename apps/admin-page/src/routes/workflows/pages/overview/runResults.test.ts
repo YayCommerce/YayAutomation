@@ -74,6 +74,7 @@ describe('stepResult', () => {
       'Sent to a@b.com, c@d.com',
     );
     expect(stepResult(row({ stepType: 'generate_coupon', output: { code: 'YAY-7K2P' } }), run)).toBe('YAY-7K2P');
+    expect(stepResult(row({ stepType: 'find_coupon', output: { code: 'SAVE10' } }), run)).toBe('SAVE10');
     expect(
       stepResult(
         row({ stepType: 'change_order_status', input: { status: 'completed' }, output: { to: 'completed' } }),

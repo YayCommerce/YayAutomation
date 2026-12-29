@@ -5,6 +5,7 @@ use YayMatik\Workflow\Actions\AddCustomerTag;
 use YayMatik\Workflow\Actions\AddOrderNote;
 use YayMatik\Workflow\Actions\AddOrderTag;
 use YayMatik\Workflow\Actions\ChangeOrderStatus;
+use YayMatik\Workflow\Actions\FindCoupon;
 use YayMatik\Workflow\Actions\GenerateCoupon;
 use YayMatik\Workflow\Actions\GetCoupons;
 use YayMatik\Workflow\Actions\GetCustomers;
@@ -99,6 +100,7 @@ class WoocommerceModule extends Module {
             RemoveCustomerTag::class,
             UnsubscribeCustomer::class,
             GenerateCoupon::class,
+            FindCoupon::class,
             GetOrders::class,
             GetCustomers::class,
             GetProducts::class,

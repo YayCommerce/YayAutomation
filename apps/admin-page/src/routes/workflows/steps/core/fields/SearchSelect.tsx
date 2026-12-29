@@ -37,12 +37,15 @@ export function SearchSelect({
   value,
   onChange,
   invalid,
+  single = false,
 }: {
   id: string;
   type: SearchType;
   value: string[];
   onChange: (value: string[]) => void;
   invalid: boolean;
+  /** One value at most: a pick replaces it and closes the list. */
+  single?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState('');
@@ -60,6 +63,12 @@ export function SearchSelect({
   ];
   const toggle = (option: string) =>
     onChange(value.includes(option) ? value.filter((v) => v !== option) : [...value, option]);
+  const pick = (option: string) => {
+    if (!single) return toggle(option);
+    onChange([option]);
+    setTyped('');
+    setOpen(false);
+  };
 
   /** A value the server says it no longer has (a deleted product) reads by its id; a failed request isn't an answer. */
   const labelOf = (option: string) => {
@@ -67,6 +76,12 @@ export function SearchSelect({
     if (known) return known;
     if (!saved.isSuccess || saved.isPlaceholderData) return '…';
     if (type === 'tag') return sprintf(__('%s (deleted)', 'yaymatik-automation-for-woocommerce'), option);
+    // A rule's code still matches orders that used it; a step needs the coupon itself.
+    if (type === 'coupon' && single)
+      return sprintf(
+        /* translators: %s: coupon code */ __('%s (not found)', 'yaymatik-automation-for-woocommerce'),
+        option,
+      );
     return type === 'coupon' ? option : `#${option}`;
   };
 
@@ -140,7 +155,7 @@ export function SearchSelect({
             )}
             <CommandGroup>
               {options.map((option) => (
-                <CommandItem key={option.value} value={option.value} onSelect={() => toggle(option.value)}>
+                <CommandItem key={option.value} value={option.value} onSelect={() => pick(option.value)}>
                   <ComboboxCheckbox selected={value.includes(option.value)} />
                   <span className="min-w-0 flex-1 truncate">{option.label}</span>
                   {option.hint && <small className="text-muted-foreground shrink-0 text-xs">{option.hint}</small>}

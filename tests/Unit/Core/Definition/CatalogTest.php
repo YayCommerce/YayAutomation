@@ -94,6 +94,7 @@ final class CatalogTest extends TestCase {
             'get_customers'            => false,
             'get_products'             => false,
             'get_coupons'              => false,
+            'find_coupon'              => false,
             'set_variable'             => false,
             'for_each'                 => false,
             'stop'                     => false,

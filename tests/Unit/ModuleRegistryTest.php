@@ -51,6 +51,7 @@ final class ModuleRegistryTest extends TestCase {
         'remove_customer_tag',
         'unsubscribe_customer',
         'generate_coupon',
+        'find_coupon',
         'get_coupons',
         'get_customers',
         'get_orders',
@@ -84,7 +85,7 @@ final class ModuleRegistryTest extends TestCase {
         $this->assertSame(
             [
                 'yaymatik'    => 11,
-                'woocommerce' => 27,
+                'woocommerce' => 28,
             ],
             array_count_values( $plugins )
         );

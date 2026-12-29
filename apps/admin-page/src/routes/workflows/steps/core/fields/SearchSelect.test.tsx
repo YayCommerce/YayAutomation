@@ -52,12 +52,17 @@ afterEach(() => {
   container.remove();
 });
 
-const mount = async (value: string[], onChange = vi.fn(), type: 'product' | 'tag' = 'product') => {
+const mount = async (
+  value: string[],
+  onChange = vi.fn(),
+  type: 'product' | 'tag' | 'coupon' = 'product',
+  single = false,
+) => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   act(() =>
     root.render(
       <QueryClientProvider client={client}>
-        <SearchSelect id="s" type={type} value={value} onChange={onChange} invalid={false} />
+        <SearchSelect id="s" type={type} value={value} onChange={onChange} invalid={false} single={single} />
       </QueryClientProvider>,
     ),
   );
@@ -203,6 +208,35 @@ describe('SearchSelect', () => {
 
     expect(document.body.textContent).toContain('#1');
     expect(document.body.textContent).toContain('Draft');
+  });
+
+  it('single: a pick replaces the value and closes the list', async () => {
+    answer((params) =>
+      params.has('include[]')
+        ? { items: page('Old10'), hasMore: false }
+        : { items: page('Old10', 'New20'), hasMore: false },
+    );
+    const onChange = await mount(['old10'], vi.fn(), 'coupon', true);
+    await openList();
+
+    const option = [...document.querySelectorAll('[role="option"]')].find((o) => o.textContent?.includes('New20'))!;
+    act(() => (option as HTMLElement).click());
+    await settle();
+
+    expect(onChange).toHaveBeenCalledWith(['new20']);
+    expect(document.getElementById('s')?.getAttribute('aria-expanded')).toBe('false');
+  });
+
+  it('single: a coupon no longer found says so; a rule value keeps its code', async () => {
+    answer(() => ({ items: [], hasMore: false }));
+    await mount(['gone10'], vi.fn(), 'coupon', true);
+    await answered(0);
+    expect(container.textContent).toContain('gone10 (not found)');
+
+    await mount(['gone10'], vi.fn(), 'coupon');
+    await answered(1);
+    expect(container.textContent).toContain('gone10');
+    expect(container.textContent).not.toContain('(not found)');
   });
 
   it('adds and removes a value', async () => {

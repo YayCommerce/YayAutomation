@@ -475,6 +475,12 @@ if ( ! function_exists( 'get_comment_meta' ) ) {
     }
 }
 
+if ( ! function_exists( 'wc_strtoupper' ) ) {
+    function wc_strtoupper( $text ) {
+        return mb_strtoupper( $text );
+    }
+}
+
 if ( ! function_exists( 'wc_strtolower' ) ) {
     function wc_strtolower( $text ) {
         return mb_strtolower( $text );

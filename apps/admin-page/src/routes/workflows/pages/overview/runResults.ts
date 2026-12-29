@@ -102,6 +102,7 @@ const results: Partial<Record<StepId, ResultText>> = {
       Array.isArray(step.output.to) ? step.output.to.join(', ') : '',
     ),
   generate_coupon: (step) => text(step.output.code),
+  find_coupon: (step) => text(step.output.code),
   get_orders: found(
     (count) =>
       count === 0

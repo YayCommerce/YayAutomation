@@ -6,6 +6,7 @@ import { addOrderNoteStep } from './actions/add-order-note';
 import { addOrderTagStep } from './actions/add-order-tag';
 import { callWorkflowStep } from './actions/call-workflow';
 import { changeOrderStatusStep } from './actions/change-order-status';
+import { findCouponStep } from './actions/find-coupon';
 import { forEachStep } from './actions/for-each';
 import { generateCouponStep } from './actions/generate-coupon';
 import { getCouponsStep, getCustomersStep, getOrdersStep, getProductsStep } from './actions/get-data';
@@ -74,6 +75,7 @@ const coreSteps = [
   removeCustomerTagStep,
   unsubscribeCustomerStep,
   generateCouponStep,
+  findCouponStep,
   getOrdersStep,
   getCustomersStep,
   getProductsStep,
