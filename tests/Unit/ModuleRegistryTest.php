@@ -38,6 +38,9 @@ final class ModuleRegistryTest extends TestCase {
         'customer_account_created',
         'customer_tag_added',
         'review_posted',
+        'product_low_stock',
+        'product_out_of_stock',
+        'product_back_in_stock',
         'send_email',
         'send_internal_email',
         'change_order_status',
@@ -81,7 +84,7 @@ final class ModuleRegistryTest extends TestCase {
         $this->assertSame(
             [
                 'yaymatik'    => 11,
-                'woocommerce' => 24,
+                'woocommerce' => 27,
             ],
             array_count_values( $plugins )
         );
@@ -90,7 +93,7 @@ final class ModuleRegistryTest extends TestCase {
     public function test_the_registries_read_the_loaded_modules(): void {
         $this->assertSame( ModuleRegistry::plugins( ModuleRegistry::modules() ), ModuleRegistry::plugins( ModuleRegistry::from( ModuleRegistry::classes() ) ) );
         $this->assertEqualsCanonicalizing( array_merge( self::STEPS, YAYMATIK_TEST_LITE ? [] : array_keys( ProCatalog::STEPS ) ), array_keys( StepRegistry::all() ) );
-        $this->assertSame( [ 'site', 'order', 'cart', 'customer', 'refund', 'review' ], array_keys( DataRegistry::items() ), 'order_item only through order.items' );
+        $this->assertSame( [ 'site', 'order', 'cart', 'customer', 'refund', 'review', 'product' ], array_keys( DataRegistry::items() ), 'order_item only through order.items' );
         $this->assertArrayHasKey( 'order_item', DataRegistry::entities() );
     }
 

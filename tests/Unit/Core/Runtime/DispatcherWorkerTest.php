@@ -21,6 +21,8 @@ use YayMatik\Workflow\Core\Steps\StepResult;
 use YayMatik\Workflow\Extension\Register\Extensions;
 use YayMatik\Workflow\Extension\Run\Fire;
 use YayMatik\Workflow\Triggers\OrderStatusChanged;
+use YayMatik\Workflow\Triggers\ProductOutOfStock;
+use YayMatik\Workflow\Triggers\StockTrigger;
 
 require_once dirname( __DIR__, 3 ) . '/Support/woocommerce-stubs.php';
 
@@ -814,6 +816,107 @@ final class DispatcherWorkerTest extends TestCase {
 
         $this->assertSame( [], $this->runs->runs );
         $this->assertSame( [ 1 ], $this->workflows->deactivated );
+    }
+
+    public function test_stock_starts_over_the_ceiling_are_refused_and_the_workflow_stays_on(): void {
+        $trigger = new ProductOutOfStock();
+        $this->add_stock_workflow( 2, $trigger );
+        $log     = (string) tempnam( sys_get_temp_dir(), 'ceiling' );
+        $old_log = (string) ini_set( 'error_log', $log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- reads what Logger writes.
+        try {
+            // One product each: events with the same args count once per flush.
+            for ( $id = 1; $id <= Dispatcher::CEILING + 1; ++$id ) {
+                $GLOBALS['yaymatik_test_products'][ $id ] = new \WC_Product(
+                    [
+                        'id'        => $id,
+                        'parent_id' => 0,
+                        'status'    => 'publish',
+                    ]
+                );
+                $this->dispatcher->collect(
+                    $trigger,
+                    [
+                        'product_id'  => $id,
+                        'from_status' => 'instock',
+                        'to_status'   => 'outofstock',
+                    ]
+                );
+            }
+            $this->dispatcher->flush();
+            $logged = (string) file_get_contents( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a temp file.
+        } finally {
+            ini_set( 'error_log', $old_log ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- put back.
+            unlink( $log ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- a temp file, no WordPress here.
+            unset( $GLOBALS['yaymatik_test_products'] );
+        }
+
+        $this->assertCount( Dispatcher::CEILING, $this->runs->runs );
+        $this->assertSame( [], $this->workflows->deactivated );
+        $this->assertSame( 'active', $this->workflows->workflows[2]['status'] );
+        $this->assertSame( 1, substr_count( $logged, 'Workflow 2: 1 stock starts refused over 1000 runs within 60 seconds. The workflow stays on.' ) );
+    }
+
+    public function test_a_refused_stock_start_names_its_reason(): void {
+        $trigger = new ProductOutOfStock();
+        $this->add_stock_workflow( 2, $trigger );
+        $GLOBALS['yaymatik_test_products'][5] = new \WC_Product(
+            [
+                'id'        => 5,
+                'parent_id' => 0,
+                'status'    => 'publish',
+            ]
+        );
+        $this->runs->recent[2]                = [ 'direct' => Dispatcher::CEILING ];
+        $refusal                              = '';
+        $run_id                               = $this->dispatcher->start_run( $this->workflows->workflows[2], $trigger, [ 'product_id' => 5 ], null, null, $refusal );
+        unset( $GLOBALS['yaymatik_test_products'] );
+
+        $this->assertSame( 0, $run_id );
+        $this->assertSame( 'Too many stock changes at once: this start was refused.', $refusal );
+        $this->assertSame( [], $this->workflows->deactivated );
+    }
+
+    /**
+     * An active stock trigger → act workflow; its live version is `10 + id`.
+     *
+     * @param int          $id
+     * @param StockTrigger $trigger
+     */
+    private function add_stock_workflow( int $id, StockTrigger $trigger ): void {
+        $graph                             = [
+            'nodes' => [
+                [
+                    'id'   => 't',
+                    'kind' => 'trigger',
+                    'data' => [
+                        'block'  => $trigger->id(),
+                        'config' => [],
+                    ],
+                ],
+                [
+                    'id'   => 'a',
+                    'kind' => 'action',
+                    'data' => [
+                        'block'  => 'act',
+                        'config' => [],
+                    ],
+                ],
+            ],
+            'edges' => [
+                [
+                    'source'       => 't',
+                    'target'       => 'a',
+                    'sourceHandle' => null,
+                ],
+            ],
+        ];
+        $this->workflows->workflows[ $id ] = [
+            'id'     => (string) $id,
+            'status' => 'active',
+            'graph'  => $graph,
+        ];
+        $this->workflows->versions[ $id ]  = 10 + $id;
+        $this->graphs->graphs[ 10 + $id ]  = $graph;
     }
 
     public function test_loop_limit_turns_the_workflow_off_once_and_starts_no_run(): void {

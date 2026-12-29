@@ -33,6 +33,9 @@ use YayMatik\Workflow\Triggers\OrderNoteAdded;
 use YayMatik\Workflow\Triggers\OrderPaid;
 use YayMatik\Workflow\Triggers\OrderRefunded;
 use YayMatik\Workflow\Triggers\OrderStatusChanged;
+use YayMatik\Workflow\Triggers\ProductBackInStock;
+use YayMatik\Workflow\Triggers\ProductLowStock;
+use YayMatik\Workflow\Triggers\ProductOutOfStock;
 use YayMatik\Workflow\Triggers\ReviewPosted;
 
 defined( 'ABSPATH' ) || exit;
@@ -77,6 +80,9 @@ class WoocommerceModule extends Module {
             CustomerAccountCreated::class,
             CustomerTagAdded::class,
             ReviewPosted::class,
+            ProductLowStock::class,
+            ProductOutOfStock::class,
+            ProductBackInStock::class,
         ];
     }
 

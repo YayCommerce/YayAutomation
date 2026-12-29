@@ -1291,6 +1291,23 @@ final class ValidatorTest extends TestCase {
         $this->assertArrayNotHasKey( 'steps.set.value', array_column( Validator::variables( $graph, 'above' ), null, 'key' ) );
     }
 
+    public function test_a_stock_trigger_gives_its_product_and_no_order(): void {
+        $email  = self::node(
+            'email',
+            'action',
+            'send_internal_email',
+            [
+                'subject' => 'Low: {{ product.name }}',
+                'message' => '{{ product.stock_quantity }} left. {{ product.admin_url }}',
+            ]
+        );
+        $issues = self::issues( [ self::node( 't', 'trigger', 'product_low_stock' ), $email ], [ self::edge( 't', 'email' ) ] );
+        $this->assertSame( [], $issues );
+
+        $issues = self::issues( [ self::node( 't', 'trigger', 'product_out_of_stock' ), self::note( '{{ product.name }}' ) ], [ self::edge( 't', 'note' ) ] );
+        $this->assertContains( 'missing_data', array_column( $issues, 'code' ), 'Add order note needs an order' );
+    }
+
     public function test_a_variable_read_above_its_step_is_missing_data(): void {
         $issues = self::issues(
             [ self::trigger(), self::note( 'Got {{ steps.set.value }}', 'above' ), self::set_variable( 'set', 'text', 'x' ), self::note( 'After {{ steps.set.value }}' ) ],

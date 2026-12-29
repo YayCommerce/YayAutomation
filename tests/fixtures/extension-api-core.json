@@ -365,6 +365,27 @@
             "outputs": [],
             "tier": "lite"
         },
+        "product_back_in_stock": {
+            "kind": "trigger",
+            "category": "product",
+            "config": [],
+            "outputs": [],
+            "tier": "lite"
+        },
+        "product_low_stock": {
+            "kind": "trigger",
+            "category": "product",
+            "config": [],
+            "outputs": [],
+            "tier": "lite"
+        },
+        "product_out_of_stock": {
+            "kind": "trigger",
+            "category": "product",
+            "config": [],
+            "outputs": [],
+            "tier": "lite"
+        },
         "remove_customer_tag": {
             "kind": "action",
             "category": "customer",
@@ -771,6 +792,16 @@
             "order.review_products": "lite",
             "order.customer": "lite"
         },
+        "product": {
+            "product.name": "lite",
+            "product.sku": "lite",
+            "product.price": "lite",
+            "product.status": "lite",
+            "product.stock_status": "lite",
+            "product.stock_quantity": "lite",
+            "product.created_date": "lite",
+            "product.admin_url": "lite"
+        },
         "refund": {
             "refund.amount": "lite",
             "refund.reason": "lite",
@@ -802,6 +833,7 @@
         "cart",
         "customer",
         "review",
+        "product",
         "schedule"
     ]
 }

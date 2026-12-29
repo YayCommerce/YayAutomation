@@ -61,9 +61,13 @@ final class LoopProvidesTest extends TestCase {
     }
 
     public function test_items_read_only_through_a_list_provide_nothing(): void {
-        foreach ( [ 'product', 'coupon', 'order_item', 'cart_item', 'unknown' ] as $type ) {
+        foreach ( [ 'coupon', 'order_item', 'cart_item', 'unknown' ] as $type ) {
             $this->assertSame( [], DataRegistry::loop_provides( $type ), $type );
         }
+    }
+
+    public function test_a_product_list_gives_each_product_to_the_body(): void {
+        $this->assertSame( [ 'product' => '' ], DataRegistry::loop_provides( 'product' ) );
     }
 
     public function test_the_catalog_sends_what_each_entity_provides(): void {
@@ -71,7 +75,7 @@ final class LoopProvidesTest extends TestCase {
 
         $this->assertSame( [ 'order', 'customer' ], $client['order'] );
         $this->assertSame( [ 'customer' ], $client['customer'] );
-        $this->assertSame( [], $client['product'] );
+        $this->assertSame( [ 'product' ], $client['product'] );
         $this->assertSame( [], $client['order_item'] );
     }
 

@@ -35,6 +35,9 @@ import { orderNoteAddedStep } from './triggers/order-note-added';
 import { orderPaidStep } from './triggers/order-paid';
 import { orderRefundedStep } from './triggers/order-refunded';
 import { orderStatusChangedStep } from './triggers/order-status-changed';
+import { productBackInStockStep } from './triggers/product-back-in-stock';
+import { productLowStockStep } from './triggers/product-low-stock';
+import { productOutOfStockStep } from './triggers/product-out-of-stock';
 import { reviewPostedStep } from './triggers/review-posted';
 import { runFailedStep } from './triggers/run-failed';
 
@@ -55,6 +58,9 @@ const coreSteps = [
   customerAccountCreatedStep,
   customerTagAddedStep,
   reviewPostedStep,
+  productLowStockStep,
+  productOutOfStockStep,
+  productBackInStockStep,
   runFailedStep,
   criteriaStep,
   switchStep,

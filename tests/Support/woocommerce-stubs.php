@@ -340,6 +340,13 @@ if ( ! function_exists( 'wc_get_order_statuses' ) ) {
     }
 }
 
+if ( ! function_exists( 'wc_get_low_stock_amount' ) ) {
+    // The product's own `low_stock_amount`, else 2 (WooCommerce's default).
+    function wc_get_low_stock_amount( $product ) {
+        return isset( $product->data['low_stock_amount'] ) ? $product->data['low_stock_amount'] : 2;
+    }
+}
+
 if ( ! function_exists( 'wc_get_orders' ) ) {
     /**
      * Records the query in `$GLOBALS['yaymatik_test_order_queries']`; finds `$GLOBALS['yaymatik_test_order_ids']`.

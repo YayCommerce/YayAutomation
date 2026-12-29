@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe('StepPicker', () => {
-  it('lists WooCommerce triggers under Order, Carts, Customers, then Reviews', () => {
+  it('lists WooCommerce triggers under Order, Carts, Customers, Reviews, then Products', () => {
     act(() => root.render(<StepPicker kind="trigger" onPick={vi.fn()} />));
     const woo = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('WooCommerce'),
@@ -30,10 +30,16 @@ describe('StepPicker', () => {
     act(() => woo.click());
 
     const headings = [...container.querySelectorAll('h3')].map((heading) => heading.textContent);
-    expect(headings).toEqual(['Order', 'Carts', 'Customers', 'Reviews']);
+    expect(headings).toEqual(['Order', 'Carts', 'Customers', 'Reviews', 'Products']);
     const reviews = container.querySelectorAll('section')[3];
     expect(reviews.textContent).toContain('Review posted');
     expect(reviews.textContent).toContain('A product review is approved');
+    const products = container.querySelectorAll('section')[4];
+    expect([...products.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      expect.stringContaining('Low stock'),
+      expect.stringContaining('Out of stock'),
+      expect.stringContaining('Back in stock'),
+    ]);
   });
 
   it('lists Interval under Schedule and Workflow run failed under Flow', () => {

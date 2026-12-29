@@ -377,7 +377,24 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
 
 ## Deviations
 
-(none yet)
+Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mounted file hangs). On Jack's word, CP1–CP5 are built with unit tests only, the fixtures edited by hand, and the wp-cli checks run on the Local site (https://wp.test, HPOS, no active workflow) where the plan allows. My first `docker restart` stopped `wp-env-yayautomation-…-wordpress-1`; it stays stopped until Jack restarts Docker.
+
+**CP1**
+- Research 1 was wrong about For each: `order_item` and `cart_item` have no entity relation to `product`, so only a For each over Get products gives `product` to its body (`loop_provides( 'product' )` = `[ product ]`). Inside order items, `loop.item.*` stays the only way to read them. No code change; docs say so.
+- A variation starts only when it is enabled (its own status `publish`) in a published or private parent. A disabled variation (`private`) starts nothing (review finding; the plan named only the parent's status).
+- The recorder also listens to `woocommerce_after_product_object_save` and drops what that save recorded, so a save whose write changed nothing (same quantity in the database) can't leave a stale "before" for a later order in the same process (review finding).
+- The out-of-stock amount is read as `abs()`, as `WC_Product::validate_props()` does (review finding).
+- Two identical crossings of one product in one request (in → out → in → out) start one Out run: the Dispatcher drops events with identical args per flush. Logged as a limit in the docs.
+- Mechanical test changes: `LoopProvidesTest` (product gives itself), `ModuleRegistryTest` (three triggers, 27 WooCommerce steps, `product` in `items()`), `CalledByTest` (`product` refused as an input key), `loopAvailability.test.ts` (product's loop note), `StepPicker.test.tsx` (a Products section), `get-data/schema.test.ts` (product fields are data-item fields now; the list-only case uses coupon), `pro/steps.test.ts`, `lite/steps.test.ts`, `lite/teaser.test.tsx` (17 free triggers).
+- Fixtures by hand from the code: `meta.json` and `meta-lite.json` (three steps, category, `product` moved from `entities` to `data` with `admin_url`, `provides`, `sources`), `extension-api-core.json` and `docs/extension-api-core.md` (written by `yaymatik_extension_core()` on the test bootstrap, the same call `CoreStepsTest` makes), `variables.json` (a Low stock case; `Product` → `product_1` in the reserved input keys).
+- check-stock on the Local site: 31 PASS on HPOS, 31 on posts; the ceiling case skipped (wp-env only). No row left.
+
+### Pending on wp-env
+
+- **CP1**
+  - `./run.sh meta-fixture --wp-env` and `./run.sh extension-core --wp-env`: diff against the hand-edited fixtures; a difference becomes a `fix:` commit.
+  - `check-stock --wp-env` and `--wp-env-min`, with the ceiling case (1,001 products).
+  - Break "Low keyed on `woocommerce_low_stock`" (check-stock only).
 
 ## Jack's browser steps (Pro on wp-env, http://localhost:8910/wp-admin, one pass)
 
