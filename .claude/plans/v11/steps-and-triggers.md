@@ -189,7 +189,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
   - More than 500 matching runs: the first 500 end, and the count says 500.
   - A run that wakes between the SELECT and the UPDATE isn't ended (the UPDATE is conditional).
   - A guest's orders under another email than the run's customer's aren't found. An account's orders are found by its id, whatever billing email they carry.
-- **Measured in CP4** (`$wpdb->num_queries`, HPOS and posts, options cache warmed by one stop first): a person with 200 orders takes as many queries as a person with 1. The count isn't fixed: most queries are the cancel itself (the UPDATE and its step rows) and the customer, which don't grow with orders. Jack measured 12 on posts and 14 on HPOS; the first "at most 8" was wrong. On the Local site (Dec 29): 12 with 1 order and 12 with 200, on both stores.
+- **Measured in CP4** (`$wpdb->num_queries`, HPOS and posts, options cache warmed by one stop first): a person with 200 orders takes as many queries as a person with 1. The count isn't fixed: most queries are the cancel itself (the UPDATE and its step rows) and the customer, which don't grow with orders. Jack measured 12 on posts and 14 on HPOS; the first "at most 8" was wrong. On the Local site (Dec 29): 12 with 1 order and 12 with 200, on both stores. On wp-env and wp-env-min (Dec 29): 13 and 13, on both stores.
 
 ### 5. Insert a step between two linked steps
 
@@ -327,7 +327,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
    - Tests: `graph.test.ts`, `forEachGraph.test.ts`, `StepPicker.test.tsx`, a `WorkflowCanvas` test (keyboard, one edit, read-only canvases have none).
    - `/wcheck` in Chrome is Jack's (browser steps E).
    - `/code-review high`.
-6. **CP6 check-catalog owns its runs** — Risk 1 — the reproduction, the two filters in `check-catalog.php`, and the assert. 5 passes in a row; `check-winback --wp-env` still passes.
+6. ✅ **CP6 check-catalog owns its runs** (4893a6a1) — Risk 1 — the reproduction, the two filters in `check-catalog.php`, and the assert. 5 passes in a row; `check-winback --wp-env` still passes.
 7. **CP7 Upgrade check, measurements, docs** — Risk 2 — `check-upgrade` phases `steps-seed` / `steps-verify` (three runs); the CP4 measurement in Deviations; docs (below). Before the bundle: `git fetch`, and if `origin/develop` moved, merge it and run `check-all --wp-env` again (PHPUnit alone missed a removed method in 10b). Then `check-all --wp-env`, `pnpm e2e` (Docker recipe), `check-lite-zip`, `check-wporg` on the Lite zip (gate 8). README row 10c gets its ✅ only after Jack's browser test.
 
 ## Docs
@@ -453,6 +453,10 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - Docs: design §3 (the stock exception to the ceiling, the stock triggers, Stop waiting runs in place of its "dropped" line), §4 (product, note, payment link), §5 (Find coupon, inserting a step), §11 row ST; decisions ST1–ST5; extension-api §12 rows, the `product` trigger category and the 1.1.0 changelog; ROADMAP-dev's four 10c Backlog lines ✅, the Stop waiting runs line without "loads with the editor". `extension-api-core.md` was edited by hand with each CP's fixtures.
 - check-upgrade: `steps-seed` after `claims-wait` (on the old build) and `steps-verify` after `claims-verify`. The seed's Generate coupon workflow keeps its own prefix (`STEPS`), and the box is compared with the code taken out. Both workflows are deactivated at the end of `steps-verify`.
 
+**CP6**
+- The reproduction stayed green: 5 runs, no FAIL. The race showed once in the trace (the site's WP Cron ran one of the check's runs), so the cause is confirmed though it didn't fail a check this time.
+- The filters go after `$ok`, so the assert prints with the check's own PASS/FAIL lines. Before the first flush, as planned.
+
 **Follow-up 1: relink on delete (decision 15)**
 - Edge ids follow the `e-<source>-<target>` convention: the relinked edge takes the incoming edge's place in the list, so insert then delete is `toEqual` the graph before, ids, order and positions included.
 - The dialog's warning (`cutsFlow( graph, ids )`) also covers a For each whose body steps aren't all being deleted (review finding): they lose their link as two used paths do. It is worked out in the order the steps are removed.
@@ -491,25 +495,27 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 ### Pending on wp-env
 
 - **CP1**
-  - `./run.sh meta-fixture --wp-env` and `./run.sh extension-core --wp-env`: diff against the hand-edited fixtures; a difference becomes a `fix:` commit.
-  - `check-stock --wp-env` and `--wp-env-min`, with the ceiling case (1,001 products).
-  - Break "Low keyed on `woocommerce_low_stock`" (check-stock only).
+  - ✅ `./run.sh meta-fixture --wp-env` and `./run.sh extension-core --wp-env`: the hand-edited fixtures match. meta-fixture differed only by the site's payment gateways (not this plan's keys), so nothing was kept. `variables.json` isn't generated; PHPUnit and Vitest read it.
+  - ✅ `check-stock --wp-env` and `--wp-env-min`, with the ceiling case (1,001 products): 65 PASS on each.
+  - ✅ Break "Low keyed on `woocommerce_low_stock`" (quantity events on that hook instead of the set-stock hook): red, "an edit 10 → 3: one Low run" and "an edit 5 → 2: one Low run" fail.
 - **CP2**
-  - `check-catalog --wp-env` and `--wp-env-min` (new cases: `{{ note.text }}` in a later step, the run holds no note text, a note deleted during a Wait → "Order note no longer exists.", the payment link on a failed order, then empty once cancelled). Not run on the Local site (Jack named check-stock and check-stop).
-  - meta-fixture and extension-core diffs, as CP1.
+  - ✅ `check-catalog --wp-env` and `--wp-env-min` (392 PASS on each; new cases: `{{ note.text }}` in a later step, the run holds no note text, a note deleted during a Wait → "Order note no longer exists.", the payment link on a failed order, then empty once cancelled). Not run on the Local site (Jack named check-stock and check-stop).
+  - ✅ meta-fixture and extension-core diffs, as CP1.
 - **CP3**
-  - `check-catalog --wp-env` and `--wp-env-min` (new cases: a published coupon's box in a later note, the coupon not saved, draft / trash / expired / used up / none each fail with their reason). These also check `WcCouponWriter::lookup()`'s WordPress reads, which no unit test covers.
-  - meta-fixture and extension-core diffs, as CP1.
+  - ✅ `check-catalog --wp-env` and `--wp-env-min` (with CP2's run; new cases: a published coupon's box in a later note, the coupon not saved, draft / trash / expired / used up / none each fail with their reason). These also check `WcCouponWriter::lookup()`'s WordPress reads, which no unit test covers.
+  - ✅ meta-fixture and extension-core diffs, as CP1.
 - **CP4**
-  - `check-stop --wp-env` and `--wp-env-min`, with the `measure` phase (1 order against 200, HPOS and posts): log both counts here. The script fails when they differ.
-  - meta-fixture and extension-core diffs, as CP1.
+  - ✅ `check-stop --wp-env` and `--wp-env-min`, with the `measure` phase: 42 PASS on each. Measured: 13 queries with 1 order and 13 with 200, on HPOS and posts, on both sites.
+  - ✅ meta-fixture and extension-core diffs, as CP1.
 - **CP5**
   - `/wcheck` in Chrome: browser steps E (Jack's). No wp-cli check.
-- **CP6** (not started)
-  - The reproduction (5 runs of `check-catalog --wp-env` with the site's runner active), the two filters in `check-catalog.php`, the assert, 5 passes in a row, `check-winback --wp-env`.
+- **CP6**
+  - ✅ The reproduction: 5 runs of `check-catalog --wp-env` with the site's runner active, all 392 PASS. The trace logged one `yaymatik_run` job of the check run by another process: `apache2handler`, WP Cron, run #1363. Cause confirmed. The trace mu-plugin and its log are removed.
+  - ✅ The two filters and the assert (4893a6a1). 5 passes in a row with the cron loop: 394 PASS each. `check-winback --wp-env`: 162 PASS.
+  - ✅ Break: the filters return the default → red, "a run job of this check is never stored…". The break's one stored job (run 0) was deleted.
 - **CP7**
   - `check-upgrade` with the new phases, three runs: Lite → Lite, Pro → Pro, Lite → Pro, from `/Users/imac/yaymatik-submitted/`. Its later phases (`finish`, `starts`) were not run with the extra paid order of `steps-verify` before them.
-  - The CP4 measurement (`check-stop --wp-env`, phase `measure`) logged under Deviations.
+  - ✅ The CP4 measurement (`check-stop --wp-env`, phase `measure`) logged under Deviations.
   - `git fetch`; if `origin/develop` moved, merge it and run `check-all --wp-env` again.
   - `check-all --wp-env`, `pnpm e2e` (Docker recipe), `check-lite-zip`, `check-wporg` on the Lite zip (gate 8).
   - The fixture diffs above (meta-fixture, extension-core, variables), one `fix:` commit if any differs.
