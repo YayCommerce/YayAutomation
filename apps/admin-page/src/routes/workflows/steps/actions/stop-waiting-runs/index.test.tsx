@@ -79,6 +79,23 @@ describe('Stop waiting runs', () => {
     expect(container.textContent).toContain('Made since');
   });
 
+  it('at 50 ticked, disables the other boxes and says the limit; unticking one enables them again', async () => {
+    const ids = Array.from({ length: 51 }, (_, index) => index + 1);
+    list.mockResolvedValue(ids.map((id) => workflow(String(id), `Flow ${id}`)));
+    const box = (id: number) => document.getElementById(`step-field-workflows-${id}`) as HTMLButtonElement;
+    const onChange = await open({ workflows: ids.slice(0, 50) });
+
+    expect(box(51).disabled).toBe(true);
+    expect(box(1).disabled).toBe(false);
+    expect(container.textContent).toContain('You can choose up to 50 workflows.');
+
+    act(() => box(1).click());
+    expect(onChange).toHaveBeenLastCalledWith({ workflows: ids.slice(1, 50) });
+    await open({ workflows: ids.slice(1, 50) });
+    expect(box(51).disabled).toBe(false);
+    expect(container.textContent).not.toContain('You can choose up to 50 workflows.');
+  });
+
   it('shows a deleted workflow by its id, with a button that removes it', async () => {
     list.mockResolvedValue([workflow('3', 'Win-back')]);
     const onChange = await open({ workflows: [3, 9] });

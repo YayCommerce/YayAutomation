@@ -476,7 +476,6 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - The summary system does it without new machinery. PHP `summary()` is "In {{ config.workflows }}". TS `summaryValues.workflows` writes "2 workflows" (`_n`) and the card reads "In 2 workflows". Run history shows results, not card text, so its line names them too: "Stopped 2 waiting runs in 3 workflows", or "Would stop …" on a test run.
 - Fixtures by hand: the step's `summary` in `meta.json` / `meta-lite.json`. `extension-api-core` lists no summaries.
 - 2 breaks, both red. The gates also caught a phpcs Yoda error in follow-up 2's check-stock line (`fix:` 513f8e9c).
-- Not changed: ticking a 51st workflow does nothing visible, since the list keeps 50 (a review finding on follow-up 1, outside these points).
 
 **Follow-up 5: browser steps**
 - Steps 19–21 read the card's and run history's workflow count. Step 24.1: delete the inserted Condition, the flow is linked again. Step 25: For each's paths by their labels ("Each item", "After the last item"); the Stop reason is a tooltip on hover.
@@ -485,6 +484,9 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - `deleteEffects( graph, ids )` replaces `cutsFlow()` and gives both warnings, walked in the order the steps are removed: `cuts`, and `unconditional` when a Condition, Switch or A/B split with one link in and one path in use is removed. Not for a plain step or a For each, nor with nothing under the step. Several steps: shown when it applies to any of them, after the ones removed before it.
 - 5 breaks, all red after one more case (a Condition's No step deleted first leaves it one path).
 - Browser step 24.1 reads the new line.
+
+**Follow-up 7: the 50-workflow limit shows (Jack)**
+- At 50 ticked, the unticked boxes are disabled and the field's help reads "You can choose up to 50 workflows."; unticking one enables them again. `WORKFLOWS_MAX` is exported from the step's `schema.ts` for it. 3 breaks, all red.
 
 ### Pending on wp-env
 

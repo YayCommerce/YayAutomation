@@ -6,7 +6,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useWorkflowsQuery } from '../../../api/workflow.query';
 import { ConfigField } from '../../core/fields/ConfigField';
 import type { DrawnField } from '../../core/fields/StepForm';
-import { workflowIds } from './schema';
+import { workflowIds, WORKFLOWS_MAX } from './schema';
 
 /** The workflows whose waiting runs it ends, ticked from the store's list, read again each time the panel opens. */
 export function WorkflowsField({ id, field, value, onChange, errors }: DrawnField & { id: string }) {
@@ -17,10 +17,24 @@ export function WorkflowsField({ id, field, value, onChange, errors }: DrawnFiel
     onChange(on ? [...chosen, workflowId] : chosen.filter((each) => each !== workflowId));
   // The label goes to the first box: a list can't be labelled.
   const first = workflows?.[0] ? `${id}-${workflows[0].id}` : id;
+  const full = chosen.length >= WORKFLOWS_MAX;
   const deleted = workflows ? chosen.filter((each) => !workflows.some((workflow) => Number(workflow.id) === each)) : [];
 
   return (
-    <ConfigField label={field.label} htmlFor={first} errors={errors}>
+    <ConfigField
+      label={field.label}
+      htmlFor={first}
+      errors={errors}
+      description={
+        full
+          ? sprintf(
+              /* translators: %d: most workflows one step can name, 50 */
+              __('You can choose up to %d workflows.', 'yaymatik-automation-for-woocommerce'),
+              WORKFLOWS_MAX,
+            )
+          : undefined
+      }
+    >
       {isPending ? (
         <p className="text-muted-foreground text-[13px]">
           {__('Loading workflows…', 'yaymatik-automation-for-woocommerce')}
@@ -44,6 +58,7 @@ export function WorkflowsField({ id, field, value, onChange, errors }: DrawnFiel
                 <Checkbox
                   id={box}
                   checked={chosen.includes(workflowId)}
+                  disabled={full && !chosen.includes(workflowId)}
                   onCheckedChange={(on) => toggle(workflowId, on === true)}
                 />
                 <label htmlFor={box} className="text-sm">

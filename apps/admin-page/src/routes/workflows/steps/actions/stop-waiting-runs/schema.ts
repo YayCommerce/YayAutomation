@@ -2,7 +2,7 @@ import * as v from 'valibot';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 /** Mirrors PHP `StopWaitingRuns::WORKFLOWS_MAX`. */
-const WORKFLOWS_MAX = 50;
+export const WORKFLOWS_MAX = 50;
 
 export type StopWaitingRunsConfig = { workflows: number[] };
 
