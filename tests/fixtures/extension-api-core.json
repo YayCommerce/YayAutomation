@@ -168,7 +168,8 @@
             "kind": "trigger",
             "category": "customer",
             "config": [
-                "days"
+                "days",
+                "stop_on_order"
             ],
             "outputs": [],
             "tier": "pro"
@@ -358,7 +359,8 @@
             "config": [
                 "from",
                 "to",
-                "only_checkout"
+                "only_checkout",
+                "once_per_order"
             ],
             "outputs": [],
             "tier": "lite"
@@ -731,6 +733,7 @@
             "customer.meta": "pro",
             "customer.unsubscribed": "lite",
             "customer.subscribed": "lite",
+            "customer.accepts_marketing": "lite",
             "customer.tags": "lite"
         },
         "order": {

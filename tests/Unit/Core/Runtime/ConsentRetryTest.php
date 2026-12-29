@@ -220,7 +220,7 @@ final class ConsentRetryTest extends TestCase {
         $this->db->results = [ [ [ 'status' => 'unsubscribed' ] ] ];
         // A cart trigger that reads no cart: only what it is matters here.
         $this->steps['cart_abandoned']             = new class() extends CartAbandoned {
-            public function stop_reason( string $subject ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
+            public function stop_reason( string $subject, array $config, bool $woke ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
                 return null;
             }
         };

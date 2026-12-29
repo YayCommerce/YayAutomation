@@ -8,6 +8,7 @@ use YayMatik\Workflow\Core\Definition\ProUsage;
 use YayMatik\Workflow\Core\Steps\Trigger;
 use YayMatik\Workflow\Core\Storage\DueRunStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
+use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Extension\Register\ExtensionTrigger;
 use YayMatik\Workflow\Extension\Run\DueList;
 use YayMatik\Workflow\Extension\Run\DueUnavailable;
@@ -756,19 +757,26 @@ final class Dispatcher {
             if ( ! $context || null === $refs ) {
                 return;
             }
+            // Read once per event, after a match: most events match no workflow.
+            $aliases = null;
             foreach ( $workflows as $workflow ) {
                 $node = GraphSchema::trigger( $workflow['graph']['nodes'] ?? [] );
                 if ( ! $this->listens( $workflow, $trigger ) || ! $trigger->matches( $context, $node['data']['config'] ) ) {
                     continue;
                 }
-                $claims = $trigger->claims_per_workflow();
+                $claims = $trigger->claims_per_workflow( $node['data']['config'] );
                 $key    = $claims ? $trigger->claim_key( $args ) : '';
-                if ( $claims && ! $this->runs->claim_subject( (int) $workflow['id'], $key, $trigger->claim_cooldown( $node['data']['config'] ) ) ) {
+                if ( $claims && $this->claimed_elsewhere( $trigger, $args, (int) $workflow['id'], $aliases ) ) {
                     continue;
                 }
-                $run_id = 0;
+                if ( $claims && ! $this->runs->claim_subject( (int) $workflow['id'], $key, $trigger->claim_cooldown( $node['data']['config'] ), self::claim_expiry( $trigger ) ) ) {
+                    continue;
+                }
+                // Only the run that took the claim names it, so the Worker never frees another run's claim; `$refs` serves every workflow.
+                $run_refs = $claims && ! isset( $refs[ DueTiming::CLAIM_KEY ] ) ? $refs + [ DueTiming::CLAIM_KEY => $key ] : $refs;
+                $run_id   = 0;
                 try {
-                    $run_id = $this->start_run( $workflow, $trigger, $args, $parent_run, $refs );
+                    $run_id = $this->start_run( $workflow, $trigger, $args, $parent_run, $run_refs );
                 } finally {
                     // A run that never started must not use up the claim: the next event retries.
                     if ( $claims && ! $run_id ) {
@@ -782,6 +790,35 @@ final class Dispatcher {
         } catch ( \Throwable $e ) {
             Logger::error( "Could not start workflows for {$trigger->id()}: " . $e->getMessage(), [ 'args' => self::loggable( $args ) ] );
         }
+    }
+
+    /**
+     * Whether the workflow holds a claim under another key of the event's subject; a failed read counts as held, so this workflow starts nothing.
+     *
+     * @param Trigger       $trigger
+     * @param array         $args
+     * @param int           $workflow_id
+     * @param string[]|null $aliases The event's other keys once read; null before.
+     */
+    private function claimed_elsewhere( Trigger $trigger, array $args, int $workflow_id, ?array &$aliases ): bool {
+        try {
+            $aliases = $aliases ?? $trigger->claim_aliases( $args );
+            return $aliases && $this->runs->claimed_any( $workflow_id, $aliases );
+        } catch ( \Throwable $e ) {
+            Logger::error( "Workflow {$workflow_id} not started for {$trigger->id()}: " . $e->getMessage(), [ 'args' => self::loggable( $args ) ] );
+            return true;
+        }
+    }
+
+    /**
+     * The store date a claim of this trigger expires on; null for one kept as long as its workflow.
+     *
+     * @param Trigger $trigger
+     */
+    private static function claim_expiry( Trigger $trigger ): ?string {
+        $days = $trigger->claim_days();
+        // Before DB 21 `trigger_claims` has no `expires_on`: such a claim is kept, as it can't be written with one.
+        return $days > 0 && Schema::due_ready() ? wp_date( 'Y-m-d', time() + $days * DAY_IN_SECONDS ) : null;
     }
 
     /**

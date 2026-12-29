@@ -1345,6 +1345,31 @@ final class ExecutorTest extends TestCase {
         $this->assertSame( 0, $this->steps['act']->runs );
     }
 
+    public function test_the_stop_check_gets_the_pinned_config_and_is_woken_once_per_resumed_slice(): void {
+        list( $id, $trigger ) = $this->stoppable_run();
+        $until                = $this->clock->now + 3600;
+        $this->steps['wait']  = new FakeStep( 'wait', fn() => StepResult::wait( $until ) );
+        $this->graph(
+            [
+                'a' => [ 'act', [] ],
+                'w' => [ 'wait', [] ],
+                'b' => [ 'act', [] ],
+                'c' => [ 'act', [] ],
+            ],
+            [ [ 't', 'a' ], [ 'a', 'w' ], [ 'w', 'b' ], [ 'b', 'c' ] ]
+        );
+        $this->graphs->graphs[ self::VERSION ]['nodes'][0]['data']['config'] = [ 'stop_on_order' => true ];
+
+        $this->assertSame( 'waiting', $this->slice( $id ) );
+        $this->assertSame( [ false ], array_unique( array_column( $trigger->stop_checks, 1 ) ), 'a fresh run is never woken' );
+        $this->assertSame( [ 'stop_on_order' => true ], $trigger->stop_checks[0][0] );
+
+        $trigger->stop_checks = [];
+        $this->clock->now     = $until;
+        $this->assertSame( 'completed', $this->slice( $id ) );
+        $this->assertSame( [ true, false, false ], array_column( $trigger->stop_checks, 1 ), 'only the first check after the wake' );
+    }
+
     public function test_a_trigger_without_a_stop_reason_goes_on(): void {
         list( $id ) = $this->stoppable_run();
         $this->graph( [ 'a' => [ 'act', [] ] ], [ [ 't', 'a' ] ] );

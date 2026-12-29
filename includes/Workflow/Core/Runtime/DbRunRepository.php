@@ -107,6 +107,10 @@ final class DbRunRepository implements RunRepository {
         TriggerClaimStore::release( $workflow_id, $subject );
     }
 
+    public function claimed_any( int $workflow_id, array $keys ): bool {
+        return TriggerClaimStore::any( $workflow_id, $keys );
+    }
+
     public function link_due( int $run_id, int $workflow_id, string $item_hash, string $due_on ): bool {
         return DueRunStore::link( $run_id, $workflow_id, $item_hash, $due_on );
     }

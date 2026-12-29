@@ -142,6 +142,32 @@ $ok( 1 === $paid( $move( $order(), 'on-hold' ) ), 'paid: a status the paid-statu
 remove_filter( 'woocommerce_order_is_paid_statuses', $on_hold );
 WorkflowStore::deactivate( $paid_flow );
 
+// Order status changed, once per order.
+$claims_table = $wpdb->prefix . 'yaymatik_trigger_claims';
+$to_completed = [
+    'to'             => [ 'completed' ],
+    'once_per_order' => true,
+];
+$once_flow    = $active_flow( 'order_status_changed', $to_completed );
+$every_flow   = $active_flow( 'order_status_changed', [ 'to' => [ 'completed' ] ] );
+$status_runs  = fn( callable $event ) => array_values( $started( [ $once_flow, $every_flow ], $event ) );
+$repeated     = $order( [ 'status' => 'processing' ] );
+$ok( [ 1, 1 ] === $status_runs( $move( $repeated, 'completed' ) ), 'once per order: the first Completed starts both workflows' );
+$ok( [ 0, 0 ] === $status_runs( $move( $repeated, 'processing' ) ), 'once per order: Processing starts neither' );
+$ok( [ 0, 1 ] === $status_runs( $move( $repeated, 'completed' ) ), 'once per order: back to Completed starts only the workflow with the setting off' );
+$claim_row = $wpdb->get_row( $wpdb->prepare( "SELECT expires_on FROM {$claims_table} WHERE workflow_id = %d AND subject = %s", $once_flow, "order:{$repeated}" ), ARRAY_A );
+$ok( $claim_row && wp_date( 'Y-m-d', time() + 365 * DAY_IN_SECONDS ) === $claim_row['expires_on'], 'once per order: the claim is the order, kept a year' );
+$ok( 0 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$claims_table} WHERE workflow_id = %d", $every_flow ) ), 'once per order: the workflow with the setting off claims nothing' );
+$off_first = $order( [ 'status' => 'processing' ] );
+$before    = $last_run();
+$move( $off_first, 'completed' )();
+Runtime::dispatcher()->flush();
+$queued = $runs_after( $once_flow, $before );
+WorkflowStore::deactivate( $once_flow );
+$work( $queued );
+$ok( 1 === count( $queued ) && 'cancelled' === RunStore::find( $queued[0] )['status'] && 0 === (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$claims_table} WHERE workflow_id = %d AND subject = %s", $once_flow, "order:{$off_first}" ) ), 'once per order: turned off before the first step, the order\'s claim is released' );
+WorkflowStore::deactivate( $every_flow );
+
 // Order note added.
 $customer_notes = $active_flow( 'order_note_added', [ 'note_type' => 'customer' ] );
 $shipped_notes  = $active_flow( 'order_note_added', [ 'contains' => 'Shipped' ] );
@@ -253,8 +279,7 @@ foreach ( [ $refund_flow, $wait_flow ] as $flow_id ) {
 }
 
 // Milestones.
-$claims_table = $wpdb->prefix . 'yaymatik_trigger_claims';
-$new_user     = function ( string $name ) use ( &$users, $domain ): array {
+$new_user = function ( string $name ) use ( &$users, $domain ): array {
     $email   = "{$name}@{$domain}";
     $user_id = wp_create_user( $name . '_' . wp_rand( 100000, 999999 ), wp_generate_password(), $email );
     if ( ! is_int( $user_id ) ) {
@@ -354,6 +379,49 @@ $ok( 1 === $claimed( $count_two, "user:{$buyer}" ), 'milestones: erasing keeps u
 foreach ( [ $count_two, $spend_100 ] as $flow_id ) {
     WorkflowStore::deactivate( $flow_id );
 }
+
+// One start per person, whichever key came first.
+$both_ways = $active_flow( 'customer_order_count_reaches', [ 'count' => 2 ] );
+$ways_runs = fn() => count( $runs_of( $both_ways ) );
+$cancel    = function ( int $order_id, string $to = 'cancelled' ) {
+    wc_get_order( $order_id )->update_status( $to );
+    Runtime::dispatcher()->flush();
+};
+
+$first_guest = "first.guest@{$domain}";
+$guest_one   = $pay( 0, $first_guest, '20' );
+$pay( 0, $first_guest, '20' );
+$ok( 1 === $ways_runs(), 'both ways: a guest reaches 2 paid orders: one run' );
+$later_account = wp_create_user( 'first_guest_' . wp_rand( 100000, 999999 ), wp_generate_password(), $first_guest );
+if ( ! is_int( $later_account ) ) {
+    WP_CLI::error( 'Could not create a temporary user.' );
+}
+$users[] = $later_account;
+$cancel( $guest_one );
+$pay( $later_account, $first_guest, '20' );
+$ok( 1 === $ways_runs(), 'both ways: the guest makes an account, one order is cancelled, the account\'s order crosses 2 again: no second run' );
+$ok( 0 === $claimed( $both_ways, "user:{$later_account}" ), 'both ways: the look-up wrote no claim for the account' );
+
+list( $first_account, $first_account_email ) = $new_user( 'first-account' );
+$account_one                                 = $pay( $first_account, $first_account_email, '20' );
+$pay( $first_account, $first_account_email, '20' );
+$ok( 2 === $ways_runs(), 'both ways: an account reaches 2 paid orders: one run' );
+$cancel( $account_one );
+$pay( 0, $first_account_email, '20' );
+$ok( 2 === $ways_runs(), 'both ways: one order is cancelled, a guest order with the account\'s email crosses 2 again: no second run' );
+
+list( $refunder, $refunder_email ) = $new_user( 'refunded' );
+$refund_one                        = $pay( $refunder, $refunder_email, '20' );
+$refund_two                        = $pay( $refunder, $refunder_email, '20' );
+$ok( 3 === $ways_runs(), 'both ways: a third person reaches 2: one run' );
+$cancel( $refund_one, 'refunded' );
+$cancel( $refund_two, 'refunded' );
+$ok( CustomerStats::accounts( $refunder_email ) === [ $refunder ], 'both ways: accounts() finds the account through refunded orders only' );
+$pay( 0, $refunder_email, '20' );
+$pay( 0, $refunder_email, '20' );
+$ok( 3 === $ways_runs(), 'both ways: both orders refunded, then two guest orders with the email: no second run' );
+$ok( [] === CustomerStats::accounts( "nobody@{$domain}" ), 'both ways: accounts() of an email with no order is empty' );
+WorkflowStore::deactivate( $both_ways );
 
 // Review posted. Its emails go nowhere: wp_mail is caught here.
 $mails   = [];

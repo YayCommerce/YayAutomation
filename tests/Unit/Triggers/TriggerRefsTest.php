@@ -78,7 +78,7 @@ final class TriggerRefsTest extends TestCase {
             ];
             $this->assertSame( 'order:12', $trigger->subject( $args ) );
             $this->assertSame( 'order', $trigger->category() );
-            $this->assertFalse( $trigger->claims_per_workflow() );
+            $this->assertFalse( $trigger->claims_per_workflow( [] ) );
             $this->assertSame( [ 'order', 'customer' ], array_keys( $trigger->refs( $args ) ), 'the note is not stored in the run' );
             $this->assertNull( $trigger->refs( [ 'order_id' => 13 ] ) );
         }

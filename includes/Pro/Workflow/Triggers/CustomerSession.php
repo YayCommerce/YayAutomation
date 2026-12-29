@@ -37,7 +37,10 @@ abstract class CustomerSession extends Trigger {
         return [ CustomerData::ID ];
     }
 
-    public function claims_per_workflow(): bool {
+    /**
+     * @param array $config
+     */
+    public function claims_per_workflow( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the contract every trigger shares.
         return true;
     }
 

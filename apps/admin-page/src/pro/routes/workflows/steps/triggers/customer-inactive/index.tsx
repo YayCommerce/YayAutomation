@@ -11,8 +11,10 @@ export const customerInactiveStep = (): Step => {
     id: 'customer_inactive',
     kind: 'trigger',
     // Whole days, like the PHP step's own `sanitize()`. Blank is null: it stays, so the form asks for a number before PHP's default would fill it.
-    normalize: ({ days = step.defaults().days }) => ({
+    // A missing stop setting is off, as in PHP: only a newly picked trigger gets the default, on.
+    normalize: ({ days = step.defaults().days, stop_on_order }) => ({
       days: typeof days === 'number' ? Math.round(days) : days,
+      stop_on_order: !!stop_on_order,
     }),
     Footer: () => (
       <Hint icon={<Clock aria-hidden />}>{__('Checked once a day', 'yaymatik-automation-for-woocommerce')}</Hint>

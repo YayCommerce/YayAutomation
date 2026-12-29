@@ -101,6 +101,12 @@ final class Executor {
     /** @var bool The due item was read in this slice: its later actions reuse the answer. */
     private $due_checked = false;
 
+    /** @var array The trigger config of the run's version, for its stop check. */
+    private $trigger_config = [];
+
+    /** @var bool The slice's next stop check is its first after the run resumed. */
+    private $woke = false;
+
     /**
      * @param RunRepository $runs
      * @param GraphSource   $graphs
@@ -179,11 +185,24 @@ final class Executor {
      * Why the run's trigger stops it now, or null to go on.
      *
      * @param array    $run
-     * @param callable $steps fn( string $id ): ?Step.
+     * @param callable $steps  fn( string $id ): ?Step.
+     * @param array    $config The trigger node's config in the run's version.
+     * @param bool     $woke   The first check after the run resumed.
      */
-    public static function stop_reason( array $run, callable $steps ): ?string {
+    public static function stop_reason( array $run, callable $steps, array $config, bool $woke ): ?string {
         $trigger = $steps( (string) ( $run['trigger_id'] ?? '' ) );
-        return $trigger instanceof Trigger ? $trigger->stop_reason( (string) ( $run['subject'] ?? '' ) ) : null;
+        return $trigger instanceof Trigger ? $trigger->stop_reason( (string) ( $run['subject'] ?? '' ), $config, $woke ) : null;
+    }
+
+    /**
+     * This slice's stop check; only its first counts as just woken.
+     *
+     * @param array $run
+     */
+    private function stop( array $run ): ?string {
+        $woke       = $this->woke;
+        $this->woke = false;
+        return self::stop_reason( $run, $this->steps, $this->trigger_config, $woke );
     }
 
     /**
@@ -215,10 +234,13 @@ final class Executor {
         if ( ! $graph || ! is_array( $graph['nodes'] ?? null ) ) {
             return $this->fail( $id, null, null, __( 'The workflow version this run started on no longer exists.', 'yaymatik-automation-for-woocommerce' ) );
         }
-        $nodes = GraphSchema::by_id( $graph['nodes'] );
-        $edges = is_array( $graph['edges'] ?? null ) ? $graph['edges'] : [];
-        $scope = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
-        $test  = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
+        $this->trigger_config = (array) ( GraphSchema::trigger( $graph['nodes'] )['data']['config'] ?? [] );
+        // A stored position (a queue, or a replay's marker) means the run went on after time passed since its trigger.
+        $this->woke = ! empty( $run['position'] );
+        $nodes      = GraphSchema::by_id( $graph['nodes'] );
+        $edges      = is_array( $graph['edges'] ?? null ) ? $graph['edges'] : [];
+        $scope      = Scope::from_array( is_array( $run['scope'] ?? null ) ? $run['scope'] : [], ( $this->resolver )() );
+        $test       = RunStore::MODE_TEST === ( $run['mode'] ?? '' );
         $scope->set_test( $test );
         // Read each slice: a waiting run follows the switch as it is when it resumes.
         $scope->set_transactional( $this->transactional( $run ) );
@@ -236,7 +258,7 @@ final class Executor {
             if ( ! $test && ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
                 return $this->cancel( $id, $position, $scope, Cancellation::turned_off() );
             }
-            $reason = $test ? null : self::stop_reason( $run, $this->steps );
+            $reason = $test ? null : $this->stop( $run );
             if ( null !== $reason ) {
                 return $this->cancel( $id, $position, $scope, $reason );
             }
@@ -947,7 +969,7 @@ final class Executor {
         if ( ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
             return $this->cancel( $id, $position, $scope, Cancellation::turned_off() );
         }
-        $reason = self::stop_reason( $run, $this->steps );
+        $reason = $this->stop( $run );
         if ( null !== $reason ) {
             return $this->cancel( $id, $position, $scope, $reason );
         }
@@ -989,7 +1011,7 @@ final class Executor {
         if ( ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
             return $this->cancel( $id, $position, $scope, Cancellation::turned_off() );
         }
-        $reason = self::stop_reason( $run, $this->steps );
+        $reason = $this->stop( $run );
         if ( null !== $reason ) {
             return $this->cancel( $id, $position, $scope, $reason );
         }
@@ -1031,7 +1053,7 @@ final class Executor {
         if ( ! $this->workflows->is_active( (int) $run['workflow_id'] ) ) {
             return $this->cancel( $id, $position, $scope, Cancellation::turned_off() );
         }
-        $reason = self::stop_reason( $run, $this->steps );
+        $reason = $this->stop( $run );
         if ( null !== $reason ) {
             return $this->cancel( $id, $position, $scope, $reason );
         }

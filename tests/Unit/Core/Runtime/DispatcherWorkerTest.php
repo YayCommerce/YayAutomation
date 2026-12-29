@@ -210,7 +210,7 @@ final class DispatcherWorkerTest extends TestCase {
     /** The status trigger, opted in to a claim per workflow and subject. */
     private function claiming_trigger(): OrderStatusChanged {
         return new class() extends OrderStatusChanged {
-            public function claims_per_workflow(): bool {
+            public function claims_per_workflow( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
                 return true;
             }
         };
@@ -296,6 +296,20 @@ final class DispatcherWorkerTest extends TestCase {
         $this->assertSame( [], $this->runs->claims );
     }
 
+    public function test_a_run_started_by_1_0_without_a_claim_key_releases_its_subject_when_turned_off_before_its_first_step(): void {
+        $trigger                               = $this->claiming_trigger();
+        $this->steps[ OrderStatusChanged::ID ] = $trigger;
+        $this->dispatcher->collect( $trigger, $this->event() );
+        $this->dispatcher->flush();
+        unset( $this->runs->runs[1]['scope']['trigger']['claim_key'] );
+        $this->workflows->deactivate( 1 );
+
+        $this->assertSame( 'order:12', $this->runs->runs[1]['subject'] );
+        $this->assertSame( [ '1|order:12' => true ], $this->runs->claims );
+        $this->assertSame( 'cancelled', $this->worker->run( 1 ) );
+        $this->assertSame( [], $this->runs->claims );
+    }
+
     public function test_turning_the_workflow_off_keeps_the_claim_when_a_step_already_ran(): void {
         $trigger                               = $this->claiming_trigger();
         $this->steps[ OrderStatusChanged::ID ] = $trigger;
@@ -314,7 +328,7 @@ final class DispatcherWorkerTest extends TestCase {
             /** @var array[] Configs `claim_cooldown()` was given. */
             public $configs = [];
 
-            public function claims_per_workflow(): bool {
+            public function claims_per_workflow( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
                 return true;
             }
 
@@ -359,7 +373,7 @@ final class DispatcherWorkerTest extends TestCase {
     /** A claiming trigger that counts by the person, like the milestones: its key isn't the subject. */
     private function person_trigger(): OrderStatusChanged {
         return new class() extends OrderStatusChanged {
-            public function claims_per_workflow(): bool {
+            public function claims_per_workflow( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
                 return true;
             }
 
@@ -402,6 +416,255 @@ final class DispatcherWorkerTest extends TestCase {
 
         $this->assertSame( 'cancelled', $this->worker->run( 1 ) );
         $this->assertSame( [], $this->runs->claims );
+    }
+
+    /**
+     * Workflow 1 on a new live version `$version` whose trigger has these settings, as a save and Update make it.
+     *
+     * @param int   $version
+     * @param array $config Raw trigger config.
+     */
+    private function update_trigger( int $version, array $config ): void {
+        $graph                                  = $this->workflows->workflows[1]['graph'];
+        $graph['nodes'][0]['data']['config']    = $this->trigger->sanitize( $config );
+        $this->workflows->workflows[1]['graph'] = $graph;
+        $this->workflows->versions[1]           = $version;
+        $this->graphs->graphs[ $version ]       = $graph;
+    }
+
+    /**
+     * @param string $to
+     */
+    private function status_event( string $to ): array {
+        return [ 'to' => $to ] + $this->event();
+    }
+
+    public function test_once_per_order_claims_after_matches_and_starts_once_per_order(): void {
+        $GLOBALS['yaymatik_test_options']['yaymatik_db_version'] = '21';
+        $this->update_trigger(
+            12,
+            [
+                'to'             => [ 'completed' ],
+                'once_per_order' => true,
+            ]
+        );
+        $this->dispatcher->collect( $this->trigger, $this->status_event( 'processing' ) );
+        $this->dispatcher->flush();
+
+        $this->assertSame( [], $this->runs->claims, 'no claim for an event that doesn\'t match' );
+        $this->assertSame( [], $this->runs->runs );
+
+        foreach ( [ 'completed', 'processing', 'completed' ] as $to ) {
+            $this->dispatcher->collect( $this->trigger, $this->status_event( $to ) );
+            $this->dispatcher->flush();
+        }
+
+        $this->assertCount( 1, $this->runs->runs, 'Completed → Processing → Completed starts once' );
+        $this->assertSame( [ '1|order:12' => true ], $this->runs->claims );
+        $this->assertSame( [ '1|order:12' => wp_date( 'Y-m-d', time() + 365 * DAY_IN_SECONDS ) ], $this->runs->expires, 'kept a year' );
+        unset( $GLOBALS['yaymatik_test_options']['yaymatik_db_version'] );
+    }
+
+    public function test_once_per_order_claim_has_no_expiry_before_db_21(): void {
+        $GLOBALS['yaymatik_test_options']['yaymatik_db_version'] = '20';
+        $this->update_trigger( 12, [ 'once_per_order' => true ] );
+        $this->dispatcher->collect( $this->trigger, $this->event() );
+        $this->dispatcher->flush();
+
+        $this->assertSame( [ '1|order:12' => true ], $this->runs->claims );
+        $this->assertSame( [], $this->runs->expires );
+        unset( $GLOBALS['yaymatik_test_options']['yaymatik_db_version'] );
+    }
+
+    public function test_a_saved_config_without_once_per_order_starts_every_time(): void {
+        $this->workflows->workflows[1]['graph']['nodes'][0]['data']['config'] = [
+            'from'          => [],
+            'to'            => [],
+            'only_checkout' => false,
+        ];
+        $this->dispatcher->collect( $this->trigger, $this->event() );
+        $this->dispatcher->flush();
+        $this->dispatcher->collect( $this->trigger, $this->event() + [ 'again' => 1 ] );
+        $this->dispatcher->flush();
+
+        $this->assertCount( 2, $this->runs->runs );
+        $this->assertSame( [], $this->runs->claims );
+    }
+
+    public function test_only_a_run_that_claimed_releases_the_claim(): void {
+        $this->steps[ OrderStatusChanged::ID ] = $this->trigger;
+        $this->dispatcher->collect( $this->trigger, $this->event() );
+        $this->dispatcher->flush();
+        $this->update_trigger( 12, [ 'once_per_order' => true ] );
+        $this->dispatcher->collect( $this->trigger, $this->event() + [ 'again' => 1 ] );
+        $this->dispatcher->flush();
+        $this->workflows->deactivate( 1 );
+
+        $this->assertSame( [ 11, 12 ], array_column( $this->runs->runs, 'version_id' ) );
+        $this->assertSame( 'cancelled', $this->worker->run( 1 ) );
+        $this->assertSame( [ '1|order:12' => true ], $this->runs->claims, 'a run on a version with the setting off claimed nothing' );
+        $this->assertSame( 'cancelled', $this->worker->run( 2 ) );
+        $this->assertSame( [], $this->runs->claims, 'the run that claimed releases it' );
+    }
+
+    public function test_only_the_workflow_that_claimed_names_the_claim_in_its_run(): void {
+        $this->steps[ OrderStatusChanged::ID ] = $this->trigger;
+        $this->add_workflow( 2 );
+        $this->update_trigger( 12, [ 'once_per_order' => true ] );
+        $this->dispatcher->collect( $this->trigger, $this->event() );
+        $this->dispatcher->flush();
+
+        $this->assertSame( [ 1, 2 ], array_column( $this->runs->runs, 'workflow_id' ) );
+        $this->assertSame( 'order:12', $this->runs->runs[1]['scope']['trigger']['claim_key'] ?? null );
+        $this->assertArrayNotHasKey( 'claim_key', $this->runs->runs[2]['scope']['trigger'], 'the workflow with the setting off took no claim' );
+
+        $this->runs->claims['2|order:12'] = true;
+        $this->workflows->deactivate( 1 );
+        $this->workflows->deactivate( 2 );
+        $this->worker->run( 1 );
+        $this->worker->run( 2 );
+
+        $this->assertSame( [ '2|order:12' => true ], $this->runs->claims, 'only the first run\'s claim goes' );
+    }
+
+    public function test_the_worker_releases_what_was_claimed_when_the_pinned_version_says_otherwise(): void {
+        $this->steps[ OrderStatusChanged::ID ] = $this->trigger;
+        // The Dispatcher reads the graph it cached; the run pins the version made by an Update in between.
+        $this->workflows->workflows[1]['graph']['nodes'][0]['data']['config'] = $this->trigger->sanitize( [ 'once_per_order' => true ] );
+        $this->dispatcher->collect( $this->trigger, $this->event() );
+        $this->dispatcher->flush();
+        $this->workflows->deactivate( 1 );
+
+        $this->assertSame( 'order:12', $this->runs->runs[1]['scope']['trigger']['claim_key'] ?? null );
+        $this->assertSame( 'cancelled', $this->worker->run( 1 ) );
+        $this->assertSame( [], $this->runs->claims, 'claimed under the cached setting on, released though the pinned version has it off' );
+    }
+
+    public function test_the_worker_frees_no_claim_it_didnt_take_when_the_pinned_version_says_claim(): void {
+        $this->steps[ OrderStatusChanged::ID ]                  = $this->trigger;
+        $this->graphs->graphs[11]['nodes'][0]['data']['config'] = $this->trigger->sanitize( [ 'once_per_order' => true ] );
+        $this->runs->claims['1|order:12']                       = true;
+        $this->dispatcher->collect( $this->trigger, $this->event() );
+        $this->dispatcher->flush();
+        $this->workflows->deactivate( 1 );
+
+        $this->assertCount( 1, $this->runs->runs, 'the cached setting is off: it starts without claiming' );
+        $this->assertSame( 'cancelled', $this->worker->run( 1 ) );
+        $this->assertSame( [ '1|order:12' => true ], $this->runs->claims, 'another run\'s claim stays' );
+    }
+
+    public function test_a_test_run_releases_no_claim(): void {
+        $this->steps[ OrderStatusChanged::ID ] = $this->trigger;
+        $this->update_trigger( 12, [ 'once_per_order' => true ] );
+        $this->dispatcher->collect( $this->trigger, $this->event() );
+        $this->dispatcher->flush();
+        $test = $this->runs->create_run(
+            [
+                'workflow_id' => 1,
+                'version_id'  => 12,
+                'trigger_id'  => OrderStatusChanged::ID,
+                'subject'     => 'order:12',
+                'mode'        => 'test',
+                'scope'       => ( new Scope( [ 'trigger' => [ 'order' => new Ref( 'order', self::ORDER ) ] ], null, [] ) )->to_array(),
+            ]
+        );
+        $this->workflows->deactivate( 1 );
+        $this->worker->run( $test );
+
+        $this->assertSame( [ '1|order:12' => true ], $this->runs->claims );
+    }
+
+    /**
+     * A person trigger that also looks at these other keys; counts its look-ups.
+     *
+     * @param string[]|\Throwable $aliases
+     */
+    private function alias_trigger( $aliases ): OrderStatusChanged {
+        return new class( $aliases ) extends OrderStatusChanged {
+            /** @var string[]|\Throwable */
+            private $aliases;
+
+            /** @var int */
+            public $asked = 0;
+
+            /**
+             * @param string[]|\Throwable $aliases
+             */
+            public function __construct( $aliases ) {
+                $this->aliases = $aliases;
+            }
+
+            public function claims_per_workflow( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
+                return true;
+            }
+
+            public function claim_key( array $args ): string {
+                return 'email:guest';
+            }
+
+            public function claim_aliases( array $args ): array {
+                ++$this->asked;
+                if ( $this->aliases instanceof \Throwable ) {
+                    throw $this->aliases;
+                }
+                return $this->aliases;
+            }
+        };
+    }
+
+    public function test_a_claim_under_another_key_of_the_person_starts_nothing_and_writes_nothing(): void {
+        $this->add_workflow( 2 );
+        $this->runs->claims['1|user:5'] = true;
+        $trigger                        = $this->alias_trigger( [ 'user:5' ] );
+        $this->dispatcher->collect( $trigger, $this->event() );
+        $this->dispatcher->flush();
+
+        $this->assertSame( [ 2 ], array_column( $this->runs->runs, 'workflow_id' ), 'the workflow that holds the other key starts nothing' );
+        $this->assertSame(
+            [
+                '1|user:5'      => true,
+                '2|email:guest' => true,
+            ],
+            $this->runs->claims,
+            'no claim written for it'
+        );
+        $this->assertSame( 1, $trigger->asked, 'looked up once per event' );
+    }
+
+    public function test_no_alias_lookup_when_no_workflow_matches(): void {
+        $this->workflows->workflows[1]['graph']['nodes'][0]['data']['config']['to'] = [ 'completed' ];
+        $trigger = $this->alias_trigger( [ 'user:5' ] );
+        $this->dispatcher->collect( $trigger, $this->event() );
+        $this->dispatcher->flush();
+
+        $this->assertSame( 0, $trigger->asked );
+        $this->assertSame( 0, $this->runs->alias_lookups );
+    }
+
+    public function test_a_failed_alias_read_starts_nothing(): void {
+        $this->dispatcher->collect( $this->alias_trigger( new \RuntimeException( 'read failed' ) ), $this->event() );
+        $this->dispatcher->flush();
+
+        $this->assertSame( [], $this->runs->runs );
+        $this->assertSame( [], $this->runs->claims );
+    }
+
+    public function test_a_failed_claim_read_skips_only_that_workflow(): void {
+        $runs = new class() extends FakeRunRepository {
+            public function claimed_any( int $workflow_id, array $keys ): bool {
+                if ( 1 === $workflow_id ) {
+                    throw new \RuntimeException( 'read failed' );
+                }
+                return parent::claimed_any( $workflow_id, $keys );
+            }
+        };
+        $this->add_workflow( 2 );
+        $dispatcher = new Dispatcher( $runs, $this->queue, $this->workflows, function (): void {}, fn() => null, fn() => [] );
+        $dispatcher->collect( $this->alias_trigger( [ 'user:5' ] ), $this->event() );
+        $dispatcher->flush();
+
+        $this->assertSame( [ 2 ], array_column( $runs->runs, 'workflow_id' ) );
+        $this->assertSame( [ '2|email:guest' => true ], $runs->claims );
     }
 
     public function test_events_raised_by_a_run_carry_it_as_parent(): void {
