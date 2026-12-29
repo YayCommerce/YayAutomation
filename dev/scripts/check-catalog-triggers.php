@@ -281,7 +281,7 @@ $find_coupon = function ( array $props = [], string $status = 'publish' ) use ( 
     return $coupon->get_code();
 };
 /** The Find coupon step's row and the order's notes, after one run of a workflow that finds this code. */
-$find_run = function ( string $code ) use ( $activate_graph, $chain, $order, $last_run, $runs_after, $work ): array {
+$find_run              = function ( string $code ) use ( $activate_graph, $chain, $order, $last_run, $runs_after, $work ): array {
     $box_note = [
         'type' => 'private',
         'note' => 'box [{{ steps.find.box }}]',
@@ -297,9 +297,9 @@ $find_run = function ( string $code ) use ( $activate_graph, $chain, $order, $la
     $find = array_values( array_filter( $runs ? RunStepStore::for_run( $runs[0] ) : [], fn( array $step ) => 'find' === $step['step_id'] ) )[0] ?? [];
     return [ $find, implode( "\n", wp_list_pluck( wc_get_order_notes( [ 'order_id' => $order_id ] ), 'content' ) ) ];
 };
-$live_code     = $find_coupon( [ 'date_expires' => time() + 30 * DAY_IN_SECONDS ] );
-$live_id       = wc_get_coupon_id_by_code( $live_code );
-$live_modified = get_post_field( 'post_modified_gmt', $live_id );
+$live_code             = $find_coupon( [ 'date_expires' => time() + 30 * DAY_IN_SECONDS ] );
+$live_id               = wc_get_coupon_id_by_code( $live_code );
+$live_modified         = get_post_field( 'post_modified_gmt', $live_id );
 list( $found, $notes ) = $find_run( $live_code );
 $ok( 'completed' === ( $found['status'] ?? '' ) && false !== strpos( $notes, '10% off' ) && false !== strpos( $notes, wc_strtoupper( $live_code ) ), 'find_coupon: a published coupon\'s box is in the later note' );
 clean_post_cache( $live_id );

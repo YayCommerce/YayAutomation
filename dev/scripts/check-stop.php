@@ -132,7 +132,7 @@ $flow = function ( string $name ) use ( &$flows ): int {
 };
 
 /** A run row of this workflow about `$subject`, in this status; its id. */
-$run = function ( int $flow_id, string $subject, string $status ): int {
+$run       = function ( int $flow_id, string $subject, string $status ): int {
     $id = RunStore::create(
         [
             'workflow_id' => $flow_id,
@@ -229,19 +229,19 @@ if ( 'measure' === $phase ) {
     $cid       = $account( 'cid', 'cid@' . $domain );
     $cid_order = $order( '', $cid );
 
-    $self       = $run( $flow_s, 'order:' . $ann_order, RunStore::STATUS_RUNNING );
-    $ann_runs   = [
-        'her order'                             => $run( $flow_b, 'order:' . $ann_order, RunStore::STATUS_WAITING ),
-        'her order billed to another email'     => $run( $flow_b, 'order:' . $ann_other, RunStore::STATUS_WAITING ),
-        'her account'                           => $run( $flow_b, 'user:' . $ann, RunStore::STATUS_WAITING ),
+    $self        = $run( $flow_s, 'order:' . $ann_order, RunStore::STATUS_RUNNING );
+    $ann_runs    = [
+        'her order'                            => $run( $flow_b, 'order:' . $ann_order, RunStore::STATUS_WAITING ),
+        'her order billed to another email'    => $run( $flow_b, 'order:' . $ann_other, RunStore::STATUS_WAITING ),
+        'her account'                          => $run( $flow_b, 'user:' . $ann, RunStore::STATUS_WAITING ),
         'her account in the stopping workflow' => $run( $flow_s, 'user:' . $ann, RunStore::STATUS_WAITING ),
     ];
-    $left_runs  = [
-        'her queued run'                 => [ $run( $flow_b, 'order:' . $ann_order, RunStore::STATUS_QUEUED ), RunStore::STATUS_QUEUED ],
-        'her run in a workflow not chosen' => [ $run( $flow_c, 'order:' . $ann_order, RunStore::STATUS_WAITING ), RunStore::STATUS_WAITING ],
-        'Bea’s order'                    => [ $run( $flow_b, 'order:' . $bea_order, RunStore::STATUS_WAITING ), RunStore::STATUS_WAITING ],
+    $left_runs   = [
+        'her queued run'                            => [ $run( $flow_b, 'order:' . $ann_order, RunStore::STATUS_QUEUED ), RunStore::STATUS_QUEUED ],
+        'her run in a workflow not chosen'          => [ $run( $flow_c, 'order:' . $ann_order, RunStore::STATUS_WAITING ), RunStore::STATUS_WAITING ],
+        'Bea’s order'                               => [ $run( $flow_b, 'order:' . $bea_order, RunStore::STATUS_WAITING ), RunStore::STATUS_WAITING ],
         'an interval run (For each over customers)' => [ $run( $flow_b, 'interval:' . time(), RunStore::STATUS_WAITING ), RunStore::STATUS_WAITING ],
-        'the stopping run itself'        => [ $self, RunStore::STATUS_RUNNING ],
+        'the stopping run itself'                   => [ $self, RunStore::STATUS_RUNNING ],
     ];
     $order_claim = 'order:' . $ann_order;
     TriggerClaimStore::claim( $flow_b, $order_claim );

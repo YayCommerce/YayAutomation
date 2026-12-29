@@ -86,10 +86,35 @@ final class FindCouponTest extends TestCase {
     }
 
     public function test_each_amount_type(): void {
-        $this->coupon( 'cart', [ 'discount_type' => 'fixed_cart', 'amount' => 5.0 ] );
-        $this->coupon( 'item', [ 'discount_type' => 'fixed_product', 'amount' => 5.0 ] );
-        $this->coupon( 'ship', [ 'discount_type' => 'fixed_cart', 'amount' => 0.0, 'free_shipping' => true ] );
-        $this->coupon( 'both', [ 'amount' => 15.0, 'free_shipping' => true ] );
+        $this->coupon(
+            'cart',
+            [
+                'discount_type' => 'fixed_cart',
+                'amount'        => 5.0,
+            ]
+        );
+        $this->coupon(
+            'item',
+            [
+                'discount_type' => 'fixed_product',
+                'amount'        => 5.0,
+            ]
+        );
+        $this->coupon(
+            'ship',
+            [
+                'discount_type' => 'fixed_cart',
+                'amount'        => 0.0,
+                'free_shipping' => true,
+            ]
+        );
+        $this->coupon(
+            'both',
+            [
+                'amount'        => 15.0,
+                'free_shipping' => true,
+            ]
+        );
         $this->coupon( 'half', [ 'amount' => 12.5 ] );
 
         $this->assertSame( '$5.00', $this->run_step( 'cart' )->outputs()['amount'] );
@@ -160,9 +185,27 @@ final class FindCouponTest extends TestCase {
     }
 
     public function test_a_used_up_coupon_fails_and_no_limit_never_runs_out(): void {
-        $this->coupon( 'used', [ 'usage_limit' => 2, 'usage_count' => 2 ] );
-        $this->coupon( 'left', [ 'usage_limit' => 2, 'usage_count' => 1 ] );
-        $this->coupon( 'free', [ 'usage_limit' => 0, 'usage_count' => 40 ] );
+        $this->coupon(
+            'used',
+            [
+                'usage_limit' => 2,
+                'usage_count' => 2,
+            ]
+        );
+        $this->coupon(
+            'left',
+            [
+                'usage_limit' => 2,
+                'usage_count' => 1,
+            ]
+        );
+        $this->coupon(
+            'free',
+            [
+                'usage_limit' => 0,
+                'usage_count' => 40,
+            ]
+        );
 
         $result = $this->run_step( 'used' );
 
