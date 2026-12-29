@@ -757,6 +757,10 @@
             "customer.accepts_marketing": "lite",
             "customer.tags": "lite"
         },
+        "note": {
+            "note.text": "lite",
+            "note.type": "lite"
+        },
         "order": {
             "order.number": "lite",
             "order.total": "lite",
@@ -783,6 +787,8 @@
             "order.is_guest": "lite",
             "order.meta": "pro",
             "order.admin_url": "lite",
+            "order.payment_url": "lite",
+            "order.payment_button": "lite",
             "order.items": "lite",
             "order.has_cross_sells": "pro",
             "order.has_upsells": "pro",

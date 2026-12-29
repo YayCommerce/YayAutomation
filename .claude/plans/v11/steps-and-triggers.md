@@ -30,7 +30,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
 
 **2. Order note and payment link**
 - `OrderNoteAdded::context()` (`Triggers/OrderNoteAdded.php:79`) reads the note's text and type for `matches()` only. `refs()` is `OrderTrigger::refs()` (`Triggers/OrderTrigger.php:48`): order and customer. There is no `note` item.
-- A test run: `OrderTrigger::test_args()` (`OrderTrigger.php:65`) gives `order_id` only. `context()` then returns null (no `note_id`), so `start_test()` reports `matched` false (`Dispatcher.php:471`). Every test run on this trigger shows the toast "This order doesn’t match the trigger’s filters, so a live run would not start for it. The test ran anyway." (`RunButtons.tsx:141`).
+- No test run: `OrderNoteAdded` has no `test_pick()`, so `start_test()` refuses it with "This trigger can’t start a test run." (`Dispatcher.php:456`) and the catalog sends `testPick: null`. (Corrected in CP2: the first research said every test run showed the "doesn’t match" toast; none can start.)
 - A deleted entity: `RefResolver::load()` throws `GoneEntity`, and `Executor::gone_message()` (`Executor.php:936`) prints "<entity label> no longer exists." and skips the step.
 - `OrderData` (`DataItems/OrderData.php:166`) has `admin_url`, but no payment URL. The block to copy is `cart.restore_button` (`DataItems/CartData.php:93`, `EmailButton::render()`). Pro sorts order fields by `OrderProData::ORDER` (`Pro/Workflow/DataItems/OrderProData.php:16`).
 
@@ -95,7 +95,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
   - Out: `to_status === 'outofstock'` and `from_status !== 'outofstock'`.
   - Back: `from_status === 'outofstock'` and `to_status === 'instock'`. Out of stock → on backorder is not back.
   - Skipped: a variable parent with `get_manage_stock()` false. Its status follows its variations ("the last variation out sets the parent outofstock").
-- **No test run.** `test_pick()` stays null, and the Test run button says "This trigger can’t start a test run." (Jack, decision 13.)
+- **No test run.** `test_pick()` stays null, so the editor shows no Test run button (`RunButtons.tsx:49`), and the endpoint refuses with "This trigger can’t start a test run." (Jack, decision 13.)
 - **Run history.** `RunPresenter::subject()` gains `product`: the product's name (a variation's full name), linked to `admin_url`. Once the product is deleted: "Product #N", no link.
 - **The ceiling for stock** (one new method on `Trigger`):
   - `Trigger::pauses_at_ceiling(): bool` returns true. `StockTrigger` returns false.
@@ -122,8 +122,8 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
   - The text is read when used and never stored in the run. `context()` keeps reading it for `matches()` as today.
   - `OrderNoteAdded`:
     - `provides()` adds `note`.
-    - `refs()` adds `note` → `Ref( 'note', note_id )` when `note_id > 0`. A missing id never makes `refs()` null, so a test run still starts.
-    - `test_args()` adds the picked order's newest note (`wc_get_order_notes( [ 'order_id' => $id, 'limit' => 1 ] )`) so a test run reads a real note. With no note it stays as today.
+    - `refs()` adds `note` → `Ref( 'note', note_id )` when `note_id > 0`. A missing id never makes `refs()` null.
+    - No test run, as today (Jack, CP2).
     - Settings, `matches()` and `fires_for_own_runs()` don't change.
   - `RunStore::ref_keys()` is unchanged: a note isn't a person, and the order ref already indexes the run.
 - **Payment link** (`OrderData`, Free; `OrderProData::ORDER` gets both keys after `admin_url`):
@@ -298,7 +298,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
 
 ## Checkpoints
 
-1. **CP1 Stock triggers** — Risk 3 — `ProductData` standalone and `admin_url`; `StockChanges`, `StockTrigger` and the three triggers; category `product`; `RunPresenter` product subjects; `Trigger::pauses_at_ceiling()` and the Dispatcher's refusal and log; TS folders and registry lines; fixtures (extension-api-core, variables, meta, meta-lite, extension-core doc).
+1. ✅ **CP1 Stock triggers** (d72bce2c) — Risk 3 — `ProductData` standalone and `admin_url`; `StockChanges`, `StockTrigger` and the three triggers; category `product`; `RunPresenter` product subjects; `Trigger::pauses_at_ceiling()` and the Dispatcher's refusal and log; TS folders and registry lines; fixtures (extension-api-core, variables, meta, meta-lite, extension-core doc).
    - Tests: `StockTriggersTest` (the crossing table, the recorder's four rules, the draft rule, each skip), `DispatcherWorkerTest` (the ceiling, both ways), `RunPresenterTest` (product, variation, deleted), `CalledByTest` (`product` reserved → `product_1`), `ValidatorTest`, `parity.test.ts`, `CoreStepsTest`.
    - New wp-cli `check-stock.php` / `.sh` (in check-all, both stores through `--require=check-catalog-posts.php`):
      - Orders and edits on a simple product; a variation managing its own stock; restock on cancel.
@@ -311,8 +311,8 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
      - Stock management turned off while out of stock: no run. Turned on at a low quantity: no run.
      - 1,001 Out crossings in one process, one product each (distinct args: the Dispatcher drops events with identical args in one flush). `CEILING` is a constant, so the check makes all 1,001, then reads the workflow's status (still active), the run count (1,000) and the log line.
    - `/code-review high`.
-2. **CP2 Order note item and payment link** — Risk 2 — `NoteData`, its `RefResolver` loader; `OrderNoteAdded` `provides` / `refs` / `test_args`; `OrderData` `payment_url` / `payment_button`; `OrderProData::ORDER`; fixtures.
-   - Tests: `OrderNoteAddedTest`, `TriggerRefsTest`, `OrderDataTest`, `TestStartTest` (a test run on Order note added reads the newest note).
+2. **CP2 Order note item and payment link** — Risk 2 — `NoteData`, its `RefResolver` loader; `OrderNoteAdded` `provides` / `refs`; `OrderData` `payment_url` / `payment_button`; `OrderProData::ORDER`; fixtures.
+   - Tests: `OrderNoteAddedTest`, `TriggerRefsTest`, `OrderDataTest`.
    - check-catalog: a note's text in an order note through `{{ note.text }}`; a note deleted during a Wait → skipped; a pending order's payment link, then cancelled → empty.
    - `/code-review high`.
 3. **CP3 Find coupon** — Risk 2 — `CouponOutputs` (move), `FindCoupon`, `SearchSelect` `single`, the step's TS folder with its `own` widget, `runResults.ts`; fixtures.
@@ -363,7 +363,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
 1. Three stock triggers, no settings. The crossing rules are as in the brief. The recorder records only what a save changes, nothing for a product with no stored `_stock_status`, and starts only for a published or private product (Jack's review, Dec 29). `woocommerce_low_stock` and `woocommerce_no_stock` aren't used.
 2. Stock starts over the ceiling are refused and logged once per workflow per flush. The workflow stays on. `Trigger::pauses_at_ceiling()` is the switch, and only `StockTrigger` turns it off.
 3. `product.admin_url` points at the parent for a variation. Run history names the product.
-4. `note` is a Ref to the comment. A test run on Order note added uses the order's newest note.
+4. `note` is a Ref to the comment. Order note added keeps no test run (Jack, CP2).
 5. Find coupon stores the code and uses `SearchSelect` with a new `single` prop. That is the one step setting drawn with the rule-value search (D11's search pickers stay out of 1.1).
 6. Find coupon failures are plain failures (no retry), with four reasons.
 7. Stop waiting runs matches waiting runs by the person's subjects, in the chosen workflows, at most 500. `PersonSubjects::for_stop()` reads orders by email and account (`customer => [ email, id ]`), at most 500; no email but an account goes on with the account. Privacy erase keeps its strict query.
@@ -389,12 +389,24 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - Fixtures by hand from the code: `meta.json` and `meta-lite.json` (three steps, category, `product` moved from `entities` to `data` with `admin_url`, `provides`, `sources`), `extension-api-core.json` and `docs/extension-api-core.md` (written by `yaymatik_extension_core()` on the test bootstrap, the same call `CoreStepsTest` makes), `variables.json` (a Low stock case; `Product` → `product_1` in the reserved input keys).
 - check-stock on the Local site: 31 PASS on HPOS, 31 on posts; the ceiling case skipped (wp-env only). No row left.
 
+**CP2**
+- Order note added offers no test run (no `test_pick()`), so the planned `test_args()` (the order's newest note) had no caller. Jack, CP2: dropped; Research 2, CP2, decision 4 and browser step 12 corrected. The CP1 text "the Test run button says …" was wrong too: with `testPick` null the editor shows no Test run button.
+- `TestStartTest` (Called by's sample inputs): an input labelled "Note" now gets the key `note_1`, as `note` is a data item (planned side effect). `CallWorkflowTest`'s target input "Note" is renamed "Memo" for the same reason.
+- Order note added's match context names the note's text `note_text` (was `note`), so the key no longer reads as the `note` data item (review finding).
+- A variation is told by `is_type( 'variation' )`, not by a parent id, in `StockTrigger` and `ProductData::admin_url()`: a simple product with an old grouped parent is itself (review finding on CP1 code, `fix:` 5e7601bf). The test `WC_Product` stub's `is_type()` reads its `type`.
+- Mechanical test changes: `CatalogTest` (`order.payment_button` is a block field), `variables.test.ts` (the same), `ModuleRegistryTest` (`note`), `variables.json` key lists (the two payment fields after `order.admin_url`; a new Order note added case).
+- Fixtures by hand: `meta.json` / `meta-lite.json` (`note` item, the two order fields, Order note added's `provides`), `extension-api-core.json` and the doc (`note.*`, the two order keys).
+- Open for Jack: Pro's Send HTTP request "All trigger data" now sends `order.payment_url` (it holds the order key) on every order-triggered request, as it already sends the cart's `restore_url`. Recommendation: keep it, as the restore link sets the precedent and the body is the store's own choice of endpoint; or keep both links out of "All trigger data" in one later change.
+
 ### Pending on wp-env
 
 - **CP1**
   - `./run.sh meta-fixture --wp-env` and `./run.sh extension-core --wp-env`: diff against the hand-edited fixtures; a difference becomes a `fix:` commit.
   - `check-stock --wp-env` and `--wp-env-min`, with the ceiling case (1,001 products).
   - Break "Low keyed on `woocommerce_low_stock`" (check-stock only).
+- **CP2**
+  - `check-catalog --wp-env` and `--wp-env-min` (new cases: `{{ note.text }}` in a later step, the run holds no note text, a note deleted during a Wait → "Order note no longer exists.", the payment link on a failed order, then empty once cancelled). Not run on the Local site (Jack named check-stock and check-stop).
+  - meta-fixture and extension-core diffs, as CP1.
 
 ## Jack's browser steps (Pro on wp-env, http://localhost:8910/wp-admin, one pass)
 
@@ -459,8 +471,8 @@ Start: `./run.sh seed --wp-env` done. No active workflow on any trigger these st
     2. Delete that note on the order (**Delete note**).
     3. Run `./run.sh wake-run --wp-env <that id> <tomorrow>`.
     → In the run's detail the Add order note step is Skipped: "Order note no longer exists."
-12. Test run. Open the workflow from step 9, **Test run** → **Order id** the order from step 10 → **Run test**.
-    → No "This order doesn’t match the trigger’s filters…" toast (today it always shows). The Wait row reads "Didn’t wait — test run", the Add order note row "Not done — test run".
+12. Open the workflow from step 9.
+    → Order note added has no **Test run** button, as today.
 13. Payment link:
     1. **Create workflow** → **Choose a trigger** → type `order created` → **Order created** → **+** (**Add step**) under the trigger card → **Action** → type `internal` → **Send internal email**, **To** `pay@example.test`, **Subject** `Pay {{ order.number }}`.
     2. In **Message**, **Insert variable** → **Order** → **Pay for order button**, then type ` {{ order.payment_url }}`. Wait for **Saved** → **Activate** → **Activate**.

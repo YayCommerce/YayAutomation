@@ -77,7 +77,7 @@ final class CallWorkflowTest extends TestCase {
                                             'label' => 'Total',
                                             'type'  => 'number',
                                         ],
-                                        [ 'label' => 'Note' ],
+                                        [ 'label' => 'Memo' ],
                                     ],
                                 ]
                             ),
@@ -124,7 +124,7 @@ final class CallWorkflowTest extends TestCase {
             $this->config(
                 [
                     'total' => '{{ steps.sum.total }}',
-                    'note'  => 'Total {{ steps.sum.total }}',
+                    'memo'  => 'Total {{ steps.sum.total }}',
                 ]
             )
         );
@@ -134,7 +134,7 @@ final class CallWorkflowTest extends TestCase {
         $this->assertSame(
             [
                 'total' => 12.5,
-                'note'  => 'Total 12.5',
+                'memo'  => 'Total 12.5',
             ],
             $this->runs->runs[2]['scope']['trigger']
         );
@@ -142,7 +142,7 @@ final class CallWorkflowTest extends TestCase {
     }
 
     public function test_a_call_in_a_loop_links_each_child_to_its_item_and_outside_one_to_the_trigger(): void {
-        $config = $this->config( [ 'note' => 'For {{ loop.index }}' ] );
+        $config = $this->config( [ 'memo' => 'For {{ loop.index }}' ] );
         $about  = fn( int $run ) => $this->runs->runs[ $run ]['about'];
         foreach ( [
             1 => new Ref( 'order', '12' ),
@@ -176,14 +176,14 @@ final class CallWorkflowTest extends TestCase {
         $this->assertSame( [ 'order:12', 'bob@x.test' ], $about( 5 ), 'outside a loop: the trigger’s people, once each' );
 
         $before = count( $this->runs->runs );
-        $this->step->run( $this->scope( [ 'status' => 'failed' ] ), $this->config( [ 'note' => 'x' ] ) );
-        $this->step->run( $this->scope( [ 'status' => 'failed' ] ), $this->config( [ 'note' => 'x' ] ) );
+        $this->step->run( $this->scope( [ 'status' => 'failed' ] ), $this->config( [ 'memo' => 'x' ] ) );
+        $this->step->run( $this->scope( [ 'status' => 'failed' ] ), $this->config( [ 'memo' => 'x' ] ) );
         $this->assertCount( $before + 1, $this->runs->runs, 'a replayed call starts no second child' );
     }
 
     public function test_a_called_run_that_calls_again_passes_on_its_own_people(): void {
         $this->runs->runs[1]['about'] = [ 'order:12' ];
-        $this->step->run( $this->scope(), $this->config( [ 'note' => '{{ trigger.note }}' ] ) );
+        $this->step->run( $this->scope(), $this->config( [ 'memo' => '{{ trigger.note }}' ] ) );
         $this->assertSame( [ 'order:12' ], $this->runs->runs[2]['about'], 'the caller has no person refs: its own keys' );
     }
 

@@ -976,7 +976,8 @@
                 "plugin": "woocommerce",
                 "provides": [
                     "order",
-                    "customer"
+                    "customer",
+                    "note"
                 ],
                 "category": "order",
                 "label": "Order note added",
@@ -4679,6 +4680,21 @@
                         "conditional": false
                     },
                     {
+                        "key": "order.payment_url",
+                        "label": "Payment link",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": false
+                    },
+                    {
+                        "key": "order.payment_button",
+                        "label": "Pay for order button",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": false,
+                        "block": true
+                    },
+                    {
                         "key": "order.items",
                         "label": "Order items",
                         "type": "string",
@@ -5998,6 +6014,43 @@
                         "type": "string",
                         "valueType": "string",
                         "conditional": true
+                    }
+                ],
+                "relations": []
+            },
+            {
+                "id": "note",
+                "label": "Order note",
+                "description": "The order note that started the run: its text and type.",
+                "icon": "sticky-note",
+                "provides": [
+                    "note"
+                ],
+                "sources": [],
+                "fields": [
+                    {
+                        "key": "note.text",
+                        "label": "Note text",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "note.type",
+                        "label": "Note type",
+                        "type": "enum",
+                        "valueType": "enum",
+                        "conditional": true,
+                        "options": [
+                            {
+                                "value": "private",
+                                "label": "Private note"
+                            },
+                            {
+                                "value": "customer",
+                                "label": "Note to customer"
+                            }
+                        ]
                     }
                 ],
                 "relations": []

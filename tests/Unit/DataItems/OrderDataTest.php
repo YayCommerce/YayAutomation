@@ -56,6 +56,23 @@ final class OrderDataTest extends TestCase {
         return ( ( new OrderData() )->fields()[ $key ]['value'] )( new FakeOrder( $data ) );
     }
 
+    public function test_the_payment_link_is_read_live_and_empty_once_nothing_is_due(): void {
+        $pending   = [
+            'needs_payment'        => true,
+            'checkout_payment_url' => 'https://shop.test/checkout/order-pay/12/?pay_for_order=true&key=wc_order_abc',
+        ];
+        $display   = ( new OrderData() )->fields()['payment_button']['display'];
+        $cancelled = [ 'needs_payment' => false ] + $pending;
+
+        $this->assertSame( $pending['checkout_payment_url'], self::read( 'payment_url', $pending ) );
+        $this->assertSame( 'Pay for your order: ' . $pending['checkout_payment_url'], self::read( 'payment_button', $pending ) );
+        $this->assertStringContainsString( 'href="' . $pending['checkout_payment_url'], str_replace( '&#038;', '&', $display( new FakeOrder( $pending ), true ) ) );
+        $this->assertSame( '', self::read( 'payment_url', $cancelled ) );
+        $this->assertSame( '', self::read( 'payment_button', $cancelled ) );
+        $this->assertSame( '', $display( new FakeOrder( $cancelled ), true ) );
+        $this->assertTrue( ( new OrderData() )->fields()['payment_button']['block'] );
+    }
+
     public function test_a_product_listed_twice_counts_once(): void {
         $items = [ self::item( 4, 'Mug - Red' ), self::item( 4, 'Mug - Blue' ), self::item( 9, 'Tea' ) ];
 

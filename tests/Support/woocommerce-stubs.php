@@ -69,6 +69,10 @@ if ( ! class_exists( 'WC_Order' ) ) {
             return $this->data['date_created'] ?? null;
         }
 
+        public function needs_payment() {
+            return ! empty( $this->data['needs_payment'] );
+        }
+
         public function get_items() {
             return $this->data['line_items'] ?? [];
         }

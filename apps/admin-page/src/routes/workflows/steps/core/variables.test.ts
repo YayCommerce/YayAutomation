@@ -100,6 +100,7 @@ describe('availableVariables', () => {
     const variables = availableVariables(graph, 'm', outputsOf, loopItemOf, factsOf);
     expect(variables.filter((variable) => variable.block).map((variable) => variable.key)).toEqual(
       inEdition([
+        'order.payment_button',
         'order.cross_sell_products',
         'order.upsell_products',
         'order.review_products',

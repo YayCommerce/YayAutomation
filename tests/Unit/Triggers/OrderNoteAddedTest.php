@@ -3,6 +3,7 @@ namespace YayMatik\Tests\Unit\Triggers;
 
 use PHPUnit\Framework\TestCase;
 use YayMatik\Tests\Support\FakeOrder;
+use YayMatik\Workflow\DataItems\NoteData;
 use YayMatik\Workflow\Triggers\OrderNoteAdded;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
@@ -35,14 +36,16 @@ final class OrderNoteAddedTest extends TestCase {
         unset( $GLOBALS['yaymatik_test_comment_rows'], $GLOBALS['yaymatik_test_filters']['woocommerce_order_note_added'] );
     }
 
-    private static function note( int $order_id, string $text, bool $customer ): object {
-        return (object) [
-            'comment_ID'      => '0',
-            'comment_post_ID' => (string) $order_id,
-            'comment_type'    => 'order_note',
-            'comment_content' => $text,
-            'meta'            => [ 'is_customer_note' => $customer ? '1' : '' ],
-        ];
+    private static function note( int $order_id, string $text, bool $customer ): \WP_Comment {
+        return new \WP_Comment(
+            [
+                'comment_ID'      => '0',
+                'comment_post_ID' => (string) $order_id,
+                'comment_type'    => 'order_note',
+                'comment_content' => $text,
+                'meta'            => [ 'is_customer_note' => $customer ? '1' : '' ],
+            ]
+        );
     }
 
     private function context( int $note_id, bool $by_run = false ): ?array {
@@ -75,7 +78,7 @@ final class OrderNoteAddedTest extends TestCase {
         $context = $this->context( 40 );
 
         $this->assertSame( 'customer', $context['note_type'] );
-        $this->assertSame( 'Order SHIPPED today', $context['note'] );
+        $this->assertSame( 'Order SHIPPED today', $context['note_text'] );
         $this->assertSame( 'private', $this->context( 41 )['note_type'] );
     }
 
@@ -90,6 +93,24 @@ final class OrderNoteAddedTest extends TestCase {
             ),
             'gone'
         );
+    }
+
+    public function test_it_gives_the_note_as_a_data_item_read_when_used(): void {
+        $this->assertSame( [ 'order', 'customer', 'note' ], $this->trigger->provides() );
+        $refs = $this->trigger->refs(
+            [
+                'order_id' => 12,
+                'note_id'  => 40,
+            ]
+        );
+        $this->assertSame( 'note:40', $refs['note']->key(), 'the run holds the note’s id only' );
+        $this->assertSame( [ 'order', 'customer' ], array_keys( $this->trigger->refs( [ 'order_id' => 12 ] ) ), 'no note id: order and customer' );
+
+        $GLOBALS['yaymatik_test_comment_rows'][40]->comment_ID = '40';
+        $note = ( new NoteData() )->fields();
+        $this->assertSame( 'Order SHIPPED today', $note['text']['value']( NoteData::find( 40 ) ) );
+        $this->assertSame( 'customer', $note['type']['value']( NoteData::find( 40 ) ) );
+        $this->assertNull( NoteData::find( 99 ), 'a gone note' );
     }
 
     public function test_note_type(): void {

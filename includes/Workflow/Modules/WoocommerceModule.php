@@ -19,6 +19,7 @@ use YayMatik\Workflow\DataItems\CartData;
 use YayMatik\Workflow\DataItems\CartItemData;
 use YayMatik\Workflow\DataItems\CouponData;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\DataItems\NoteData;
 use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\DataItems\OrderItemData;
 use YayMatik\Workflow\DataItems\ProductData;
@@ -106,6 +107,6 @@ class WoocommerceModule extends Module {
     }
 
     public function data_items(): array {
-        return [ OrderData::class, CartData::class, CustomerData::class, RefundData::class, ReviewData::class, OrderItemData::class, CartItemData::class, ProductData::class, CouponData::class ];
+        return [ OrderData::class, CartData::class, CustomerData::class, RefundData::class, ReviewData::class, NoteData::class, OrderItemData::class, CartItemData::class, ProductData::class, CouponData::class ];
     }
 }
