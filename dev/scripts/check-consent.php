@@ -953,8 +953,8 @@ try {
                             [
                                 'inputs' => [
                                     [
-                                        'label' => 'Note',
-                                        'key'   => 'note',
+                                        'label' => 'Memo',
+                                        'key'   => 'memo',
                                         'type'  => 'text',
                                     ],
                                 ],
@@ -975,8 +975,8 @@ try {
                             [
                                 'inputs' => [
                                     [
-                                        'label' => 'Note',
-                                        'key'   => 'note',
+                                        'label' => 'Memo',
+                                        'key'   => 'memo',
                                         'type'  => 'text',
                                     ],
                                     [
@@ -994,7 +994,7 @@ try {
                             [
                                 'name'  => 'Got',
                                 'type'  => 'text',
-                                'value' => 'Got {{ trigger.note }}',
+                                'value' => 'Got {{ trigger.memo }}',
                             ]
                         ),
                         $node(
@@ -1003,7 +1003,7 @@ try {
                             'call_workflow',
                             [
                                 'workflow' => (string) $grand,
-                                'inputs'   => [ 'note' => '{{ trigger.note }}' ],
+                                'inputs'   => [ 'memo' => '{{ trigger.memo }}' ],
                             ]
                         ),
                     ],
@@ -1017,7 +1017,7 @@ try {
                 [
                     'workflow' => (string) $child,
                     'inputs'   => [
-                        'note'    => 'Note for {{ customer.full_name }}',
+                        'memo'    => 'Note for {{ customer.full_name }}',
                         'partner' => 'partner@shop.test',
                     ],
                 ]
@@ -1110,7 +1110,7 @@ try {
                 $work( $kid );
             }
             $keys   = fn( int $run ) => array_values( array_filter( array_map( 'strval', $wpdb->get_col( $wpdb->prepare( 'SELECT email FROM %i WHERE run_id = %d ORDER BY email', Schema::table( Schema::RUN_EMAILS ), $run ) ) ), fn( $key ) => false === strpos( $key, '@' ) ) );
-            $note   = fn( int $run ) => RunStore::find( $run )['scope']['trigger']['note'] ?? null;
+            $note   = fn( int $run ) => RunStore::find( $run )['scope']['trigger']['memo'] ?? null;
             $got    = fn( int $run ) => RunStepStore::find( $run, 'got', 0 )['output']['value'] ?? null;
             $ann_k  = "order:{$orders['ann']}";
             $bea_k  = "order:{$orders['bea']}";
