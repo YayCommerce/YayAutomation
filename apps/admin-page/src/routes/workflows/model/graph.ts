@@ -26,7 +26,8 @@ export const BRANCH_OFFSET = 200;
 export const CARD_WIDTH = 290;
 /** Room for one path's label under a card with many paths. */
 const PATH_WIDTH = 88;
-/** A container's path past its body. */
+/** A container's paths: its body, then past it. */
+const BODY = 'body';
 const DONE = 'done';
 
 /** A card's width: wider when its paths' labels need the room. */
@@ -80,7 +81,7 @@ export function addNode(
   const x = centre - widthOf(graph, { id, kind, data }) / 2;
 
   // A step through a container's body sits in it; any other sits where its parent does.
-  const parentInside = handle === 'body' && stepOf(parent.data)?.container ? parent.id : parent.parentId;
+  const parentInside = handle === BODY && stepOf(parent.data)?.container ? parent.id : parent.parentId;
 
   return {
     nodes: [
@@ -138,25 +139,63 @@ export function insertNode(
   return handle === undefined ? next : placeChildren(next, id, width);
 }
 
-/**
- * Removes just this node and its edges. Steps below it stay on the canvas, unlinked from the
- * trigger, until the user deletes them or rebuilds the flow. The trigger can't be removed.
- */
+/** The step's links to steps below, a container's body aside: one per path in use. */
+const pathsOut = (graph: WorkflowGraph, node: WorkflowNode) =>
+  graph.edges.filter(
+    (edge) => edge.source === node.id && !(edge.sourceHandle === BODY && stepOf(node.data)?.container),
+  );
+
+/** True when removing these steps, in this order, leaves others unlinked: two paths in use, or a body's steps. */
+export function cutsFlow(graph: WorkflowGraph, nodeIds: string[]) {
+  let next = graph;
+  for (const id of nodeIds) {
+    const node = next.nodes.find((each) => each.id === id);
+    const body = node && stepOf(node.data)?.container ? [...containedIn(next, id)] : [];
+    if (node && (pathsOut(next, node).length > 1 || body.some((each) => !nodeIds.includes(each)))) return true;
+    next = removeNode(next, id);
+  }
+  return false;
+}
+
+/** Removes a step (never the trigger); with one path in use, the step below takes its place, linked to the step above. */
 export function removeNode(graph: WorkflowGraph, nodeId: string): WorkflowGraph {
   const node = graph.nodes.find((n) => n.id === nodeId);
   if (!node || node.kind === 'trigger') return graph;
+
+  const incoming = graph.edges.filter((edge) => edge.target === nodeId);
+  const out = pathsOut(graph, node);
+  const into = incoming.length === 1 && out.length === 1 ? incoming[0] : undefined;
+  const lower = into && graph.nodes.find((each) => each.id === out[0].target);
+  const shift = new Map<string, { dx: number; dy: number }>();
+  if (into && lower) {
+    // Centred where the removed step was, as `insertNode()` centred that step on it.
+    const delta = {
+      dx: node.position.x + widthOf(graph, node) / 2 - widthOf(graph, lower) / 2 - lower.position.x,
+      dy: node.position.y - lower.position.y,
+    };
+    for (const id of [lower.id, ...descendantsOf(graph, lower.id)]) {
+      for (const each of [id, ...containedIn(graph, id)]) shift.set(each, delta);
+    }
+  }
 
   return {
     // The steps of a removed container sit where it did.
     nodes: graph.nodes
       .filter((n) => n.id !== nodeId)
       .map((n) => {
-        if (n.parentId !== nodeId) return n;
-        const moved = { ...n, parentId: node.parentId };
+        const delta = shift.get(n.id);
+        const placed = delta ? { ...n, position: { x: n.position.x + delta.dx, y: n.position.y + delta.dy } } : n;
+        if (placed.parentId !== nodeId) return placed;
+        const moved = { ...placed, parentId: node.parentId };
         if (moved.parentId === undefined) delete moved.parentId;
         return moved;
       }),
-    edges: graph.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
+    edges: graph.edges.flatMap((edge) => {
+      if (into && lower && edge === into) {
+        return [{ ...edge, id: `e-${edge.source}-${lower.id}`, target: lower.id }];
+      }
+      return edge.source === nodeId || edge.target === nodeId ? [] : [edge];
+    }),
   };
 }
 

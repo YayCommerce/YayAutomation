@@ -3,7 +3,13 @@ import type { Workflow } from '@yaymatik/types';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { cancelledRunsText, DeactivateDialog, RenameWorkflowDialog, UpdateDialog } from './WorkflowActions';
+import {
+  cancelledRunsText,
+  DeactivateDialog,
+  DeleteStepDialog,
+  RenameWorkflowDialog,
+  UpdateDialog,
+} from './WorkflowActions';
 
 const mutate = vi.fn();
 vi.mock('../../api/workflow.query', async (importOriginal) => ({
@@ -34,6 +40,15 @@ function description(dialog: ReactElement) {
   act(() => root.render(dialog));
   return document.body.querySelector('[role="dialog"] p, [role="dialog"] [id$="description"]')?.textContent;
 }
+
+describe('Delete step dialog', () => {
+  it('says the steps below lose their link only when they do', () => {
+    expect(description(<DeleteStepDialog {...confirm} cuts />)).toBe(
+      'The steps below will no longer be connected, and you’ll need to rebuild them. This can’t be undone.',
+    );
+    expect(description(<DeleteStepDialog {...confirm} />)).toBe('This can’t be undone.');
+  });
+});
 
 describe('Deactivate and Update dialogs', () => {
   it('say how many waiting runs one Deactivate cancels, and nothing about them when none', () => {

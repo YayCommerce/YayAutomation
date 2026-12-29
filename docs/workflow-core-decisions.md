@@ -558,7 +558,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - `Step::outputs()` takes the step's settings, like `handles( $config )`, on every step; no second method. Set variable's label and type come from its settings; For each and Get data need the same.
 - Switch and A/B split are kind `condition`; Set variable and Stop are actions under Flow.
 - A case or path id is made once by the editor and stored; `default` is fixed. Never from position or label, so reorder and rename keep edges.
-- Deleting a case or path that has steps under it asks, then leaves the steps unlinked (`unlinked` blocks Activate), as deleting a step does.
+- Deleting a case or path that has steps under it asks, then leaves the steps unlinked (`unlinked` blocks Activate), as deleting a step with two paths in use does.
 - Stop ends the run `completed`, its reason in `runs.error`; no schema change. It ends the whole run, inside a loop too.
 - A/B split picks by `md5( run id : step id : item position )`, the position being the enclosing loop frames' indexes, not the run's iteration counter.
 - Set variable types are text, number and money. Number and money read one merge tag raw.
@@ -976,9 +976,10 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - **ST3 Find coupon stores the code.** A code is what the store owner types and what rule values and the search box already hold. A coupon id would break when the coupon is recreated under the same code.
 - **ST4 Stop waiting runs matches by subject, bounded.** A run is about a person when its subject is one of theirs: their orders (by email and account), account, carts, reviews and guest claim key. Runs about several people (interval, manual, called, webhook) never match, so the step never ends another customer's run. The order lookup and the runs found are capped at 500, so one step can't read a store's whole history.
 - **ST5 Insert re-links to the first path.** An inserted step takes the lower step's place, and the lower step hangs from its first path (a Condition's Yes, a Switch's first case, an A/B split's first variant; `done` for a For each picked later). One edit, so autosave sees one change and the graph is never left with a handle-less link on a step that has paths.
+- **ST6 Delete relinks one path.** Deleting a step with one link in and one path in use (a For each's done path) links the step above, on its own path, to the step below, which takes the deleted step's place with everything under it: an insert then a delete gives back the same graph. Without it, deleting an inserted step cut the flow, and the editor has no way to link steps again. A Condition with one path in use is relinked too, so its steps then run every time. With two paths in use, or a For each's body steps, the steps stay unlinked and the delete dialog says they must be rebuilt.
 
 **Why.** Each step closes a gap the v1.0 templates worked around: restock and low-stock emails, a fixed coupon in an email, ending a nurture series once the customer acts, and editing the middle of a flow without rebuilding it.
 
-**Rejected.** WooCommerce's stock notices (ST1). Pausing stock workflows at the ceiling (ST2). A coupon id (ST3). Matching runs by the email in their scope, or a "covers others" flag (ST4). Relinking the steps below when an inserted step is deleted: delete keeps leaving them unlinked, as for any step.
+**Rejected.** WooCommerce's stock notices (ST1). Pausing stock workflows at the ceiling (ST2). A coupon id (ST3). Matching runs by the email in their scope, or a "covers others" flag (ST4).
 
 **Cost.** Stock: two orders at once on one product can start Low or Out twice, and a change that bypasses WooCommerce's product objects isn't seen. Stop waiting runs: a guest's orders under another email aren't found, and a person's orders past the newest 500 aren't read.

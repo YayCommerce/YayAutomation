@@ -565,8 +565,12 @@ export function DeleteBlockedContent({ several = false, message }: { several?: b
   );
 }
 
-/** `count`: steps selected on the canvas (Backspace), one by default. */
-export function DeleteStepDialog({ count = 1, ...props }: ConfirmProps & { count?: number }) {
+/** `count`: steps selected on the canvas (Backspace), one by default. `cuts`: steps below will lose their link. */
+export function DeleteStepDialog({
+  count = 1,
+  cuts = false,
+  ...props
+}: ConfirmProps & { count?: number; cuts?: boolean }) {
   return (
     <ConfirmDialog
       {...props}
@@ -579,7 +583,14 @@ export function DeleteStepDialog({ count = 1, ...props }: ConfirmProps & { count
             )
           : __('Delete this step?', 'yaymatik-automation-for-woocommerce')
       }
-      description={__('This can’t be undone.', 'yaymatik-automation-for-woocommerce')}
+      description={
+        cuts
+          ? __(
+              'The steps below will no longer be connected, and you’ll need to rebuild them. This can’t be undone.',
+              'yaymatik-automation-for-woocommerce',
+            )
+          : __('This can’t be undone.', 'yaymatik-automation-for-woocommerce')
+      }
       confirmLabel={__('Delete', 'yaymatik-automation-for-woocommerce')}
       destructive
     />

@@ -6,6 +6,7 @@ import {
   addNode,
   BRANCH_OFFSET,
   CARD_WIDTH,
+  cutsFlow,
   descendantsOf,
   handlesOf,
   hasChild,
@@ -74,10 +75,21 @@ describe('addNode', () => {
 });
 
 describe('removeNode', () => {
-  it('removes the step and its edges, leaving steps below unlinked', () => {
+  it('links the step above to the step on the one path in use', () => {
     const graph = removeNode(base(), 'condition');
     expect(graph.nodes.map((node) => node.id)).toEqual(['trigger', 'email']);
+    expect(graph.edges.map(({ source, target, sourceHandle }) => [source, target, sourceHandle])).toEqual([
+      ['trigger', 'email', undefined],
+    ]);
+  });
+
+  it('leaves the steps below unlinked when two paths are in use, and says so first', () => {
+    const before = addNode(base(), 'condition', 'action', 'otherwise', 'other');
+    expect(cutsFlow(before, ['condition'])).toBe(true);
+    expect(cutsFlow(base(), ['condition'])).toBe(false);
+    const graph = removeNode(before, 'condition');
     expect(graph.edges).toEqual([]);
+    expect(at(graph, 'email').position).toEqual(at(before, 'email').position);
   });
 
   it('moves the steps of a removed container to where it sat', () => {
@@ -323,26 +335,26 @@ describe('paths that depend on settings', () => {
   );
 });
 
-describe('insertNode', () => {
-  /** t → a → b → c, a straight line of actions. */
-  const line = (): WorkflowGraph => {
-    let graph: WorkflowGraph = {
-      nodes: [{ id: 't', kind: 'trigger', position: { x: 0, y: 0 }, data: { block: 'order_created', config: {} } }],
-      edges: [],
-    };
-    for (const [parent, id] of [
-      ['t', 'a'],
-      ['a', 'b'],
-      ['b', 'c'],
-    ]) {
-      graph = setNodeStep(addNode(graph, parent, 'action', undefined, id), id, 'add_order_note');
-    }
-    return graph;
+/** t → a → b → c, a straight line of actions. */
+const line = (): WorkflowGraph => {
+  let graph: WorkflowGraph = {
+    nodes: [{ id: 't', kind: 'trigger', position: { x: 0, y: 0 }, data: { block: 'order_created', config: {} } }],
+    edges: [],
   };
-  const at = (graph: WorkflowGraph, id: string) => graph.nodes.find((node) => node.id === id)!;
-  const centre = (graph: WorkflowGraph, id: string) =>
-    at(graph, id).position.x + nodeWidth(handlesOf(graph, at(graph, id)).length) / 2;
+  for (const [parent, id] of [
+    ['t', 'a'],
+    ['a', 'b'],
+    ['b', 'c'],
+  ]) {
+    graph = setNodeStep(addNode(graph, parent, 'action', undefined, id), id, 'add_order_note');
+  }
+  return graph;
+};
+const at = (graph: WorkflowGraph, id: string) => graph.nodes.find((node) => node.id === id)!;
+const centre = (graph: WorkflowGraph, id: string) =>
+  at(graph, id).position.x + nodeWidth(handlesOf(graph, at(graph, id)).length) / 2;
 
+describe('insertNode', () => {
   it('puts the step where the lower one was and moves the steps below down a row', () => {
     const before = line();
     const graph = insertNode(before, 'e-a-b', 'action', 'n');
@@ -399,5 +411,44 @@ describe('insertNode', () => {
   it('changes nothing for an unknown link', () => {
     const graph = line();
     expect(insertNode(graph, 'nope', 'action')).toBe(graph);
+  });
+});
+
+describe('insert, then remove', () => {
+  const kinds: [string, 'action' | 'condition', string | undefined][] = [
+    ['an action', 'action', undefined],
+    ['a Condition', 'condition', 'condition'],
+    ['a Switch', 'condition', 'switch'],
+    ...(window.yayMatikMeta.automation.inactiveSteps.ab_split
+      ? []
+      : ([['an A/B split', 'condition', 'ab_split']] as [string, 'condition', string][])),
+  ];
+
+  it.each(kinds)('gives back the same graph for %s', (_, kind, block) => {
+    const before = line();
+    const inserted = insertNode(before, 'e-a-b', kind, 'n', block);
+    expect(removeNode(inserted, 'n')).toEqual(before);
+  });
+
+  it('gives back the same graph for a step chosen after the insert', () => {
+    const before = line();
+    const chosen = setNodeStep(insertNode(before, 'e-a-b', 'action', 'n'), 'n', 'add_order_note');
+    expect(removeNode(chosen, 'n')).toEqual(before);
+  });
+
+  it('removes several steps at once, each linking its neighbours', () => {
+    const before = line();
+    const graph = ['a', 'b'].reduce((next, id) => removeNode(next, id), before);
+    expect(graph.edges.map(({ source, target }) => `${source}→${target}`)).toEqual(['t→c']);
+    expect(at(graph, 'c').position).toEqual(at(before, 'a').position);
+    expect(structureErrors(graph)).toEqual([]);
+  });
+
+  it('leaves a step with no link in unlinked, and the steps below it where they are', () => {
+    const before = removeNode(line(), 'a');
+    const graph = { ...before, edges: before.edges.filter((edge) => edge.target !== 'b') };
+    const removed = removeNode(graph, 'b');
+    expect(removed.edges).toEqual([]);
+    expect(at(removed, 'c').position).toEqual(at(graph, 'c').position);
   });
 });

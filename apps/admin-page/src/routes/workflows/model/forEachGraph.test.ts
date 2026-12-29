@@ -7,10 +7,12 @@ import {
   BRANCH_OFFSET,
   containedIn,
   containerBounds,
+  cutsFlow,
   handlesOf,
   insertNode,
   moveNode,
   nodeWidth,
+  removeNode,
   ROW_GAP,
   setNodeStep,
   updateNodeConfig,
@@ -206,5 +208,49 @@ describe('swapping a step to or from For each', () => {
   it('For each → For each changes no link', () => {
     const graph = withLoop(trigger(), 't');
     expect(setNodeStep(graph, 'fe', 'for_each').edges).toEqual(graph.edges);
+  });
+});
+
+describe('removing a step around a For each', () => {
+  const edgeInto = (graph: WorkflowGraph, target: string) => graph.edges.find((edge) => edge.target === target)!.id;
+
+  it.each(['b1', 'b2', 'after', 'fe'])('gives back the same graph after a Condition inserted above %s', (target) => {
+    const before = withLoop(trigger(), 't');
+    const inserted = insertNode(before, edgeInto(before, target), 'condition', 'n', 'condition');
+    expect(removeNode(inserted, 'n')).toEqual(before);
+  });
+
+  it('moves a For each up with its unlinked body steps when the step above it goes', () => {
+    const before = withLoop(trigger(), 't');
+    before.nodes.push({ ...at(before, 'b2'), id: 'loose' });
+    const inserted = insertNode(before, edgeInto(before, 'fe'), 'action', 'n');
+    expect(removeNode(inserted, 'n')).toEqual(before);
+  });
+
+  it('links the step above a removed For each to its done step; its body steps stay, unlinked', () => {
+    const before = withLoop(trigger(), 't');
+    const graph = removeNode(before, 'fe');
+    expect(graph.edges.find((edge) => edge.target === 'after')).toMatchObject({ source: 't', sourceHandle: undefined });
+    expect(graph.edges.find((edge) => edge.target === 'b1')).toBeUndefined();
+    expect(at(graph, 'b1').parentId).toBeUndefined();
+    expect(at(graph, 'after').position.y).toBe(at(before, 'fe').position.y);
+    expect(centre(graph, 'after')).toBe(centre(before, 'fe'));
+    expect(structureErrors(graph)).toEqual([]);
+  });
+
+  it('warns before a For each with body steps goes, unless they go too', () => {
+    const graph = withLoop(trigger(), 't');
+    expect(cutsFlow(graph, ['fe'])).toBe(true);
+    expect(cutsFlow(graph, ['fe', 'b1', 'b2'])).toBe(false);
+    expect(cutsFlow(graph, ['b1'])).toBe(false);
+  });
+
+  it('removes a body step, linking the body path to the step below it', () => {
+    const before = withLoop(trigger(), 't');
+    const graph = removeNode(before, 'b1');
+    expect(graph.edges.find((edge) => edge.target === 'b2')).toMatchObject({ source: 'fe', sourceHandle: 'body' });
+    expect(at(graph, 'b2').parentId).toBe('fe');
+    expect(at(graph, 'b2').position).toEqual(at(before, 'b1').position);
+    expect(structureErrors(graph)).toEqual([]);
   });
 });

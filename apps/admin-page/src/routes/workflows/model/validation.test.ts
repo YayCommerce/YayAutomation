@@ -85,7 +85,9 @@ describe('validateWorkflow', () => {
   });
 
   it('lists unlinked steps in one workflow-level issue', () => {
-    const issues = validateWorkflow({ name: 'Alert', graph: removeNode(base(), 'condition') });
+    const graph = base();
+    graph.edges = graph.edges.filter((edge) => edge.target !== 'email');
+    const issues = validateWorkflow({ name: 'Alert', graph });
     expect(issues).toEqual([expect.objectContaining({ code: 'unlinked', nodeIds: ['email'] })]);
   });
 

@@ -374,6 +374,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
 12. Find coupon stores the code (Jack, Dec 29).
 13. No Test run for stock triggers in 1.1 (Jack, Dec 29).
 14. `setNodeStep()` re-links every swap as in the swap table: never a handle-less edge on a step with handles, never two edges from one path, never a `parentId` to a step that isn't a container.
+15. Delete relinks one path (Jack, Dec 29, after the CP1–CP5 review). `removeNode()`: a step with one link in and exactly one path in use links the step above, on its same handle, to that path's step; For each counts its done path only, its body steps stay unlinked. The linked step takes the deleted step's place (centred, same row) and everything under it moves by the same amount, so insert then delete gives back the same graph. Two or more paths in use: as before, and the delete dialog says the steps below will no longer be connected and must be rebuilt. One edit; several steps at once the same.
 
 ## Deviations
 
@@ -451,6 +452,16 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 **CP7 (written before CP6, on Jack's word; nothing run)**
 - Docs: design §3 (the stock exception to the ceiling, the stock triggers, Stop waiting runs in place of its "dropped" line), §4 (product, note, payment link), §5 (Find coupon, inserting a step), §11 row ST; decisions ST1–ST5; extension-api §12 rows, the `product` trigger category and the 1.1.0 changelog; ROADMAP-dev's four 10c Backlog lines ✅, the Stop waiting runs line without "loads with the editor". `extension-api-core.md` was edited by hand with each CP's fixtures.
 - check-upgrade: `steps-seed` after `claims-wait` (on the old build) and `steps-verify` after `claims-verify`. The seed's Generate coupon workflow keeps its own prefix (`STEPS`), and the box is compared with the code taken out. Both workflows are deactivated at the end of `steps-verify`.
+
+**Follow-up 1: relink on delete (decision 15)**
+- Edge ids follow the `e-<source>-<target>` convention: the relinked edge takes the incoming edge's place in the list, so insert then delete is `toEqual` the graph before, ids, order and positions included.
+- The dialog's warning (`cutsFlow( graph, ids )`) also covers a For each whose body steps aren't all being deleted (review finding): they lose their link as two used paths do. It is worked out in the order the steps are removed.
+- Docs: decisions ST6, the CS line "as deleting a step does" narrowed, ST's Rejected line dropped, design §5 "Inserting a step".
+- Mechanical test changes: `graph.test.ts`'s first `removeNode` case (the template's Condition uses one path, so it now relinks); `validation.test.ts` makes its unlinked step by dropping the link instead of deleting the Condition.
+- 9 breaks, all red after one more test (a For each moved up with an unlinked body step).
+- Review findings not changed:
+  - A Condition with one path in use is relinked, so its steps then run every time: decision 15 as given.
+  - After a For each is deleted, its unlinked body steps keep their place and can sit under the moved done chain: they stay "as today".
 
 ### Pending on wp-env
 
