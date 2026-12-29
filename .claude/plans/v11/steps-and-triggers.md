@@ -478,6 +478,9 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - 2 breaks, both red. The gates also caught a phpcs Yoda error in follow-up 2's check-stock line (`fix:` 513f8e9c).
 - Not changed: ticking a 51st workflow does nothing visible, since the list keeps 50 (a review finding on follow-up 1, outside these points).
 
+**Follow-up 5: browser steps**
+- Steps 19–21 read the card's and run history's workflow count. Step 24.1: delete the inserted Condition, the flow is linked again. Step 25: For each's paths by their labels ("Each item", "After the last item"); the Stop reason is a tooltip on hover.
+
 ### Pending on wp-env
 
 - **CP1**
@@ -617,17 +620,19 @@ Before D: in the **YayMatik** list deactivate the workflows from A–C (tick →
     → **Workflows** lists every workflow, fetched now.
     3. In a second tab **YayMatik** → **Create workflow** → **Choose a trigger** → **Order created**, name it `Made later` and wait for **Saved**, then close and reopen this step's panel.
     → `Made later` is listed.
-    4. Tick `Stop target` and `Made later` → wait for **Saved** → **Activate** → **Activate**.
+    4. Tick `Stop target` and `Made later` → wait for **Saved**.
+    → The card reads "In 2 workflows".
+    5. **Activate** → **Activate**.
 20. Test run:
     1. **Test run** → **Order id** the `stop@example.test` order → **Run test**.
-    → The step reads "Would stop 1 waiting run" and "Not done — test run".
+    → The step reads "Would stop 1 waiting run in 2 workflows" and "Not done — test run".
     2. Open `Stop target`'s runs.
     → Both still waiting.
 21. Live:
     1. Set the `stop@example.test` order to Completed → **Update**.
     → In `Stop target` that run is Cancelled, "Stopped by “<A's name>” (run #N)."; the `other@example.test` run still waits.
     2. Open A's run.
-    → "Stopped 1 waiting run".
+    → "Stopped 1 waiting run in 2 workflows".
 22. Deleted workflow in the list:
     1. In the **YayMatik** list delete `Made later` (tick it → **Delete** → **Delete**).
     2. Open A's editor and click **Stop waiting runs**.
@@ -642,10 +647,12 @@ Before D: in the **YayMatik** list deactivate the workflows from A–C (tick →
     → The new card sits where Add order note was; Add order note moved down one row; still one line from Wait to the new card and one to Add order note; **Saved** once.
 24. Hover the line between the trigger and **Wait** → **+** (**Insert step**) → **Condition**.
     → Wait and everything below sit under **Yes**; **No** has its own "+".
+    1. Hover the Condition card → its delete button → the dialog says "This can’t be undone." → **Delete**.
+    → The trigger links to **Wait** again, one line, and Wait and everything below are back where they were before step 24.
 25. Hover the line between **Wait** and **inserted** → **+** (**Insert step**) → **Action**.
-    → The picker shows **Stop** dimmed: "Stop ends the run. Remove the steps below it first."
+    → The picker shows **Stop** dimmed. Hovering it shows the tooltip "Stop ends the run. Remove the steps below it first."
     - Pick **For each**.
-    → The steps below hang under **done**; the body is empty with its own "+".
+    → The steps below hang under **After the last item**; **Each item** is empty, with its own "+".
 26. Keyboard. Click the canvas, press Tab until a line's "+" is focused (the screen reader reads "Insert a step between Wait and inserted…").
     → It shows when focused. Enter opens the menu; Escape closes it.
 27. Read-only. Open `Stop target`'s overview page, and any template's preview (**Create workflow** → **Browse templates**, open one).
