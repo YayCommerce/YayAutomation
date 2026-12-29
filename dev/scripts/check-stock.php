@@ -272,9 +272,19 @@ $variation = $product(
     ],
     WC_Product_Variation::class
 );
-$sold      = $started( fn() => $buy( $variation, 1 ) );
+// WooCommerce syncs the parent's stock status at shutdown, after `$started()` reads the runs: synced here, the parent's own change is seen.
+$and_parent = function ( callable $event ): callable {
+    return function () use ( $event ) {
+        $event();
+        WC_Post_Data::do_deferred_product_sync();
+    };
+};
+WC_Post_Data::do_deferred_product_sync();
+$ok( 'instock' === wc_get_product( $variable )->get_stock_status(), 'the parent follows its variation in stock' );
+$sold = $started( $and_parent( fn() => $buy( $variation, 1 ) ) );
+$ok( 'outofstock' === wc_get_product( $variable )->get_stock_status(), 'the parent follows its last variation out of stock' );
 $ok( [ 0, 1, 0 ] === $counts( $sold ) && [ 'product:' . $variation ] === $sold['product_out_of_stock'], 'the last variation sells out: one Out run, about the variation, none about the parent' );
-$ok( [ 0, 0, 1 ] === $counts( $started( fn() => $edit( $variation, [ 'stock_quantity' => 3 ] ) ) ), 'the variation restocked: one Back run' );
+$ok( [ 0, 0, 1 ] === $counts( $started( $and_parent( fn() => $edit( $variation, [ 'stock_quantity' => 3 ] ) ) ) ), 'the variation restocked: one Back run, none about the parent' );
 
 // Parent-managed stock: the variations inherit it.
 $managed = $product(
