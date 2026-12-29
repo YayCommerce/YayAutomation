@@ -323,7 +323,7 @@ Free edition gets three stock triggers, a `note` data item on Order note added, 
    - Tests: `StopWaitingRunsTest`, `PersonSubjectsTest`, `TestRunTest`, the step's `index.test.tsx` (fresh list on each opening, a deleted id shown and removable), `runResults.test.ts`.
    - New wp-cli `check-stop.php` / `.sh` (in check-all, both stores): guest and account, an account's order under another billing email, an account with no email, two people, own run, a queued run, an interval run over customers, claims kept, the reason text, the measurement with 200 orders logged under Deviations.
    - `/code-review high`.
-5. **CP5 Insert a step** — Risk 2 — `insertNode()`, the `setNodeStep()` re-link, `StepPicker` `hasNext`, the `insertable` edge and its menu.
+5. ✅ **CP5 Insert a step** (d68df5c3) — Risk 2 — `insertNode()`, the `setNodeStep()` re-link, `StepPicker` `hasNext`, the `insertable` edge and its menu.
    - Tests: `graph.test.ts`, `forEachGraph.test.ts`, `StepPicker.test.tsx`, a `WorkflowCanvas` test (keyboard, one edit, read-only canvases have none).
    - `/wcheck` in Chrome is Jack's (browser steps E).
    - `/code-review high`.
@@ -448,6 +448,10 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 - Gates: phpcs now also runs on every changed PHP file, as the stop hook does. It found layout warnings in `FindCouponTest.php`, `check-catalog-triggers.php` and `check-stop.php`; phpcbf fixed them (`fix:` 9a18f282).
 - No mechanical test change.
 
+**CP7 (written before CP6, on Jack's word; nothing run)**
+- Docs: design §3 (the stock exception to the ceiling, the stock triggers, Stop waiting runs in place of its "dropped" line), §4 (product, note, payment link), §5 (Find coupon, inserting a step), §11 row ST; decisions ST1–ST5; extension-api §12 rows, the `product` trigger category and the 1.1.0 changelog; ROADMAP-dev's four 10c Backlog lines ✅, the Stop waiting runs line without "loads with the editor". `extension-api-core.md` was edited by hand with each CP's fixtures.
+- check-upgrade: `steps-seed` after `claims-wait` (on the old build) and `steps-verify` after `claims-verify`. The seed's Generate coupon workflow keeps its own prefix (`STEPS`), and the box is compared with the code taken out. Both workflows are deactivated at the end of `steps-verify`.
+
 ### Pending on wp-env
 
 - **CP1**
@@ -465,6 +469,15 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
   - meta-fixture and extension-core diffs, as CP1.
 - **CP5**
   - `/wcheck` in Chrome: browser steps E (Jack's). No wp-cli check.
+- **CP6** (not started)
+  - The reproduction (5 runs of `check-catalog --wp-env` with the site's runner active), the two filters in `check-catalog.php`, the assert, 5 passes in a row, `check-winback --wp-env`.
+- **CP7**
+  - `check-upgrade` with the new phases, three runs: Lite → Lite, Pro → Pro, Lite → Pro, from `/Users/imac/yaymatik-submitted/`. Its later phases (`finish`, `starts`) were not run with the extra paid order of `steps-verify` before them.
+  - The CP4 measurement (`check-stop --wp-env`, phase `measure`) logged under Deviations.
+  - `git fetch`; if `origin/develop` moved, merge it and run `check-all --wp-env` again.
+  - `check-all --wp-env`, `pnpm e2e` (Docker recipe), `check-lite-zip`, `check-wporg` on the Lite zip (gate 8).
+  - The fixture diffs above (meta-fixture, extension-core, variables), one `fix:` commit if any differs.
+  - README row 10c ✅ after Jack's browser test.
 
 ## Jack's browser steps (Pro on wp-env, http://localhost:8910/wp-admin, one pass)
 

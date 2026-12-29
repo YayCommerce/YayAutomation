@@ -42,6 +42,7 @@ Each note: **Decision** · **Why** · **Rejected** · **Cost** · **For devs** (
 | [EX](#ex-extension-api-v1) | Extension API v1 | Owner |
 | [DD](#dd-due-dates) | Due-date triggers | Owner |
 | [VS](#vs-v11-scope) | v1.1 scope | Owner |
+| [ST](#st-steps-and-triggers) | Stock triggers, Find coupon, Stop waiting runs, inserting a step | Owner |
 
 "High" = recommended and accepted as-is. "Owner" = debated and decided by the product owner.
 
@@ -965,3 +966,19 @@ Today errors only go to the WooCommerce log, which merchants never open.
 | VS8 | Get customers returns accounts only | Guests come through tags and segments |
 | VS9 | The whole v1.1 Backlog ships in 1.1, not only picks | Each item has a plan |
 | VS10 | Pro templates 19–21 are planned with the extensions, in `.claude/plans/ecosystem/` | Extensions stay in their own area; the v11 README lists them so v1.1 reads in one place |
+
+## ST. Steps and triggers
+
+**Decision.** Plan: `.claude/plans/v11/steps-and-triggers.md`.
+
+- **ST1 Stock crossings from the save, not WooCommerce's stock notices.** `StockChanges` records the stored status and quantity before a save and compares them when WooCommerce sets the stock. `woocommerce_low_stock` fires on every order while stock stays low and never on an edit; `woocommerce_no_stock` the same for out of stock. Recording only what a save changes, and nothing for a new product, keeps a long process (an import, an Action Scheduler batch) from comparing a later change with a stale value.
+- **ST2 Refuse, don't pause, for stock.** An import or a bulk edit can move a thousand products in a minute. Pausing would turn off the workflow the store wants on; refusing the starts past the ceiling and logging them keeps it on, and those products simply start nothing. Every other trigger keeps the pause.
+- **ST3 Find coupon stores the code.** A code is what the store owner types and what rule values and the search box already hold. A coupon id would break when the coupon is recreated under the same code.
+- **ST4 Stop waiting runs matches by subject, bounded.** A run is about a person when its subject is one of theirs: their orders (by email and account), account, carts, reviews and guest claim key. Runs about several people (interval, manual, called, webhook) never match, so the step never ends another customer's run. The order lookup and the runs found are capped at 500, so one step can't read a store's whole history.
+- **ST5 Insert re-links to the first path.** An inserted step takes the lower step's place, and the lower step hangs from its first path (a Condition's Yes, a Switch's first case, an A/B split's first variant; `done` for a For each picked later). One edit, so autosave sees one change and the graph is never left with a handle-less link on a step that has paths.
+
+**Why.** Each step closes a gap the v1.0 templates worked around: restock and low-stock emails, a fixed coupon in an email, ending a nurture series once the customer acts, and editing the middle of a flow without rebuilding it.
+
+**Rejected.** WooCommerce's stock notices (ST1). Pausing stock workflows at the ceiling (ST2). A coupon id (ST3). Matching runs by the email in their scope, or a "covers others" flag (ST4). Relinking the steps below when an inserted step is deleted: delete keeps leaving them unlinked, as for any step.
+
+**Cost.** Stock: two orders at once on one product can start Low or Out twice, and a change that bypasses WooCommerce's product objects isn't seen. Stop waiting runs: a guest's orders under another email aren't found, and a person's orders past the newest 500 aren't read.
