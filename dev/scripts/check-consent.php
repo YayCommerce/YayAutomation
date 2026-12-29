@@ -19,6 +19,8 @@
  */
 
 use YayMatik\Workflow\Core\Consent\OptIn;
+use YayMatik\Workflow\Core\Data\DataRegistry;
+use YayMatik\Workflow\Core\Data\EmailCustomer;
 use YayMatik\Workflow\Core\Email\UnsubscribeLink;
 use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
 use YayMatik\Workflow\Core\Runtime\PersonSubjects;
@@ -1192,9 +1194,17 @@ try {
             // A series that began while the mode was off stops at its next step once it's on.
             Settings::update( [ 'marketing_opt_in' => false ] );
             $eve = $cart( 'eve' );
-            $ok( null === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}" ), 'eve (no opt-in), mode off: her series goes on' );
+            $ok( null === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}", [], false ), 'eve (no opt-in), mode off: her series goes on' );
             Settings::update( [ 'marketing_opt_in' => true ] );
-            $ok( 'The shopper hasn’t opted in to marketing emails.' === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}" ), 'eve, mode on: her series stops' );
+            $ok( 'The shopper hasn’t opted in to marketing emails.' === StepRegistry::get( 'cart_abandoned' )->stop_reason( "cart:{$eve}", [], false ), 'eve, mode on: her series stops' );
+
+            // customer.accepts_marketing: the same rule, read when the field is read.
+            $accepts = fn( string $who ) => ( DataRegistry::field( 'customer.accepts_marketing' )['value'] )( new EmailCustomer( $email( $who ) ) );
+            ConsentStore::unsubscribe( $email( 'fay' ), 'link' );
+            $ok( true === $accepts( 'cara' ) && false === $accepts( 'dan' ) && false === $accepts( 'fay' ), 'accepts_marketing, mode on: only cara (opted in)' );
+            Settings::update( [ 'marketing_opt_in' => false ] );
+            $ok( true === $accepts( 'cara' ) && true === $accepts( 'dan' ) && false === $accepts( 'fay' ), 'accepts_marketing, mode off: all but fay (unsubscribed)' );
+            Settings::update( [ 'marketing_opt_in' => true ] );
             break;
 
         case 'optin-prepare':

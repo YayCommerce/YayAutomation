@@ -214,8 +214,9 @@ final class FireTest extends TestCase {
         $this->assertSame( 'order:12', $this->runs->runs[1]['subject'] );
         $this->assertSame(
             [
-                'order'    => self::ref( 'order', '12' ),
-                'customer' => self::ref( 'customer', 'order:12' ),
+                'order'     => self::ref( 'order', '12' ),
+                'customer'  => self::ref( 'customer', 'order:12' ),
+                'claim_key' => 'order:12',
             ],
             $this->scope( 1 )
         );
@@ -486,7 +487,13 @@ final class FireTest extends TestCase {
 
         $this->assertCount( 1, $this->runs->runs );
         $this->assertSame( 'email:' . hash( 'sha256', 'guest@example.test' ), $this->runs->runs[1]['subject'] );
-        $this->assertSame( [ 'customer' => self::ref( 'customer', 'guest@example.test' ) ], $this->scope( 1 ) );
+        $this->assertSame(
+            [
+                'customer'  => self::ref( 'customer', 'guest@example.test' ),
+                'claim_key' => 'email:' . hash( 'sha256', 'guest@example.test' ),
+            ],
+            $this->scope( 1 )
+        );
         $this->assertSame( [ [ 'email' => 'guest@example.test' ] ], $this->requests );
         $this->assertSame( [], self::diagnostics() );
     }
@@ -501,7 +508,13 @@ final class FireTest extends TestCase {
         );
 
         $this->assertSame( 'user:5', $this->runs->runs[1]['subject'] );
-        $this->assertSame( [ 'customer' => self::ref( 'customer', 'user:5' ) ], $this->scope( 1 ) );
+        $this->assertSame(
+            [
+                'customer'  => self::ref( 'customer', 'user:5' ),
+                'claim_key' => 'user:5',
+            ],
+            $this->scope( 1 )
+        );
         $this->assertSame( [ [ 'user_id' => 5 ] ], $this->requests );
 
         $this->fire(

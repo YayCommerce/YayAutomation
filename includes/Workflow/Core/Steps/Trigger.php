@@ -136,9 +136,18 @@ abstract class Trigger extends Step {
         return null;
     }
 
-    /** Once per workflow per claim key, recorded in `trigger_claims`. */
-    public function claims_per_workflow(): bool {
+    /**
+     * Once per workflow per claim key, recorded in `trigger_claims`.
+     *
+     * @param array $config
+     */
+    public function claims_per_workflow( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers with a setting for it.
         return false;
+    }
+
+    /** Days a claim lives before the daily cleanup deletes it; 0 = as long as the workflow exists. */
+    public function claim_days(): int {
+        return 0;
     }
 
     /**
@@ -160,6 +169,16 @@ abstract class Trigger extends Step {
     }
 
     /**
+     * Other claim keys of the same subject, for a trigger without a cooldown: a claim under one refuses the start, and none is written.
+     *
+     * @param array $args
+     * @return string[]
+     */
+    public function claim_aliases( array $args ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers whose subject has more than one key.
+        return [];
+    }
+
+    /**
      * Whether a workflow with this config reacts to events its own runs cause.
      *
      * @param array $config
@@ -172,8 +191,10 @@ abstract class Trigger extends Step {
      * Why a run about this subject must stop before its next step, or null to go on.
      *
      * @param string $subject
+     * @param array  $config  The trigger node's config in the run's version.
+     * @param bool   $woke    The first check after the run resumed from a pause or a replay.
      */
-    public function stop_reason( string $subject ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers whose subject can end a run.
+    public function stop_reason( string $subject, array $config, bool $woke ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- for triggers whose subject can end a run.
         return null;
     }
 

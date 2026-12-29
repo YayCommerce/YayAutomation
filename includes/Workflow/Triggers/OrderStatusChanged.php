@@ -39,6 +39,8 @@ class OrderStatusChanged extends OrderTrigger {
                 ->help( __( 'Leave empty for any new status.', 'yaymatik-automation-for-woocommerce' ) ),
             Field::toggle( 'only_checkout', __( 'Only run for checkout orders', 'yaymatik-automation-for-woocommerce' ) )
                 ->help( __( 'Skips orders created by admin, REST API, import tools, and other non-checkout sources.', 'yaymatik-automation-for-woocommerce' ) ),
+            Field::toggle( 'once_per_order', __( 'Run once per order', 'yaymatik-automation-for-woocommerce' ) )
+                ->help( __( 'Starts at most once for each order, even if it reaches these statuses again. Orders that started this workflow before you turned this on can start it once more; an order is remembered for a year.', 'yaymatik-automation-for-woocommerce' ) ),
         ];
     }
 
@@ -74,10 +76,24 @@ class OrderStatusChanged extends OrderTrigger {
         $config = is_array( $config ) ? $config : [];
 
         return [
-            'from'          => self::status_list( $config['from'] ?? [] ),
-            'to'            => self::status_list( $config['to'] ?? [] ),
-            'only_checkout' => ! empty( $config['only_checkout'] ),
+            'from'           => self::status_list( $config['from'] ?? [] ),
+            'to'             => self::status_list( $config['to'] ?? [] ),
+            'only_checkout'  => ! empty( $config['only_checkout'] ),
+            'once_per_order' => ! empty( $config['once_per_order'] ),
         ];
+    }
+
+    /**
+     * Once per order with the setting on.
+     *
+     * @param array $config
+     */
+    public function claims_per_workflow( array $config ): bool {
+        return ! empty( $config['once_per_order'] );
+    }
+
+    public function claim_days(): int {
+        return 365;
     }
 
     public function listen( callable $emit ): void {

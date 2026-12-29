@@ -92,6 +92,14 @@ describe('catalog summaries', () => {
     expect(plain(summary)).toBe('Any status → Completed or Processing');
   });
 
+  it('trigger: "Run once per order" leaves the card as it was, on or off', () => {
+    const saved = { from: [], to: ['completed'] };
+    const card = steps.order_status_changed.summary(saved);
+    expect(plain(card)).toBe('Any status → Completed');
+    expect(steps.order_status_changed.summary({ ...saved, once_per_order: true })).toBe(card);
+    expect(steps.order_status_changed.summary({ ...saved, once_per_order: false })).toBe(card);
+  });
+
   it('order note names its type', () => {
     expect(plain(steps.add_order_note.summary({ type: 'customer', note: 'Shipped' }))).toBe(
       'Note to customer: Shipped',

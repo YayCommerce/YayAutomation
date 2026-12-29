@@ -199,8 +199,12 @@ final class ExtensionTrigger extends Trigger {
         );
     }
 
-    /** A due-date trigger claims per item and date itself, so `once_per` doesn't apply. */
-    public function claims_per_workflow(): bool {
+    /**
+     * A due-date trigger claims per item and date itself, so `once_per` doesn't apply.
+     *
+     * @param array $config
+     */
+    public function claims_per_workflow( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the contract every trigger shares.
         return ! $this->due() && 'subject' === ( $this->args['once_per'] ?? null );
     }
 

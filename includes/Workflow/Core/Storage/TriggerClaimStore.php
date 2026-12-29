@@ -19,7 +19,7 @@ final class TriggerClaimStore {
         global $wpdb;
         $now = time();
         if ( null === $expires_on ) {
-            // No `expires_on` in the insert: while DB 20 installs, the column may not be there yet.
+            // No `expires_on` in the insert: while DB 21 installs, the column may not be there yet.
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table, a write; the unique key decides who wins.
             $done = $wpdb->query( $wpdb->prepare( 'INSERT IGNORE INTO %i (workflow_id, subject, claimed_at) VALUES (%d, %s, %s)', self::table(), $workflow_id, $subject, gmdate( 'Y-m-d H:i:s', $now ) ) );
         } else {
@@ -55,6 +55,27 @@ final class TriggerClaimStore {
         if ( false === $done ) {
             Logger::error( 'Could not release a trigger claim: ' . $wpdb->last_error, [ 'workflow_id' => $workflow_id, 'subject' => $subject ] ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
         }
+    }
+
+    /**
+     * Whether the workflow holds a claim under any of these keys.
+     *
+     * @param int      $workflow_id
+     * @param string[] $keys
+     * @throws \RuntimeException When the read fails, so a database error never reads as "no claim".
+     */
+    public static function any( int $workflow_id, array $keys ): bool {
+        global $wpdb;
+        $keys = array_values( array_unique( array_map( 'strval', $keys ) ) );
+        if ( ! $keys ) {
+            return false;
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- own table; a claim is read as it is now.
+        $found = $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM %i WHERE workflow_id = %d AND subject IN (' . implode( ',', array_fill( 0, count( $keys ), '%s' ) ) . ') LIMIT 1', array_merge( [ self::table(), $workflow_id ], $keys ) ) );
+        if ( '' !== $wpdb->last_error ) {
+            throw new \RuntimeException( esc_html( 'Could not read trigger claims: ' . $wpdb->last_error ) );
+        }
+        return null !== $found;
     }
 
     /**

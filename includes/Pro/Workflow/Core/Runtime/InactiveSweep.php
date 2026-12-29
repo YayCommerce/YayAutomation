@@ -1,6 +1,7 @@
 <?php
 namespace YayMatik\Pro\Workflow\Core\Runtime;
 
+use YayMatik\Pro\Workflow\Core\Data\LastOrder;
 use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
 use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Definition\GraphSchema;
@@ -29,9 +30,6 @@ final class InactiveSweep {
 
     /** Literal, as PHPUnit runs without WordPress's time constants. */
     private const DAY = 86400;
-
-    // Orders that don't count as ordering. `wc-checkout-draft` is added through a filter, so it's taken out by name; another plugin's status counts.
-    private const NOT_REAL = [ 'wc-pending', 'wc-failed', 'wc-cancelled', 'wc-checkout-draft' ];
 
     public static function boot(): void {
         add_action( self::HOOK, [ self::class, 'run' ] );
@@ -121,7 +119,7 @@ final class InactiveSweep {
         return wc_get_orders(
             [
                 'type'         => 'shop_order',
-                'status'       => self::real_statuses(),
+                'status'       => LastOrder::real_statuses(),
                 'date_created' => self::window( $days, time() ),
                 'orderby'      => 'date ID',
                 'order'        => 'ASC',
@@ -144,35 +142,11 @@ final class InactiveSweep {
             return false;
         }
         $id = $order->get_id();
-        if ( self::latest_order_id( [ 'billing_email' => $email ] ) !== $id ) {
+        if ( LastOrder::latest( [ 'billing_email' => $email ] ) !== $id ) {
             return false;
         }
         // `customer_id => 0` would match every guest.
         $customer_id = $order->get_customer_id();
-        return $customer_id <= 0 || self::latest_order_id( [ 'customer_id' => $customer_id ] ) === $id;
-    }
-
-    /**
-     * Same-second orders: the higher id is the last.
-     *
-     * @param array $person
-     */
-    private static function latest_order_id( array $person ): int {
-        $ids = wc_get_orders(
-            $person + [
-                'type'    => 'shop_order',
-                'status'  => self::real_statuses(),
-                'limit'   => 1,
-                'orderby' => 'date ID',
-                'order'   => 'DESC',
-                'return'  => 'ids',
-            ]
-        );
-        return (int) ( $ids[0] ?? 0 );
-    }
-
-    /** @return string[] `wc-` prefixed. */
-    private static function real_statuses(): array {
-        return array_values( array_diff( array_keys( wc_get_order_statuses() ), self::NOT_REAL ) );
+        return $customer_id <= 0 || LastOrder::latest( [ 'customer_id' => $customer_id ] ) === $id;
     }
 }
