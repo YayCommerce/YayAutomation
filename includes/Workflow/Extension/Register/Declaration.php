@@ -844,15 +844,43 @@ final class Declaration {
             if ( 'delivery' === $key ) {
                 return 'Output "delivery" is reserved for YayMatik.';
             }
+            if ( isset( $output['display'] ) && ! is_callable( $output['display'] ) ) {
+                return "Output \"{$key}\": \"display\" must be a callable.";
+            }
             $built[ $key ] = [
                 'label' => $output['label'],
                 'type'  => $type,
             ];
+            if ( isset( $output['display'] ) ) {
+                $built[ $key ]['display'] = self::guarded_display( $module, $key, $output['display'] );
+            }
+            if ( true === ( $output['block'] ?? false ) ) {
+                $built[ $key ]['block'] = true;
+            }
             if ( isset( $output['options'] ) ) {
                 $built[ $key ]['options'] = is_callable( $output['options'] ) ? self::guarded_options( $module, $output['options'] ) : (array) $output['options'];
             }
         }
         return $built;
+    }
+
+    /**
+     * An output's display text, its HTML cleaned as a data field's; '' when it throws.
+     *
+     * @param string   $module
+     * @param string   $key
+     * @param callable $display
+     */
+    private static function guarded_display( string $module, string $key, callable $display ): callable {
+        return fn( array $outputs, bool $html ) => Guard::call(
+            $module,
+            "output {$key}",
+            function () use ( $display, $outputs, $html ) {
+                $text = (string) $display( $outputs, $html );
+                return $html ? wp_kses_post( $text ) : $text;
+            },
+            fn() => ''
+        );
     }
 
     /**
