@@ -77,7 +77,7 @@ final class CustomerDataTest extends TestCase {
 
     public function test_the_free_edition_has_no_history_role_or_custom_fields(): void {
         $this->assertSame(
-            [ 'email', 'first_name', 'last_name', 'full_name', 'username', 'display_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'has_account', 'unsubscribed', 'subscribed', 'tags' ],
+            [ 'email', 'first_name', 'last_name', 'full_name', 'username', 'display_name', 'phone', 'billing_country', 'is_first_order', 'is_guest', 'has_account', 'unsubscribed', 'subscribed', 'accepts_marketing', 'tags' ],
             array_keys( $this->item( [], [] )->fields() )
         );
     }
@@ -89,7 +89,7 @@ final class CustomerDataTest extends TestCase {
                 'display_name' => 'Ann B.',
             ],
         ];
-        $fields = $this->item( [], [] )->fields();
+        $fields                         = $this->item( [], [] )->fields();
 
         $this->assertSame( 'annie', ( $fields['username']['value'] )( $this->order( 10, 5, 'ann@x.com' ) ) );
         $this->assertSame( 'Ann B.', ( $fields['display_name']['value'] )( $this->order( 10, 5, 'ann@x.com' ) ) );
@@ -271,6 +271,39 @@ final class CustomerDataTest extends TestCase {
         $this->assertTrue( $value( $this->order( 10, 0, 'Ann@x.com' ) ) );
         $this->assertFalse( $value( $this->order( 11, 0, 'bob@x.com' ) ) );
         $this->assertFalse( $value( $this->order( 12, 0, 'cy@x.com' ) ), 'no record: not opted in' );
+    }
+
+    public function test_accepts_marketing_reads_opt_in_mode_when_it_is_read(): void {
+        $statuses = [
+            'ann@x.com' => 'subscribed',
+            'bob@x.com' => 'unsubscribed',
+        ];
+        $opt_in   = true;
+        $item     = new CustomerData(
+            fn() => [],
+            fn( string $email ) => $statuses[ strtolower( $email ) ] ?? null,
+            function () use ( &$opt_in ) {
+                return $opt_in;
+            }
+        );
+        $value    = $item->fields()['accepts_marketing']['value'];
+
+        $this->assertFalse( $value( $this->order( 12, 0, 'cy@x.com' ) ), 'opt-in on, no record' );
+        $this->assertTrue( $value( $this->order( 10, 0, 'Ann@x.com' ) ), 'opt-in on, opted in' );
+        $this->assertFalse( $value( $this->order( 11, 0, 'bob@x.com' ) ), 'opt-in on, unsubscribed' );
+        $opt_in = false;
+        $this->assertTrue( $value( $this->order( 12, 0, 'cy@x.com' ) ), 'opt-in off, no record' );
+        $this->assertFalse( $value( $this->order( 11, 0, 'bob@x.com' ) ), 'opt-in off, unsubscribed' );
+    }
+
+    public function test_accepts_marketing_throws_on_a_failed_read(): void {
+        $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
+        try {
+            $this->expectException( ConsentUnavailable::class );
+            ( ( new CustomerData( null, null, fn() => false ) )->fields()['accepts_marketing']['value'] )( new EmailCustomer( 'rev@x.com' ) );
+        } finally {
+            unset( $GLOBALS['yaymatik_test_options'] );
+        }
     }
 
     public function test_unsubscribed_throws_on_a_failed_read_instead_of_reading_false(): void {

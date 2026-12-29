@@ -89,7 +89,7 @@ final class CustomerSessionTest extends TestCase {
 
     public function test_once_per_person_every_n_days(): void {
         $trigger = new UserLoggedIn();
-        $this->assertTrue( $trigger->claims_per_workflow() );
+        $this->assertTrue( $trigger->claims_per_workflow( [] ) );
         $this->assertSame( 3 * DAY_IN_SECONDS, $trigger->claim_cooldown( [ 'days' => 3 ] ) );
         $this->assertSame( 'user:7', $trigger->subject( [ 'user_id' => 7 ] ) );
         $this->assertSame( 'user:7', $trigger->claim_key( [ 'user_id' => 7 ] ) );

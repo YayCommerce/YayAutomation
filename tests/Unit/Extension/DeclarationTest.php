@@ -428,7 +428,7 @@ final class DeclarationTest extends TestCase {
         $this->assertSame( [ 'before', 'on' ], $trigger->due()['when'], 'in the order core offers them' );
         $this->assertSame( 'date', $trigger->facts()['due_date']['type'] );
         $this->assertSame( 'Reward expiry', $trigger->facts()['due_date']['label'] );
-        $this->assertFalse( $trigger->claims_per_workflow(), 'once_per is ignored: core claims per item and date' );
+        $this->assertFalse( $trigger->claims_per_workflow( [] ), 'once_per is ignored: core claims per item and date' );
         $this->assertSame(
             [
                 'label' => 'Reward expiry',

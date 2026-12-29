@@ -184,14 +184,14 @@ final class CartTriggerTest extends TestCase {
             'items'  => '[{"product_id":1}]',
         ];
         $this->db->results = [ $row, [] ];
-        $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ), 'mode off: it goes on' );
+        $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7', [], false ), 'mode off: it goes on' );
 
         $this->opt_in( true );
         try {
             $this->db->results = [ $row, [] ];
-            $this->assertSame( 'The shopper hasn’t opted in to marketing emails.', ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
+            $this->assertSame( 'The shopper hasn’t opted in to marketing emails.', ( new CartAbandoned() )->stop_reason( 'cart:7', [], false ) );
             $this->db->results = [ $row, [ [ 'status' => 'subscribed' ] ] ];
-            $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
+            $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7', [], false ) );
         } finally {
             $this->opt_in( false );
         }
@@ -206,13 +206,13 @@ final class CartTriggerTest extends TestCase {
         ];
         $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '18' ];
         $this->db->results                = [ $row ];
-        $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
+        $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7', [], false ) );
 
         $GLOBALS['yaymatik_test_options'] = [ 'yaymatik_db_version' => '19' ];
         $this->db->results                = [ $row, false ];
-        $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
+        $this->assertNull( ( new CartAbandoned() )->stop_reason( 'cart:7', [], false ) );
 
         $this->db->results = [ $row, [ [ 'status' => 'unsubscribed' ] ] ];
-        $this->assertSame( 'The shopper unsubscribed from these emails.', ( new CartAbandoned() )->stop_reason( 'cart:7' ) );
+        $this->assertSame( 'The shopper unsubscribed from these emails.', ( new CartAbandoned() )->stop_reason( 'cart:7', [], false ) );
     }
 }

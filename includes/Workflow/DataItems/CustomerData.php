@@ -2,6 +2,8 @@
 namespace YayMatik\Workflow\DataItems;
 
 use YayMatik\Workflow\Core\Cart\CartCustomer;
+use YayMatik\Workflow\Core\Consent\Consent;
+use YayMatik\Workflow\Core\Consent\OptIn;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Tags\TagStore;
@@ -21,13 +23,18 @@ class CustomerData extends DataItem {
     /** @var callable fn( string $email ): ?string */
     private $consent;
 
+    /** @var callable fn(): bool */
+    private $opt_in;
+
     /**
      * @param callable|null $paid_orders fn( array $query ): int[]; null = `find_paid_orders()`.
      * @param callable|null $consent     fn( string $email ): ?string, as `ConsentStore::status()`, which it defaults to. Throws `ConsentUnavailable` on a failed read.
+     * @param callable|null $opt_in      fn(): bool, whether opt-in mode is on; null = `OptIn::on()`.
      */
-    public function __construct( ?callable $paid_orders = null, ?callable $consent = null ) {
+    public function __construct( ?callable $paid_orders = null, ?callable $consent = null, ?callable $opt_in = null ) {
         $this->paid_orders = $paid_orders ?? [ self::class, 'find_paid_orders' ];
         $this->consent     = $consent ?? [ ConsentStore::class, 'status' ];
+        $this->opt_in      = $opt_in ?? [ OptIn::class, 'on' ];
     }
 
     public function id(): string {
@@ -73,79 +80,85 @@ class CustomerData extends DataItem {
 
     protected function define(): array {
         return [
-            'email'           => [
+            'email'             => [
                 'label' => __( 'Customer email', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
                 'query' => [ 'column' => 'email' ],
                 'value' => fn( $customer ) => $customer->get_billing_email(),
             ],
-            'first_name'      => [
+            'first_name'        => [
                 'label' => __( 'Customer first name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
                 'query' => [ 'column' => 'first_name' ],
                 'value' => fn( $customer ) => $customer->get_billing_first_name(),
             ],
-            'last_name'       => [
+            'last_name'         => [
                 'label' => __( 'Customer last name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
                 'query' => [ 'column' => 'last_name' ],
                 'value' => fn( $customer ) => $customer->get_billing_last_name(),
             ],
-            'full_name'       => [
+            'full_name'         => [
                 'label' => __( 'Customer full name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
                 'value' => fn( $customer ) => trim( $customer->get_billing_first_name() . ' ' . $customer->get_billing_last_name() ),
             ],
-            'username'        => [
+            'username'          => [
                 'label' => __( 'Customer username', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
                 'value' => fn( $customer ) => self::account( $customer, 'user_login' ),
             ],
-            'display_name'    => [
+            'display_name'      => [
                 'label' => __( 'Customer display name', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
                 'value' => fn( $customer ) => self::account( $customer, 'display_name' ),
             ],
-            'phone'           => [
+            'phone'             => [
                 'label' => __( 'Customer phone', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_STRING,
                 'query' => [ 'column' => 'phone' ],
                 'value' => fn( $customer ) => $customer->get_billing_phone(),
             ],
-            'billing_country' => [
+            'billing_country'   => [
                 'label'   => __( 'Billing country', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_ENUM,
                 'query'   => [ 'column' => 'country' ],
                 'value'   => fn( $customer ) => $customer->get_billing_country(),
                 'options' => [ self::class, 'countries' ],
             ],
-            'is_first_order'  => [
+            'is_first_order'    => [
                 'label' => __( 'Customer’s first order', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_BOOLEAN,
                 'value' => fn( $customer ) => $this->is_first_order( $customer ),
             ],
-            'is_guest'        => [
+            'is_guest'          => [
                 'label' => __( 'Is guest', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_BOOLEAN,
                 'value' => fn( $customer ) => 0 === self::user_id( $customer ),
             ],
-            'has_account'     => [
+            'has_account'       => [
                 'label' => __( 'Has an account', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_BOOLEAN,
                 'query' => [ 'column' => 'has_account' ],
                 'value' => fn( $customer ) => self::user_id( $customer ) > 0,
             ],
-            'unsubscribed'    => [
+            'unsubscribed'      => [
                 'label' => __( 'Customer unsubscribed', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_BOOLEAN,
                 'value' => fn( $customer ) => ConsentStore::UNSUBSCRIBED === ( $this->consent )( (string) $customer->get_billing_email() ),
             ],
-            'subscribed'      => [
+            'subscribed'        => [
                 'label' => __( 'Customer opted in to marketing emails', 'yaymatik-automation-for-woocommerce' ),
                 'type'  => self::TYPE_BOOLEAN,
                 'value' => fn( $customer ) => ConsentStore::SUBSCRIBED === ( $this->consent )( (string) $customer->get_billing_email() ),
             ],
-            'tags'            => [
+            'accepts_marketing' => [
+                'label' => __( 'Customer can receive marketing emails', 'yaymatik-automation-for-woocommerce' ),
+                'help'  => __( 'No when they unsubscribed. With "Only email customers who opted in" on, yes only for customers who opted in; with it off, yes for everyone else.', 'yaymatik-automation-for-woocommerce' ),
+                'type'  => self::TYPE_BOOLEAN,
+                'value' => fn( $customer ) => Consent::accepts_marketing( ( $this->consent )( (string) $customer->get_billing_email() ), (bool) ( $this->opt_in )() ),
+            ],
+            'tags'              => [
                 'label'   => __( 'Customer tags', 'yaymatik-automation-for-woocommerce' ),
                 'type'    => self::TYPE_LIST,
                 'search'  => 'tag',
@@ -159,23 +172,24 @@ class CustomerData extends DataItem {
     /** @return array Field key => value, or [ 'value', 'text' ] when it reads differently. */
     public function sample(): array {
         return [
-            'email'           => 'jane.doe@example.com',
-            'first_name'      => 'Jane',
-            'last_name'       => 'Doe',
-            'full_name'       => 'Jane Doe',
-            'username'        => 'janedoe',
-            'display_name'    => 'Jane Doe',
-            'phone'           => '555-0100',
-            'billing_country' => [
+            'email'             => 'jane.doe@example.com',
+            'first_name'        => 'Jane',
+            'last_name'         => 'Doe',
+            'full_name'         => 'Jane Doe',
+            'username'          => 'janedoe',
+            'display_name'      => 'Jane Doe',
+            'phone'             => '555-0100',
+            'billing_country'   => [
                 'value' => 'US',
                 'text'  => self::countries()['US'] ?? 'United States (US)',
             ],
-            'is_first_order'  => true,
-            'is_guest'        => false,
-            'has_account'     => true,
-            'unsubscribed'    => false,
-            'subscribed'      => true,
-            'tags'            => [
+            'is_first_order'    => true,
+            'is_guest'          => false,
+            'has_account'       => true,
+            'unsubscribed'      => false,
+            'subscribed'        => true,
+            'accepts_marketing' => true,
+            'tags'              => [
                 'value' => [ 'vip' ],
                 'text'  => 'VIP',
             ],

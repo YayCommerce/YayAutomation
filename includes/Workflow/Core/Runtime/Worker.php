@@ -192,7 +192,8 @@ final class Worker {
             return $this->end( (int) $run['id'], RunStore::STATUS_CANCELLED, $reason );
         }
         // Before the refs: a gone cart ends cancelled, not skipped.
-        $reason = $test ? null : Executor::stop_reason( $run, $this->steps ?? [ StepRegistry::class, 'get' ] );
+        // The pinned graph isn't read here: a fresh or replayed run's first slice does the check that needs its settings.
+        $reason = $test ? null : Executor::stop_reason( $run, $this->steps ?? [ StepRegistry::class, 'get' ], [], false );
         if ( null !== $reason ) {
             return $this->end( (int) $run['id'], RunStore::STATUS_CANCELLED, $reason );
         }
@@ -220,12 +221,18 @@ final class Worker {
      * @param array $run
      */
     private function release_claim( array $run ): void {
-        $trigger = ( $this->steps ?? [ StepRegistry::class, 'get' ] )( (string) $run['trigger_id'] );
-        // A recovered run has no position yet even if a first step already ran. A due run claims per item, whatever its trigger says.
-        $claims = isset( $run['scope']['trigger'][ DueTiming::ITEM ] ) || ( $trigger instanceof Trigger && $trigger->claims_per_workflow() );
-        if ( $claims && ! $this->runs->steps( (int) $run['id'] ) ) {
-            // A trigger that claims by another key than the subject keeps it in the run's trigger scope.
-            $this->runs->release_subject( (int) $run['workflow_id'], (string) ( $run['scope']['trigger'][ DueTiming::CLAIM_KEY ] ?? $run['subject'] ) );
+        $key = $run['scope']['trigger'][ DueTiming::CLAIM_KEY ] ?? null;
+        if ( null === $key ) {
+            // A run started before claims were named in the run: its trigger's claim, if it claims whatever its settings.
+            $trigger = ( $this->steps ?? [ StepRegistry::class, 'get' ] )( (string) $run['trigger_id'] );
+            if ( ! $trigger instanceof Trigger || ! $trigger->claims_per_workflow( [] ) ) {
+                return;
+            }
+            $key = $run['subject'];
+        }
+        // A recovered run has no position yet even if a first step already ran.
+        if ( ! $this->runs->steps( (int) $run['id'] ) ) {
+            $this->runs->release_subject( (int) $run['workflow_id'], (string) $key );
         }
     }
 

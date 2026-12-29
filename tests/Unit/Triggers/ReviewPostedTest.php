@@ -81,7 +81,7 @@ final class ReviewPostedTest extends TestCase {
         $trigger                                  = new ReviewPosted();
         $GLOBALS['yaymatik_test_comment_rows'][8] = self::comment();
 
-        $this->assertTrue( $trigger->claims_per_workflow() );
+        $this->assertTrue( $trigger->claims_per_workflow( [] ) );
         $this->assertSame( 'review:8', $trigger->subject( [ 'review_id' => 8 ] ) );
         $this->assertTrue( $trigger->claim( [ 'review_id' => 8 ] ) );
 

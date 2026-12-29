@@ -1785,6 +1785,13 @@
                         "label": "Only run for checkout orders",
                         "help": "Skips orders created by admin, REST API, import tools, and other non-checkout sources.",
                         "default": false
+                    },
+                    {
+                        "key": "once_per_order",
+                        "type": "toggle",
+                        "label": "Run once per order",
+                        "help": "Starts at most once for each order, even if it reaches these statuses again. Orders that started this workflow before you turned this on can start it once more; an order is remembered for a year.",
+                        "default": false
                     }
                 ],
                 "outputs": []
@@ -2050,6 +2057,13 @@
                         "default": 90,
                         "min": 7,
                         "max": 730
+                    },
+                    {
+                        "key": "stop_on_order",
+                        "type": "toggle",
+                        "label": "Stop when the customer orders again",
+                        "help": "Ends a waiting run when the customer places a new order (any status except pending payment, failed, cancelled or draft). Checked when the run resumes after a Wait. Runs already waiting keep the setting they started with.",
+                        "default": true
                     }
                 ],
                 "outputs": []
@@ -7850,6 +7864,14 @@
                         "type": "boolean",
                         "valueType": "boolean",
                         "conditional": true
+                    },
+                    {
+                        "key": "customer.accepts_marketing",
+                        "label": "Customer can receive marketing emails",
+                        "type": "boolean",
+                        "valueType": "boolean",
+                        "conditional": true,
+                        "help": "No when they unsubscribed. With \"Only email customers who opted in\" on, yes only for customers who opted in; with it off, yes for everyone else."
                     },
                     {
                         "key": "customer.tags",
