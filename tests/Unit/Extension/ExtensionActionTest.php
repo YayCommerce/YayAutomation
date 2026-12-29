@@ -121,6 +121,35 @@ final class ExtensionActionTest extends TestCase {
         )->run( $this->scope( $trigger ), [] );
     }
 
+    public function test_an_output_can_have_its_own_display_text(): void {
+        $action  = self::action(
+            [
+                'handle'  => fn( array $config, $step ) => $step->done(),
+                'outputs' => [
+                    'grid'   => [
+                        'label'   => 'Grid',
+                        'type'    => 'string',
+                        'block'   => true,
+                        'display' => fn( array $outputs, bool $html ) => $html ? "<b>{$outputs['grid']}</b>" : $outputs['grid'],
+                    ],
+                    'broken' => [
+                        'label'   => 'Broken',
+                        'type'    => 'string',
+                        'display' => function () {
+                            throw new \RuntimeException( 'No.' );
+                        },
+                    ],
+                ],
+            ]
+        );
+        $outputs = $action->outputs( [] );
+        $this->assertTrue( $outputs['grid']['block'] );
+        $this->assertArrayNotHasKey( 'block', $outputs['broken'] );
+        $this->assertSame( '<b>Hat</b>', $outputs['grid']['display']( [ 'grid' => 'Hat' ], true ) );
+        $this->assertSame( 'Hat', $outputs['grid']['display']( [ 'grid' => 'Hat' ], false ) );
+        $this->assertSame( '', $outputs['broken']['display']( [], true ), 'a throw leaves the tag empty' );
+    }
+
     public function test_done_skip_and_fail(): void {
         $done = $this->handle_with( fn( array $config, $step ) => $step->done( [ 'balance' => 35 ] ) );
         $this->assertTrue( $done->is_ok() );

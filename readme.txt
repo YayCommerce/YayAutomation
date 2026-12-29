@@ -117,6 +117,7 @@ React, ReactDOM and the JSX runtime come from WordPress (the `react`, `react-dom
 == Changelog ==
 
 = 1.1.0 =
+* Added: a plugin can hold back or count a workflow's email, so its own sending limit, such as a weekly cap per customer, also covers a workflow that sends its email.
 * Changed: inside a For each over orders or customers, order and customer steps (Add order note, Change order status, Generate coupon, Send email and the like) now act on each item, not on the trigger's order. Extensions' order(), user() and customer_email() follow the item too.
 * Changed: a workflow is no longer turned off when another workflow's loop starts many of its runs; past a limit those starts are skipped and noted on the run that caused them.
 * Changed: merge tags of a step's result that is one of a list, such as Change order status "Previous status" and "New status", Add order note "Note type" and a condition's "Result", now print the label ("Completed") instead of the stored key ("completed"). This includes links and custom field values that use them.

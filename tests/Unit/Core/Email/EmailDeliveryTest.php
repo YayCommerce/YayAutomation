@@ -26,6 +26,10 @@ final class EmailDeliveryTest extends TestCase {
         FakeMailer::$current = new FakeMailer();
     }
 
+    protected function tearDown(): void {
+        unset( $GLOBALS['yaymatik_test_filters']['yaymatik_email_hold'], $GLOBALS['yaymatik_test_filters']['yaymatik_email_sent'] );
+    }
+
     private function delivery(): EmailDelivery {
         return new EmailDelivery( new UnsubscribeLink( 'secret' ), fn( string $email ) => in_array( $email, $this->unsubscribed, true ) ? 'unsubscribed' : null );
     }
@@ -222,5 +226,55 @@ final class EmailDeliveryTest extends TestCase {
         $this->assertIsCallable( $seen, 'kept as built while sending' );
         $this->assertSame( '<p>x</p>', $seen( '<p>x</p>' ) );
         $this->assertSame( 'inline', apply_filters( 'woocommerce_mail_style_inline_callback', 'inline', '', null ), 'removed after' );
+    }
+
+    public function test_a_plugin_holds_an_email_back_and_counts_one_that_went(): void {
+        $asked = [];
+        $sent  = [];
+        add_filter(
+            'yaymatik_email_hold',
+            function ( string $reason, array $send ) use ( &$asked ): string {
+                $asked[] = $send;
+                return 'capped@example.test' === $send['to'] ? 'Weekly limit reached.' : $reason;
+            }
+        );
+        add_action(
+            'yaymatik_email_sent',
+            function ( array $send ) use ( &$sent ): void {
+                $sent[] = $send;
+            }
+        );
+        $delivery = new EmailDelivery( new UnsubscribeLink( 'secret' ), fn() => null, null, fn( int $id ) => 7 === $id ? [ 'plugin_feature' ] : [] );
+        $scope    = new Scope();
+        $scope->set_workflow( 7 );
+
+        $held = $delivery->deliver( $this->step( 'customer', 'capped@example.test' ), [], $scope );
+        $went = $delivery->deliver( $this->step( 'customer', 'ann@example.test' ), [], $scope );
+
+        $this->assertTrue( $held->is_skipped() );
+        $this->assertSame( 'Weekly limit reached.', $held->message() );
+        $this->assertTrue( $went->is_ok() );
+        $this->assertCount( 1, FakeMailer::$current->sent );
+        $this->assertSame( [ 'to', 'audience', 'workflow_id', 'features', 'mark' ], array_keys( $asked[1] ) );
+        $this->assertSame( [ 7, [ 'plugin_feature' ], 'customer' ], [ $asked[1]['workflow_id'], $asked[1]['features'], $asked[1]['audience'] ] );
+        $this->assertSame( [ 'ann@example.test' ], array_column( $sent, 'to' ), 'only the email that went' );
+    }
+
+    public function test_a_test_run_asks_no_plugin(): void {
+        $asked = false;
+        add_filter(
+            'yaymatik_email_hold',
+            function () use ( &$asked ): string {
+                $asked = true;
+                return 'held';
+            }
+        );
+        $scope = new Scope();
+        $scope->set_test( true );
+
+        $result = $this->delivery()->deliver( $this->step( 'customer', 'ann@example.test' ), [], $scope );
+
+        $this->assertTrue( $result->is_ok() );
+        $this->assertFalse( $asked );
     }
 }
