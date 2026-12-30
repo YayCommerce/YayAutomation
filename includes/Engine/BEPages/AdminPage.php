@@ -97,6 +97,7 @@ class AdminPage {
                 'reviewsEnabled'     => 'yes' === get_option( 'woocommerce_enable_reviews', 'yes' ),
             ],
             'automation' => Catalog::to_client() + [ 'email' => SendInternalEmail::sender() ],
+            'mati'       => null !== \YayMatik\Mati\Client::configured(),
         ];
     }
 
