@@ -19,7 +19,7 @@ A developer, or staging, points YayMatik at a model with three settings, and Mat
 
 ## Decisions
 - 71 Settings by wp-config constants. — confirmed
-- 73 Free tiers only on staging; a paid model with Mike's go. — open (recommended)
+- 73 Free tiers only on staging (Gemini Flash first); a paid model with Mike's go. — confirmed
 - Masking emails and phones before sending. — confirmed (auto): free tiers may train on prompts, and a developer's local copy may hold real data.
 
 ## Meta

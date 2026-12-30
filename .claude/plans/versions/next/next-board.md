@@ -13,8 +13,8 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 - `next` is cut from develop (done Dec 24). Each part is its own PR into `next`.
 - After every merge into develop, develop is merged into `next`. Conflicts are fixed on `next`.
 - Nothing from `next` goes into develop before v1.1 ships. After that, each part gets its own PR into develop, or is dropped by not merging it.
-- A part hooks in only by adding a step, app, route or menu item. A change to core goes to develop as its own small PR (decision 69, open).
-- Staging: `./run.sh deploy` deploys the branch you have checked out. What staging runs is decision 67 (open).
+- A part hooks in only by adding a step, app, route or menu item. A change to core goes to develop as its own small PR (decision 69).
+- Staging: `./run.sh deploy` deploys the branch you have checked out. Staging runs `next` (decision 67).
 
 ## Parts
 
@@ -33,7 +33,7 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 - Feedback to ask the other team: is the button where you look, is the answer useful, does the draft look like what you asked for, what did you expect instead.
 - Out: the welcome screen (MT4), suggestions from store data (MT8), the judge step (MT11), Front Desk.
 
-### 3. Provider on staging (decision 73, open)
+### 3. Provider on staging (decision 73)
 - Free tiers only (Gemini Flash free, a Groq model). A paid model only with Mike's go.
 
 ### 4. YayMatik for AI assistants (CN23): [plan](../../connectors/ai-assistants-explore.md)
@@ -49,10 +49,10 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 
 ## Decisions
 - 66 One long-lived `next` branch, with the lanes above. — confirmed
-- 67 Staging runs `next`, with a final check on a develop deploy before the v1.1 release. — open
-- 69 A part hooks in only by adding; core changes go to develop as their own PR. — open
+- 67 Staging runs `next`, with a final check on a develop deploy before the v1.1 release. — confirmed
+- 69 A part hooks in only by adding; core changes go to develop as their own PR. — confirmed
 - 70 Decide the sign-in relay server before any sign-in app. — open, no app needs it now (75)
 - 71 Dev AI provider through wp-config constants; the code lives only on `next`. — confirmed
 - 72 All Mati entry points placed; Explain this failure and Draft from a prompt work first. — confirmed
-- 73 Free tiers only on staging; paid with Mike's go. — open
+- 73 Free tiers only on staging (Gemini Flash first); paid with Mike's go. — confirmed
 - 75 Google Sheets by a service account, lane Additive, out of `next`. — confirmed
