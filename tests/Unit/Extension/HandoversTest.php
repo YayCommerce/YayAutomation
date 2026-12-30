@@ -143,6 +143,14 @@ final class HandoversTest extends TestCase {
         $this->assertSame( [], $GLOBALS['wpdb']->calls );
     }
 
+    public function test_held_by_lists_the_features_a_workflow_sends_now(): void {
+        update_option( Handovers::OPTION, Handovers::build( [ self::workflow( 1, [ self::KEY ] ) ] ) );
+
+        $this->assertSame( [ self::KEY ], Handovers::held_by( 1 ) );
+        $this->assertSame( [], Handovers::held_by( 2 ) );
+        $this->assertSame( [], Handovers::held_by( 0 ) );
+    }
+
     public function test_a_map_built_for_other_features_is_rebuilt_from_the_active_workflows(): void {
         $map         = Handovers::build( [ self::workflow( 1, [ self::KEY ] ) ] );
         $map['hash'] = 'from an older version of the plugin';

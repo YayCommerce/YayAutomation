@@ -185,6 +185,15 @@ interface RunRepository {
     public function release_subject( int $workflow_id, string $subject ): void;
 
     /**
+     * Whether the workflow holds a claim under any of these keys.
+     *
+     * @param int      $workflow_id
+     * @param string[] $keys
+     * @throws \RuntimeException When the read fails.
+     */
+    public function claimed_any( int $workflow_id, array $keys ): bool;
+
+    /**
      * Links a due run to its item and due day; false when the write failed.
      *
      * @param int    $run_id

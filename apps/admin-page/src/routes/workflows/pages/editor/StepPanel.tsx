@@ -60,10 +60,15 @@ const sameSteps = (a: VariableScope['steps'], b: VariableScope['steps']) => {
 };
 
 /** Whether a step's settings differ from its defaults, i.e. swapping it would lose something. */
-const isEdited = (config: Record<string, unknown>, defaults: Record<string, unknown>) =>
-  [...new Set([...Object.keys(config), ...Object.keys(defaults)])].some(
-    (key) => JSON.stringify(config[key]) !== JSON.stringify(defaults[key]),
+const isEdited = (stepDef: NonNullable<ReturnType<typeof stepOf>>, saved: Record<string, unknown>) => {
+  const defaults = stepDef.defaults();
+  const config = stepDef.normalize(saved);
+  // Only the keys the saved config has take a default: a setting added later reads as off when missing, while a new step starts with it on.
+  const untouched = stepDef.normalize(Object.fromEntries(Object.keys(saved).map((key) => [key, defaults[key]])));
+  return [...new Set([...Object.keys(config), ...Object.keys(untouched)])].some(
+    (key) => JSON.stringify(config[key]) !== JSON.stringify(untouched[key]),
   );
+};
 
 /**
  * Panel width for a canvas this wide: roomy on desktops (480px), narrower on
@@ -220,7 +225,7 @@ export function StepPanel({
 
   if (node.kind !== 'condition' && (!stepDef || picking)) {
     const pick = (id: StepId) => {
-      if (stepDef && id !== stepDef.id && isEdited(stepDef.normalize(node.data.config), stepDef.defaults())) {
+      if (stepDef && id !== stepDef.id && isEdited(stepDef, node.data.config)) {
         setSwapTo(id);
       } else onPick(id);
     };

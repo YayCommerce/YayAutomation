@@ -68,6 +68,9 @@ if $due; then
   step wpenv run cli wp plugin activate acme-rewards
   report "$(phase due-seed)"
 fi
+# Claims and stops: settings that 1.0 workflows don't have, and the claims 1.0 made.
+report "$(phase claims-seed)"
+report "$(phase claims-wait)"
 # The same requests on the old build first: debug.log then holds what this site logs without the new build.
 requests() {
   local jar code
@@ -104,6 +107,7 @@ report "$out"
 echo "Changed keys: $(sed -n 's/^CHANGED //p' <<<"$out")"
 $due && report "$(phase due-link)"
 report "$(phase opens)"
+report "$(phase claims-verify)"
 report "$(phase finish wp-content/yaymatik-upgrade/before.json)"
 before=$(phase starts | sed -n 's/^BEFORE //p' | tr -d '\r')
 report "$(phase started "$before")"

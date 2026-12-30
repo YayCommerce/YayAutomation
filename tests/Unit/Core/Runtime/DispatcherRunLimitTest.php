@@ -295,7 +295,7 @@ final class DispatcherRunLimitTest extends TestCase {
         $this->set_limit( 1, null );
         $this->old_run( 60 );
         $trigger = new class() extends OrderStatusChanged {
-            public function claims_per_workflow(): bool {
+            public function claims_per_workflow( array $config ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
                 return true;
             }
 

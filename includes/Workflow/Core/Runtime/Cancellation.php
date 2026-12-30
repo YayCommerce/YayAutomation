@@ -42,6 +42,17 @@ final class Cancellation {
     }
 
     /**
+     * Why a run about an inactive customer stopped: they ordered again.
+     *
+     * @param int $order_id
+     */
+    public static function customer_ordered( int $order_id ): string {
+        $order = wc_get_order( $order_id );
+        /* translators: %s: order number */
+        return sprintf( __( 'The customer placed order #%s.', 'yaymatik-automation-for-woocommerce' ), $order ? $order->get_order_number() : $order_id );
+    }
+
+    /**
      * Their Action Scheduler jobs stay: when one fires, the run can't be taken, so it does nothing.
      *
      * @param int    $workflow_id

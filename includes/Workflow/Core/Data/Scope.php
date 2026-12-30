@@ -55,6 +55,9 @@ final class Scope implements Values {
     /** @var bool The workflow's Transactional emails only switch, read each slice; not stored. */
     private $transactional = false;
 
+    /** @var int The run's workflow; 0 outside a run. Not stored. */
+    private $workflow_id = 0;
+
     /**
      * @param array            $data     Section => values; values may hold Refs.
      * @param RefResolver|null $resolver Null = a new one (one per slice).
@@ -229,6 +232,18 @@ final class Scope implements Values {
      */
     public function set_transactional( bool $transactional ): void {
         $this->transactional = $transactional;
+    }
+
+    /**
+     * @param int $workflow_id
+     */
+    public function set_workflow( int $workflow_id ): void {
+        $this->workflow_id = $workflow_id;
+    }
+
+    /** The run's workflow; 0 outside a run. */
+    public function workflow_id(): int {
+        return $this->workflow_id;
     }
 
     /** The workflow sends transactional emails only: no consent check, no unsubscribe link. */

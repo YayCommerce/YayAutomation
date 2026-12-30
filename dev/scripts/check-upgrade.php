@@ -7,6 +7,11 @@
  *   due-seed               only from a DB 20 build, with acme-rewards active: a due-date workflow (Wait 1 day, then an email), one
  *                          run the old build took to its Wait, one queued run with no job, both claimed with an expiry
  *   due-verify             after the replace, before verify: `due_runs` made and empty, both runs and claims as they were
+ *   claims-seed / claims-wait  on the old build: an Order status changed workflow and an order through it; Pro also a milestone (count 2)
+ *                          with one person claimed under both keys and an account claimed with an on-hold order, and a Customer
+ *                          inactive → Wait 1 day → note run, which claims-wait takes to its Wait
+ *   claims-verify          after the replace: both new settings read as off; the order through Order status changed starts again;
+ *                          the milestone people start nothing, as a guest or an account; the waiting run completes after a newer order
  *   due-link               the queued run's start check links it; the run DB 20 took to its Wait stays unlinked
  *   snapshot <file>        every `yaymatik%` option, row count + checksum of each YayMatik table, YayMatik user meta
  *   verify <file> <edition> compares with the snapshot (`lite` or `pro`); the review again is refused by its claim
@@ -44,10 +49,12 @@
 use YayMatik\Workflow\Core\Definition\GraphSchema;
 use YayMatik\Workflow\Core\Definition\Validator;
 use YayMatik\Workflow\Core\Runtime\ActionSchedulerQueue;
+use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Storage\CartStore;
 use YayMatik\Workflow\Core\Storage\RunStore;
 use YayMatik\Workflow\Core\Storage\Schema;
 use YayMatik\Workflow\Core\Storage\Settings;
+use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 use YayMatik\Workflow\Core\Storage\ConsentStore;
 use YayMatik\Workflow\Core\Storage\WorkflowStore;
 
@@ -166,6 +173,65 @@ $graph = function ( string $trigger, int $days ): array {
             ],
         ],
     ];
+};
+
+/**
+ * An active workflow: the trigger, then each step in a line; its id, 0 when it couldn't be made or turned on.
+ *
+ * @param string  $name
+ * @param string  $block
+ * @param array   $config
+ * @param array[] $steps [ id, block, config ] each.
+ */
+$line_flow = function ( string $name, string $block, array $config, array $steps ) use ( $ok ): int {
+    $nodes = [
+        [
+            'id'       => 'trigger',
+            'kind'     => 'trigger',
+            'type'     => 'trigger',
+            'position' => [
+                'x' => 0,
+                'y' => 0,
+            ],
+            'data'     => [
+                'block'  => $block,
+                'config' => $config,
+            ],
+        ],
+    ];
+    $edges = [];
+    $last  = 'trigger';
+    foreach ( $steps as $i => list( $id, $step, $settings ) ) {
+        $nodes[] = [
+            'id'       => $id,
+            'kind'     => 'action',
+            'type'     => 'action',
+            'position' => [
+                'x' => 0,
+                'y' => 100 * ( $i + 1 ),
+            ],
+            'data'     => [
+                'block'  => $step,
+                'config' => $settings,
+            ],
+        ];
+        $edges[] = [
+            'id'     => "e-{$id}",
+            'source' => $last,
+            'target' => $id,
+        ];
+        $last    = $id;
+    }
+    $created = WorkflowStore::create(
+        $name,
+        [
+            'nodes' => $nodes,
+            'edges' => $edges,
+        ]
+    );
+    $done    = is_array( $created ) ? WorkflowStore::activate( (int) $created['id'] ) : $created;
+    $ok( true === $done, "{$name}: made and active" . ( is_wp_error( $done ) ? ': ' . $done->get_error_message() : '' ) );
+    return true === $done ? (int) $created['id'] : 0;
 };
 
 $paid_order = function ( string $email, float $total = 30 ): int {
@@ -1920,6 +1986,133 @@ switch ( $phase ) {
         $ok( 200 === $similar->get_status() && [] === $similar->get_data(), 'Template: its similar list is [] (' . wp_json_encode( $similar->get_data() ) . ')' );
         if ( 200 === $done->get_status() ) {
             WorkflowStore::deactivate( $flow );
+        }
+        break;
+
+    case 'claims-seed':
+        $note         = fn( string $text ) => [
+            'note',
+            'add_order_note',
+            [
+                'note' => $text,
+                'type' => 'private',
+            ],
+        ];
+        $seeded       = [
+            'status' => $line_flow(
+                'upgrade claims status',
+                'order_status_changed',
+                [
+                    'from' => [ 'processing' ],
+                    'to'   => [ 'completed' ],
+                ],
+                [ $note( 'claims status' ) ]
+            ),
+        ];
+        $status_order = wc_get_order( $paid_order( 'claims-status@upgrade.test' ) );
+        $status_order->update_status( 'completed' );
+        $seeded['order'] = $status_order->get_id();
+        if ( class_exists( '\YayMatik\Pro\Workflow\Core\Runtime\InactiveSweep' ) ) {
+            // As 1.0 left a guest who later ordered from an account: claimed under both keys.
+            $seeded['both'] = wp_create_user( 'claims_both', 'claims-both-pass-1', 'claims-both@upgrade.test' );
+            // Only the account's own claim, and an order of any status billed to its email: the guest side must find it.
+            $seeded['account'] = wp_create_user( 'claims_account', 'claims-account-pass-1', 'claims-account@upgrade.test' );
+            $held              = new WC_Order();
+            $held->set_customer_id( $seeded['account'] );
+            $held->set_billing_email( 'claims-account@upgrade.test' );
+            $held->set_status( 'on-hold' );
+            $held->save();
+            $seeded['milestone'] = $line_flow( 'upgrade claims milestone', 'customer_order_count_reaches', [ 'count' => 2 ], [ $note( 'claims milestone' ) ] );
+            foreach ( [ "user:{$seeded['both']}", TriggerClaimStore::email_key( 'claims-both@upgrade.test' ), "user:{$seeded['account']}" ] as $key ) {
+                TriggerClaimStore::claim( $seeded['milestone'], $key );
+            }
+            $seeded['inactive'] = $line_flow(
+                'upgrade claims inactive',
+                'customer_inactive',
+                [ 'days' => 90 ],
+                [
+                    [
+                        'wait',
+                        'wait',
+                        [
+                            'delay' => [
+                                'value' => 1,
+                                'unit'  => 'days',
+                            ],
+                        ],
+                    ],
+                    $note( 'claims inactive' ),
+                ]
+            );
+            $old                = new WC_Order();
+            $old->set_billing_email( 'claims-inactive@upgrade.test' );
+            $old->set_status( 'completed' );
+            $old->set_date_created( time() - 91 * DAY_IN_SECONDS );
+            $old->save();
+            $seeded['old'] = $old->get_id();
+            \YayMatik\Pro\Workflow\Core\Runtime\InactiveSweep::batch( 90, 1 );
+        }
+        update_option( 'yaymatik_upgrade_claims', $seeded, false );
+        break;
+
+    case 'claims-wait':
+        $run_queue();
+        $seeded = get_option( 'yaymatik_upgrade_claims' );
+        $ran    = $runs_of( (int) $seeded['status'] );
+        $ok( 1 === count( $ran ) && RunStore::STATUS_COMPLETED === RunStore::find( $ran[0] )['status'], 'Claims: the order went through Order status changed once on the old build' );
+        if ( ! empty( $seeded['inactive'] ) ) {
+            $waiting = $runs_of( (int) $seeded['inactive'] );
+            $ok( 1 === count( $waiting ) && RunStore::STATUS_WAITING === RunStore::find( $waiting[0] )['status'], 'Claims: the Customer inactive run waits on the old build' );
+        }
+        break;
+
+    case 'claims-verify':
+        wp_set_current_user( 1 );
+        $seeded  = get_option( 'yaymatik_upgrade_claims' );
+        $config  = function ( int $flow ): ?array {
+            $got = rest_do_request( new WP_REST_Request( 'GET', "/yaymatik/v1/workflows/{$flow}" ) );
+            return 200 === $got->get_status() ? GraphSchema::trigger( $got->get_data()['graph']['nodes'] ?? [] )['data']['config'] ?? null : null;
+        };
+        $setting = $config( (int) $seeded['status'] );
+        $ok( false === ( $setting['once_per_order'] ?? null ), 'Claims: the 1.0 Order status changed workflow reads once_per_order as off' );
+        $status_order = wc_get_order( (int) $seeded['order'] );
+        $status_order->update_status( 'processing' );
+        $status_order->update_status( 'completed' );
+        Runtime::dispatcher()->flush();
+        $ok( 2 === count( $runs_of( (int) $seeded['status'] ) ), 'Claims: the order reaching Completed again starts again, the setting read as off' );
+        $flows = [ $seeded['status'] ];
+        if ( ! empty( $seeded['milestone'] ) ) {
+            $setting = $config( (int) $seeded['inactive'] );
+            $ok( false === ( $setting['stop_on_order'] ?? null ), 'Claims: the 1.0 Customer inactive workflow reads stop_on_order as off' );
+            $pay = function ( int $user_id, string $email ) {
+                $paid = new WC_Order();
+                $paid->set_customer_id( $user_id );
+                $paid->set_billing_email( $email );
+                $paid->set_total( 30 );
+                $paid->save();
+                $paid->update_status( 'processing' );
+                Runtime::dispatcher()->flush();
+            };
+            foreach ( [
+                [ 0, 'claims-both@upgrade.test', 'a guest' ],
+                [ (int) $seeded['both'], 'claims-both@upgrade.test', 'the account' ],
+                [ 0, 'claims-account@upgrade.test', 'a guest with the email of an account claimed on 1.0' ],
+            ] as list( $user_id, $email, $who ) ) {
+                $pay( $user_id, $email );
+                $pay( $user_id, $email );
+                $ok( [] === $runs_of( (int) $seeded['milestone'] ), "Claims: milestone, {$who} reaching 2 paid orders starts nothing" );
+            }
+            $newer = $paid_order( 'claims-inactive@upgrade.test' );
+            $run   = $runs_of( (int) $seeded['inactive'] )[0] ?? 0;
+            $wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - MINUTE_IN_SECONDS ) ], [ 'id' => $run ] );
+            as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run ], ActionSchedulerQueue::GROUP );
+            Runtime::worker()->run( $run );
+            $ended = RunStore::find( $run );
+            $ok( $ended && RunStore::STATUS_COMPLETED === $ended['status'], "Claims: the 1.0 Customer inactive run completes after the customer's order #{$newer}, the setting read as off (" . ( $ended['status'] ?? 'no run' ) . ')' );
+            $flows = array_merge( $flows, [ $seeded['milestone'], $seeded['inactive'] ] );
+        }
+        foreach ( $flows as $flow ) {
+            WorkflowStore::deactivate( (int) $flow );
         }
         break;
 

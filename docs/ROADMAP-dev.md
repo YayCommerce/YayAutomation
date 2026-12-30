@@ -308,15 +308,15 @@ Nineteen plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)
 - **V11.10 Customer tags** *(tags, then consent)* (Free) — Tags (plan `tags`, built): Add / Remove customer tag and Add / Remove order tag actions, the Customer tag added trigger, `customer.tags` and `order.tags` in conditions and Get data filters, the Tags page, the order screen's Tags box, privacy export / erase; accounts and guests by email; stored so segments can query them later (D16). Template 8 (YaySMTP, API 1.1). Consent (plan `consent`, built): consent per channel (DB 14), the Unsubscribe customer action, `customer.subscribed`, and privacy erase of ref keys, text values, loop rows and called runs.
 - **Backlog** — all of it ships in 1.1:
   - ✅ Opt-in mode (consent checkbox) + transactional-only workflows *(consent)*.
-  - "Run once per order" through M6's `trigger_claims`: today a status trigger starts again when an order returns to the status (duplicate email / coupon, a second high-value alert) *(10b claims-and-stops)*.
-  - Customer inactive: stop a run when the customer orders during a Wait (`stop_reason`); the v1.0 templates have no Wait *(10b claims-and-stops)*.
+  - ✅ "Run once per order" through M6's `trigger_claims`: today a status trigger starts again when an order returns to the status (duplicate email / coupon, a second high-value alert) *(10b claims-and-stops)*.
+  - ✅ Customer inactive: stop a run when the customer orders during a Wait (`stop_reason`); the v1.0 templates have no Wait *(10b claims-and-stops)*.
   - ✅ Warn on Activate when another copy of the same template workflow is active, or claim per template workflow (e.g. win_back) instead of per workflow *(10a template-registry)*.
   - Run limit per workflow *(retries-replay)*.
   - Stock triggers: low stock, out of stock, back in stock *(10c steps-and-triggers)*.
   - ✅ Workflow run failed trigger *(retries-replay)*.
   - Random split: the A/B split step *(control-steps)*.
   - Multi-currency totals *(query-get-data)*.
-  - Milestones: one claim key for a guest who later makes an account *(10b claims-and-stops)*.
+  - ✅ Milestones: one start per person, guest or account first *(10b claims-and-stops)*.
   - Order note added: a `note` data item (text, type), so emails can insert the note; today the trigger has none *(10c steps-and-triggers)*.
   - Stop waiting runs (dropped from v1.0 in CT): cancel one person's waiting runs of the chosen workflows; its workflow list loads with the editor, so a workflow made since shows only after a reload *(10c steps-and-triggers)*.
   - Find coupon: an existing coupon picked in the coupon search box, with the same outputs as Generate coupon, and a coupon source for the M1.10 check (D33 in [extensions-roadmap.md](extensions-roadmap.md)) *(10c steps-and-triggers)*.

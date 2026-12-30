@@ -9,6 +9,9 @@ final class FakeTrigger extends Trigger {
     /** @var string|null */
     public $reason = null;
 
+    /** @var array[] `[ config, woke ]` of each `stop_reason()` call. */
+    public $stop_checks = [];
+
     /** @var bool */
     public $claims = true;
 
@@ -73,7 +76,8 @@ final class FakeTrigger extends Trigger {
         return '';
     }
 
-    public function stop_reason( string $subject ): ?string {
+    public function stop_reason( string $subject, array $config, bool $woke ): ?string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- the parent's signature.
+        $this->stop_checks[] = [ $config, $woke ];
         return $this->reason;
     }
 

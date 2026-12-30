@@ -191,14 +191,18 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 ## C11. Scheduled and query triggers with claims
 
-**Decision.** A schedule fans out to one run per matching subject, in batches. Table `trigger_claims` records "this workflow already ran for this subject"; it has no end date, and a run that doesn't start gives its claim back.
+**Decision.** A schedule fans out to one run per matching subject, in batches. Table `trigger_claims` records "this workflow already ran for this subject"; it has no end date unless its trigger gives one, and a run that doesn't start gives its claim back.
 
 **Why.**
 - Inactive customer (M6) and abandoned cart (M8) aren't events. Something has to look for them on a schedule.
 - Without claims, the daily check would email the same customer every day.
 - It generalises today's trick in `OrderCreated::claim()` (an order meta flag).
 
-**For devs.** A query trigger opts in with `Trigger::claims_per_workflow()` and keeps its usual `subject()`. A daily job of its own finds the subjects in batches and fires the trigger's event; the Dispatcher takes the claim.
+**For devs.** A query trigger opts in with `Trigger::claims_per_workflow( $config )` and keeps its usual `subject()`. A daily job of its own finds the subjects in batches and fires the trigger's event; the Dispatcher takes the claim.
+- **Claims can depend on the trigger's settings.** `claims_per_workflow()` gets the workflow's trigger config, so a setting can turn claiming on (Order status changed, [CT](#ct-custom-workflow-catalog) D4).
+- **Claims can expire.** `claim_days()` gives the days a claim lasts, 0 for never; the expiry is written only once DB 21 is installed.
+- **Other keys of the same subject.** `claim_aliases()` names them; the Dispatcher starts nothing when the workflow holds one ([CT](#ct-custom-workflow-catalog) D5). It ignores a cooldown, so it is for triggers without one.
+- **The run names its claim.** The Dispatcher writes the key it claimed into that workflow's run (`claim_key` in the trigger scope), and the Worker releases exactly that key when the run never starts. The Dispatcher's cached graph and the run's pinned version can differ after an Update, so the setting can't say what was claimed. A run with no `claim_key` releases its trigger's claim as before.
 
 **Note (M7).** Abandoned carts come from the `carts` table, not from pending orders: WooCommerce cancels unpaid orders after the hold-stock minutes.
 
@@ -447,6 +451,8 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **Decision.** A daily job finds each person's last real order that is N to N+7 days old and starts the workflow once for that order. A claim in `trigger_claims` records it, per workflow and subject `order:<id>`, with no end date. A run that doesn't start gives its claim back.
 
+**Decision (v1.1).** **Stop when the customer orders again** (`stop_on_order`, on for a new trigger): a run ends Cancelled, "The customer placed order #N.", when the person has a real order newer than the run's order. It is checked at the first stop check after the run resumes (a Wait, a hold, a retry pause, a recovery or a replay), never on a fresh run.
+
 **Why.**
 - **A latest-order lookup, not a date filter.** Two lookups, by billing email and by account, read the person's newest order, and the candidate stays only if both return it. A "no newer order" filter costs the same, but fires twice for two orders in the same second; with `date ID` the higher id is the last.
 - **The last real order, one set for both sides.** Real means every status except pending, failed, cancelled and checkout draft, for the candidates and for the lookups alike. A customer with a newer on-hold, refunded or paid order must not get "we miss you" and a coupon. With two sets, a newest pending or refunded order could block win-back for good, as WooCommerce may never cancel a pending order. A status another plugin adds counts as real.
@@ -456,6 +462,8 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - **Release when no run starts.** The claim has no end date, so a rate-limit pause, a turned-off workflow or a failed write would otherwise lose that customer for good. The next day's sweep retries inside the window.
 - **Anonymized orders are skipped.** WooCommerce's eraser and its "retain completed orders" setting replace the billing email with a placeholder, so a store that anonymizes after 3 months has those orders in the 90-day window.
 - **The sweep flushes per batch.** A long Action Scheduler process has one shutdown for many batches, which would start all their runs together.
+- **The stop is off for saved workflows.** A missing `stop_on_order` reads as off, so workflows saved before 1.1 and the runs pinned to them go on as before. Each run follows its pinned version: switching it on applies to runs started after.
+- **One definition of ordering, shared with the sweep.** `LastOrder::newer()` uses the sweep's lookups: the latest real order by billing email and by account, newer by date and then by id. An anonymized order doesn't count: its billing email is no longer the person.
 
 **Cost.**
 - A last order older than N+7 days at activation never starts it.
@@ -469,7 +477,9 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - A pending order doesn't count as ordering: a customer who left a payment unfinished still gets win-back.
 - Claims of live workflows are never deleted: one small row per customer per last order.
 - Changing days on a live workflow doesn't restart orders it already claimed.
-- A run doesn't stop when the customer orders during a Wait (no `stop_reason`); the v1.0 templates have no Wait.
+- The stop is checked once per wake: an order placed between the check and the next step still gets it.
+- The stop is off for workflows saved before 1.1, and a run already waiting keeps the setting it started with.
+- The check also runs after a slice that only yielded (a batch read, the time or memory budget): a run with no Wait whose customer orders between two slices ends Cancelled.
 
 ## CT. Custom workflow catalog
 
@@ -480,7 +490,9 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - **D3 One customer stat, paid statuses only.** Total spent and paid order count use `wc_get_is_paid_statuses()`; a person is a user id plus a billing email, guests by billing email. Total spent subtracts refunds, as a refund is money the store gave back. The query runs only when a rule reads it, because it can scan an unindexed column on posts stores.
 - **The existing `customer.paid_order_count` stays.** It already meant the same person and the same statuses, so a second `order_count` field would be two names for one fact. Its key, and so the templates, don't change; `CustomerStats` now computes it.
 - **D4 Order paid fires once, on a real unpaid → paid change.** The claim sits in order meta, like Order created, so a status that goes back and forth doesn't start it twice.
+- **D4 Order status changed (v1.1).** It starts on every matching change unless **Run once per order** (`once_per_order`) is on: a claim `order:<id>` per workflow, for a year (`claim_days()`). Orders that started the workflow before the setting was on can start it once more. Turned off, the claims stay; turned on again, orders claimed in the first period stay claimed until their claims expire.
 - **D5 Milestones cross a threshold.** Customer order count reaches and Customer total spend reaches fire on Order paid only when this order crosses the number. The run's subject stays the order, and the claim is per person (`user:<id>`, or a hash of the guest's email), so one person gets one start per workflow. The hash keeps a plain email out of the claims table and fits its column.
+- **D5 Both ways (v1.1).** Before claiming, the Dispatcher looks at the person's other key (`claim_aliases()`): for a guest order, the accounts of the orders billed to its email, in any status; for an account order, its billing email's key. One claimed means no start. The look-up runs once per event, after a match, and a failed read starts nothing for that workflow. Any status, so refunds or cancellations that take an account back below the number don't hide it.
 - **D7 Review posted.** Approved product reviews only, top level only, claimed per review. A guest's customer is their email alone, never an account found by email: anyone can type someone else's email into a review form.
 - **D8 Change customer role is guarded at run time.** Write actions run as user 0, so the checks can't lean on the current user. It never assigns or touches a role with a protected capability, and never removes a person's last role. Protected means anything beyond a customer's `read`: staff and site capabilities, and also posting, uploading, moderating, product and coupon editing, reports, import and export. Triggers fire on public events (an order, a review), so any buyer could be given the role. A filter opens it for stores that want it. Everything is checked again at run time, in order: no account, a protected user (super admin, staff role, or a protected capability by role or given directly), the role gone or made protected since the save, the last role. Replace adds the new role before dropping the others, so the account never has none. Run history keeps role names only, which are labels, not customer data.
 - **D10 Groups, one level.** `match` + `rules` stay, and a rule may be `{ match, rules }`. Old configs and templates stay valid, and one level covers "A and (B or C)" without a tree editor. It's also how a rule says "not in the last 30 days, or never": no date matches neither relative comparison, so a group adds `is_not_set`.
@@ -493,7 +505,9 @@ Today errors only go to the WooCommerce log, which merchants never open.
 
 **Cost.**
 - Order paid can't see the time before it was listening: an order paid before its workflow was active, then unpaid and paid again, starts it once. An order saved already paid in its first save (imports, `wc_create_order()` with a paid status) never starts it.
-- Milestones: two paid orders of one person in one request read the same totals, so a threshold between them can be missed (bulk edits). A guest who later makes an account is the same person in the totals but has two claim keys, so a threshold can start twice if refunds took them back below it.
+- Milestones: two paid orders of one person in one request read the same totals, so a threshold between them can be missed (bulk edits). Two orders of one person in two requests at once, one under each key, can both start.
+- An account order looks only at its own billing email's key: if the account's earlier orders were billed to the guest's email and this one to another, the guest's claim isn't seen and the person can start twice.
+- The guest side reads `accounts()` on each matching guest event: on posts stores it scans the unindexed `_billing_email`, as the totals do.
 - Customer totals sum currencies as stored, and scan the unindexed `_billing_email` on posts stores, only when a rule or a milestone reads them.
 - `refund.is_full` reads amounts only: a filter that changes WooCommerce's own partial-or-full decision isn't followed.
 - The active-trigger list: if a writer waits more than 5 seconds for its lock, a trigger can be left out until the next change or the daily recompute. A process that started before an activation (a long Action Scheduler batch) misses that trigger's events until it ends.
@@ -826,6 +840,7 @@ Today errors only go to the WooCommerce log, which merchants never open.
 - **C5 Transactional-only workflows.** `settings.transactional` applies at once. The email skips the consent check, the footer and List-Unsubscribe. It is refused on cart triggers on every path that joins the two, because the claim is shared by every workflow.
 - **C6 Unsubscribe action.** `unsubscribe_customer` takes no settings. There is no Subscribe action: consent must come from the person.
 - **C8 Export, erase, uninstall.** Every row is exported. Erase keeps `unsubscribed` and deletes `subscribed`. The opt-in order meta stays with the order and goes on a remove-all uninstall.
+- **C9 One rule (v1.1).** `Consent::accepts_marketing( $status, $opt_in )`: not unsubscribed, and opted in while opt-in mode applies. Email delivery, cart reminders and the condition field `customer.accepts_marketing` ("Customer can receive marketing emails") all decide through it, read when the field is read. It describes consent only: a customer with no billing email reads yes while the mode is off.
 - **P1 Ref keys in the index.** `run_emails` also holds `order:N`, `cart:N`, `review:N` and `user:N` from a run's refs and loop items; product and coupon refs are never indexed. **P1b** Export and erase use the person's strict keys: the account whose login email it is, never one only billed to it. The wider set only cancels waiting runs that mail the address.
 - **P2 Paging.** Erase deletes the index rows of the keys it used, so the next page doesn't find the run again.
 - **P3 Text and rule values.** Erase blanks text Set variable values and free-text values in every `rules` list (Condition, Switch, Get data and its descriptor). Numbers, money, yes/no, dates and keys stay, and the workflow's own graph stays. A failed run it changed can't run again, as a blanked filter would match nearly every order.

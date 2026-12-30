@@ -111,4 +111,33 @@ final class TriggerClaimStoreTest extends TestCase {
         $this->assertSame( 0, TriggerClaimStore::delete_expired( '2027-03-12', 500 ) );
         $this->assertStringContainsString( 'Could not delete expired trigger claims: gone away', (string) file_get_contents( $this->log ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- a local file.
     }
+
+    public function test_any_reads_every_key_in_one_query_and_is_true_when_a_row_is_found(): void {
+        $this->db->results = [ '1' ];
+
+        $this->assertTrue( TriggerClaimStore::any( 3, [ 'user:7', 'email:abc' ] ) );
+        $this->assertCount( 1, $this->db->calls );
+        $this->assertSame( "SELECT 1 FROM `wp_yaymatik_trigger_claims` WHERE workflow_id = 3 AND subject IN ('user:7','email:abc') LIMIT 1", $this->db->last_sql() );
+    }
+
+    public function test_any_is_false_when_no_row_is_found(): void {
+        $this->db->results = [ null ];
+
+        $this->assertFalse( TriggerClaimStore::any( 3, [ 'user:7', 'email:abc' ] ) );
+        $this->assertCount( 1, $this->db->calls );
+    }
+
+    public function test_any_without_keys_is_false_without_a_query(): void {
+        $this->assertFalse( TriggerClaimStore::any( 3, [] ) );
+        $this->assertSame( [], $this->db->calls );
+    }
+
+    public function test_any_throws_on_a_database_error(): void {
+        $this->db->results    = [ null ];
+        $this->db->last_error = 'gone away';
+
+        $this->expectException( \RuntimeException::class );
+        $this->expectExceptionMessage( 'Could not read trigger claims: gone away' );
+        TriggerClaimStore::any( 3, [ 'user:7' ] );
+    }
 }

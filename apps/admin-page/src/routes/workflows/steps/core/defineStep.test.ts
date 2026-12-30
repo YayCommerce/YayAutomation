@@ -14,6 +14,7 @@ describe('normalize', () => {
       from: ['pending', 'processing'],
       to: [],
       only_checkout: true,
+      once_per_order: false,
     });
   });
 

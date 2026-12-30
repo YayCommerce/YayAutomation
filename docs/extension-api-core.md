@@ -23,7 +23,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `checkout_abandoned` | trigger | `cart` | — | — | lite |
 | `condition` | condition | — | `match`, `rules` | `result` | lite |
 | `customer_account_created` | trigger | `customer` | — | — | lite |
-| `customer_inactive` | trigger | `customer` | `days` | — | pro |
+| `customer_inactive` | trigger | `customer` | `days`, `stop_on_order` | — | pro |
 | `customer_logged_in` | trigger | `customer` | `when`, `days` | — | pro |
 | `customer_order_count_reaches` | trigger | `customer` | `count` | — | pro |
 | `customer_tag_added` | trigger | `customer` | `tag`, `name` | — | lite |
@@ -40,7 +40,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | `order_note_added` | trigger | `order` | `note_type`, `contains`, `skip_yaymatik` | — | lite |
 | `order_paid` | trigger | `order` | — | — | lite |
 | `order_refunded` | trigger | `order` | — | — | lite |
-| `order_status_changed` | trigger | `order` | `from`, `to`, `only_checkout` | — | lite |
+| `order_status_changed` | trigger | `order` | `from`, `to`, `only_checkout`, `once_per_order` | — | lite |
 | `remove_customer_tag` | action | `customer` | `tag`, `name` | `changed` | lite |
 | `remove_order_tag` | action | `order` | `tag`, `name` | `changed` | lite |
 | `resend_wc_email` | action | `email` | `email` | `email` | pro |
@@ -83,7 +83,7 @@ Tier `pro`: the entry exists only with YayMatik Pro (with an active license). A 
 | Item | Fields and relations | Tier `pro` |
 |---|---|---|
 | `cart` | `cart.email`, `cart.first_name`, `cart.total`, `cart.item_count`, `cart.product_names`, `cart.last_activity`, `cart.restore_url`, `cart.items`, `cart.line_items`, `cart.restore_button` | — |
-| `customer` | `customer.email`, `customer.first_name`, `customer.last_name`, `customer.full_name`, `customer.username`, `customer.display_name`, `customer.phone`, `customer.billing_country`, `customer.is_first_order`, `customer.is_guest`, `customer.has_account`, `customer.unsubscribed`, `customer.subscribed`, `customer.tags` | `customer.paid_order_count`, `customer.total_spent`, `customer.last_order_date`, `customer.last_added_to_cart`, `customer.cart_item_count`, `customer.registered_date`, `customer.role`, `customer.segments`, `customer.purchased_product_ids`, `customer.meta` |
+| `customer` | `customer.email`, `customer.first_name`, `customer.last_name`, `customer.full_name`, `customer.username`, `customer.display_name`, `customer.phone`, `customer.billing_country`, `customer.is_first_order`, `customer.is_guest`, `customer.has_account`, `customer.unsubscribed`, `customer.subscribed`, `customer.accepts_marketing`, `customer.tags` | `customer.paid_order_count`, `customer.total_spent`, `customer.last_order_date`, `customer.last_added_to_cart`, `customer.cart_item_count`, `customer.registered_date`, `customer.role`, `customer.segments`, `customer.purchased_product_ids`, `customer.meta` |
 | `order` | `order.number`, `order.total`, `order.subtotal`, `order.status`, `order.payment_method`, `order.shipping_method`, `order.item_count`, `order.created_date`, `order.paid_date`, `order.completed_date`, `order.product_ids`, `order.category_ids`, `order.coupon_codes`, `order.tags`, `order.billing_country`, `order.shipping_country`, `order.customer_note`, `order.is_guest`, `order.admin_url`, `order.items`, `order.has_products_not_reviewed`, `order.review_products`, `order.customer` | `order.created_via`, `order.currency`, `order.discount_total`, `order.shipping_total`, `order.refunded_total`, `order.meta`, `order.has_cross_sells`, `order.has_upsells`, `order.cross_sell_products`, `order.upsell_products` |
 | `refund` | `refund.amount`, `refund.reason`, `refund.is_full` | — |
 | `review` | `review.rating`, `review.content`, `review.is_verified`, `review.product_name` | — |
