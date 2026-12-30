@@ -164,7 +164,6 @@ export function StepPicker({
         )}
         {matiOn() && kind === 'action' && !plugin && !query.trim() && (
           <ComingWithMati
-            item="judge-step"
             title={__('Ask Mati', 'yaymatik-automation-for-woocommerce')}
             description={__(
               'A step that asks Mati one question about each run, like “does this order look like fraud?”, and goes on by the answer. Unclear cases go to your staff.',

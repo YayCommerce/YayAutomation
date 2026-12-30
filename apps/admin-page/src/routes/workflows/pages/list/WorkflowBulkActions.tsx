@@ -176,7 +176,6 @@ export function WorkflowBulkActions({
         <Separator orientation="vertical" className="ml-2 h-5!" />
         {matiOn() && (
           <ComingWithMati
-            item="combine"
             title={__('Combine with Mati', 'yaymatik-automation-for-woocommerce')}
             description={__(
               'Mati drafts one workflow that does what these do, as a new draft. A dry run shows the same customers get the same messages before you switch.',

@@ -148,7 +148,6 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
           </Button>
           {matiOn() && (
             <ComingWithMati
-              item="check"
               align="end"
               title={__('Check with Mati', 'yaymatik-automation-for-woocommerce')}
               description={__(

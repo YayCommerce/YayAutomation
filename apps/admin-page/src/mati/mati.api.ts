@@ -3,10 +3,6 @@ import type { WorkflowGraph } from '@yaymatik/types';
 import { api } from '@/lib/api/api';
 import { request } from '@/routes/workflows/api/workflow.api';
 
-/** Each Mati button: the two that work, and the ones that ask "would you use this?". */
-export type MatiItem =
-  'explain' | 'review' | 'describe' | 'welcome' | 'suggest' | 'check' | 'plan' | 'judge-step' | 'combine' | 'add-ideas';
-
 export interface Explanation {
   reason: string;
   fix: string[];
@@ -29,6 +25,3 @@ export const explainRun = (run: string) =>
 
 export const draftWorkflow = (text: string) =>
   request<MatiDraft>(api.post('mati/draft', { json: { text }, ...twoCalls }));
-
-export const sendMatiFeedback = (feedback: { item: MatiItem; yes: boolean; note?: string; ref?: string }) =>
-  request<{ saved: true }>(api.post('mati/feedback', { json: feedback }));

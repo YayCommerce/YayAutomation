@@ -7,7 +7,7 @@ import { __ } from '@wordpress/i18n';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { draftWorkflow, type MatiDraft } from './mati.api';
-import { ComingWithMati, MatiFeedback, MatiIcon, MatiNote, MatiPreviewBadge } from './MatiUi';
+import { ComingWithMati, MatiIcon, MatiNote, MatiPreviewBadge } from './MatiUi';
 
 /** "Describe it": the owner writes a sentence, Mati answers with a draft to open in the editor, never active. */
 export function DescribeWorkflow({
@@ -49,7 +49,6 @@ export function DescribeWorkflow({
       />
       <div className="flex items-center justify-between gap-2">
         <ComingWithMati
-          item="plan"
           title={__('Plan several workflows', 'yaymatik-automation-for-woocommerce')}
           description={__(
             'Describe a goal, like "win back customers", and Mati outlines a set of workflows that work together, then drafts each one.',
@@ -68,21 +67,17 @@ export function DescribeWorkflow({
         </Button>
       </div>
       {draft.isError && <p className="text-destructive text-sm">{draft.error.message}</p>}
-      {draft.data && (
-        <DraftResult draft={draft.data} request={draft.variables ?? ''} onOpen={onOpen} opening={opening} />
-      )}
+      {draft.data && <DraftResult draft={draft.data} onOpen={onOpen} opening={opening} />}
     </div>
   );
 }
 
 function DraftResult({
   draft,
-  request,
   onOpen,
   opening,
 }: {
   draft: MatiDraft;
-  request: string;
   onOpen: (name: string, graph: WorkflowGraph) => void;
   opening: boolean;
 }) {
@@ -119,11 +114,6 @@ function DraftResult({
       ) : (
         <p className="text-sm">{draft.reason}</p>
       )}
-      <MatiFeedback
-        item="describe"
-        refText={request}
-        question={__('Is this what you asked for?', 'yaymatik-automation-for-woocommerce')}
-      />
       <MatiNote />
     </section>
   );

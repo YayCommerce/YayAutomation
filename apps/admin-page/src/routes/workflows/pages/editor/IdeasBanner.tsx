@@ -34,7 +34,6 @@ export function IdeasBanner({ handover, className }: { handover: WorkflowHandove
           </ul>
           {matiOn() && (
             <ComingWithMati
-              item="add-ideas"
               title={__('Add these with Mati', 'yaymatik-automation-for-woocommerce')}
               description={__(
                 'Pick the ideas you want and Mati adds them to this draft for you to review.',
