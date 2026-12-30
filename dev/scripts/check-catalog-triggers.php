@@ -324,6 +324,24 @@ foreach ( $failures as list( $reason, $code ) ) {
     $message       = (string) ( $found['error'] ?? '' );
     $ok( 'failed' === ( $found['status'] ?? '' ) && 0 === strpos( $message, 'The coupon “' . wc_strtoupper( $code ) . '” ' . $reason ), "find_coupon: {$code} fails: {$message}" );
 }
+// Looked up once while published, so WooCommerce has its id cached by code, then unpublished without the coupon's own save.
+foreach ( [ 'draft', 'trash' ] as $status ) {
+    $code = $find_coupon();
+    $id   = wc_get_coupon_id_by_code( $code );
+    if ( 'trash' === $status ) {
+        wp_trash_post( $id );
+    } else {
+        wp_update_post(
+            [
+                'ID'          => $id,
+                'post_status' => $status,
+            ]
+        );
+    }
+    list( $found ) = $find_run( $code );
+    $message       = (string) ( $found['error'] ?? '' );
+    $ok( 'failed' === ( $found['status'] ?? '' ) && false !== strpos( $message, 'is no longer published.' ), "find_coupon: cached, then {$status} → no longer published: {$message}" );
+}
 list( $found ) = $find_run( 'chkfind-none-' . wp_rand( 100000, 999999 ) );
 $ok( 'failed' === ( $found['status'] ?? '' ) && false !== strpos( (string) ( $found['error'] ?? '' ), 'no longer exists.' ), 'find_coupon: no coupon by that code → no longer exists' );
 

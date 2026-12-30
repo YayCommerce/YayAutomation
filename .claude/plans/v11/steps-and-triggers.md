@@ -496,6 +496,10 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
 **Follow-up 7: the 50-workflow limit shows (Jack)**
 - At 50 ticked, the unticked boxes are disabled and the field's help reads "You can choose up to 50 workflows."; unticking one enables them again. `WORKFLOWS_MAX` is exported from the step's `schema.ts` for it. 3 breaks, all red.
 
+**Review fix: Find coupon and a cached coupon id**
+- `WcCouponWriter::lookup()` treats an id from `wc_get_coupon_id_by_code()` whose post isn't `publish` as not found, then looks up by title as before. WooCommerce 11.0 keeps the id cached by code after a bulk or quick edit to Draft and after a move to the trash; 11.3 checks the entry itself. A coupon deleted for good still reads "no longer exists".
+- check-catalog: a published coupon is looked up once, then set to Draft with `wp_update_post()`, and another trashed with `wp_trash_post()`. Both must read "is no longer published.". Without the fix both fail on --wp-env-min (WooCommerce 11.0); --wp-env (11.3) passes either way. With it: 398 PASS on each site, PHPUnit Pro 2803 and Lite 2310, phpcs clean.
+
 ### Pending on wp-env
 
 - **CP1**

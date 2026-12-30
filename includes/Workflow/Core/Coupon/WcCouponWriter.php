@@ -19,6 +19,11 @@ final class WcCouponWriter implements CouponWriter {
 
     public function lookup( string $code ): ?array {
         $id = wc_get_coupon_id_by_code( $code );
+        // WooCommerce 11.0 keeps the id cached by code after a bulk or quick edit to Draft or a move to the
+        // trash, so a persistent object cache would still hand it out.
+        if ( $id && 'publish' !== get_post_status( $id ) ) {
+            $id = 0;
+        }
         if ( ! $id ) {
             // `wc_get_coupon_id_by_code()` finds published coupons only. A WP_Query `post_status` holding 'any' with
             // 'trash' gives only the trash, so the other statuses are named.
