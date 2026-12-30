@@ -423,6 +423,23 @@ final class ValidatorTest extends TestCase {
         $this->assertSame( self::expect( 'invalid_config', '{{ steps.email.to.x }} isn’t an available variable.', 'note' ), self::issue_of( 'note', [ 'note' => '{{ steps.email.to.x }}' ] ) );
     }
 
+    public function test_stop_waiting_runs_takes_workflow_ids_the_catalog_does_not_list(): void {
+        $graph = fn( array $config ) => self::issues( [ self::trigger(), self::node( 'stop', 'action', 'stop_waiting_runs', $config ) ], [ self::edge( 't', 'stop' ) ] );
+
+        $this->assertSame( [], $graph( [ 'workflows' => [ 3, 4 ] ] ) );
+        $this->assertSame( [ 'Stop waiting runs needs at least one workflow.', 'workflows' ], array_values( array_intersect_key( $graph( [ 'workflows' => [] ] )[0], array_flip( [ 'message', 'field' ] ) ) ) );
+    }
+
+    public function test_a_find_coupon_tag_reads_only_below_the_step(): void {
+        $find  = self::node( 'find', 'action', 'find_coupon', [ 'coupon' => 'save10' ] );
+        $below = self::issues( [ self::trigger(), $find, self::note( '{{ steps.find.box }} {{ steps.find.code }}' ) ], [ self::edge( 't', 'find' ), self::edge( 'find', 'note' ) ] );
+        $above = self::issues( [ self::trigger(), self::note( '{{ steps.find.box }}' ), $find ], [ self::edge( 't', 'note' ), self::edge( 'note', 'find' ) ] );
+
+        $this->assertSame( [], $below );
+        $this->assertSame( [ 'missing_data', '{{ steps.find.box }} needs the Find coupon step above this one. Move it above, or remove the variable.', 'note', 'note' ], array_values( array_intersect_key( $above[0], array_flip( [ 'code', 'message', 'field', 'nodeId' ] ) ) ) );
+        $this->assertCount( 1, $above );
+    }
+
     public function test_step_ids_with_digits_and_hyphens_in_paths(): void {
         $issue = self::issue_of( 'meta', [ 'meta' => '{{ steps.action-mv0pf42q0l81.type }}' ], [], 'action-mv0pf42q0l81' );
         $this->assertSame( 'missing_data', $issue['code'], 'the path parses: the note is on the other branch' );
@@ -1289,6 +1306,23 @@ final class ValidatorTest extends TestCase {
             $below['steps.set.value']
         );
         $this->assertArrayNotHasKey( 'steps.set.value', array_column( Validator::variables( $graph, 'above' ), null, 'key' ) );
+    }
+
+    public function test_a_stock_trigger_gives_its_product_and_no_order(): void {
+        $email  = self::node(
+            'email',
+            'action',
+            'send_internal_email',
+            [
+                'subject' => 'Low: {{ product.name }}',
+                'message' => '{{ product.stock_quantity }} left. {{ product.admin_url }}',
+            ]
+        );
+        $issues = self::issues( [ self::node( 't', 'trigger', 'product_low_stock' ), $email ], [ self::edge( 't', 'email' ) ] );
+        $this->assertSame( [], $issues );
+
+        $issues = self::issues( [ self::node( 't', 'trigger', 'product_out_of_stock' ), self::note( '{{ product.name }}' ) ], [ self::edge( 't', 'note' ) ] );
+        $this->assertContains( 'missing_data', array_column( $issues, 'code' ), 'Add order note needs an order' );
     }
 
     public function test_a_variable_read_above_its_step_is_missing_data(): void {

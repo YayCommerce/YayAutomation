@@ -1,14 +1,28 @@
 import { BaseEdge, type EdgeProps } from '@xyflow/react';
 
 /** Straight run at each end, so lines leave and enter cards upright and the arrow sits on a straight piece. */
-const LEAD = 14;
+export const LEAD = 14;
+
+/** The line's SVG path, from the source handle to the target handle. */
+export function curvePath(sourceX: number, sourceY: number, targetX: number, targetY: number) {
+  const top = sourceY + LEAD;
+  const bottom = targetY - LEAD;
+  // Pull both control points straight up/down: the curve bends in the middle, not near the cards.
+  const pull = Math.max((bottom - top) / 2, LEAD);
+  return [
+    `M ${sourceX},${sourceY}`,
+    `L ${sourceX},${top}`,
+    `C ${sourceX},${top + pull} ${targetX},${bottom - pull} ${targetX},${bottom}`,
+    `L ${targetX},${targetY}`,
+  ].join(' ');
+}
 
 /**
  * Line between cards: straight down out of the card, an S-curve with vertical ends, then straight
  * down into the next card. Cards in one column get a plain vertical line. Dashes, animation, arrow
  * and label come from the edge's props as usual.
  */
-function CurvedEdge({
+export function CurvedEdge({
   id,
   sourceX,
   sourceY,
@@ -25,14 +39,7 @@ function CurvedEdge({
 }: EdgeProps) {
   const top = sourceY + LEAD;
   const bottom = targetY - LEAD;
-  // Pull both control points straight up/down: the curve bends in the middle, not near the cards.
-  const pull = Math.max((bottom - top) / 2, LEAD);
-  const path = [
-    `M ${sourceX},${sourceY}`,
-    `L ${sourceX},${top}`,
-    `C ${sourceX},${top + pull} ${targetX},${bottom - pull} ${targetX},${bottom}`,
-    `L ${targetX},${targetY}`,
-  ].join(' ');
+  const path = curvePath(sourceX, sourceY, targetX, targetY);
 
   return (
     <BaseEdge
@@ -52,5 +59,5 @@ function CurvedEdge({
   );
 }
 
-/** Edge types for every workflow canvas; `toFlowEdges` uses `curved`. */
+/** Edge types for the read-only canvases; the editor adds `insertable`. */
 export const edgeTypes = { curved: CurvedEdge };

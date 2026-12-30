@@ -109,6 +109,17 @@ final class RunPresenter {
                 'subjectUrl'   => $review ? admin_url( 'comment.php?action=editcomment&c=' . (int) $id ) : null,
             ];
         }
+        if ( 'product' === $type && (int) $id > 0 ) {
+            $product = function_exists( 'wc_get_product' ) ? wc_get_product( (int) $id ) : false;
+            return $product instanceof \WC_Product ? [
+                'subjectLabel' => $product->get_name(),
+                'subjectUrl'   => ProductData::admin_url( $product ),
+            ] : [
+                /* translators: %d: product id */
+                'subjectLabel' => sprintf( __( 'Product #%d', 'yaymatik-automation-for-woocommerce' ), (int) $id ),
+                'subjectUrl'   => null,
+            ];
+        }
         if ( 'interval' === $type && (int) $id > 0 ) {
             return [
                 /* translators: %s: date and time of a scheduled run, e.g. "Dec 14, 9:00 AM" */

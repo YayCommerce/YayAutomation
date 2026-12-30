@@ -312,14 +312,15 @@ Nineteen plans in `.claude/plans/v11/` ([README](../.claude/plans/v11/README.md)
   - ✅ Customer inactive: stop a run when the customer orders during a Wait (`stop_reason`); the v1.0 templates have no Wait *(10b claims-and-stops)*.
   - ✅ Warn on Activate when another copy of the same template workflow is active, or claim per template workflow (e.g. win_back) instead of per workflow *(10a template-registry)*.
   - Run limit per workflow *(retries-replay)*.
-  - Stock triggers: low stock, out of stock, back in stock *(10c steps-and-triggers)*.
+  - ✅ Stock triggers: low stock, out of stock, back in stock *(10c steps-and-triggers)*.
   - ✅ Workflow run failed trigger *(retries-replay)*.
   - Random split: the A/B split step *(control-steps)*.
   - Multi-currency totals *(query-get-data)*.
   - ✅ Milestones: one start per person, guest or account first *(10b claims-and-stops)*.
-  - Order note added: a `note` data item (text, type), so emails can insert the note; today the trigger has none *(10c steps-and-triggers)*.
-  - Stop waiting runs (dropped from v1.0 in CT): cancel one person's waiting runs of the chosen workflows; its workflow list loads with the editor, so a workflow made since shows only after a reload *(10c steps-and-triggers)*.
-  - Find coupon: an existing coupon picked in the coupon search box, with the same outputs as Generate coupon, and a coupon source for the M1.10 check (D33 in [extensions-roadmap.md](extensions-roadmap.md)) *(10c steps-and-triggers)*.
+  - ✅ Order note added: a `note` data item (text, type), so emails can insert the note; today the trigger has none *(10c steps-and-triggers)*.
+  - ✅ Stop waiting runs (dropped from v1.0 in CT): cancel one person's waiting runs of the chosen workflows *(10c steps-and-triggers)*.
+  - ✅ Find coupon: an existing coupon picked in the coupon search box, with the same outputs as Generate coupon, and a coupon source for the M1.10 check (D33 in [extensions-roadmap.md](extensions-roadmap.md)) *(10c steps-and-triggers)*.
+  - Check scripts clean up after themselves: check-tags leaves an order, check-retries a product, check-query its trashed order, and e2e its orders and coupons; check-catalog's `as_unschedule_all_actions` lines do nothing since it never stores its run jobs.
 - **Release** *(release-1.1.0)* — upgrade test from a Pro 1.0.0 site, checks, Lite + Pro 1.1.0.
 
 Waiting runs on Update are still cancelled (design §10 P3).

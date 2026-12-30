@@ -5,6 +5,7 @@ import type * as v from 'valibot';
 
 import type { CatalogStepMeta, StepMeta, StepOutputMeta } from '@/types/localize';
 import type { DataField, FieldSource } from './data';
+import type { OwnWidget } from './fields/StepForm';
 import type { SummaryValues } from './summary';
 
 export type Config = Record<string, unknown>;
@@ -38,6 +39,8 @@ export interface StepSpec<TConfig extends Config> {
   summaryValues?: SummaryValues<TConfig>;
   /** A custom form, for what catalog fields can't draw. */
   Form?: ComponentType<StepFormProps<TConfig>>;
+  /** Widgets for catalog fields the drawn form can't draw, by field key. */
+  own?: Record<string, OwnWidget>;
   /** Drawn under the form with its latest values. `copying`: the form shows the editor's `openOn` setting over a value it has. */
   Footer?: ComponentType<{ config: TConfig; copying?: boolean; onCopying?: (copying: boolean) => void }>;
   /** Drawn in the panel header under the title. */

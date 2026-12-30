@@ -69,6 +69,10 @@ if ( ! class_exists( 'WC_Order' ) ) {
             return $this->data['date_created'] ?? null;
         }
 
+        public function needs_payment() {
+            return ! empty( $this->data['needs_payment'] );
+        }
+
         public function get_items() {
             return $this->data['line_items'] ?? [];
         }
@@ -178,6 +182,9 @@ if ( ! class_exists( 'WC_Product' ) ) {
         }
 
         public function __call( $name, $args ) {
+            if ( 'is_type' === $name ) {
+                return in_array( $this->data['type'] ?? 'simple', (array) $args[0], true );
+            }
             $key = 0 === strpos( $name, 'get_' ) ? substr( $name, 4 ) : $name;
             return array_key_exists( $key, $this->data ) ? $this->data[ $key ] : '';
         }
@@ -270,6 +277,13 @@ if ( ! function_exists( 'wc_light_or_dark' ) ) {
     }
 }
 
+if ( ! function_exists( 'wc_format_coupon_code' ) ) {
+    function wc_format_coupon_code( $value ) {
+        // Its `wc_sanitize_coupon_code()` filter (kses) stores `&` as `&amp;`.
+        return wc_strtolower( str_replace( '&', '&amp;', html_entity_decode( (string) $value, ENT_QUOTES, 'UTF-8' ) ) );
+    }
+}
+
 if ( ! function_exists( 'wc_price' ) ) {
     function wc_price( $amount, $args = [] ) {
         // A test may set the store's decimal and thousand separators.
@@ -337,6 +351,13 @@ if ( ! function_exists( 'wc_get_order_statuses' ) ) {
             'wc-refunded'   => 'Refunded',
             'wc-failed'     => 'Failed',
         ];
+    }
+}
+
+if ( ! function_exists( 'wc_get_low_stock_amount' ) ) {
+    // The product's own `low_stock_amount`, else 2 (WooCommerce's default).
+    function wc_get_low_stock_amount( $product ) {
+        return isset( $product->data['low_stock_amount'] ) ? $product->data['low_stock_amount'] : 2;
     }
 }
 

@@ -47,6 +47,7 @@ export function defineStep<TConfig extends Config>({
   contextIssue,
   summaryValues,
   Form,
+  own,
   Footer,
   handles,
   outputs,
@@ -117,6 +118,7 @@ export function defineStep<TConfig extends Config>({
         config={initial}
         onChange={change}
         oneOf={openOn ? { shown: hasDesign && !copying ? editorField : openOn, editorField, openOn } : undefined}
+        own={own}
       />
     );
     if (!Footer) return form;

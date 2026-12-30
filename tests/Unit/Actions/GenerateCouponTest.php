@@ -7,6 +7,7 @@ use YayMatik\Workflow\Core\Data\Scope;
 use YayMatik\Workflow\Core\Data\Template;
 use YayMatik\Workflow\Core\Runtime\Executor;
 use YayMatik\Workflow\Actions\GenerateCoupon;
+use YayMatik\Workflow\Core\Coupon\CouponOutputs;
 use YayMatik\Workflow\Core\Steps\StepResult;
 
 require_once dirname( __DIR__, 2 ) . '/Support/woocommerce-stubs.php';
@@ -361,18 +362,18 @@ final class GenerateCouponTest extends TestCase {
             'amount'     => '10% & more',
             'expires_at' => '2026-11-15',
         ];
-        $html    = GenerateCoupon::box( $outputs, true );
+        $html    = CouponOutputs::box( $outputs, true );
 
         $this->assertStringContainsString( '>YM&lt;b&gt;&quot;X&quot;</p>', $html );
         $this->assertStringContainsString( '>10% &amp; more off</p>', $html );
         $this->assertStringContainsString( '>Expires November 15, 2026</p>', $html );
         $this->assertStringStartsWith( '<table role="presentation"', $html );
         $this->assertStringNotContainsString( '<b>', $html );
-        $this->assertSame( "10% & more off\nYM<b>\"X\"\nExpires November 15, 2026", GenerateCoupon::box( $outputs, false ) );
+        $this->assertSame( "10% & more off\nYM<b>\"X\"\nExpires November 15, 2026", CouponOutputs::box( $outputs, false ) );
     }
 
     public function test_the_box_for_free_shipping_and_no_expiry(): void {
-        $html = GenerateCoupon::box(
+        $html = CouponOutputs::box(
             [
                 'code'       => 'YMAAAA2222',
                 'amount'     => 'Free shipping',
@@ -386,7 +387,7 @@ final class GenerateCouponTest extends TestCase {
     }
 
     public function test_no_coupon_no_box(): void {
-        $this->assertSame( '', GenerateCoupon::box( [], true ) );
+        $this->assertSame( '', CouponOutputs::box( [], true ) );
     }
 
     public function test_an_email_reads_the_box_and_the_expiry_through_the_scope(): void {

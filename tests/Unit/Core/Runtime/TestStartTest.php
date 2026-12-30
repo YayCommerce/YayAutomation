@@ -364,7 +364,7 @@ final class TestStartTest extends TestCase {
                 'call'   => 'test',
                 'inputs' => [
                     'points' => 5,
-                    'note'   => 'Sample text',
+                    'note_1' => 'Sample text',
                     'to'     => 'customer@example.com',
                     'vip'    => true,
                 ],

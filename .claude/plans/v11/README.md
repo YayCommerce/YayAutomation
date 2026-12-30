@@ -35,8 +35,8 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 | 9b | [consent](consent.md) | Consent per channel, opt-in mode, transactional-only workflows, the privacy follow-ups | Free | 9 | Jack | ✅ 4fbe0b28 |
 | 10a | [template-registry](template-registry.md) ([summary](template-registry-summary.md)) | One PHP template registry for core, Pro and extension templates; a workflow keeps its template id; Activate warns when a similar workflow is active | Free / Pro | 2–9 | Jack | ✅ 7a50d9b0 |
 | 10b | [claims-and-stops](claims-and-stops.md) ([summary](claims-and-stops-summary.md)) | Run once per order, one milestone claim key, Customer inactive stops on a new order, `customer.accepts_marketing` | Free / Pro | 10a | Jack | ✅ bfe1ae0d |
-| 10c | steps-and-triggers | Stock triggers, Stop waiting runs, Find coupon, Order note `note` item, payment link field, insert a step between two linked steps | Free | 10a | Jack | — |
-| 10d | templates | Chain keys for Switch / For each, consent guards, core templates may leave a setup field blank; 16 templates (V11.8 and the v1.1 list) | Free / Pro | 10b, 10c | Jack | — |
+| 10c | [steps-and-triggers](steps-and-triggers.md) ([summary](steps-and-triggers-summary.md)) | Stock triggers, Stop waiting runs, Find coupon, Order note `note` item, payment link field, insert a step between two linked steps | Free | 10a | Jack | ✅ ebc14e32 |
+| 10d | templates | Chain keys for For each, consent guards, core templates may leave a setup field blank; 16 templates, 8 Free and 8 Pro (V11.8 and the v1.1 list) | Free / Pro | 10b, 10c | Jack | — |
 | 11 | pro-combo-templates (plan in `../ecosystem/`) | V11.9 YayMatik's part: Pro templates 19–21 (D7) on the scaffolds; asks from product teams | Pro | 10a | Jack | Adapters: YayLoyalty, YayPricing, YayWholesale done here; YayMail, YayMagic, YaySMTP by their own team |
 | 12 | release-1.1.0 | Upgrade test from 1.0, checks, build (plan 044), Lite + Pro 1.1.0 | — | all | Jack | — |
 
@@ -124,9 +124,9 @@ A plan's name becomes a link to `<slug>.md` when its plan is saved.
 - Insert a step between two linked steps in the editor (today "+" only shows under a path with no step; from control-steps).
 
 ### 10d templates
-- Chain keys for Switch and For each in `TemplateBuilder`; consent guards in the marketing templates; a core template may leave a setup field blank.
+- Chain keys for For each in `TemplateBuilder`; the Switch and A/B split keys wait until a template needs them (Jack, Dec 29). Consent guards in the marketing templates; a core template may leave a setup field blank.
 - Layout of steps with 3+ paths (follow-up from control-steps): a stored graph whose step has 3+ paths draws the wider card from its saved left edge (nothing re-centres on load), so template graphs with a Switch or A/B split must be laid out centred (`nodeWidth()`, children under their paths).
-- 16 templates. V11.8: Branched post-purchase, Nth order reward (Pro), Negative review alert, Unusual quantity alert. Failed or pending payment, signed up never bought, product how-to, second-order nudge, lapsed VIP, regular reorder, stuck in processing. Low or out of stock, run failed alert, Slack alert, new order to Zapier or Make, new customer to Mailchimp.
+- 16 templates, 8 Free and 8 Pro (Jack, Dec 29). V11.8: Branched post-purchase, Nth order reward (Pro), Negative review alert, Unusual quantity alert. Failed or pending payment, signed up never bought, product how-to, second-order nudge, lapsed VIP, regular reorder, stuck in processing. Low or out of stock, run failed alert, Slack alert, new order to Zapier or Make, new customer to Mailchimp.
 - New arrival and Download not used leave 1.1, with the product published trigger and the download check they need.
 
 ### 11 pro-combo-templates (plan file: `../ecosystem/pro-combo-templates.md`)

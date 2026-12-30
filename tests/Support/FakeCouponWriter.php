@@ -3,7 +3,7 @@ namespace YayMatik\Tests\Support;
 
 use YayMatik\Workflow\Core\Coupon\CouponWriter;
 
-/** Coupons in memory: what Generate coupon asked to create, and which codes "exist". */
+/** Coupons in memory: what a coupon step asked to create, and which codes "exist". */
 final class FakeCouponWriter implements CouponWriter {
 
     /** @var array[] Coupons created, in order. */
@@ -23,6 +23,17 @@ final class FakeCouponWriter implements CouponWriter {
 
     /** @var array|null What `find()` returns. */
     public $hit;
+
+    /** @var array<string, array|null> What `lookup()` returns, by code; a code not here has no coupon. */
+    public $coupons = [];
+
+    /** @var string[] Codes looked up, in order. */
+    public $looked_up = [];
+
+    public function lookup( string $code ): ?array {
+        $this->looked_up[] = $code;
+        return $this->coupons[ $code ] ?? null;
+    }
 
     public function exists( string $code ): bool {
         $this->checked[] = $code;

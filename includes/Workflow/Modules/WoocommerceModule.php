@@ -5,6 +5,7 @@ use YayMatik\Workflow\Actions\AddCustomerTag;
 use YayMatik\Workflow\Actions\AddOrderNote;
 use YayMatik\Workflow\Actions\AddOrderTag;
 use YayMatik\Workflow\Actions\ChangeOrderStatus;
+use YayMatik\Workflow\Actions\FindCoupon;
 use YayMatik\Workflow\Actions\GenerateCoupon;
 use YayMatik\Workflow\Actions\GetCoupons;
 use YayMatik\Workflow\Actions\GetCustomers;
@@ -19,6 +20,7 @@ use YayMatik\Workflow\DataItems\CartData;
 use YayMatik\Workflow\DataItems\CartItemData;
 use YayMatik\Workflow\DataItems\CouponData;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\DataItems\NoteData;
 use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\DataItems\OrderItemData;
 use YayMatik\Workflow\DataItems\ProductData;
@@ -33,6 +35,9 @@ use YayMatik\Workflow\Triggers\OrderNoteAdded;
 use YayMatik\Workflow\Triggers\OrderPaid;
 use YayMatik\Workflow\Triggers\OrderRefunded;
 use YayMatik\Workflow\Triggers\OrderStatusChanged;
+use YayMatik\Workflow\Triggers\ProductBackInStock;
+use YayMatik\Workflow\Triggers\ProductLowStock;
+use YayMatik\Workflow\Triggers\ProductOutOfStock;
 use YayMatik\Workflow\Triggers\ReviewPosted;
 
 defined( 'ABSPATH' ) || exit;
@@ -77,6 +82,9 @@ class WoocommerceModule extends Module {
             CustomerAccountCreated::class,
             CustomerTagAdded::class,
             ReviewPosted::class,
+            ProductLowStock::class,
+            ProductOutOfStock::class,
+            ProductBackInStock::class,
         ];
     }
 
@@ -92,6 +100,7 @@ class WoocommerceModule extends Module {
             RemoveCustomerTag::class,
             UnsubscribeCustomer::class,
             GenerateCoupon::class,
+            FindCoupon::class,
             GetOrders::class,
             GetCustomers::class,
             GetProducts::class,
@@ -100,6 +109,6 @@ class WoocommerceModule extends Module {
     }
 
     public function data_items(): array {
-        return [ OrderData::class, CartData::class, CustomerData::class, RefundData::class, ReviewData::class, OrderItemData::class, CartItemData::class, ProductData::class, CouponData::class ];
+        return [ OrderData::class, CartData::class, CustomerData::class, RefundData::class, ReviewData::class, NoteData::class, OrderItemData::class, CartItemData::class, ProductData::class, CouponData::class ];
     }
 }

@@ -79,6 +79,9 @@ final class Dispatcher {
     /** @var array[] Root run id => workflow id => [ name, starts refused ], for one `flush()`. */
     private $refused = [];
 
+    /** @var int[] Workflow id => starts refused over `CEILING` by a trigger that doesn't pause, for one `flush()`. */
+    private $over_ceiling = [];
+
     /** @var array[] Workflow id => [ since, count, last ] of the starts its run limit refused, until written. */
     private $limited = [];
 
@@ -158,11 +161,15 @@ final class Dispatcher {
         }
         $this->note_refused();
         $this->note_limited();
+        foreach ( $this->over_ceiling as $id => $count ) {
+            Logger::error( "Workflow {$id}: {$count} stock starts refused over " . self::CEILING . ' runs within ' . self::RATE_WINDOW . ' seconds. The workflow stays on.', [ 'workflow_id' => $id ] );
+        }
         // Per flush, not per process: one long Action Scheduler process would miss a workflow activated meanwhile.
-        $this->active  = [];
-        $this->counts  = [];
-        $this->trees   = [];
-        $this->refused = [];
+        $this->active       = [];
+        $this->counts       = [];
+        $this->trees        = [];
+        $this->refused      = [];
+        $this->over_ceiling = [];
     }
 
     /**
@@ -205,6 +212,11 @@ final class Dispatcher {
         if ( $chains >= self::LOOP_LIMIT ) {
             $reason = self::LOOP_LIMIT . ' runs started by other runs' . ( '' === $context['subject'] ? '' : " on {$context['subject']}" );
         } elseif ( ! $depth && $counts['direct'] >= self::CEILING ) {
+            if ( ! $trigger->pauses_at_ceiling() ) {
+                $this->over_ceiling[ $workflow_id ] = ( $this->over_ceiling[ $workflow_id ] ?? 0 ) + 1;
+                $refusal                            = __( 'Too many stock changes at once: this start was refused.', 'yaymatik-automation-for-woocommerce' );
+                return 0;
+            }
             $reason = self::CEILING . ' runs';
         }
         if ( $reason ) {

@@ -202,6 +202,149 @@ foreach ( array_merge( $note_flows, [ $status_flow ] ) as $flow_id ) {
     WorkflowStore::deactivate( $flow_id );
 }
 
+// The note as data: its text read when the step runs, never stored; gone after a Wait → skipped.
+$note_hour  = [
+    'delay' => [
+        'value' => 1,
+        'unit'  => 'hours',
+    ],
+];
+$echo_note  = [
+    'type' => 'private',
+    'note' => 'Got: {{ note.text }} ({{ note.type }})',
+];
+$note_echo  = $activate_graph( $chain( 'order_note_added', [ 'contains' => 'hello' ], [ [ 'echo', 'add_order_note', $echo_note ] ] ) );
+$note_wait  = $activate_graph( $chain( 'order_note_added', [ 'contains' => 'gone' ], [ [ 'wait', 'wait', $note_hour ], [ 'late', 'add_order_note', $echo_note ] ] ) );
+$note_order = $order();
+$before     = $last_run();
+wc_get_order( $note_order )->add_order_note( 'hello <b>note</b>' );
+Runtime::dispatcher()->flush();
+$echo_runs = $runs_after( $note_echo, $before );
+$ok( 1 === count( $echo_runs ) && false === strpos( (string) wp_json_encode( RunStore::find( $echo_runs[0] )['scope'] ), 'hello' ), 'note: the run holds the note by id, not its text' );
+$work( $echo_runs );
+$notes = wp_list_pluck( wc_get_order_notes( [ 'order_id' => $note_order ] ), 'content' );
+$ok( in_array( 'Got: hello note (Private note)', $notes, true ), 'note: {{ note.text }} and {{ note.type }} render in a later step' );
+$before = $last_run();
+$gone   = wc_get_order( $note_order )->add_order_note( 'gone note' );
+Runtime::dispatcher()->flush();
+$gone_runs = $runs_after( $note_wait, $before );
+$work( $gone_runs );
+wc_delete_order_note( $gone );
+RunStore::save( $gone_runs[0], [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ] );
+$work( $gone_runs );
+$late = array_values( array_filter( RunStepStore::for_run( $gone_runs[0] ), fn( array $step ) => 'late' === $step['step_id'] ) )[0] ?? [];
+$ok( 'skipped' === ( $late['status'] ?? '' ) && 'Order note no longer exists.' === ( $late['error'] ?? '' ), 'note: deleted during the Wait → the step is skipped, Order note no longer exists.' );
+WorkflowStore::deactivate( $note_echo );
+WorkflowStore::deactivate( $note_wait );
+
+// The payment link: live, empty once the order needs no payment.
+$pay_note  = [
+    'type' => 'private',
+    'note' => 'pay [{{ order.payment_url }}]',
+];
+$pay_flow  = $activate_graph( $chain( 'order_status_changed', [], [ [ 'pay', 'add_order_note', $pay_note ] ] ) );
+$pay_order = $order( [ 'total' => '25' ] );
+$before    = $last_run();
+wc_get_order( $pay_order )->update_status( 'failed' );
+Runtime::dispatcher()->flush();
+$work( $runs_after( $pay_flow, $before ) );
+$pay_url = wc_get_order( $pay_order )->get_checkout_payment_url();
+// A note is stored as HTML: the link's & reads &amp;.
+$notes = array_map( fn( $text ) => html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ), wp_list_pluck( wc_get_order_notes( [ 'order_id' => $pay_order ] ), 'content' ) );
+$ok( in_array( "pay [{$pay_url}]", $notes, true ), 'payment link: a failed order gets its pay page' );
+$before = $last_run();
+wc_get_order( $pay_order )->update_status( 'cancelled' );
+Runtime::dispatcher()->flush();
+$work( $runs_after( $pay_flow, $before ) );
+$notes = wp_list_pluck( wc_get_order_notes( [ 'order_id' => $pay_order ] ), 'content' );
+$ok( in_array( 'pay []', $notes, true ), 'payment link: cancelled, it is empty' );
+WorkflowStore::deactivate( $pay_flow );
+
+// Find coupon: a published coupon's box in a later note; a draft, trashed, expired or used-up one fails with its reason; no coupon is saved.
+$find_coupon = function ( array $props = [], string $status = 'publish' ) use ( &$posts ): string {
+    $coupon = new WC_Coupon();
+    $coupon->set_code( 'chkfind' . wp_rand( 100000, 999999 ) );
+    $coupon->set_discount_type( 'percent' );
+    $coupon->set_amount( 10 );
+    $coupon->set_props( $props );
+    $id      = $coupon->save();
+    $posts[] = $id;
+    if ( 'trash' === $status ) {
+        wp_trash_post( $id );
+    } elseif ( 'publish' !== $status ) {
+        wp_update_post(
+            [
+                'ID'          => $id,
+                'post_status' => $status,
+            ]
+        );
+    }
+    return $coupon->get_code();
+};
+/** The Find coupon step's row and the order's notes, after one run of a workflow that finds this code. */
+$find_run              = function ( string $code ) use ( $activate_graph, $chain, $order, $last_run, $runs_after, $work ): array {
+    $box_note = [
+        'type' => 'private',
+        'note' => 'box [{{ steps.find.box }}]',
+    ];
+    $flow     = $activate_graph( $chain( 'order_status_changed', [], [ [ 'find', 'find_coupon', [ 'coupon' => $code ] ], [ 'box', 'add_order_note', $box_note ] ] ) );
+    $order_id = $order();
+    $before   = $last_run();
+    wc_get_order( $order_id )->update_status( 'on-hold' );
+    Runtime::dispatcher()->flush();
+    $runs = $runs_after( $flow, $before );
+    $work( $runs );
+    WorkflowStore::deactivate( $flow );
+    $find = array_values( array_filter( $runs ? RunStepStore::for_run( $runs[0] ) : [], fn( array $step ) => 'find' === $step['step_id'] ) )[0] ?? [];
+    return [ $find, implode( "\n", wp_list_pluck( wc_get_order_notes( [ 'order_id' => $order_id ] ), 'content' ) ) ];
+};
+$live_code             = $find_coupon( [ 'date_expires' => time() + 30 * DAY_IN_SECONDS ] );
+$live_id               = wc_get_coupon_id_by_code( $live_code );
+$live_modified         = get_post_field( 'post_modified_gmt', $live_id );
+list( $found, $notes ) = $find_run( $live_code );
+$ok( 'completed' === ( $found['status'] ?? '' ) && false !== strpos( $notes, '10% off' ) && false !== strpos( $notes, wc_strtoupper( $live_code ) ), 'find_coupon: a published coupon\'s box is in the later note' );
+clean_post_cache( $live_id );
+$ok( get_post_field( 'post_modified_gmt', $live_id ) === $live_modified && 0 === ( new WC_Coupon( $live_id ) )->get_usage_count(), 'find_coupon: the coupon is not saved (date_modified and usage the same)' );
+$failures = [
+    [ 'is no longer published.', $find_coupon( [], 'draft' ) ],
+    [ 'is no longer published.', $find_coupon( [], 'trash' ) ],
+    [ 'expired on ', $find_coupon( [ 'date_expires' => time() - DAY_IN_SECONDS ] ) ],
+    [
+        'has been used up.',
+        $find_coupon(
+            [
+                'usage_limit' => 1,
+                'usage_count' => 1,
+            ]
+        ),
+    ],
+];
+foreach ( $failures as list( $reason, $code ) ) {
+    list( $found ) = $find_run( $code );
+    $message       = (string) ( $found['error'] ?? '' );
+    $ok( 'failed' === ( $found['status'] ?? '' ) && 0 === strpos( $message, 'The coupon “' . wc_strtoupper( $code ) . '” ' . $reason ), "find_coupon: {$code} fails: {$message}" );
+}
+// Looked up once while published, so WooCommerce has its id cached by code, then unpublished without the coupon's own save.
+foreach ( [ 'draft', 'trash' ] as $status ) {
+    $code = $find_coupon();
+    $id   = wc_get_coupon_id_by_code( $code );
+    if ( 'trash' === $status ) {
+        wp_trash_post( $id );
+    } else {
+        wp_update_post(
+            [
+                'ID'          => $id,
+                'post_status' => $status,
+            ]
+        );
+    }
+    list( $found ) = $find_run( $code );
+    $message       = (string) ( $found['error'] ?? '' );
+    $ok( 'failed' === ( $found['status'] ?? '' ) && false !== strpos( $message, 'is no longer published.' ), "find_coupon: cached, then {$status} → no longer published: {$message}" );
+}
+list( $found ) = $find_run( 'chkfind-none-' . wp_rand( 100000, 999999 ) );
+$ok( 'failed' === ( $found['status'] ?? '' ) && false !== strpos( (string) ( $found['error'] ?? '' ), 'no longer exists.' ), 'find_coupon: no coupon by that code → no longer exists' );
+
 // Order refunded.
 $plain_price = fn( float $amount ) => html_entity_decode( wp_strip_all_tags( wc_price( $amount ) ), ENT_QUOTES, 'UTF-8' );
 $refund_note = [

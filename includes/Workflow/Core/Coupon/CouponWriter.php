@@ -4,7 +4,7 @@ namespace YayMatik\Workflow\Core\Coupon;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Where Generate coupon reads and writes WooCommerce coupons.
+ * Where the coupon steps read and write WooCommerce coupons.
  */
 interface CouponWriter {
 
@@ -14,6 +14,14 @@ interface CouponWriter {
      * @param string $code
      */
     public function exists( string $code ): bool;
+
+    /**
+     * The coupon with this code: null when there is none in any status, `published` false when it isn't published.
+     *
+     * @param string $code
+     * @return array{published: bool, code?: string, discount_type?: string, amount?: float, free_shipping?: bool, expires?: int|null, usage_limit?: int, usage_count?: int}|null
+     */
+    public function lookup( string $code ): ?array;
 
     /**
      * Creates a coupon, always single use, once per customer.

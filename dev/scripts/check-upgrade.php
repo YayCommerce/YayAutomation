@@ -39,6 +39,10 @@
  *                          deactivated again
  *   interval / interval-check  an active Interval workflow has exactly one pending tick action; after the plugin was deactivated and
  *                          activated again, still exactly one; the workflow is deleted at the end of the check
+ *   steps-seed             on the old build: Order note added → Wait 1 day → note, with one run at its Wait; Order paid → Generate
+ *                          coupon → a note with its box, with one completed run
+ *   steps-verify           after the replace: the waiting run completes, a new note starts a run whose trigger holds the note, and
+ *                          a new paid order gives the same coupon outputs and the same box
  * Prints PASS / FAIL lines. Run through check-upgrade.sh.
  *
  * @package YayMatik
@@ -2130,6 +2134,111 @@ switch ( $phase ) {
         foreach ( [ (int) $call['caller'], (int) $call['child'] ] as $flow_id ) {
             WorkflowStore::deactivate( $flow_id );
             WorkflowStore::delete( $flow_id );
+        }
+        break;
+
+    case 'steps-seed':
+        $note_flow   = $line_flow(
+            'upgrade steps note',
+            'order_note_added',
+            [ 'contains' => 'upgrade-steps' ],
+            [
+                [
+                    'wait',
+                    'wait',
+                    [
+                        'delay' => [
+                            'value' => 1,
+                            'unit'  => 'days',
+                        ],
+                    ],
+                ],
+                [
+                    'late',
+                    'add_order_note',
+                    [
+                        'note' => 'steps late',
+                        'type' => 'private',
+                    ],
+                ],
+            ]
+        );
+        $coupon_flow = $line_flow(
+            'upgrade steps coupon',
+            'order_paid',
+            [],
+            [
+                [
+                    'coupon',
+                    'generate_coupon',
+                    [
+                        'discount_type' => 'percent',
+                        'amount'        => 10,
+                        'expiry_days'   => 30,
+                        'code_prefix'   => 'STEPS',
+                    ],
+                ],
+                [
+                    'box',
+                    'add_order_note',
+                    [
+                        'note' => 'Box: {{ steps.coupon.box }}',
+                        'type' => 'private',
+                    ],
+                ],
+            ]
+        );
+        $noted       = $paid_order( 'steps-note@upgrade.test' );
+        wc_get_order( $noted )->add_order_note( 'upgrade-steps first' );
+        Runtime::dispatcher()->flush();
+        $run_queue();
+        $waiting = $runs_of( $note_flow );
+        $ok( 1 === count( $waiting ) && RunStore::STATUS_WAITING === ( RunStore::find( $waiting[0] )['status'] ?? '' ), 'Steps: the Order note added run waits on the old build' );
+        $coupon_run = $run_of_order( $coupon_flow, $noted );
+        // Not `$output_of()`: the old build's step table has no `path` column yet.
+        $outputs = $coupon_run ? (array) json_decode( (string) $wpdb->get_var( $wpdb->prepare( 'SELECT output FROM ' . Schema::table( Schema::RUN_STEPS ) . ' WHERE run_id = %d AND step_id = %s', (int) $coupon_run['id'], 'coupon' ) ), true ) : [];
+        $ok( $coupon_run && RunStore::STATUS_COMPLETED === $coupon_run['status'] && ! empty( $outputs['code'] ), 'Steps: the Generate coupon run completes on the old build' );
+        // The box with its code taken out: the same text after the replace, for another code.
+        $boxes = array_values( array_filter( wp_list_pluck( wc_get_order_notes( [ 'order_id' => $noted ] ), 'content' ), fn( $text ) => 0 === strpos( $text, 'Box: ' ) ) );
+        update_option(
+            'yaymatik_upgrade_steps',
+            [
+                'note'   => $note_flow,
+                'coupon' => $coupon_flow,
+                'keys'   => array_keys( $outputs ),
+                'box'    => str_replace( (string) ( $outputs['code'] ?? '' ), 'CODE', (string) ( $boxes[0] ?? '' ) ),
+            ],
+            false
+        );
+        $ok( '' !== ( $boxes[0] ?? '' ), 'Steps: the later note shows the coupon box on the old build' );
+        break;
+
+    case 'steps-verify':
+        $seeded = get_option( 'yaymatik_upgrade_steps' );
+        $run    = $runs_of( (int) $seeded['note'] )[0] ?? 0;
+        $wpdb->update( RunStore::table(), [ 'wait_until' => gmdate( 'Y-m-d H:i:s', time() - MINUTE_IN_SECONDS ) ], [ 'id' => $run ] );
+        as_unschedule_all_actions( ActionSchedulerQueue::HOOK, [ $run ], ActionSchedulerQueue::GROUP );
+        Runtime::worker()->run( $run );
+        $ended = RunStore::find( $run );
+        $ok( $ended && RunStore::STATUS_COMPLETED === $ended['status'], 'Steps: the 1.0 Order note added run completes after the replace (' . ( $ended['status'] ?? 'no run' ) . ')' );
+        $order_id = $paid_order( 'steps-later@upgrade.test' );
+        wc_get_order( $order_id )->add_order_note( 'upgrade-steps second' );
+        Runtime::dispatcher()->flush();
+        $newer = array_values( array_diff( $runs_of( (int) $seeded['note'] ), [ $run ] ) );
+        $ref   = $newer ? ( RunStore::find( $newer[0] )['scope']['trigger']['note']['__ref'] ?? [] ) : [];
+        $ok( 1 === count( $newer ) && 'note' === ( $ref['type'] ?? '' ) && (int) ( $ref['id'] ?? 0 ) > 0, 'Steps: a note added after the replace starts a run whose trigger holds the note (' . wp_json_encode( $ref ) . ')' );
+        $run_queue();
+        $coupon_run = $run_of_order( (int) $seeded['coupon'], $order_id );
+        $outputs    = $coupon_run ? $output_of( (int) $coupon_run['id'], 'coupon', '' ) : [];
+        $ok( $coupon_run && RunStore::STATUS_COMPLETED === $coupon_run['status'], 'Steps: the 1.0 Generate coupon workflow completes after the replace (' . ( $coupon_run['status'] ?? 'no run' ) . ')' );
+        $keys = array_keys( $outputs );
+        $ok( $seeded['keys'] === $keys, 'Steps: Generate coupon stores the same outputs (' . implode( ',', $keys ) . ')' );
+        $boxes = array_values( array_filter( wp_list_pluck( wc_get_order_notes( [ 'order_id' => $order_id ] ), 'content' ), fn( $text ) => 0 === strpos( $text, 'Box: ' ) ) );
+        $box   = str_replace( (string) ( $outputs['code'] ?? '' ), 'CODE', (string) ( $boxes[0] ?? '' ) );
+        $ok( '' !== $box && $seeded['box'] === $box, 'Steps: the coupon box reads as on the old build (' . $box . ')' );
+        $ok( '21' === get_option( 'yaymatik_db_version' ), 'Steps: yaymatik_db_version is still 21' );
+        foreach ( [ (int) $seeded['note'], (int) $seeded['coupon'] ] as $flow_id ) {
+            WorkflowStore::deactivate( $flow_id );
         }
         break;
 

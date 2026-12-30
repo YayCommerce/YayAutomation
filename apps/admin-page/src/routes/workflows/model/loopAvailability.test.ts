@@ -48,10 +48,11 @@ describe('what a loop gives its body', () => {
 });
 
 describe('what an item gives', () => {
-  it('order gives itself and its customer; customer itself; the list-only ones nothing', () => {
+  it('order gives itself and its customer; customer and product themselves; the list-only ones nothing', () => {
     expect(loopProvides('order')).toEqual(['order', 'customer']);
     expect(loopProvides('customer')).toEqual(['customer']);
-    for (const type of ['product', 'coupon', 'order_item', 'cart_item', null]) expect(loopProvides(type)).toEqual([]);
+    expect(loopProvides('product')).toEqual(['product']);
+    for (const type of ['coupon', 'order_item', 'cart_item', null]) expect(loopProvides(type)).toEqual([]);
   });
 
   it('says where missing data could come from, and says nothing more when no list gives it', () => {
@@ -62,7 +63,8 @@ describe('what an item gives', () => {
   it('names what the loop changes for its steps', () => {
     expect(loopNote('order')).toBe('Inside this loop, Order and Customer mean each item’s.');
     expect(loopNote('customer')).toBe('Inside this loop, Customer means each item’s.');
-    expect(loopNote('product')).toBeNull();
+    expect(loopNote('product')).toBe('Inside this loop, Product means each item’s.');
+    expect(loopNote('coupon')).toBeNull();
     expect(loopNote('order_item')).toBeNull();
   });
 });

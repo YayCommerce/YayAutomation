@@ -26,6 +26,9 @@ export const BRANCH_OFFSET = 200;
 export const CARD_WIDTH = 290;
 /** Room for one path's label under a card with many paths. */
 const PATH_WIDTH = 88;
+/** A container's paths: its body, then past it. */
+const BODY = 'body';
+const DONE = 'done';
 
 /** A card's width: wider when its paths' labels need the room. */
 export const nodeWidth = (pathCount: number) => Math.max(CARD_WIDTH, pathCount * PATH_WIDTH);
@@ -78,7 +81,7 @@ export function addNode(
   const x = centre - widthOf(graph, { id, kind, data }) / 2;
 
   // A step through a container's body sits in it; any other sits where its parent does.
-  const parentInside = handle === 'body' && stepOf(parent.data)?.container ? parent.id : parent.parentId;
+  const parentInside = handle === BODY && stepOf(parent.data)?.container ? parent.id : parent.parentId;
 
   return {
     nodes: [
@@ -95,25 +98,113 @@ export function addNode(
   };
 }
 
+/** A new step on a link, where its lower step was; that step and all below it move down a row, onto its first path. */
+export function insertNode(
+  graph: WorkflowGraph,
+  edgeId: string,
+  kind: Exclude<WorkflowNodeKind, 'trigger'>,
+  id = createId(kind),
+  block?: StepId,
+): WorkflowGraph {
+  const edge = graph.edges.find((each) => each.id === edgeId);
+  const target = edge && graph.nodes.find((each) => each.id === edge.target);
+  if (!edge || !target) return graph;
+
+  const data = newNodeData(kind, block);
+  const width = widthOf(graph, { id, kind, data });
+  const node: WorkflowNode = {
+    id,
+    kind,
+    ...(target.parentId === undefined ? {} : { parentId: target.parentId }),
+    position: { x: target.position.x + widthOf(graph, target) / 2 - width / 2, y: target.position.y },
+    data,
+  };
+  const handle = handlesOf(graph, node)[0]?.id;
+  // Positions are absolute: a container's body steps move with it.
+  const below = new Set(
+    [target.id, ...descendantsOf(graph, target.id)].flatMap((each) => [each, ...containedIn(graph, each)]),
+  );
+  const next = {
+    nodes: [
+      ...graph.nodes.map((each) =>
+        below.has(each.id) ? { ...each, position: { ...each.position, y: each.position.y + ROW_GAP } } : each,
+      ),
+      node,
+    ],
+    edges: [
+      ...graph.edges.map((each) => (each.id === edgeId ? { ...each, id: `e-${edge.source}-${id}`, target: id } : each)),
+      { id: `e-${id}-${target.id}`, source: id, target: target.id, sourceHandle: handle },
+    ],
+  };
+  return handle === undefined ? next : placeChildren(next, id, width);
+}
+
+/** The step's links to steps below, a container's body aside: one per path in use. */
+const pathsOut = (graph: WorkflowGraph, node: WorkflowNode) =>
+  graph.edges.filter(
+    (edge) => edge.source === node.id && !(edge.sourceHandle === BODY && stepOf(node.data)?.container),
+  );
+
 /**
- * Removes just this node and its edges. Steps below it stay on the canvas, unlinked from the
- * trigger, until the user deletes them or rebuilds the flow. The trigger can't be removed.
+ * What removing these steps, in this order, does beyond them: `cuts`, others left unlinked (two paths in use, or a
+ * body's steps); `unconditional`, a branching step's one path linked up, so its steps then run every time.
  */
+export function deleteEffects(graph: WorkflowGraph, nodeIds: string[]) {
+  const effects = { cuts: false, unconditional: false };
+  let next = graph;
+  for (const id of nodeIds) {
+    const node = next.nodes.find((each) => each.id === id);
+    if (node) {
+      const paths = pathsOut(next, node).length;
+      const body = stepOf(node.data)?.container ? [...containedIn(next, id)] : [];
+      const linkedIn = next.edges.filter((edge) => edge.target === id).length === 1;
+      if (paths > 1 || body.some((each) => !nodeIds.includes(each))) effects.cuts = true;
+      if (node.kind === 'condition' && paths === 1 && linkedIn) effects.unconditional = true;
+    }
+    next = removeNode(next, id);
+  }
+  return effects;
+}
+
+/** Removes a step (never the trigger); with one path in use, the step below takes its place, linked to the step above. */
 export function removeNode(graph: WorkflowGraph, nodeId: string): WorkflowGraph {
   const node = graph.nodes.find((n) => n.id === nodeId);
   if (!node || node.kind === 'trigger') return graph;
+
+  const incoming = graph.edges.filter((edge) => edge.target === nodeId);
+  const out = pathsOut(graph, node);
+  const into = incoming.length === 1 && out.length === 1 ? incoming[0] : undefined;
+  const lower = into && graph.nodes.find((each) => each.id === out[0].target);
+  const shift = new Map<string, { dx: number; dy: number }>();
+  if (into && lower) {
+    // Centred where the removed step was, as `insertNode()` centred that step on it.
+    const delta = {
+      dx: node.position.x + widthOf(graph, node) / 2 - widthOf(graph, lower) / 2 - lower.position.x,
+      dy: node.position.y - lower.position.y,
+    };
+    for (const id of [lower.id, ...descendantsOf(graph, lower.id)]) {
+      for (const each of [id, ...containedIn(graph, id)]) shift.set(each, delta);
+    }
+  }
 
   return {
     // The steps of a removed container sit where it did.
     nodes: graph.nodes
       .filter((n) => n.id !== nodeId)
       .map((n) => {
-        if (n.parentId !== nodeId) return n;
-        const moved = { ...n, parentId: node.parentId };
+        const delta = shift.get(n.id);
+        const placed = delta ? { ...n, position: { x: n.position.x + delta.dx, y: n.position.y + delta.dy } } : n;
+        if (placed.parentId !== nodeId) return placed;
+        const moved = { ...placed, parentId: node.parentId };
         if (moved.parentId === undefined) delete moved.parentId;
         return moved;
       }),
-    edges: graph.edges.filter((edge) => edge.source !== nodeId && edge.target !== nodeId),
+    edges: graph.edges.flatMap((edge) => {
+      if (into && lower && edge === into) {
+        return [{ ...edge, id: `e-${edge.source}-${lower.id}`, target: lower.id }];
+      }
+      return edge.source === nodeId || edge.target === nodeId ? [] : [edge];
+    }),
   };
 }
 
@@ -276,8 +367,8 @@ export function updateNodeConfig(graph: WorkflowGraph, nodeId: string, config: R
 }
 
 /**
- * Re-centres a step whose width changed and puts each step under it beneath its path, moving what hangs below by the
- * same amount. A step the user had moved by hand goes back under its path.
+ * Re-centres a step whose width changed and puts each step under it beneath its path (or its centre), moving what
+ * hangs below by the same amount. A step the user had moved by hand goes back under its path.
  */
 function placeChildren(graph: WorkflowGraph, nodeId: string, oldWidth: number): WorkflowGraph {
   const parent = graph.nodes.find((each) => each.id === nodeId)!;
@@ -288,8 +379,10 @@ function placeChildren(graph: WorkflowGraph, nodeId: string, oldWidth: number): 
   const byId = new Map(graph.nodes.map((each) => [each.id, each]));
   for (const edge of graph.edges) {
     const child = edge.source === nodeId ? byId.get(edge.target) : undefined;
-    if (!child || edge.sourceHandle === undefined) continue;
-    const centre = left + width / 2 + branchOffset(handles.indexOf(edge.sourceHandle), handles.length);
+    if (!child) continue;
+    // A step's one unnamed path is under its centre.
+    const index = edge.sourceHandle === undefined ? -1 : handles.indexOf(edge.sourceHandle);
+    const centre = left + width / 2 + branchOffset(index, handles.length);
     const delta = centre - widthOf(graph, child) / 2 - child.position.x;
     // Positions are absolute: a container's body steps, even ones not linked yet, move with it.
     for (const id of [child.id, ...descendantsOf(graph, child.id)]) {
@@ -311,12 +404,40 @@ export function stepsUnder(graph: WorkflowGraph, nodeId: string, handle: StepHan
   return edge ? 1 + descendantsOf(graph, edge.target).size : 0;
 }
 
-/** Chooses (or swaps) a trigger's or action's step; its config resets to that step's defaults. A step that ends the run loses its link down. */
+/** Chooses (or swaps) a trigger's or action's step: config reset, links and body steps fitted to the new step's paths. */
 export function setNodeStep(graph: WorkflowGraph, nodeId: string, stepId: StepId): WorkflowGraph {
+  const before = graph.nodes.find((each) => each.id === nodeId);
   const next = updateNodeData(graph, nodeId, (data) => withStep(data, stepId));
   const node = next.nodes.find((each) => each.id === nodeId);
-  if (!node || !stepOf(node.data)?.ends) return next;
-  return { ...next, edges: next.edges.filter((edge) => edge.source !== nodeId) };
+  if (!before || !node) return next;
+  const now = stepOf(node.data);
+  const from = (edge: WorkflowGraph['edges'][number]) => edge.source === nodeId;
+
+  let edges = next.edges;
+  if (now?.ends) edges = edges.filter((edge) => !from(edge));
+  else if (now?.container) {
+    edges = edges.map((edge) =>
+      from(edge) && edge.sourceHandle === undefined ? { ...edge, sourceHandle: DONE } : edge,
+    );
+  } else {
+    // A container's done step stays as the one step below; its body steps stay on the canvas, unlinked.
+    edges = edges.flatMap((edge) => {
+      if (!from(edge) || edge.sourceHandle === undefined) return [edge];
+      return edge.sourceHandle === DONE ? [{ ...edge, sourceHandle: undefined }] : [];
+    });
+  }
+  const nodes = now?.container
+    ? next.nodes
+    : next.nodes.map((each) => {
+        if (each.parentId !== nodeId) return each;
+        const moved = { ...each, parentId: node.parentId };
+        if (moved.parentId === undefined) delete moved.parentId;
+        return moved;
+      });
+  const linked = { nodes, edges };
+  return JSON.stringify(edges) === JSON.stringify(next.edges)
+    ? linked
+    : placeChildren(linked, nodeId, widthOf(graph, before));
 }
 
 /**

@@ -61,7 +61,7 @@ describe('a Get data step’s settings', () => {
   });
 });
 
-describe('filters on a product or a coupon, which only a list reads', () => {
+describe('filters on a product or a coupon', () => {
   const price = rule({ field: 'product.price', operator: 'greater_than', value: '10' });
   const amount = rule({ field: 'coupon.amount', operator: 'greater_than', value: '10' });
 
@@ -86,8 +86,9 @@ describe('filters on a product or a coupon, which only a list reads', () => {
     expect(card(getProductsStep, [])).toBe('All products');
   });
 
-  it('are not offered to a Condition, which keeps refusing what the trigger does not give', () => {
-    expect(fieldSource('order_created').field('product.price')).toBeUndefined();
+  it('are offered to a Condition only for a data item: a coupon is read only through a list', () => {
+    expect(fieldSource('order_created').field('coupon.amount')).toBeUndefined();
+    expect(fieldSource('product_low_stock').field('product.price')?.label).toBe('Product price');
   });
 });
 

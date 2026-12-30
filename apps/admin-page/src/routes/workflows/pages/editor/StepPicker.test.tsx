@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 describe('StepPicker', () => {
-  it('lists WooCommerce triggers under Order, Carts, Customers, then Reviews', () => {
+  it('lists WooCommerce triggers under Order, Carts, Customers, Reviews, then Products', () => {
     act(() => root.render(<StepPicker kind="trigger" onPick={vi.fn()} />));
     const woo = [...container.querySelectorAll('button')].find((button) =>
       button.textContent?.includes('WooCommerce'),
@@ -30,10 +30,16 @@ describe('StepPicker', () => {
     act(() => woo.click());
 
     const headings = [...container.querySelectorAll('h3')].map((heading) => heading.textContent);
-    expect(headings).toEqual(['Order', 'Carts', 'Customers', 'Reviews']);
+    expect(headings).toEqual(['Order', 'Carts', 'Customers', 'Reviews', 'Products']);
     const reviews = container.querySelectorAll('section')[3];
     expect(reviews.textContent).toContain('Review posted');
     expect(reviews.textContent).toContain('A product review is approved');
+    const products = container.querySelectorAll('section')[4];
+    expect([...products.querySelectorAll('button')].map((button) => button.textContent)).toEqual([
+      expect.stringContaining('Low stock'),
+      expect.stringContaining('Out of stock'),
+      expect.stringContaining('Back in stock'),
+    ]);
   });
 
   it('lists Interval under Schedule and Workflow run failed under Flow', () => {
@@ -79,6 +85,28 @@ describe('StepPicker', () => {
 
     expect(container.textContent).toContain('Set variable');
     expect(container.textContent).toContain('Stop');
+  });
+
+  it('dims Stop when steps follow, and offers it when none do', () => {
+    const onPick = vi.fn();
+    const stopRow = () => {
+      const yaymatik = [...container.querySelectorAll('button')].find((button) =>
+        button.textContent?.includes('YayMatik'),
+      )!;
+      act(() => yaymatik.click());
+      return [...container.querySelectorAll('button')].find(
+        (button) => button.textContent?.startsWith('Stop') && !button.textContent.startsWith('Stop waiting'),
+      )!;
+    };
+
+    act(() => root.render(<StepPicker kind="action" hasNext onPick={onPick} />));
+    expect(stopRow().disabled).toBe(true);
+
+    act(() => root.render(<StepPicker key="none" kind="action" onPick={onPick} />));
+    const stop = stopRow();
+    expect(stop.disabled).toBe(false);
+    act(() => stop.click());
+    expect(onPick).toHaveBeenCalledWith('stop');
   });
 
   it("heads another plugin's steps with the category labels PHP sends", async () => {
