@@ -95,7 +95,6 @@ export default function WorkflowListPage() {
             {createButton}
             {matiOn() && (
               <ComingWithMati
-                item="welcome"
                 align="center"
                 title={__('Get started with Mati', 'yaymatik-automation-for-woocommerce')}
                 description={__(

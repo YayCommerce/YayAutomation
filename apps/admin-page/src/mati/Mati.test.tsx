@@ -6,14 +6,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DescribeWorkflow } from './DescribeWorkflow';
 import { ExplainFailure } from './ExplainFailure';
-import { draftWorkflow, explainRun, sendMatiFeedback } from './mati.api';
+import { draftWorkflow, explainRun } from './mati.api';
 
 vi.mock('@/components/ui/sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('./mati.api', async (original) => ({
   ...(await original<typeof import('./mati.api')>()),
   explainRun: vi.fn(),
   draftWorkflow: vi.fn(),
-  sendMatiFeedback: vi.fn(),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -25,7 +24,6 @@ beforeEach(() => {
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
-  vi.mocked(sendMatiFeedback).mockResolvedValue({ saved: true });
 });
 
 afterEach(() => {
@@ -56,7 +54,7 @@ const click = async (element: HTMLElement) => {
 };
 
 describe('ExplainFailure', () => {
-  it('shows the reason and what to try, then takes a thumbs up', async () => {
+  it('shows the reason and what to try', async () => {
     vi.mocked(explainRun).mockResolvedValue({
       reason: 'The email step had no recipient.',
       fix: ['Add a customer email to the order.'],
@@ -68,10 +66,6 @@ describe('ExplainFailure', () => {
     expect(explainRun).toHaveBeenCalledWith('12');
     expect(container.textContent).toContain('The email step had no recipient.');
     expect(container.textContent).toContain('Add a customer email to the order.');
-
-    await click(container.querySelector('button[aria-label="Yes"]') as HTMLButtonElement);
-    expect(sendMatiFeedback).toHaveBeenCalledWith({ item: 'explain', yes: true, note: '', ref: 'run 12' });
-    expect(container.textContent).toContain('Thanks, that helps.');
   });
 
   it('says when Mati is not sure, and offers Try again after an error', async () => {

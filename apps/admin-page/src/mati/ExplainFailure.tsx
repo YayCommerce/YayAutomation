@@ -4,7 +4,7 @@ import { __ } from '@wordpress/i18n';
 
 import { Button } from '@/components/ui/button';
 import { explainRun } from './mati.api';
-import { MatiButton, MatiFeedback, MatiIcon, MatiNote, MatiPreviewBadge } from './MatiUi';
+import { MatiButton, MatiIcon, MatiNote, MatiPreviewBadge } from './MatiUi';
 
 /** "Explain this failure" on a failed run: Mati's reason in plain words and up to three things to try. */
 export function ExplainFailure({ runId }: { runId: string }) {
@@ -57,11 +57,6 @@ export function ExplainFailure({ runId }: { runId: string }) {
               {__('Mati isn’t sure: the run doesn’t show much about why.', 'yaymatik-automation-for-woocommerce')}
             </p>
           )}
-          <MatiFeedback
-            item="explain"
-            refText={`run ${runId}`}
-            question={__('Was this right?', 'yaymatik-automation-for-woocommerce')}
-          />
           <MatiNote />
         </>
       )}

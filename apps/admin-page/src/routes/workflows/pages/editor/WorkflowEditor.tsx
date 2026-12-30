@@ -311,7 +311,6 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
             <>
               {matiOn() && (
                 <ComingWithMati
-                  item="review"
                   align="end"
                   title={__('Review with Mati', 'yaymatik-automation-for-woocommerce')}
                   description={__(

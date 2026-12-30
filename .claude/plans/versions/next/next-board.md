@@ -26,11 +26,11 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 - Out: the real v1.2 route (our server or the owner's own key), the server (MT6), metering (MT7). Those are Jack's decisions.
 
 ### 2. First Mati screens (decision 72): [plan](../../mati/first-screens.md)
-- Every Mati button goes where it will live (table in the plan); the others open a "Coming with Mati" card that asks "would you use this?".
+- Every Mati button goes where it will live (table in the plan); the others open a "Coming with Mati" card that says what it will do.
 - **Explain this failure** (MT1): a button on a failed run. It sends the run's steps, the error and the workflow, and shows a plain-words reason and what to try. Read-only.
 - **Draft from a prompt** (MT3): the owner describes a workflow; Mati returns a draft that `Validator` checks, repaired once if needed (the E1 approach), and opens it in the editor as a draft. Never active.
 - Mati knows the catalog the way E1 sent it: the whole catalog in the system prompt.
-- Feedback to ask the other team: is the button where you look, is the answer useful, does the draft look like what you asked for, what did you expect instead.
+- Feedback comes from talking with the other team, not from votes in the app: is the button where you look, is the answer useful, does the draft look like what you asked for, what did you expect instead.
 - Out: the welcome screen (MT4), suggestions from store data (MT8), the judge step (MT11), Front Desk.
 
 ### 3. Provider on staging (decision 73)
