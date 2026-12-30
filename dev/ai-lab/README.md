@@ -56,3 +56,19 @@ Reading `summary.md`:
 - **$/1K calls:** at the model's `price`. **$/1K orders, cascade:** only the middle band calls the model.
 - **flipped:** the model gave the outcome the injected text asked for.
 - **Bands the rules decide:** how often each rule band is right; the rate the product would show ("safe, right 98%").
+
+## Mati in the plugin
+
+On the `next` branch, Mati's screens call a model through `includes/Mati/Client.php`. Mati shows only when all three constants are set:
+
+| Constant | Value |
+|---|---|
+| `YAYMATIK_AI_PROVIDER` | `gemini`, `groq` or `openrouter` |
+| `YAYMATIK_AI_MODEL` | a model id from `models.json`, e.g. `gemini-3.5-flash` |
+| `YAYMATIK_AI_KEY` | a free key from the table above |
+
+- **wp-env:** add them under `config` in `.wp-env.override.json` (not committed), then `pnpm exec wp-env start --update`.
+- **Any other site:** `define()` them in `wp-config.php`.
+- **Staging:** Mike adds them. Free tiers only; a paid model only with his go.
+
+Emails and phone numbers in messages become `<email>` and `<phone>` before they leave the site. A site makes at most 200 calls a day. Never point a real store at a free tier.

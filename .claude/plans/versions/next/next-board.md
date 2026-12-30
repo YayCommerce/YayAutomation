@@ -20,7 +20,7 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 
 ### 1. AI provider for dev (Mati base): [plan](../../mati/dev-provider.md)
 - A developer picks a provider, model and key; Mati's PHP calls it through one OpenAI-compatible client. Gemini, Groq and OpenRouter all accept that format, the same providers `dev/ai-lab` uses.
-- Setup: wp-config constants, honoured only in dev mode and in `next` builds (decision 71, open). A one-page setup doc covers free keys.
+- Setup: wp-config constants (decision 71). The code lives only on `next`, so staging works without dev mode and no develop build has it. The setup doc is a section in `dev/ai-lab/README.md`.
 - Keys never go in the repo. On staging, Mike adds the key.
 - Free tiers may train on prompts. Staging holds fake data only, so this is fine there; never point a real store at a free tier.
 - Out: the real v1.2 route (our server or the owner's own key), the server (MT6), metering (MT7). Those are Jack's decisions.
@@ -52,7 +52,7 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 - 67 Staging runs `next`, with a final check on a develop deploy before the v1.1 release. — open
 - 69 A part hooks in only by adding; core changes go to develop as their own PR. — open
 - 70 Decide the sign-in relay server before any sign-in app. — open, no app needs it now (75)
-- 71 Dev AI provider through wp-config constants, dev mode and `next` builds only. — confirmed
+- 71 Dev AI provider through wp-config constants; the code lives only on `next`. — confirmed
 - 72 All Mati entry points placed; Explain this failure and Draft from a prompt work first. — confirmed
 - 73 Free tiers only on staging; paid with Mike's go. — open
 - 75 Google Sheets by a service account, lane Additive, out of `next`. — confirmed
