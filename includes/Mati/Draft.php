@@ -48,7 +48,11 @@ final class Draft {
             if ( is_wp_error( $again ) ) {
                 return $again;
             }
-            $draft = self::check( $again['reply'] );
+            $repaired = self::check( $again['reply'] );
+            // A repair that gives up, or makes things worse, must not hide the nearly done first draft.
+            if ( $repaired['possible'] && count( $repaired['issues'] ) <= count( $draft['issues'] ) ) {
+                $draft = $repaired;
+            }
         }
         if ( ! $draft['possible'] ) {
             return [
@@ -68,8 +72,10 @@ final class Draft {
         $possible = false !== ( $reply['possible'] ?? true );
         $name     = (string) ( $reply['name'] ?? '' );
         $nodes    = [];
-        foreach ( array_values( (array) ( $reply['nodes'] ?? [] ) ) as $i => $node ) {
-            $config  = json_decode( (string) ( $node['config'] ?? '' ), true );
+        // Providers that don't enforce the schema may send any shape: skip what isn't an object, take config as a string or an object.
+        foreach ( array_values( array_filter( (array) ( $reply['nodes'] ?? [] ), 'is_array' ) ) as $i => $node ) {
+            $config  = $node['config'] ?? [];
+            $config  = is_string( $config ) ? json_decode( $config, true ) : $config;
             $nodes[] = [
                 'id'       => (string) ( $node['id'] ?? '' ),
                 'kind'     => (string) ( $node['kind'] ?? '' ),
@@ -84,7 +90,7 @@ final class Draft {
             ];
         }
         $edges = [];
-        foreach ( (array) ( $reply['edges'] ?? [] ) as $edge ) {
+        foreach ( array_filter( (array) ( $reply['edges'] ?? [] ), 'is_array' ) as $edge ) {
             $kept = [
                 'id'     => (string) ( $edge['id'] ?? '' ),
                 'source' => (string) ( $edge['source'] ?? '' ),

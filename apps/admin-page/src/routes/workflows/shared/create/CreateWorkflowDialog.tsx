@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import type { WorkflowGraph } from '@yaymatik/types';
 import { ChevronRight, LayoutTemplate, Loader2 } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
@@ -15,12 +16,15 @@ export function CreateWorkflowDialog({
   onOpenChange,
   onSelectTrigger,
   onBrowseTemplates,
+  onCreateDraft,
   creating,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSelectTrigger: () => void;
   onBrowseTemplates: () => void;
+  /** Mati's draft, created inactive and opened in the editor. */
+  onCreateDraft: (name: string, graph: WorkflowGraph) => void;
   creating: boolean;
 }) {
   const [describing, setDescribing] = useState(false);
@@ -49,7 +53,7 @@ export function CreateWorkflowDialog({
 
         <div className="flex flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-6 pb-16">
           {describing ? (
-            <DescribeWorkflow onBack={() => setDescribing(false)} />
+            <DescribeWorkflow onBack={() => setDescribing(false)} onOpen={onCreateDraft} opening={creating} />
           ) : (
             <>
               <div className="text-center">
@@ -83,7 +87,7 @@ export function CreateWorkflowDialog({
                   onClick={onSelectTrigger}
                 />
                 {matiOn() && (
-                  <div className="sm:col-span-2">
+                  <div className="grid sm:col-span-2">
                     <StartCard
                       tile={
                         <span className="bg-primary/14 flex size-7.5 shrink-0 items-center justify-center rounded-lg">

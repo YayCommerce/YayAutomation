@@ -1,18 +1,24 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
+import type { WorkflowGraph } from '@yaymatik/types';
 import { ChevronLeft, Loader2 } from 'lucide-react';
-import { useNavigate } from 'react-router';
 import { __ } from '@wordpress/i18n';
 
 import { Button } from '@/components/ui/button';
-import { toast } from '@/components/ui/sonner';
 import { Textarea } from '@/components/ui/textarea';
-import { useCreateWorkflowMutation } from '@/routes/workflows/api/workflow.query';
 import { draftWorkflow, type MatiDraft } from './mati.api';
 import { ComingWithMati, MatiFeedback, MatiIcon, MatiNote, MatiPreviewBadge } from './MatiUi';
 
 /** "Describe it": the owner writes a sentence, Mati answers with a draft to open in the editor, never active. */
-export function DescribeWorkflow({ onBack }: { onBack: () => void }) {
+export function DescribeWorkflow({
+  onBack,
+  onOpen,
+  opening,
+}: {
+  onBack: () => void;
+  onOpen: (name: string, graph: WorkflowGraph) => void;
+  opening: boolean;
+}) {
   const [text, setText] = useState('');
   const draft = useMutation({ mutationFn: (request: string) => draftWorkflow(request) });
 
@@ -43,7 +49,7 @@ export function DescribeWorkflow({ onBack }: { onBack: () => void }) {
       />
       <div className="flex items-center justify-between gap-2">
         <ComingWithMati
-          item="MT10"
+          item="plan"
           title={__('Plan several workflows', 'yaymatik-automation-for-woocommerce')}
           description={__(
             'Describe a goal, like "win back customers", and Mati outlines a set of workflows that work together, then drafts each one.',
@@ -62,20 +68,24 @@ export function DescribeWorkflow({ onBack }: { onBack: () => void }) {
         </Button>
       </div>
       {draft.isError && <p className="text-destructive text-sm">{draft.error.message}</p>}
-      {draft.data && <DraftResult draft={draft.data} request={draft.variables ?? ''} />}
+      {draft.data && (
+        <DraftResult draft={draft.data} request={draft.variables ?? ''} onOpen={onOpen} opening={opening} />
+      )}
     </div>
   );
 }
 
-function DraftResult({ draft, request }: { draft: MatiDraft; request: string }) {
-  const navigate = useNavigate();
-  const create = useCreateWorkflowMutation({
-    onSaved: (workflow) => {
-      toast.success(__('Draft created. Review it, then activate it.', 'yaymatik-automation-for-woocommerce'));
-      navigate(`/workflows/${workflow.id}/edit`);
-    },
-    onFailed: (error) => toast.error(error.message),
-  });
+function DraftResult({
+  draft,
+  request,
+  onOpen,
+  opening,
+}: {
+  draft: MatiDraft;
+  request: string;
+  onOpen: (name: string, graph: WorkflowGraph) => void;
+  opening: boolean;
+}) {
   const steps = window.yayMatikMeta.automation.steps;
 
   return (
@@ -101,12 +111,8 @@ function DraftResult({ draft, request }: { draft: MatiDraft; request: string }) 
               </ul>
             </div>
           )}
-          <Button
-            className="self-start"
-            disabled={create.isPending}
-            onClick={() => create.mutate({ name: draft.name, graph: draft.graph })}
-          >
-            {create.isPending && <Loader2 className="size-4 animate-spin" aria-hidden />}
+          <Button className="self-start" disabled={opening} onClick={() => onOpen(draft.name, draft.graph)}>
+            {opening && <Loader2 className="size-4 animate-spin" aria-hidden />}
             {__('Open the draft in the editor', 'yaymatik-automation-for-woocommerce')}
           </Button>
         </>
@@ -114,7 +120,7 @@ function DraftResult({ draft, request }: { draft: MatiDraft; request: string }) 
         <p className="text-sm">{draft.reason}</p>
       )}
       <MatiFeedback
-        item="MT3"
+        item="describe"
         refText={request}
         question={__('Is this what you asked for?', 'yaymatik-automation-for-woocommerce')}
       />

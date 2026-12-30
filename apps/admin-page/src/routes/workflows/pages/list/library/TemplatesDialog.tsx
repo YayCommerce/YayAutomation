@@ -119,7 +119,7 @@ function TemplateLibrary() {
           </DialogDescription>
           {matiOn() && (
             <ComingWithMati
-              item="MT8"
+              item="suggest"
               title={__('Suggested for your store', 'yaymatik-automation-for-woocommerce')}
               description={__(
                 'Mati looks at your store, like what sells, repeat buyers and abandoned carts, and suggests the templates that would help most.',

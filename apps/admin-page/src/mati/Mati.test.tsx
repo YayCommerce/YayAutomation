@@ -4,7 +4,6 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createWorkflow } from '@/routes/workflows/api/workflow.api';
 import { DescribeWorkflow } from './DescribeWorkflow';
 import { ExplainFailure } from './ExplainFailure';
 import { draftWorkflow, explainRun, sendMatiFeedback } from './mati.api';
@@ -15,10 +14,6 @@ vi.mock('./mati.api', async (original) => ({
   explainRun: vi.fn(),
   draftWorkflow: vi.fn(),
   sendMatiFeedback: vi.fn(),
-}));
-vi.mock('@/routes/workflows/api/workflow.api', async (original) => ({
-  ...(await original<typeof import('@/routes/workflows/api/workflow.api')>()),
-  createWorkflow: vi.fn(),
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -75,7 +70,7 @@ describe('ExplainFailure', () => {
     expect(container.textContent).toContain('Add a customer email to the order.');
 
     await click(container.querySelector('button[aria-label="Yes"]') as HTMLButtonElement);
-    expect(sendMatiFeedback).toHaveBeenCalledWith({ item: 'MT1', yes: true, note: '', ref: 'run 12' });
+    expect(sendMatiFeedback).toHaveBeenCalledWith({ item: 'explain', yes: true, note: '', ref: 'run 12' });
     expect(container.textContent).toContain('Thanks, that helps.');
   });
 
@@ -120,8 +115,8 @@ describe('DescribeWorkflow', () => {
       graph,
       issues: [],
     });
-    vi.mocked(createWorkflow).mockResolvedValue({ id: '7' } as Awaited<ReturnType<typeof createWorkflow>>);
-    await render(<DescribeWorkflow onBack={() => {}} />);
+    const onOpen = vi.fn();
+    await render(<DescribeWorkflow onBack={() => {}} onOpen={onOpen} opening={false} />);
 
     expect(button('Draft it').disabled).toBe(true);
     await type('Note every new order');
@@ -132,12 +127,12 @@ describe('DescribeWorkflow', () => {
     expect(container.textContent).toContain('Notes each order.');
 
     await click(button('Open the draft in the editor'));
-    expect(vi.mocked(createWorkflow).mock.calls[0][0]).toEqual({ name: 'Note orders', graph });
+    expect(onOpen).toHaveBeenCalledWith('Note orders', graph);
   });
 
   it('shows the reason when the catalog cannot do it, with no draft to open', async () => {
     vi.mocked(draftWorkflow).mockResolvedValue({ possible: false, reason: 'YayMatik has no step that prints labels.' });
-    await render(<DescribeWorkflow onBack={() => {}} />);
+    await render(<DescribeWorkflow onBack={() => {}} onOpen={vi.fn()} opening={false} />);
     await type('Print shipping labels');
     await click(button('Draft it'));
 

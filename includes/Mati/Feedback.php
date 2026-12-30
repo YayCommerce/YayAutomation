@@ -11,10 +11,10 @@ final class Feedback {
     private const KEEP = 200;
 
     /**
-     * @param string $item  Roadmap item, e.g. `MT1`.
+     * @param string $item
      * @param bool   $yes
      * @param string $note
-     * @param string $ref   What it was about: a run id, the owner's request.
+     * @param string $ref
      */
     public static function add( string $item, bool $yes, string $note, string $ref ): void {
         $all   = self::all();

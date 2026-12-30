@@ -8,8 +8,8 @@ defined( 'ABSPATH' ) || exit;
 /** POST /mati/explain, /mati/draft and /mati/feedback. Registered only when the provider is set up. */
 final class Routes {
 
-    /** Items the "Coming with Mati" cards and the two working screens report feedback for. */
-    private const ITEMS = [ 'MT1', 'MT2', 'MT3', 'MT4', 'MT8', 'MT9', 'MT10', 'MT11', 'MT12', 'MT13' ];
+    /** The Mati buttons feedback can be about: the two working screens and the "Coming with Mati" cards. */
+    private const ITEMS = [ 'explain', 'review', 'describe', 'welcome', 'suggest', 'check', 'plan', 'judge-step', 'combine', 'add-ideas' ];
 
     /** @var Client */
     private $client;
@@ -114,7 +114,7 @@ final class Routes {
      * @return \WP_REST_Response|\WP_Error
      */
     public function draft( \WP_REST_Request $request ) {
-        $answer = Draft::run( $this->client, sanitize_textarea_field( (string) $request['text'] ) );
+        $answer = Draft::run( $this->client, trim( wp_check_invalid_utf8( (string) $request['text'] ) ) );
         return is_wp_error( $answer ) ? $answer : rest_ensure_response( $answer );
     }
 

@@ -108,6 +108,28 @@ final class DraftTest extends TestCase {
         $this->assertNotEmpty( self::draft()['issues'] );
     }
 
+    public function test_a_repair_that_gives_up_keeps_the_first_draft(): void {
+        $refusal = [
+            'possible' => false,
+            'reason'   => 'Cannot.',
+        ];
+        $this->replies( [ self::note_draft( [] ), $refusal ] );
+        $draft = self::draft();
+
+        $this->assertTrue( $draft['possible'] );
+        $this->assertSame( 'Note new orders', $draft['name'] );
+        $this->assertNotEmpty( $draft['issues'] );
+    }
+
+    public function test_config_sent_as_an_object_is_kept(): void {
+        $reply                       = self::note_draft( [] );
+        $reply['nodes'][1]['config'] = [ 'note' => 'As an object' ];
+        $reply['nodes'][]            = 'not a node';
+        $this->replies( [ $reply ] );
+
+        $this->assertSame( [], self::draft()['issues'] );
+    }
+
     public function test_a_request_the_catalog_cannot_meet_is_refused_without_a_repair(): void {
         $this->replies(
             [

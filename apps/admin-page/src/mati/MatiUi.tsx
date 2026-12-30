@@ -43,11 +43,14 @@ export function MatiFeedback({ item, refText, question }: { item: MatiItem; refT
   const [yes, setYes] = useState<boolean | null>(null);
   const [note, setNote] = useState('');
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
 
   const send = (answer: boolean, withNote = '') => {
+    setSending(true);
     sendMatiFeedback({ item, yes: answer, note: withNote, ref: refText })
       .then(() => setSent(true))
-      .catch((error) => toast.error(errorMessage(error)));
+      .catch((error) => toast.error(errorMessage(error)))
+      .finally(() => setSending(false));
   };
 
   if (sent) {
@@ -63,6 +66,7 @@ export function MatiFeedback({ item, refText, question }: { item: MatiItem; refT
         <span className="text-muted-foreground mr-1 text-xs">{question}</span>
         <Button
           size="icon-sm"
+          disabled={sending}
           variant={yes === true ? 'primary-soft' : 'ghost'}
           aria-label={__('Yes', 'yaymatik-automation-for-woocommerce')}
           onClick={() => {
@@ -74,6 +78,7 @@ export function MatiFeedback({ item, refText, question }: { item: MatiItem; refT
         </Button>
         <Button
           size="icon-sm"
+          disabled={sending}
           variant={yes === false ? 'primary-soft' : 'ghost'}
           aria-label={__('No', 'yaymatik-automation-for-woocommerce')}
           onClick={() => setYes(false)}
@@ -89,7 +94,13 @@ export function MatiFeedback({ item, refText, question }: { item: MatiItem; refT
             placeholder={__('What did you expect instead? (optional)', 'yaymatik-automation-for-woocommerce')}
             rows={2}
           />
-          <Button size="sm" variant="outline" className="self-start" onClick={() => send(false, note)}>
+          <Button
+            size="sm"
+            variant="outline"
+            className="self-start"
+            disabled={sending}
+            onClick={() => send(false, note)}
+          >
             {__('Send', 'yaymatik-automation-for-woocommerce')}
           </Button>
         </div>

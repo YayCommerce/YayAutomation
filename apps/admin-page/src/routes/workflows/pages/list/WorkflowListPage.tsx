@@ -95,7 +95,7 @@ export default function WorkflowListPage() {
             {createButton}
             {matiOn() && (
               <ComingWithMati
-                item="MT4"
+                item="welcome"
                 align="center"
                 title={__('Get started with Mati', 'yaymatik-automation-for-woocommerce')}
                 description={__(
@@ -115,6 +115,7 @@ export default function WorkflowListPage() {
         onOpenChange={setCreateOpen}
         creating={createMutation.isPending}
         onSelectTrigger={() => createMutation.mutate({})}
+        onCreateDraft={(name, graph) => createMutation.mutate({ name, graph })}
         onBrowseTemplates={() => {
           setCreateOpen(false);
           setTemplatesOpen(true);

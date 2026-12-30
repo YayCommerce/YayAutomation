@@ -58,7 +58,7 @@ export function ExplainFailure({ runId }: { runId: string }) {
             </p>
           )}
           <MatiFeedback
-            item="MT1"
+            item="explain"
             refText={`run ${runId}`}
             question={__('Was this right?', 'yaymatik-automation-for-woocommerce')}
           />
