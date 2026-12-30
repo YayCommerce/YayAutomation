@@ -1,8 +1,10 @@
 <?php
 namespace YayMatik\Workflow\Triggers;
 
+use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Runtime\Runtime;
 use YayMatik\Workflow\Core\Steps\Field;
+use YayMatik\Workflow\DataItems\NoteData;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -71,6 +73,10 @@ class OrderNoteAdded extends OrderTrigger {
         );
     }
 
+    public function provides(): array {
+        return array_merge( parent::provides(), [ NoteData::ID ] );
+    }
+
     /**
      * Adds the note's type and text, read with its tags stripped; null when the note is gone.
      *
@@ -78,15 +84,26 @@ class OrderNoteAdded extends OrderTrigger {
      */
     public function context( array $args ): ?array {
         $context = parent::context( $args );
-        $note    = get_comment( absint( $args['note_id'] ?? 0 ) );
-        if ( ! $context || ! $note || 'order_note' !== $note->comment_type || (int) $note->comment_post_ID !== (int) $args['order_id'] ) {
+        $note    = NoteData::find( absint( $args['note_id'] ?? 0 ) );
+        if ( ! $context || ! $note || (int) $note->comment_post_ID !== (int) $args['order_id'] ) {
             return null;
         }
         return $context + [
-            'note_type' => get_comment_meta( (int) $note->comment_ID, 'is_customer_note', true ) ? 'customer' : 'private',
-            'note'      => self::plain( (string) $note->comment_content ),
+            'note_type' => NoteData::type_of( $note ),
+            'note_text' => NoteData::plain( (string) $note->comment_content ),
             'by_run'    => ! empty( $args['by_run'] ),
         ];
+    }
+
+    /**
+     * The note by its id only: its text is read when a step uses it.
+     *
+     * @param array $args
+     */
+    public function refs( array $args ): ?array {
+        $refs    = parent::refs( $args );
+        $note_id = absint( $args['note_id'] ?? 0 );
+        return $refs && $note_id > 0 ? $refs + [ NoteData::ID => new Ref( NoteData::ID, $note_id ) ] : $refs;
     }
 
     public function matches( array $context, array $config ): bool {
@@ -97,12 +114,8 @@ class OrderNoteAdded extends OrderTrigger {
             return false;
         }
         // Saving the setting turns a lone `<` into `&lt;`, and a note may hold either form.
-        $contains = self::plain( $config['contains'] );
-        return '' === $contains || false !== strpos( wc_strtolower( $context['note'] ), wc_strtolower( $contains ) );
-    }
-
-    private static function plain( string $text ): string {
-        return html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' );
+        $contains = NoteData::plain( $config['contains'] );
+        return '' === $contains || false !== strpos( wc_strtolower( $context['note_text'] ), wc_strtolower( $contains ) );
     }
 
     public function fires_for_own_runs( array $config ): bool {
@@ -110,10 +123,6 @@ class OrderNoteAdded extends OrderTrigger {
     }
 
     private static function types(): array {
-        return [
-            'any'      => __( 'Any note', 'yaymatik-automation-for-woocommerce' ),
-            'private'  => __( 'Private note', 'yaymatik-automation-for-woocommerce' ),
-            'customer' => __( 'Note to customer', 'yaymatik-automation-for-woocommerce' ),
-        ];
+        return [ 'any' => __( 'Any note', 'yaymatik-automation-for-woocommerce' ) ] + NoteData::types();
     }
 }

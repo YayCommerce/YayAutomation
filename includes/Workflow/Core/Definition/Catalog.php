@@ -103,6 +103,7 @@ final class Catalog {
             'cart'     => __( 'Carts', 'yaymatik-automation-for-woocommerce' ),
             'customer' => __( 'Customers', 'yaymatik-automation-for-woocommerce' ),
             'review'   => __( 'Reviews', 'yaymatik-automation-for-woocommerce' ),
+            'product'  => __( 'Products', 'yaymatik-automation-for-woocommerce' ),
             'schedule' => __( 'Schedule', 'yaymatik-automation-for-woocommerce' ),
         ];
         foreach ( ModuleRegistry::modules() as $module ) {

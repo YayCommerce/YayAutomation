@@ -60,6 +60,37 @@ $ok    = function ( bool $pass, string $what ) use ( &$fails ) {
     $fails += $pass ? 0 : 1;
 };
 
+// The site's own Action Scheduler runner (WP-Cron, a page view) would take a queued run before this process reads it.
+$ours = function ( string $hook, string $group ): bool {
+    return ActionSchedulerQueue::HOOK === $hook && ActionSchedulerQueue::GROUP === $group;
+};
+add_filter(
+    'pre_as_enqueue_async_action',
+    function ( $pre, $hook, $args, $group ) use ( $ours ) {
+        return $ours( (string) $hook, (string) $group ) ? 1 : $pre;
+    },
+    10,
+    4
+);
+add_filter(
+    'pre_as_schedule_single_action',
+    function ( $pre, $timestamp, $hook, $args, $group ) use ( $ours ) {
+        return $ours( (string) $hook, (string) $group ) ? 1 : $pre;
+    },
+    10,
+    5
+);
+$probe = [
+    'hook'  => ActionSchedulerQueue::HOOK,
+    'args'  => [ 0 ],
+    'group' => ActionSchedulerQueue::GROUP,
+];
+$ok(
+    1 === as_enqueue_async_action( ActionSchedulerQueue::HOOK, [ 0 ], ActionSchedulerQueue::GROUP )
+        && [] === as_get_scheduled_actions( $probe, 'ids' ),
+    'a run job of this check is never stored, so only this process runs its runs'
+);
+
 $cleanup = function () use ( $wpdb, &$flows, &$orders, &$posts, &$terms, &$users ) {
     foreach ( $posts as $post_id ) {
         wp_delete_post( $post_id, true );

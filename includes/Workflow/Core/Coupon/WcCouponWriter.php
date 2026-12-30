@@ -17,6 +17,41 @@ final class WcCouponWriter implements CouponWriter {
         return (bool) wc_get_coupon_id_by_code( $code );
     }
 
+    public function lookup( string $code ): ?array {
+        $id = wc_get_coupon_id_by_code( $code );
+        // WooCommerce 11.0 keeps the id cached by code after a bulk or quick edit to Draft or a move to the
+        // trash, so a persistent object cache would still hand it out.
+        if ( $id && 'publish' !== get_post_status( $id ) ) {
+            $id = 0;
+        }
+        if ( ! $id ) {
+            // `wc_get_coupon_id_by_code()` finds published coupons only. A WP_Query `post_status` holding 'any' with
+            // 'trash' gives only the trash, so the other statuses are named.
+            $other = get_posts(
+                [
+                    'post_type'   => 'shop_coupon',
+                    'title'       => $code,
+                    'post_status' => [ 'draft', 'pending', 'private', 'future', 'trash' ],
+                    'fields'      => 'ids',
+                    'numberposts' => 1,
+                ]
+            );
+            return $other ? [ 'published' => false ] : null;
+        }
+        $wc      = new \WC_Coupon( $id );
+        $expires = $wc->get_date_expires();
+        return [
+            'published'     => true,
+            'code'          => (string) $wc->get_code(),
+            'discount_type' => (string) $wc->get_discount_type(),
+            'amount'        => (float) $wc->get_amount(),
+            'free_shipping' => (bool) $wc->get_free_shipping(),
+            'expires'       => $expires ? $expires->getTimestamp() : null,
+            'usage_limit'   => (int) $wc->get_usage_limit(),
+            'usage_count'   => (int) $wc->get_usage_count(),
+        ];
+    }
+
     public function create( array $coupon ): int {
         $wc = new \WC_Coupon();
         $wc->set_code( $coupon['code'] );

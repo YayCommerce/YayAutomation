@@ -475,6 +475,12 @@ if ( ! function_exists( 'get_comment_meta' ) ) {
     }
 }
 
+if ( ! function_exists( 'wc_strtoupper' ) ) {
+    function wc_strtoupper( $text ) {
+        return mb_strtoupper( $text );
+    }
+}
+
 if ( ! function_exists( 'wc_strtolower' ) ) {
     function wc_strtolower( $text ) {
         return mb_strtolower( $text );
@@ -494,6 +500,13 @@ if ( ! function_exists( 'wc_get_product' ) ) {
     }
 }
 
+if ( ! function_exists( 'get_post_status' ) ) {
+    // Statuses a test set in `$GLOBALS['yaymatik_test_post_statuses']`, by post id.
+    function get_post_status( $post = null ) {
+        return $GLOBALS['yaymatik_test_post_statuses'][ $post ] ?? false;
+    }
+}
+
 if ( ! function_exists( 'wp_slash' ) ) {
     function wp_slash( $value ) {
         return is_string( $value ) ? addslashes( $value ) : $value;
@@ -501,7 +514,11 @@ if ( ! function_exists( 'wp_slash' ) ) {
 }
 
 if ( ! function_exists( 'metadata_exists' ) ) {
-    function metadata_exists( $meta_type, $object_id, $meta_key ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- same signature as WordPress.
+    // User meta from `$GLOBALS['yaymatik_test_users']`, post meta from `$GLOBALS['yaymatik_test_post_meta']` (post id => key => value).
+    function metadata_exists( $meta_type, $object_id, $meta_key ) {
+        if ( 'post' === $meta_type ) {
+            return isset( $GLOBALS['yaymatik_test_post_meta'][ $object_id ] ) && array_key_exists( $meta_key, $GLOBALS['yaymatik_test_post_meta'][ $object_id ] );
+        }
         return isset( $GLOBALS['yaymatik_test_users'][ $object_id ]->meta ) && array_key_exists( $meta_key, $GLOBALS['yaymatik_test_users'][ $object_id ]->meta );
     }
 }

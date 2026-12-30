@@ -85,7 +85,9 @@ describe('validateWorkflow', () => {
   });
 
   it('lists unlinked steps in one workflow-level issue', () => {
-    const issues = validateWorkflow({ name: 'Alert', graph: removeNode(base(), 'condition') });
+    const graph = base();
+    graph.edges = graph.edges.filter((edge) => edge.target !== 'email');
+    const issues = validateWorkflow({ name: 'Alert', graph });
     expect(issues).toEqual([expect.objectContaining({ code: 'unlinked', nodeIds: ['email'] })]);
   });
 
@@ -177,6 +179,29 @@ describe('validateWorkflow', () => {
       };
       expect(uses(elsewhere)).toEqual([
         '{{ steps.coupon.code }} needs the Generate coupon step above this one. Move it above, or remove the variable.',
+      ]);
+    });
+
+    it('reads a Find coupon tag below the step, not above it', () => {
+      const withFind = (parent: string, handle?: 'then' | 'otherwise') => {
+        const graph = addNode(base(), parent, 'action', handle, 'find');
+        node(graph, 'find').data = { block: 'find_coupon', config: { coupon: 'save10' } };
+        return graph;
+      };
+      const uses = (graph: WorkflowGraph, id: string) => {
+        node(graph, id).data.config = { ...node(graph, id).data.config, note: '{{ steps.find.box }}' };
+        return validateWorkflow({ name: 'Alert', graph }).map(({ message }) => message);
+      };
+      const below = withFind('email');
+      const after = addNode(below, 'find', 'action', undefined, 'note2');
+      node(after, 'note2').data = { block: 'add_order_note', config: { type: 'private', note: '' } };
+      expect(uses(after, 'note2')).toEqual([]);
+
+      const beside = withFind('condition', 'otherwise');
+      const email = node(beside, 'email');
+      email.data.config = { ...email.data.config, message: '{{ steps.find.box }}' };
+      expect(validateWorkflow({ name: 'Alert', graph: beside }).map(({ message }) => message)).toEqual([
+        '{{ steps.find.box }} needs the Find coupon step above this one. Move it above, or remove the variable.',
       ]);
     });
   });

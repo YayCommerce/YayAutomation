@@ -24,7 +24,7 @@ import { useEditorContext } from './editor.context';
 import { useWorkflowFormContext } from './useWorkflowForm';
 
 /** Round outline control, like the "+" buttons. `nodrag` stops ReactFlow from treating a click as a drag start. */
-const roundButton = 'nodrag size-8 rounded-full';
+export const roundButton = 'nodrag size-8 rounded-full';
 
 /**
  * Hidden until the card is hovered (or the control is focused / its menu open), then fades and grows
@@ -148,23 +148,30 @@ function AddNodeButton({ nodeId, handle, left }: { nodeId: string; handle?: Step
           </Button>
         </DropdownMenuTrigger>
       </div>
-      {/* Portaled, but React events still bubble to the node; keep menu clicks from opening its settings. */}
-      <DropdownMenuContent onClick={(event) => event.stopPropagation()}>
-        {conditionSteps.map((stepDef) => {
-          const Icon = stepDef.icon ?? GitBranch;
-          return (
-            <DropdownMenuItem key={stepDef.id} onSelect={() => add('condition', stepDef.id)}>
-              <Icon />
-              {stepDef.label}
-            </DropdownMenuItem>
-          );
-        })}
-        <DropdownMenuItem onSelect={() => add('action')}>
-          <Play />
-          {kindMeta.action.label}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
+      <AddStepMenu onAdd={add} />
     </DropdownMenu>
+  );
+}
+
+/** What "+" adds: each condition step, then an action. */
+export function AddStepMenu({ onAdd }: { onAdd: (kind: 'condition' | 'action', block?: StepId) => void }) {
+  return (
+    // Portaled, but React events still bubble to the node; keep menu clicks from opening its settings.
+    <DropdownMenuContent onClick={(event) => event.stopPropagation()}>
+      {conditionSteps.map((stepDef) => {
+        const Icon = stepDef.icon ?? GitBranch;
+        return (
+          <DropdownMenuItem key={stepDef.id} onSelect={() => onAdd('condition', stepDef.id)}>
+            <Icon />
+            {stepDef.label}
+          </DropdownMenuItem>
+        );
+      })}
+      <DropdownMenuItem onSelect={() => onAdd('action')}>
+        <Play />
+        {kindMeta.action.label}
+      </DropdownMenuItem>
+    </DropdownMenuContent>
   );
 }
 

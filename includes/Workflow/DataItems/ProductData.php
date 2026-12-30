@@ -6,7 +6,7 @@ use YayMatik\Workflow\Core\Data\Type;
 
 defined( 'ABSPATH' ) || exit;
 
-/** A product (\WC_Product), read from a Get products list; no trigger supplies it. */
+/** A product (\WC_Product): a stock trigger's, or one item of a Get products list. */
 final class ProductData extends DataItem {
 
     public const ID = 'product';
@@ -27,10 +27,6 @@ final class ProductData extends DataItem {
         return 'package';
     }
 
-    public function standalone(): bool {
-        return false;
-    }
-
     /** Status slug => label. */
     public static function statuses(): array {
         return [
@@ -44,6 +40,16 @@ final class ProductData extends DataItem {
     /** Stock status slug => label; empty without WooCommerce. */
     public static function stock_statuses(): array {
         return function_exists( 'wc_get_product_stock_status_options' ) ? wc_get_product_stock_status_options() : [];
+    }
+
+    /**
+     * A variation has no edit screen of its own: its parent's.
+     *
+     * @param \WC_Product $product
+     */
+    public static function admin_url( \WC_Product $product ): string {
+        $id = $product->is_type( 'variation' ) ? $product->get_parent_id() : $product->get_id();
+        return admin_url( 'post.php?post=' . (int) $id . '&action=edit' );
     }
 
     protected function define(): array {
@@ -96,6 +102,12 @@ final class ProductData extends DataItem {
                 'timestamp' => fn( \WC_Product $product ) => $product->get_date_created( 'edit' ) ? $product->get_date_created( 'edit' )->getTimestamp() : null,
                 'display'   => fn( \WC_Product $product, bool $html ) => self::text( wc_format_datetime( $product->get_date_created( 'edit' ) ), $html ),
             ],
+            'admin_url'      => [
+                'label'       => __( 'Product admin URL', 'yaymatik-automation-for-woocommerce' ),
+                'type'        => self::TYPE_STRING,
+                'value'       => fn( \WC_Product $product ) => self::admin_url( $product ),
+                'conditional' => false,
+            ],
         ];
     }
 
@@ -115,6 +127,7 @@ final class ProductData extends DataItem {
                 'value' => wp_date( 'Y-m-d' ),
                 'text'  => wp_date( (string) get_option( 'date_format', 'F j, Y' ) ),
             ],
+            'admin_url'      => admin_url( 'edit.php?post_type=product' ),
         ];
     }
 }

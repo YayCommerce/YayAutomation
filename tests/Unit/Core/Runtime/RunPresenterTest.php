@@ -306,6 +306,34 @@ final class RunPresenterTest extends TestCase {
         $this->assertNull( $gone['subjectUrl'] );
     }
 
+    public function test_a_stock_run_names_the_product_and_links_its_edit_screen(): void {
+        $GLOBALS['yaymatik_test_products'] = [
+            5 => new \WC_Product(
+                [
+                    'id'        => 5,
+                    'parent_id' => 0,
+                    'name'      => 'Blue mug',
+                ]
+            ),
+            9 => new \WC_Product(
+                [
+                    'id'        => 9,
+                    'parent_id' => 4,
+                    'type'      => 'variation',
+                    'name'      => 'Shirt - Large',
+                ]
+            ),
+        ];
+        $product                           = RunPresenter::item( [ 'subject' => 'product:5' ] + self::run_row(), 0 );
+        $variation                         = RunPresenter::item( [ 'subject' => 'product:9' ] + self::run_row(), 0 );
+        unset( $GLOBALS['yaymatik_test_products'] );
+        $gone = RunPresenter::item( [ 'subject' => 'product:5' ] + self::run_row(), 0 );
+
+        $this->assertSame( [ 'Blue mug', 'https://shop.test/wp-admin/post.php?post=5&action=edit' ], [ $product['subjectLabel'], $product['subjectUrl'] ] );
+        $this->assertSame( [ 'Shirt - Large', 'https://shop.test/wp-admin/post.php?post=4&action=edit' ], [ $variation['subjectLabel'], $variation['subjectUrl'] ], 'its parent’s edit screen' );
+        $this->assertSame( [ 'Product #5', null ], [ $gone['subjectLabel'], $gone['subjectUrl'] ] );
+    }
+
     public function test_a_guest_run_by_email_is_labelled_by_the_email_in_its_scope(): void {
         $subject = 'email:' . hash( 'sha256', 'guest@x.test' );
         $scope   = fn( string $id ) => [ 'trigger' => [ 'customer' => ( new Ref( 'customer', $id ) )->to_json() ] ];

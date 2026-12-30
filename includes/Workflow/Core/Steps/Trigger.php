@@ -198,6 +198,11 @@ abstract class Trigger extends Step {
         return null;
     }
 
+    /** Whether a workflow over the run ceiling is turned off; false refuses the start and leaves the workflow on. */
+    public function pauses_at_ceiling(): bool {
+        return true;
+    }
+
     /** What a test run starts on: `order` or `customer` (an id the user picks), '' for nothing to pick, null when this trigger offers no test run. */
     public function test_pick(): ?string {
         return null;

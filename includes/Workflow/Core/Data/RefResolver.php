@@ -8,6 +8,7 @@ use YayMatik\Workflow\DataItems\CartData;
 use YayMatik\Workflow\DataItems\CartItemData;
 use YayMatik\Workflow\DataItems\CouponData;
 use YayMatik\Workflow\DataItems\CustomerData;
+use YayMatik\Workflow\DataItems\NoteData;
 use YayMatik\Workflow\DataItems\OrderData;
 use YayMatik\Workflow\DataItems\OrderItemData;
 use YayMatik\Workflow\DataItems\ProductData;
@@ -73,6 +74,7 @@ final class RefResolver {
                 return $refund instanceof \WC_Order_Refund ? $refund : null;
             },
             ReviewData::ID    => fn( string $id ) => ReviewData::find( (int) $id ),
+            NoteData::ID      => fn( string $id ) => NoteData::find( (int) $id ),
             ProductData::ID   => function ( string $id ) {
                 $product = function_exists( 'wc_get_product' ) ? wc_get_product( (int) $id ) : false;
                 return $product instanceof \WC_Product ? $product : null;

@@ -7,7 +7,7 @@ use YayMatik\Workflow\Core\Storage\TriggerClaimStore;
 
 defined( 'ABSPATH' ) || exit;
 
-/** Cancels waiting runs: a workflow's when it is turned off or updated, a cart's when it is ordered or gone or its shopper unsubscribes. */
+/** Cancels waiting runs: a workflow's when it is turned off or updated, a cart's when it is ordered or gone or its shopper unsubscribes, a person's by a step. */
 final class Cancellation {
 
     /** Why a run stopped: its workflow was deactivated. */
@@ -50,6 +50,28 @@ final class Cancellation {
         $order = wc_get_order( $order_id );
         /* translators: %s: order number */
         return sprintf( __( 'The customer placed order #%s.', 'yaymatik-automation-for-woocommerce' ), $order ? $order->get_order_number() : $order_id );
+    }
+
+    /**
+     * Why a waiting run stopped: a Stop waiting runs step ended it.
+     *
+     * @param string $workflow_name
+     * @param int    $run_id
+     */
+    public static function stopped_by_step( string $workflow_name, int $run_id ): string {
+        /* translators: 1: workflow name, 2: run number */
+        return sprintf( __( 'Stopped by “%1$s” (run #%2$d).', 'yaymatik-automation-for-woocommerce' ), $workflow_name, $run_id );
+    }
+
+    /**
+     * Ends these runs if still waiting.
+     *
+     * @param int[]  $run_ids
+     * @param string $reason
+     * @return int How many runs were cancelled.
+     */
+    public static function stopped_by( array $run_ids, string $reason ): int {
+        return $run_ids ? self::cancel( $run_ids, $reason ) : 0;
     }
 
     /**

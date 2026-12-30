@@ -25,9 +25,12 @@ import {
   type CanvasNode,
 } from '../../shared/canvas/flow';
 import { useEditorContext } from './editor.context';
+import { InsertableEdge } from './InsertableEdge';
 import { revealViewport } from './revealViewport';
 import { useWorkflowFormContext } from './useWorkflowForm';
 import { nodeTypes } from './WorkflowNodeCard';
+
+const editorEdgeTypes = { ...edgeTypes, insertable: InsertableEdge };
 
 /** Canvas-only node state. Kept out of the form so selecting a node doesn't make the workflow dirty. */
 type NodeViewState = Pick<CanvasNode, 'measured' | 'selected' | 'dragging'>;
@@ -107,7 +110,7 @@ export function WorkflowCanvas({ panelInset, onPaneClick }: { panelInset: number
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
-        edgeTypes={edgeTypes}
+        edgeTypes={editorEdgeTypes}
         onNodesChange={onNodesChange}
         onNodeClick={(_, node) => node.type !== 'loopBody' && openPanel(node.id)}
         onPaneClick={onPaneClick}

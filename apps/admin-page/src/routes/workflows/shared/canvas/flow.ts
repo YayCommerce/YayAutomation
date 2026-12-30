@@ -3,6 +3,7 @@ import type { Edge, Node } from '@xyflow/react';
 import type { WorkflowGraph, WorkflowNodeData, WorkflowNodeKind } from '@yaymatik/types';
 
 import { containerBounds } from '../../model/graph';
+import { canAddUnder } from '../../model/structure';
 import { factsOf, loopItemOf, outputsOf, stepOf } from '../../steps';
 import { fieldSource, type FieldSource } from '../../steps/core/data';
 import { fieldsAt } from '../../steps/core/variables';
@@ -155,12 +156,17 @@ function isPending(graph: WorkflowGraph, nodeId: string, data: WorkflowNodeData)
  */
 export function toFlowEdges(graph: WorkflowGraph, { editing = false } = {}): Edge[] {
   const pending = new Set(graph.nodes.filter((node) => isPending(graph, node.id, node.data)).map((node) => node.id));
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  const insertable = (id: string) => {
+    const node = byId.get(id);
+    return editing && !!node && canAddUnder(node.kind, node.data);
+  };
   return graph.edges.map((edge) => ({
     id: edge.id,
     source: edge.source,
     target: edge.target,
     sourceHandle: edge.sourceHandle,
-    type: 'curved',
+    type: insertable(edge.source) ? 'insertable' : 'curved',
     animated: editing && pending.has(edge.target),
     style: editing ? { strokeDasharray: '5 5', strokeWidth: 1.5 } : { strokeWidth: 1.5 },
     markerEnd: EDGE_ARROW_ID,

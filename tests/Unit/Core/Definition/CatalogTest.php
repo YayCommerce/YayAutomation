@@ -75,6 +75,7 @@ final class CatalogTest extends TestCase {
             'update_customer_meta'     => true,
             'change_customer_role'     => true,
             'call_workflow'            => true,
+            'stop_waiting_runs'        => true,
             'send_http_request'        => true,
             'send_to_zapier_make'      => true,
             'send_slack_message'       => true,
@@ -94,6 +95,7 @@ final class CatalogTest extends TestCase {
             'get_customers'            => false,
             'get_products'             => false,
             'get_coupons'              => false,
+            'find_coupon'              => false,
             'set_variable'             => false,
             'for_each'                 => false,
             'stop'                     => false,
@@ -232,7 +234,7 @@ final class CatalogTest extends TestCase {
         }
         $blocks = array_keys( array_filter( $fields, fn( array $field ) => ! empty( $field['block'] ) ) );
 
-        $this->assertSame( Edition::keys( [ 'site.welcome_links', 'site.shop_button', 'site.account_button', 'site.reset_password_button', 'site.new_products', 'order.cross_sell_products', 'order.upsell_products', 'order.review_products', 'cart.items', 'cart.restore_button' ] ), $blocks );
+        $this->assertSame( Edition::keys( [ 'site.welcome_links', 'site.shop_button', 'site.account_button', 'site.reset_password_button', 'site.new_products', 'order.payment_button', 'order.cross_sell_products', 'order.upsell_products', 'order.review_products', 'cart.items', 'cart.restore_button' ] ), $blocks );
         $this->assertFalse( $fields['order.review_products']['conditional'] );
         if ( ! YAYMATIK_TEST_LITE ) {
             $this->assertSame( 'boolean', $fields['order.has_cross_sells']['type'] );

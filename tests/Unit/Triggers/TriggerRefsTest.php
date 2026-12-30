@@ -79,9 +79,13 @@ final class TriggerRefsTest extends TestCase {
             $this->assertSame( 'order:12', $trigger->subject( $args ) );
             $this->assertSame( 'order', $trigger->category() );
             $this->assertFalse( $trigger->claims_per_workflow( [] ) );
-            $this->assertSame( [ 'order', 'customer' ], array_keys( $trigger->refs( $args ) ), 'the note is not stored in the run' );
+            $this->assertSame( [ 'order', 'customer' ], array_keys( $trigger->refs( [ 'order_id' => 12 ] ) ) );
             $this->assertNull( $trigger->refs( [ 'order_id' => 13 ] ) );
         }
+        $this->assertSame( [ 'order', 'customer' ], array_keys( ( new OrderPaid() )->refs( $args ) ) );
+        $refs = ( new OrderNoteAdded() )->refs( $args );
+        $this->assertSame( [ 'order', 'customer', 'note' ], array_keys( $refs ) );
+        $this->assertSame( 'note:40', $refs['note']->key(), 'the note by its id, never its text' );
     }
 
     public function test_refunded_adds_the_refund_and_needs_it(): void {

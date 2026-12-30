@@ -24,7 +24,7 @@ import { toast } from '@/components/ui/sonner';
 import { useHeaderSlot } from '@/routes/layout/useHeaderSlot';
 import { ApiError, errorMessage } from '../../api/workflow.api';
 import { useWorkflowActionMutation, workflowKeys } from '../../api/workflow.query';
-import { removeNode, sameLogic, setNodeStep } from '../../model/graph';
+import { deleteEffects, removeNode, sameLogic, setNodeStep } from '../../model/graph';
 import {
   createIssuesSelector,
   editedIssues,
@@ -152,6 +152,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
         if (ids.length) {
           setStepsToDelete(ids);
           setDeleteCount(ids.length);
+          setDeleteEffects(deleteEffects(graph, ids));
         }
       },
     }),
@@ -160,6 +161,7 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
   const [stepsToDelete, setStepsToDelete] = useState<string[] | null>(null);
   // Kept after the dialog closes, so its title doesn't change while it fades out.
   const [deleteCount, setDeleteCount] = useState(1);
+  const [effects, setDeleteEffects] = useState({ cuts: false, unconditional: false });
   const deleteSteps = () => {
     const ids = stepsToDelete ?? [];
     form.setFieldValue('graph', (graph) => ids.reduce((next, id) => removeNode(next, id), graph));
@@ -420,6 +422,8 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
         <DeleteStepDialog
           open={!!stepsToDelete}
           count={deleteCount}
+          cuts={effects.cuts}
+          unconditional={effects.unconditional}
           onOpenChange={(open) => !open && setStepsToDelete(null)}
           onConfirm={deleteSteps}
           pending={false}

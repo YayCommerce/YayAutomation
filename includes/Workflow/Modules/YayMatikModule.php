@@ -5,6 +5,7 @@ use YayMatik\Workflow\Actions\CallWorkflow;
 use YayMatik\Workflow\Actions\ForEachItem;
 use YayMatik\Workflow\Actions\SetVariable;
 use YayMatik\Workflow\Actions\Stop;
+use YayMatik\Workflow\Actions\StopWaitingRuns;
 use YayMatik\Workflow\Actions\Wait;
 use YayMatik\Workflow\Conditions\Criteria;
 use YayMatik\Workflow\Conditions\SwitchCases;
@@ -58,7 +59,7 @@ class YayMatikModule extends Module {
     }
 
     public function actions(): array {
-        return [ Wait::class, SetVariable::class, Stop::class, ForEachItem::class, CallWorkflow::class ];
+        return [ Wait::class, SetVariable::class, Stop::class, ForEachItem::class, CallWorkflow::class, StopWaitingRuns::class ];
     }
 
     public function data_items(): array {

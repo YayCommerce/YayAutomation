@@ -99,7 +99,7 @@ final class CalledByTest extends TestCase {
         $this->assertTrue( $check( [ self::input( 'percent', 'number', [ 'default' => '10' ] ) ] ) );
         $this->assertSame( 'Declare at most 10 inputs.', $check( array_map( fn( $n ) => self::input( 'in' . $n ), range( 1, 11 ) ) )->get_error_message() );
         $this->assertSame( 'Give every input a name.', $check( [ [ 'key' => 'a' ] ] )->get_error_message() );
-        foreach ( [ 'email', 'order_id', 'order', '1st', str_repeat( 'a', 31 ) ] as $key ) {
+        foreach ( [ 'email', 'order_id', 'order', 'product', '1st', str_repeat( 'a', 31 ) ] as $key ) {
             $this->assertInstanceOf( \WP_Error::class, $check( [ self::input( $key ) ] ), $key );
         }
         $this->assertInstanceOf( \WP_Error::class, $check( [ self::input( 'a' ), self::input( 'a' ) ] ) );

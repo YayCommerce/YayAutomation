@@ -852,6 +852,41 @@
                     }
                 ]
             },
+            "stop_waiting_runs": {
+                "kind": "action",
+                "plugin": "yaymatik",
+                "category": "flow",
+                "requires": [
+                    "customer"
+                ],
+                "label": "Stop waiting runs",
+                "description": "End the customer’s waiting runs in the workflows you choose, so those runs send them nothing more.",
+                "icon": "hourglass",
+                "summary": "In {{ config.workflows }}",
+                "onError": "stop",
+                "retryable": false,
+                "retryNote": "",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": true,
+                "fields": [
+                    {
+                        "key": "workflows",
+                        "type": "multiselect",
+                        "label": "Workflows",
+                        "options": [],
+                        "default": []
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "count",
+                        "label": "Runs stopped",
+                        "type": "number"
+                    }
+                ]
+            },
             "wait_until": {
                 "kind": "action",
                 "plugin": "yaymatik",
@@ -1846,7 +1881,8 @@
                 "plugin": "woocommerce",
                 "provides": [
                     "order",
-                    "customer"
+                    "customer",
+                    "note"
                 ],
                 "category": "order",
                 "label": "Order note added",
@@ -2019,6 +2055,69 @@
                 "description": "A product review is approved",
                 "icon": "star",
                 "summary": "When a product review is approved",
+                "onError": "stop",
+                "retryable": false,
+                "retryNote": "",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": null,
+                "fields": [],
+                "outputs": []
+            },
+            "product_low_stock": {
+                "kind": "trigger",
+                "plugin": "woocommerce",
+                "provides": [
+                    "product"
+                ],
+                "category": "product",
+                "label": "Low stock",
+                "description": "A product’s stock falls to its low stock amount",
+                "icon": "package",
+                "summary": "When a product’s stock runs low",
+                "onError": "stop",
+                "retryable": false,
+                "retryNote": "",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": null,
+                "fields": [],
+                "outputs": []
+            },
+            "product_out_of_stock": {
+                "kind": "trigger",
+                "plugin": "woocommerce",
+                "provides": [
+                    "product"
+                ],
+                "category": "product",
+                "label": "Out of stock",
+                "description": "A product’s stock status becomes Out of stock",
+                "icon": "bell",
+                "summary": "When a product sells out",
+                "onError": "stop",
+                "retryable": false,
+                "retryNote": "",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "testPick": null,
+                "fields": [],
+                "outputs": []
+            },
+            "product_back_in_stock": {
+                "kind": "trigger",
+                "plugin": "woocommerce",
+                "provides": [
+                    "product"
+                ],
+                "category": "product",
+                "label": "Back in stock",
+                "description": "A product’s stock status goes from Out of stock to In stock",
+                "icon": "package-check",
+                "summary": "When a product is back in stock",
                 "onError": "stop",
                 "retryable": false,
                 "retryNote": "",
@@ -2951,6 +3050,56 @@
                     }
                 ]
             },
+            "find_coupon": {
+                "kind": "action",
+                "plugin": "woocommerce",
+                "category": "coupon",
+                "requires": [],
+                "label": "Find coupon",
+                "description": "Use one of your coupons in a later email.",
+                "icon": "ticket-percent",
+                "summary": "{{ config.coupon }}",
+                "onError": "stop",
+                "retryable": false,
+                "retryNote": "",
+                "handles": [],
+                "container": false,
+                "ends": false,
+                "effects": false,
+                "fields": [
+                    {
+                        "key": "coupon",
+                        "type": "text",
+                        "label": "Coupon",
+                        "required": true,
+                        "requiredMessage": "{{ step }} needs a coupon.",
+                        "default": ""
+                    }
+                ],
+                "outputs": [
+                    {
+                        "key": "code",
+                        "label": "Coupon code",
+                        "type": "string"
+                    },
+                    {
+                        "key": "amount",
+                        "label": "Coupon amount",
+                        "type": "string"
+                    },
+                    {
+                        "key": "expires_at",
+                        "label": "Coupon expiry date",
+                        "type": "date"
+                    },
+                    {
+                        "key": "box",
+                        "label": "Coupon box",
+                        "type": "string",
+                        "block": true
+                    }
+                ]
+            },
             "get_orders": {
                 "kind": "action",
                 "plugin": "woocommerce",
@@ -3477,6 +3626,7 @@
             "cart": "Carts",
             "customer": "Customers",
             "review": "Reviews",
+            "product": "Products",
             "schedule": "Schedule"
         },
         "inactiveSteps": [],
@@ -6489,6 +6639,21 @@
                         "conditional": false
                     },
                     {
+                        "key": "order.payment_url",
+                        "label": "Payment link",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": false
+                    },
+                    {
+                        "key": "order.payment_button",
+                        "label": "Pay for order button",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": false,
+                        "block": true
+                    },
+                    {
                         "key": "order.items",
                         "label": "Order items",
                         "type": "string",
@@ -7959,69 +8124,40 @@
                     }
                 ],
                 "relations": []
-            }
-        ],
-        "entities": [
-            {
-                "id": "order_item",
-                "label": "Order item",
-                "description": "One line of an order: the product name, quantity and line total.",
-                "icon": "package",
-                "provides": [],
-                "sources": [],
-                "fields": [
-                    {
-                        "key": "order_item.name",
-                        "label": "Item name",
-                        "type": "string",
-                        "valueType": "string",
-                        "conditional": true
-                    },
-                    {
-                        "key": "order_item.quantity",
-                        "label": "Item quantity",
-                        "type": "number",
-                        "valueType": "number",
-                        "conditional": true
-                    },
-                    {
-                        "key": "order_item.total",
-                        "label": "Item total",
-                        "type": "number",
-                        "valueType": "money",
-                        "conditional": true
-                    }
-                ],
-                "relations": []
             },
             {
-                "id": "cart_item",
-                "label": "Cart item",
-                "description": "One line of a cart: the product name, quantity and line total.",
-                "icon": "package",
-                "provides": [],
+                "id": "note",
+                "label": "Order note",
+                "description": "The order note that started the run: its text and type.",
+                "icon": "sticky-note",
+                "provides": [
+                    "note"
+                ],
                 "sources": [],
                 "fields": [
                     {
-                        "key": "cart_item.name",
-                        "label": "Item name",
+                        "key": "note.text",
+                        "label": "Note text",
                         "type": "string",
                         "valueType": "string",
                         "conditional": true
                     },
                     {
-                        "key": "cart_item.quantity",
-                        "label": "Item quantity",
-                        "type": "number",
-                        "valueType": "number",
-                        "conditional": true
-                    },
-                    {
-                        "key": "cart_item.total",
-                        "label": "Item total",
-                        "type": "number",
-                        "valueType": "money",
-                        "conditional": true
+                        "key": "note.type",
+                        "label": "Note type",
+                        "type": "enum",
+                        "valueType": "enum",
+                        "conditional": true,
+                        "options": [
+                            {
+                                "value": "private",
+                                "label": "Private note"
+                            },
+                            {
+                                "value": "customer",
+                                "label": "Note to customer"
+                            }
+                        ]
                     }
                 ],
                 "relations": []
@@ -8031,8 +8167,12 @@
                 "label": "Product",
                 "description": "One product of the store: its name, SKU, price and stock.",
                 "icon": "package",
-                "provides": [],
-                "sources": [],
+                "provides": [
+                    "product"
+                ],
+                "sources": [
+                    "Get products"
+                ],
                 "fields": [
                     {
                         "key": "product.name",
@@ -8121,6 +8261,79 @@
                         "valueType": "date",
                         "conditional": true,
                         "queryable": true
+                    },
+                    {
+                        "key": "product.admin_url",
+                        "label": "Product admin URL",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": false
+                    }
+                ],
+                "relations": []
+            }
+        ],
+        "entities": [
+            {
+                "id": "order_item",
+                "label": "Order item",
+                "description": "One line of an order: the product name, quantity and line total.",
+                "icon": "package",
+                "provides": [],
+                "sources": [],
+                "fields": [
+                    {
+                        "key": "order_item.name",
+                        "label": "Item name",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "order_item.quantity",
+                        "label": "Item quantity",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true
+                    },
+                    {
+                        "key": "order_item.total",
+                        "label": "Item total",
+                        "type": "number",
+                        "valueType": "money",
+                        "conditional": true
+                    }
+                ],
+                "relations": []
+            },
+            {
+                "id": "cart_item",
+                "label": "Cart item",
+                "description": "One line of a cart: the product name, quantity and line total.",
+                "icon": "package",
+                "provides": [],
+                "sources": [],
+                "fields": [
+                    {
+                        "key": "cart_item.name",
+                        "label": "Item name",
+                        "type": "string",
+                        "valueType": "string",
+                        "conditional": true
+                    },
+                    {
+                        "key": "cart_item.quantity",
+                        "label": "Item quantity",
+                        "type": "number",
+                        "valueType": "number",
+                        "conditional": true
+                    },
+                    {
+                        "key": "cart_item.total",
+                        "label": "Item total",
+                        "type": "number",
+                        "valueType": "money",
+                        "conditional": true
                     }
                 ],
                 "relations": []

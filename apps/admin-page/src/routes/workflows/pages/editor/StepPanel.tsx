@@ -131,6 +131,7 @@ export function StepPanel({
     (state) => availableData(state.values.graph)?.(nodeId) ?? alwaysAvailable,
     sameItems,
   );
+  const hasNext = useStore(form.store, (state) => state.values.graph.edges.some((edge) => edge.source === nodeId));
   const variables = useStore(
     form.store,
     (state) => availableVariables(state.values.graph, nodeId, outputsOf, loopItemOf, factsOf),
@@ -248,7 +249,12 @@ export function StepPanel({
           {close}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4 pt-3">
-          <StepPicker kind={node.kind} available={node.kind === 'action' ? available : undefined} onPick={pick} />
+          <StepPicker
+            kind={node.kind}
+            available={node.kind === 'action' ? available : undefined}
+            hasNext={hasNext}
+            onPick={pick}
+          />
         </div>
         <AlertDialog open={!!swapTo} onOpenChange={(open) => !open && setSwapTo(null)}>
           <AlertDialogContent>

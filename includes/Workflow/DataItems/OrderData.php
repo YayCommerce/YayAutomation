@@ -4,6 +4,7 @@ namespace YayMatik\Workflow\DataItems;
 use YayMatik\Workflow\Core\Data\DataItem;
 use YayMatik\Workflow\Core\Data\Ref;
 use YayMatik\Workflow\Core\Data\Type;
+use YayMatik\Workflow\Core\Email\EmailButton;
 use YayMatik\Workflow\Core\Email\ProductGrid;
 use YayMatik\Workflow\Core\Email\ReviewProducts;
 use YayMatik\Workflow\Core\Tags\TagStore;
@@ -168,6 +169,20 @@ class OrderData extends DataItem {
                 'type'        => self::TYPE_STRING,
                 'value'       => fn( \WC_Order $order ) => $order->get_edit_order_url(),
                 'conditional' => false,
+            ],
+            'payment_url'               => [
+                'label'       => __( 'Payment link', 'yaymatik-automation-for-woocommerce' ),
+                'type'        => self::TYPE_STRING,
+                'value'       => fn( \WC_Order $order ) => self::payment_url( $order ),
+                'conditional' => false,
+            ],
+            'payment_button'            => [
+                'label'       => __( 'Pay for order button', 'yaymatik-automation-for-woocommerce' ),
+                'type'        => self::TYPE_STRING,
+                'value'       => fn( \WC_Order $order ) => self::payment_button( self::payment_url( $order ), false ),
+                'display'     => fn( \WC_Order $order, bool $html ) => self::payment_button( self::payment_url( $order ), $html ),
+                'conditional' => false,
+                'block'       => true,
             ],
             'items'                     => [
                 'label'       => __( 'Order items', 'yaymatik-automation-for-woocommerce' ),
@@ -393,6 +408,12 @@ class OrderData extends DataItem {
             'customer_note'             => __( 'Please leave it at the door.', 'yaymatik-automation-for-woocommerce' ),
             'is_guest'                  => false,
             'admin_url'                 => admin_url( 'admin.php?page=wc-orders' ),
+            'payment_url'               => '#',
+            'payment_button'            => [
+                'value' => self::payment_button( '#', false ),
+                'text'  => self::payment_button( '#', false ),
+                'html'  => self::payment_button( '#', true ),
+            ],
             'items'                     => [
                 'value' => [],
                 'text'  => implode( "\n", $text ),
@@ -401,6 +422,23 @@ class OrderData extends DataItem {
             'has_products_not_reviewed' => (bool) ProductGrid::newest(),
             'review_products'           => self::sample_reviews(),
         ];
+    }
+
+    /**
+     * The order's pay page while it still needs paying, else ''. It holds the order key, as WooCommerce's own payment emails do.
+     *
+     * @param \WC_Order $order
+     */
+    private static function payment_url( \WC_Order $order ): string {
+        return $order->needs_payment() ? (string) $order->get_checkout_payment_url() : '';
+    }
+
+    /**
+     * @param string $url
+     * @param bool   $html
+     */
+    private static function payment_button( string $url, bool $html ): string {
+        return '' === $url ? '' : EmailButton::render( __( 'Pay for your order', 'yaymatik-automation-for-woocommerce' ), $url, $html );
     }
 
     /**
