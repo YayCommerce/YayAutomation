@@ -25,7 +25,8 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 - Free tiers may train on prompts. Staging holds fake data only, so this is fine there; never point a real store at a free tier.
 - Out: the real v1.2 route (our server or the owner's own key), the server (MT6), metering (MT7). Those are Jack's decisions.
 
-### 2. First Mati screens (decision 72, open): [plan](../../mati/first-screens.md)
+### 2. First Mati screens (decision 72): [plan](../../mati/first-screens.md)
+- Every Mati button goes where it will live (table in the plan); the others open a "Coming with Mati" card that asks "would you use this?".
 - **Explain this failure** (MT1): a button on a failed run. It sends the run's steps, the error and the workflow, and shows a plain-words reason and what to try. Read-only.
 - **Draft from a prompt** (MT3): the owner describes a workflow; Mati returns a draft that `Validator` checks, repaired once if needed (the E1 approach), and opens it in the editor as a draft. Never active.
 - Mati knows the catalog the way E1 sent it: the whole catalog in the system prompt.
@@ -41,9 +42,9 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 ## Order
 1, then 3, then 2 (the screens need the provider). 4 any time.
 
-## Status (Dec 28, paused for v1.0 feedback)
-- `next` is cut, pushed and up to date with develop (#109–#111 merged Dec 28); no part started.
-- Starts when 71 and 72 are answered: dev-provider first, then first-screens. The AI assistants explore can start any time.
+## Status (Dec 30)
+- `next` is up to date with develop (#116, #117).
+- 71 and 72 confirmed. dev-provider in progress, then first-screens.
 - Brevo and Twilio SMS (#110) are on staging with seeded demo data (#111), waiting for Mike's real-account test. Decision 79 (marketing-text consent) is open in `connectors/brevo-twilio.md`.
 
 ## Decisions
@@ -51,7 +52,7 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 - 67 Staging runs `next`, with a final check on a develop deploy before the v1.1 release. — open
 - 69 A part hooks in only by adding; core changes go to develop as their own PR. — open
 - 70 Decide the sign-in relay server before any sign-in app. — open, no app needs it now (75)
-- 71 Dev AI provider through wp-config constants, dev mode and `next` builds only. — open
-- 72 First Mati screens: Explain this failure and Draft from a prompt. — open
+- 71 Dev AI provider through wp-config constants, dev mode and `next` builds only. — confirmed
+- 72 All Mati entry points placed; Explain this failure and Draft from a prompt work first. — confirmed
 - 73 Free tiers only on staging; paid with Mike's go. — open
 - 75 Google Sheets by a service account, lane Additive, out of `next`. — confirmed

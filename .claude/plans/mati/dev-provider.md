@@ -18,7 +18,7 @@ A developer, or staging, points YayMatik at a model with three settings, and Mat
 - The real v1.2 route (our server or the store owner's key), the server (MT6), metering (MT7), streaming, a settings screen.
 
 ## Decisions
-- 71 Settings by wp-config constants. — open (recommended)
+- 71 Settings by wp-config constants. — confirmed
 - 73 Free tiers only on staging; a paid model with Mike's go. — open (recommended)
 - Masking emails and phones before sending. — confirmed (auto): free tiers may train on prompts, and a developer's local copy may hold real data.
 
