@@ -7,6 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { toast } from '@/components/ui/sonner';
 import { PageCard, PageTitle } from '@/components/widget/PageWidget';
+import { matiOn } from '@/mati/mati.api';
+import { ComingWithMati, MatiButton } from '@/mati/MatiUi';
 import { useCreateWorkflowMutation, useWorkflowsQuery } from '../../api/workflow.query';
 import { CreateWorkflowDialog } from '../../shared/create/CreateWorkflowDialog';
 import { TemplatesDialog } from './library/TemplatesDialog';
@@ -91,6 +93,19 @@ export default function WorkflowListPage() {
               {browseLabel}
             </Button>
             {createButton}
+            {matiOn() && (
+              <ComingWithMati
+                item="MT4"
+                align="center"
+                title={__('Get started with Mati', 'yaymatik-automation-for-woocommerce')}
+                description={__(
+                  'Mati picks four workflows that suit your store, helps you choose by goal, and gives you a short tour.',
+                  'yaymatik-automation-for-woocommerce',
+                )}
+              >
+                <MatiButton size="default" label={__('Help me choose', 'yaymatik-automation-for-woocommerce')} />
+              </ComingWithMati>
+            )}
           </EmptyContent>
         </Empty>
       )}

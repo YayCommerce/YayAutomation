@@ -245,6 +245,8 @@ declare global {
         /** WooCommerce's sender. `fromName` is plain text, may be blank. */
         email: { fromLine: string; fromName: string; fromAddress: string };
       };
+      /** Mati (the AI assistant) is set up on this site: the YAYMATIK_AI_* constants. */
+      mati: boolean;
     };
   }
 }

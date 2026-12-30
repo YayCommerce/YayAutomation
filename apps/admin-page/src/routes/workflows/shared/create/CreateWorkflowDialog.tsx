@@ -1,8 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { ChevronRight, LayoutTemplate, Loader2 } from 'lucide-react';
 import { __ } from '@wordpress/i18n';
 
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
+import { DescribeWorkflow } from '@/mati/DescribeWorkflow';
+import { matiOn } from '@/mati/mati.api';
+import { MatiIcon, MatiPreviewBadge } from '@/mati/MatiUi';
 import { StepTile } from '../../steps/core/StepTile';
 import { WorkflowAppIcon } from '../layout/EditorLayout';
 
@@ -20,8 +23,15 @@ export function CreateWorkflowDialog({
   onBrowseTemplates: () => void;
   creating: boolean;
 }) {
+  const [describing, setDescribing] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setDescribing(false);
+        onOpenChange(next);
+      }}
+    >
       <DialogContent
         className="flex h-[calc(100vh-2rem)] flex-col gap-0 p-0 outline-none sm:max-w-[calc(100vw-2rem)]"
         // Focus the dialog itself, not the first card: no ring on open; Tab reaches the cards.
@@ -38,34 +48,61 @@ export function CreateWorkflowDialog({
         </div>
 
         <div className="flex flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-6 pb-16">
-          <div className="text-center">
-            <h2 className="text-[22px] font-semibold tracking-tight">
-              {__('What do you want to automate?', 'yaymatik-automation-for-woocommerce')}
-            </h2>
-            <DialogDescription className="text-muted-foreground mt-1 text-[13.5px]">
-              {__('Start from a ready-made template, or build it step by step.', 'yaymatik-automation-for-woocommerce')}
-            </DialogDescription>
-          </div>
+          {describing ? (
+            <DescribeWorkflow onBack={() => setDescribing(false)} />
+          ) : (
+            <>
+              <div className="text-center">
+                <h2 className="text-[22px] font-semibold tracking-tight">
+                  {__('What do you want to automate?', 'yaymatik-automation-for-woocommerce')}
+                </h2>
+                <DialogDescription className="text-muted-foreground mt-1 text-[13.5px]">
+                  {__(
+                    'Start from a ready-made template, or build it step by step.',
+                    'yaymatik-automation-for-woocommerce',
+                  )}
+                </DialogDescription>
+              </div>
 
-          <div className="grid w-full max-w-150 gap-3 sm:grid-cols-2">
-            <StartCard
-              tile={
-                <span className="bg-primary/14 text-primary flex size-7.5 shrink-0 items-center justify-center rounded-lg">
-                  <LayoutTemplate className="size-4" />
-                </span>
-              }
-              title={__('Browse templates', 'yaymatik-automation-for-woocommerce')}
-              description={__('Ready-made workflows to review and activate', 'yaymatik-automation-for-woocommerce')}
-              onClick={onBrowseTemplates}
-            />
-            <StartCard
-              tile={<StepTile kind="trigger" size="md" />}
-              title={__('Choose a trigger', 'yaymatik-automation-for-woocommerce')}
-              description={__('Build it step by step', 'yaymatik-automation-for-woocommerce')}
-              busy={creating}
-              onClick={onSelectTrigger}
-            />
-          </div>
+              <div className="grid w-full max-w-150 gap-3 sm:grid-cols-2">
+                <StartCard
+                  tile={
+                    <span className="bg-primary/14 text-primary flex size-7.5 shrink-0 items-center justify-center rounded-lg">
+                      <LayoutTemplate className="size-4" />
+                    </span>
+                  }
+                  title={__('Browse templates', 'yaymatik-automation-for-woocommerce')}
+                  description={__('Ready-made workflows to review and activate', 'yaymatik-automation-for-woocommerce')}
+                  onClick={onBrowseTemplates}
+                />
+                <StartCard
+                  tile={<StepTile kind="trigger" size="md" />}
+                  title={__('Choose a trigger', 'yaymatik-automation-for-woocommerce')}
+                  description={__('Build it step by step', 'yaymatik-automation-for-woocommerce')}
+                  busy={creating}
+                  onClick={onSelectTrigger}
+                />
+                {matiOn() && (
+                  <div className="sm:col-span-2">
+                    <StartCard
+                      tile={
+                        <span className="bg-primary/14 flex size-7.5 shrink-0 items-center justify-center rounded-lg">
+                          <MatiIcon />
+                        </span>
+                      }
+                      title={__('Describe it', 'yaymatik-automation-for-woocommerce')}
+                      description={__(
+                        'Tell Mati what you want; it drafts the workflow for you',
+                        'yaymatik-automation-for-woocommerce',
+                      )}
+                      badge={<MatiPreviewBadge />}
+                      onClick={() => setDescribing(true)}
+                    />
+                  </div>
+                )}
+              </div>
+            </>
+          )}
         </div>
       </DialogContent>
     </Dialog>
@@ -77,11 +114,13 @@ function StartCard({
   title,
   description,
   busy,
+  badge,
   onClick,
 }: {
   tile: ReactNode;
   title: string;
   description: string;
+  badge?: ReactNode;
   /** Creating the workflow: a spinner replaces the arrow, and a second click does nothing. */
   busy?: boolean;
   onClick: () => void;
@@ -96,7 +135,10 @@ function StartCard({
     >
       {tile}
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold">{title}</span>
+        <span className="flex items-center gap-2 text-sm font-semibold">
+          {title}
+          {badge}
+        </span>
         <span className="text-muted-foreground block text-[12.5px]">{description}</span>
       </span>
       {busy ? (

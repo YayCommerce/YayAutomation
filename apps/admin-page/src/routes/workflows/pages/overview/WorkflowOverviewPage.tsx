@@ -9,6 +9,8 @@ import { shortDay } from '@/lib/helpers/date.helper';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { matiOn } from '@/mati/mati.api';
+import { ComingWithMati, MatiButton } from '@/mati/MatiUi';
 import { useHeaderSlot } from '@/routes/layout/useHeaderSlot';
 import { useWorkflowQuery } from '../../api/workflow.query';
 import { activateIssues, activateIssueTexts, issueText, stepsNeedingSetup } from '../../model/validation';
@@ -144,6 +146,19 @@ function WorkflowOverview({ workflow }: { workflow: Workflow }) {
               {__('Edit', 'yaymatik-automation-for-woocommerce')}
             </Link>
           </Button>
+          {matiOn() && (
+            <ComingWithMati
+              item="MT9"
+              align="end"
+              title={__('Check with Mati', 'yaymatik-automation-for-woocommerce')}
+              description={__(
+                'Mati looks over this workflow’s recent runs and health, tries a test run, and tells you what isn’t working and why.',
+                'yaymatik-automation-for-woocommerce',
+              )}
+            >
+              <MatiButton label={__('Check', 'yaymatik-automation-for-woocommerce')} />
+            </ComingWithMati>
+          )}
           <MoreActionsMenu workflow={workflow} />
           <RunButtons
             workflow={workflow}
