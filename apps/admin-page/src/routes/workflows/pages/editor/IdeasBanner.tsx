@@ -5,6 +5,8 @@ import { __, sprintf } from '@wordpress/i18n';
 
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { matiOn } from '@/mati/mati.api';
+import { ComingWithMati, MatiButton } from '@/mati/MatiUi';
 
 /** On a workflow copied from a plugin's feature, before its first Activate: what a workflow adds over the plugin's own setting. */
 export function IdeasBanner({ handover, className }: { handover: WorkflowHandover; className?: string }) {
@@ -30,6 +32,21 @@ export function IdeasBanner({ handover, className }: { handover: WorkflowHandove
               <li key={idea}>{idea}</li>
             ))}
           </ul>
+          {matiOn() && (
+            <ComingWithMati
+              item="add-ideas"
+              title={__('Add these with Mati', 'yaymatik-automation-for-woocommerce')}
+              description={__(
+                'Pick the ideas you want and Mati adds them to this draft for you to review.',
+                'yaymatik-automation-for-woocommerce',
+              )}
+            >
+              <MatiButton
+                className="justify-self-start"
+                label={__('Add these with Mati', 'yaymatik-automation-for-woocommerce')}
+              />
+            </ComingWithMati>
+          )}
           {handover.docsUrl && (
             <a className="text-primary underline" href={handover.docsUrl} target="_blank" rel="noreferrer">
               {__('Learn more', 'yaymatik-automation-for-woocommerce')}

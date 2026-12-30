@@ -10,6 +10,8 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { matiOn } from '@/mati/mati.api';
+import { ComingWithMati, MatiButton } from '@/mati/MatiUi';
 import { stepsInOrder } from '../../../model/graph';
 import type { LibraryNavState } from '../../../shared/nav/library.nav';
 import { PluginIcon, plugins } from '../../../shared/ui/PluginIcon';
@@ -115,6 +117,18 @@ function TemplateLibrary() {
               'yaymatik-automation-for-woocommerce',
             )}
           </DialogDescription>
+          {matiOn() && (
+            <ComingWithMati
+              item="suggest"
+              title={__('Suggested for your store', 'yaymatik-automation-for-woocommerce')}
+              description={__(
+                'Mati looks at your store, like what sells, repeat buyers and abandoned carts, and suggests the templates that would help most.',
+                'yaymatik-automation-for-woocommerce',
+              )}
+            >
+              <MatiButton className="mt-2" label={__('Suggest for my store', 'yaymatik-automation-for-woocommerce')} />
+            </ComingWithMati>
+          )}
         </div>
         <SearchInput
           value={search}

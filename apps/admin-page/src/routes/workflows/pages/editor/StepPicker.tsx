@@ -16,6 +16,8 @@ import {
 } from '@/components/ui/breadcrumb';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { matiOn } from '@/mati/mati.api';
+import { ComingWithMati, MatiIcon, MatiPreviewBadge } from '@/mati/MatiUi';
 import { PluginIcon, plugins } from '../../shared/ui/PluginIcon';
 import { steps, type Step } from '../../steps';
 import { missingDataText } from '../../steps/core/data';
@@ -159,6 +161,34 @@ export function StepPicker({
           <p className="text-muted-foreground p-2 text-sm">
             {__('Nothing found.', 'yaymatik-automation-for-woocommerce')}
           </p>
+        )}
+        {matiOn() && kind === 'action' && !plugin && !query.trim() && (
+          <ComingWithMati
+            item="judge-step"
+            title={__('Ask Mati', 'yaymatik-automation-for-woocommerce')}
+            description={__(
+              'A step that asks Mati one question about each run, like “does this order look like fraud?”, and goes on by the answer. Unclear cases go to your staff.',
+              'yaymatik-automation-for-woocommerce',
+            )}
+          >
+            <button
+              type="button"
+              className="hover:bg-accent flex w-full cursor-pointer items-center gap-3 rounded-lg p-2 text-left text-sm"
+            >
+              <span className="bg-primary/14 flex size-7.5 shrink-0 items-center justify-center rounded-lg">
+                <MatiIcon />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 font-medium">
+                  {__('Ask Mati', 'yaymatik-automation-for-woocommerce')}
+                  <MatiPreviewBadge />
+                </span>
+                <span className="text-muted-foreground block text-xs">
+                  {__('Let AI decide one question per run', 'yaymatik-automation-for-woocommerce')}
+                </span>
+              </span>
+            </button>
+          </ComingWithMati>
         )}
         {ProTeaser && !plugin && !query.trim() && <ProTeaser place={kind} />}
       </div>

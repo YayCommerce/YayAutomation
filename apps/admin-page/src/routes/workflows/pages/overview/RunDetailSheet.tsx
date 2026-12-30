@@ -10,6 +10,8 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { toast } from '@/components/ui/sonner';
+import { ExplainFailure } from '@/mati/ExplainFailure';
+import { matiOn } from '@/mati/mati.api';
 import { ApiError } from '../../api/workflow.api';
 import { useRunItemsQuery, useRunQuery } from '../../api/workflow.query';
 import { RunStatusBadge } from '../../shared/ui/RunStatus';
@@ -73,6 +75,11 @@ export function RunDetailSheet({
             <p className="bg-muted text-muted-foreground-600 mb-4 rounded-md px-3 py-2 text-[13px]">
               {__('Test run — nothing was sent or changed', 'yaymatik-automation-for-woocommerce')}
             </p>
+          )}
+          {matiOn() && shown && (shown.status === 'failed' || shown.steps.some((step) => step.status === 'failed')) && (
+            <div className="mb-4">
+              <ExplainFailure key={shown.id} runId={shown.id} />
+            </div>
           )}
           {shown ? (
             <RunSteps run={shown} />

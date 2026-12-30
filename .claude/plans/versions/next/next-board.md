@@ -44,7 +44,7 @@ Mike owns the board. Jack owns Mati from v1.2: the Mati parts here are a startin
 
 ## Status (Dec 30)
 - `next` is up to date with develop (#116, #117).
-- 71 and 72 confirmed. dev-provider in progress, then first-screens.
+- dev-provider merged (#122). first-screens: every Mati button placed; Explain and Describe work. Next: provider on staging (73).
 - Brevo and Twilio SMS (#110) are on staging with seeded demo data (#111), waiting for Mike's real-account test. Decision 79 (marketing-text consent) is open in `connectors/brevo-twilio.md`.
 
 ## Decisions

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { WorkflowGraph } from '@yaymatik/types';
 import { Plus } from 'lucide-react';
 import { useNavigate } from 'react-router';
 import { __ } from '@wordpress/i18n';
@@ -27,7 +28,7 @@ export function CreateWorkflowButton({
   });
 
   const [preparing, setPreparing] = useState(false);
-  const create = async () => {
+  const create = async (draft: { name?: string; graph?: WorkflowGraph } = {}) => {
     if (beforeCreate) {
       setPreparing(true);
       const ready = await beforeCreate();
@@ -42,7 +43,7 @@ export function CreateWorkflowButton({
         return;
       }
     }
-    createMutation.mutate({});
+    createMutation.mutate(draft);
   };
 
   return (
@@ -57,6 +58,7 @@ export function CreateWorkflowButton({
         onOpenChange={setOpen}
         creating={preparing || createMutation.isPending}
         onSelectTrigger={() => void create()}
+        onCreateDraft={(name, graph) => void create({ name, graph })}
         onBrowseTemplates={() => {
           setOpen(false);
           navigate(LIBRARY_PATH);

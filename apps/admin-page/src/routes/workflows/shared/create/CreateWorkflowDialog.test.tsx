@@ -22,6 +22,7 @@ beforeEach(async () => {
         onOpenChange={() => {}}
         onSelectTrigger={onSelectTrigger}
         onBrowseTemplates={onBrowseTemplates}
+        onCreateDraft={() => {}}
         creating={false}
       />,
     ),

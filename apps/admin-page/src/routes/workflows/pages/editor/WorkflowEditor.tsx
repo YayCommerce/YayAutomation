@@ -21,6 +21,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/components/ui/sonner';
+import { matiOn } from '@/mati/mati.api';
+import { ComingWithMati, MatiButton } from '@/mati/MatiUi';
 import { useHeaderSlot } from '@/routes/layout/useHeaderSlot';
 import { ApiError, errorMessage } from '../../api/workflow.api';
 import { useWorkflowActionMutation, workflowKeys } from '../../api/workflow.query';
@@ -307,6 +309,19 @@ export function WorkflowEditor({ workflow }: { workflow: Workflow }) {
           }
           actions={
             <>
+              {matiOn() && (
+                <ComingWithMati
+                  item="review"
+                  align="end"
+                  title={__('Review with Mati', 'yaymatik-automation-for-woocommerce')}
+                  description={__(
+                    'Mati reads this workflow and tells you in plain words what it does, who gets what, and what could go wrong before you turn it on.',
+                    'yaymatik-automation-for-woocommerce',
+                  )}
+                >
+                  <MatiButton label={__('Review', 'yaymatik-automation-for-woocommerce')} />
+                </ComingWithMati>
+              )}
               <MoreActionsMenu workflow={workflow} onDeleted={autosave.stop} />
               <RunButtons
                 workflow={workflow}

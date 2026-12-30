@@ -8,6 +8,8 @@ import { BulkActionBox } from '@/components/ui/bulk-actions';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { toast } from '@/components/ui/sonner';
+import { matiOn } from '@/mati/mati.api';
+import { ComingWithMati, MatiButton } from '@/mati/MatiUi';
 import { ApiError, errorMessage, getWorkflow } from '../../api/workflow.api';
 import { useDeleteWorkflowMutation, useWorkflowActionMutation, workflowKeys } from '../../api/workflow.query';
 import { deleteNotes } from '../../model/deleteNotes';
@@ -172,6 +174,22 @@ export function WorkflowBulkActions({
           )}
         </span>
         <Separator orientation="vertical" className="ml-2 h-5!" />
+        {matiOn() && (
+          <ComingWithMati
+            item="combine"
+            title={__('Combine with Mati', 'yaymatik-automation-for-woocommerce')}
+            description={__(
+              'Mati drafts one workflow that does what these do, as a new draft. A dry run shows the same customers get the same messages before you switch.',
+              'yaymatik-automation-for-woocommerce',
+            )}
+          >
+            <MatiButton
+              className="border-transparent"
+              variant="ghost"
+              label={__('Combine', 'yaymatik-automation-for-woocommerce')}
+            />
+          </ComingWithMati>
+        )}
         {active.length > 0 && (
           <Button variant="ghost" size="sm" onClick={() => open('deactivate', active)}>
             {__('Deactivate', 'yaymatik-automation-for-woocommerce')}
