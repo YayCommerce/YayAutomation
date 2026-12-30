@@ -528,7 +528,7 @@ Docker's file sharing hung on Dec 29 (wp-env and wp-env-min: any read of a mount
   - ✅ `check-all --wp-env` after the merge: check-consent FAIL (its Called by input keyed `note`, refused since CP2), fixed in e7be41da, then check-consent 290 PASS alone; the other 30 PASS. `check-all --wp-env-min`: all PASS (check-edition skipped, wp-env only).
   - ✅ `pnpm e2e` (Docker recipe): 12/12. `check-lite-zip` (34 names) and `check-wporg` (gate 8 included) on the Lite zip, from `./run.sh release`: pass.
   - ✅ The fixture diffs after the merge: meta-fixture differs only by the site's payment gateways (bacs, cheque), extension-core not at all. Nothing kept, no `fix:` commit.
-  - README row 10c ✅ after Jack's browser test.
+  - ✅ README row 10c ✅ ebc14e32, after Jack's browser test (Dec 30, every step passed).
 - **Before the end**
   - ✅ Deliberate breaks on wp-cli: "Low keyed on `woocommerce_low_stock`" (CP1), "check-catalog's runs taken by the site runner" (CP6), "It ends another person's run" (check-stop: 5 FAIL) red at once. Two were green at first and got a new check:
     - "A variable parent that doesn't manage stock starts Out": WooCommerce syncs a variable parent's stock status at shutdown, after check-stock reads its runs. check-stock now runs that sync inside the event, after the parent is synced in stock (c3c0a7b4). Red on both the Out and Back cases.
@@ -607,10 +607,11 @@ Start: `./run.sh seed --wp-env` done. No active workflow on any trigger these st
     2. In **Message**, **Insert variable** → **Order** → **Pay for order button**, then type ` {{ order.payment_url }}`. Wait for **Saved** → **Activate** → **Activate**.
     3. **WooCommerce** → **Orders** → **Add order**: a customer, a product, **Status** Pending payment → **Create**.
     → A run; its email detail shows the button "Pay for your order" and a URL ending in `pay_for_order=true&key=…`.
-    4. Click **Test run** → **Order id** that order → **Run test**.
-    → The message shows the button.
-    5. Set the order **Cancelled** → **Update** → **Test run** again.
-    → No button, no URL.
+    4. **Create workflow** → **Choose a trigger** → type `status` → **Order status changed**, **Status changes to** Failed and Cancelled → **+** (**Add step**) under the trigger card → **Action** → type `internal` → **Send internal email** with the same **To**, **Subject** and **Message** as in 1 and 2. Wait for **Saved** → **Activate** → **Activate**.
+    5. Create another order as in 3 (**Pending payment**), then set it **Failed** → **Update**.
+    → **Tools** → **Mail log**: the email for that order shows the button and the link.
+    6. Set the same order **Cancelled** → **Update**.
+    → **Tools** → **Mail log**: the new email for it shows neither the button nor the link.
 
 **C. Find coupon**
 14. **Marketing** → **Coupons** → **Add coupon**: code `FINDME10`, **Percentage discount**, 10, **Coupon expiry date** next month → **Publish**.
